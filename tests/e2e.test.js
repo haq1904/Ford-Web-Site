@@ -42,6 +42,7 @@ test('E2E: Frontend routes and Real database authentication flow', async () => {
     assert.equal(rJs.status, 200);
 
     // 3. Đăng nhập thành công với tài khoản 'sale' (Real Supabase DB)
+    await db.query("DELETE FROM auth_login_limits");
     const rLoginApi = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: {
