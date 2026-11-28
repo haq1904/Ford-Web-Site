@@ -563,52 +563,6 @@ body {
   text-transform: uppercase;
 }
 
-.ford-passkey-btn {
-  width: 100%;
-  padding: 0.75rem 1.25rem;
-  background: #002c6c;
-  color: #ffffff;
-  border: 1px solid #0045a5;
-  border-radius: 9999px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  transition: all 0.2s ease;
-}
-
-.ford-passkey-btn:hover {
-  background: #0045a5;
-  box-shadow: 0 0 16px rgba(0, 69, 165, 0.6);
-}
-
-.ford-divider {
-  display: flex;
-  align-items: center;
-  text-align: center;
-  margin: 1.5rem 0;
-  color: #64748b;
-  font-size: 0.825rem;
-}
-
-.ford-divider::before,
-.ford-divider::after {
-  content: '';
-  flex: 1;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.ford-divider::before {
-  margin-right: 0.85rem;
-}
-
-.ford-divider::after {
-  margin-left: 0.85rem;
-}
-
 .ford-input-group {
   margin-bottom: 1.25rem;
 }
@@ -733,13 +687,15 @@ body {
 
 .ford-submit-pill-btn {
   width: 100%;
-  padding: 0.8rem 1.25rem;
-  background: #1b2027;
+  padding: 0.85rem 1.25rem;
+  background: #002c6c;
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid #0045a5;
   border-radius: 9999px;
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   cursor: pointer;
   margin-top: 1.5rem;
   transition: all 0.2s ease;
@@ -747,20 +703,24 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  box-shadow: 0 4px 14px rgba(0, 44, 108, 0.4);
 }
 
 .ford-submit-pill-btn:hover:not(:disabled) {
-  background: #252c36;
-  border-color: rgba(255, 255, 255, 0.5);
+  background: #0045a5;
+  box-shadow: 0 6px 20px rgba(0, 69, 165, 0.6);
+  border-color: #3b82f6;
+  transform: translateY(-1px);
 }
 
 .ford-submit-pill-btn:active:not(:disabled) {
-  transform: scale(0.99);
+  transform: translateY(0);
 }
 
 .ford-submit-pill-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  transform: none;
 }
 
 .ford-create-account {
@@ -880,8 +840,7 @@ body {
 
   /* Đảm bảo vùng chạm tối thiểu 44px theo Apple HIG / Material */
   .btn,
-  .ford-submit-pill-btn,
-  .ford-passkey-btn {
+  .ford-submit-pill-btn {
     min-height: 44px;
     font-size: 0.95rem;
   }
@@ -933,7 +892,6 @@ body {
 @media (hover: none) and (pointer: coarse) {
   .btn:hover,
   .ford-submit-pill-btn:hover,
-  .ford-passkey-btn:hover,
   .ford-demo-chip:hover {
     box-shadow: none;
   }

@@ -22,16 +22,6 @@
     <h1 class="ford-title">ĐĂNG NHẬP</h1>
     <div style="display: none;">Đăng Nhập Hệ Thống Phú Mỹ Ford</div>
 
-    <!-- Nút Đăng nhập bằng khóa truy cập (giống ảnh mẫu) -->
-    <button type="button" class="ford-passkey-btn" id="passkey-btn" title="Đăng nhập bằng Khóa truy cập / Passkey">
-      <span>👤</span>
-      <span>Đăng nhập bằng khóa truy cập</span>
-    </button>
-
-    <div class="ford-divider">
-      <span>hoặc</span>
-    </div>
-
     <!-- Banner lỗi dark theme -->
     <div id="login-error-alert" class="alert-dark-error" style="display: none;" role="alert">
       <span id="login-error-message"></span>
@@ -88,9 +78,9 @@
         <a href="/change-password" class="ford-forgot-link">Quên mật khẩu?</a>
       </div>
 
-      <!-- Nút Đăng nhập dạng Pill viền mảnh chuẩn Ford -->
+      <!-- Nút Đăng nhập dạng Pill chuẩn Ford -->
       <button type="submit" class="ford-submit-pill-btn" id="submit-btn">
-        <span id="btn-text">Đăng nhập bằng mật khẩu</span>
+        <span id="btn-text">Đăng Nhập</span>
         <span id="btn-spinner" class="spinner" style="display: none;"></span>
       </button>
 
@@ -145,7 +135,6 @@
       const rateLimitAlert = document.getElementById('rate-limit-alert');
       const rateLimitSeconds = document.getElementById('rate-limit-seconds');
       const togglePasswordBtn = document.getElementById('toggle-password');
-      const passkeyBtn = document.getElementById('passkey-btn');
 
       let countdownInterval = null;
 
@@ -159,13 +148,6 @@
         togglePasswordBtn.innerHTML = isPassword ? eyeOpenSvg : eyeSlashSvg;
         togglePasswordBtn.setAttribute('title', isPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
         togglePasswordBtn.setAttribute('aria-label', isPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
-      });
-
-      // Passkey click demo
-      passkeyBtn.addEventListener('click', () => {
-        usernameInput.value = 'sale';
-        passwordInput.value = 'PhuMyFord@2026!';
-        form.dispatchEvent(new Event('submit'));
       });
 
       // Điền nhanh tài khoản demo
@@ -228,7 +210,7 @@
           }
         } catch (err) {
           submitBtn.disabled = false;
-          btnText.textContent = 'Đăng nhập bằng mật khẩu';
+          btnText.textContent = 'Đăng Nhập';
           btnSpinner.style.display = 'none';
 
           if (err.status === 429) {
