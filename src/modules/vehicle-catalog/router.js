@@ -1,0 +1,23 @@
+const express = require('express');
+const { ApiError } = require('../../shared/errors');
+const { definitions } = require('./service');
+
+// Authorization is supplied by the application; no role/permission codes are assumed here.
+function createCatalogRouter({ service, authenticate, authorizeRead, authorizeWrite, verifyCsrf, canViewWholesale, authorizeWholesaleWrite }) {
+  for (const dependency of [authenticate, authorizeRead, authorizeWrite, verifyCsrf]) if (typeof dependency !== 'function') throw new TypeError('Catalog security middleware is required');
+  if (canViewWholesale !== undefined && typeof canViewWholesale !== 'function') throw new TypeError('canViewWholesale must be a function');
+  if (authorizeWholesaleWrite !== undefined && typeof authorizeWholesaleWrite !== 'function') throw new TypeError('authorizeWholesaleWrite must be a function');
+  const router = express.Router();
+  router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  router.use(authenticate);
+  const visibility = async req => canViewWholesale ? (await canViewWholesale(req)) === true : false;
+  const priceWrite = async req => { if (Object.hasOwn(req.body || {}, 'wsPrice')) { if (!authorizeWholesaleWrite) throw new ApiError(422, 'BUSINESS_RULE_UNCONFIGURED', 'Quyen cap nhat gia si chua duoc cau hinh.'); if (await authorizeWholesaleWrite(req) !== true) throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen cap nhat gia si.'); } };
+  for (const resource of Object.keys(definitions)) {
+    router.get(`/${resource}`, authorizeRead, async (req, res) => res.json(await service.list(resource, req.query, await visibility(req))));
+    router.get(`/${resource}/:id`, authorizeRead, async (req, res) => { const result = await service.get(resource, req.params.id, await visibility(req)); res.set('ETag', result.etag).json({ data: result.data }); });
+    router.post(`/${resource}`, authorizeWrite, verifyCsrf, async (req, res) => { await priceWrite(req); const result = await service.create(resource, req.body, await visibility(req)); res.set('ETag', result.etag).location(`/api/v1/${resource}/${result.data.id}`).status(201).json({ data: result.data }); });
+    router.patch(`/${resource}/:id`, authorizeWrite, verifyCsrf, async (req, res) => { await priceWrite(req); const result = await service.update(resource, req.params.id, req.body, req.get('If-Match'), await visibility(req)); res.set('ETag', result.etag).json({ data: result.data }); });
+  }
+  return router;
+}
+module.exports = { createCatalogRouter };

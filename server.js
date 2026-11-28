@@ -6,8 +6,9 @@ const { createDatabase } = require('./src/db');
 const { createAuthStore } = require('./src/modules/auth/store');
 const config = loadConfig();
 const db = createDatabase(config.databaseUrl);
+const authStore = createAuthStore(db);
 
-const server = createApp({ config, store: createAuthStore(db) }).listen(config.port, '0.0.0.0', () => {
+const server = createApp({ config, store: authStore, db }).listen(config.port, '0.0.0.0', () => {
   console.log(`Website dang chay tren cong ${config.port}`);
 });
 async function shutdown() {

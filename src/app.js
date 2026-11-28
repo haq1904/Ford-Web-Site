@@ -2,9 +2,10 @@ const express = require('express');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { createAuthRouter } = require('./modules/auth/router');
+const { createApiRouter } = require('./api');
 const { ApiError } = require('./shared/errors');
 
-function createApp({ config, store }) {
+function createApp({ config, store, db, apiRouter }) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -41,6 +42,11 @@ function createApp({ config, store }) {
   // API endpoints
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/v1/auth', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, createAuthRouter({ store, config }));
+
+  const mountedApiRouter = apiRouter || (db ? createApiRouter({ db, authStore: store, config }) : null);
+  if (mountedApiRouter) {
+    app.use('/api/v1', mountedApiRouter);
+  }
 
   // 404 for APIs
   app.use('/api', (_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'Khong tim thay API.')));

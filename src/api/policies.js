@@ -1,0 +1,581 @@
+const { ApiError } = require('../shared/errors');
+
+const ROLE_ALIASES = {
+  admin: 'admin',
+  sale: 'sale',
+  accountant: 'accountant',
+  ketoan: 'accountant',
+  manager: 'manager',
+  quanly: 'manager',
+  registration: 'registration',
+  dangky: 'registration',
+};
+
+const CUSTOMER_SENSITIVE_FIELDS = [
+  'phone',
+  'email',
+  'address',
+  'identityNumber',
+  'taxCode',
+  'representativeName',
+  'representativeTitle',
+];
+
+const CUSTOMER_WRITE_FIELDS = ['customerType', 'legalName', ...CUSTOMER_SENSITIVE_FIELDS];
+
+const ALL_TASK_KINDS = [
+  'pending_allocations',
+  'pending_payments',
+  'pending_approvals',
+  'assigned_registrations',
+  'draft_handovers',
+];
+
+const forbidden = (message = 'Khong du quyen.') => new ApiError(403, 'FORBIDDEN', message);
+const unconfigured = (message = 'Quy tac nghiep vu chua duoc phe duyet.') =>
+  new ApiError(422, 'BUSINESS_RULE_UNCONFIGURED', message);
+
+function normalizeRoles(rawRoles = []) {
+  const set = new Set();
+  for (const r of rawRoles) {
+    const key = String(r || '').trim().toLowerCase();
+    if (ROLE_ALIASES[key]) set.add(ROLE_ALIASES[key]);
+  }
+  return set;
+}
+
+function hasAnyRole(ctx, allowed) {
+  return allowed.some(r => ctx.roleSet.has(r));
+}
+
+function createContextLoader(authStore) {
+  const cache = new WeakMap();
+
+  async function forActor(actor) {
+    const userId = typeof actor === 'string' ? actor : actor?.id;
+    if (!userId || typeof userId !== 'string') throw new ApiError(401, 'UNAUTHENTICATED', 'Can dang nhap.');
+    if (typeof actor === 'object' && actor?.must_change_password) {
+      throw forbidden('Can doi mat khau truoc khi tiep tuc.');
+    }
+    const { roles, permissions } = await authStore.getRolesAndPermissions(userId);
+    return {
+      userId,
+      roles,
+      permissions,
+      roleSet: normalizeRoles(roles),
+      permSet: new Set(permissions),
+    };
+  }
+
+  async function forRequest(req) {
+    const user = req.auth?.user;
+    if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Can dang nhap.');
+    if (user.must_change_password) throw forbidden('Can doi mat khau truoc khi tiep tuc.');
+    let promise = cache.get(req);
+    if (!promise) {
+      promise = forActor(user);
+      cache.set(req, promise);
+    }
+    return promise;
+  }
+
+  return { forActor, forRequest };
+}
+
+function createPolicies({ db, authStore, overrides = {} }) {
+  const ctxLoader = createContextLoader(authStore);
+
+  async function requireAnyRole(req, roles) {
+    const ctx = await ctxLoader.forRequest(req);
+    if (!hasAnyRole(ctx, roles)) throw forbidden();
+    return ctx;
+  }
+
+  function orderVersionCheck(client, { order, header }) {
+    if (!header) throw new ApiError(428, 'PRECONDITION_REQUIRED', 'Can If-Match.');
+    const expected = `"${order.id}:${order.version}"`;
+    if (header !== expected && !header.startsWith(`"${order.id}:${order.version}:`)) {
+      throw new ApiError(412, 'VERSION_CONFLICT', 'Phien ban don hang khong khop.');
+    }
+    return true;
+  }
+
+  async function canAccessOrder(tx, actorId, action, orderId) {
+    const ctx = await ctxLoader.forActor(actorId);
+    const client = tx || db;
+    const { rows } = await client.query('SELECT id, sale_id FROM public.sales_orders WHERE id = $1', [orderId]);
+    const order = rows[0];
+    if (!order) return false;
+    if (hasAnyRole(ctx, ['manager', 'accountant', 'admin'])) {
+      if (action.endsWith('.create') || action === 'create') {
+        return hasAnyRole(ctx, ['admin', 'accountant']) || (ctx.roleSet.has('sale') && order.sale_id === actorId);
+      }
+      return true;
+    }
+    if (ctx.roleSet.has('sale')) return order.sale_id === actorId;
+    return false;
+  }
+
+  async function canAccessFile(tx, actorId, fileId, _orderId) {
+    const ctx = await ctxLoader.forActor(actorId);
+    const client = tx || db;
+    const { rows } = await client.query('SELECT id, uploaded_by, access_scope FROM public.stored_files WHERE id = $1', [fileId]);
+    const file = rows[0];
+    if (!file) return false;
+    if (file.uploaded_by === actorId) return true;
+    return hasAnyRole(ctx, ['manager', 'accountant', 'admin', 'registration']);
+  }
+
+  return {
+    ctxLoader,
+
+    catalog: {
+      authorizeRead: async (req, _res, next) => {
+        try {
+          await requireAnyRole(req, ['admin', 'sale', 'manager', 'registration', 'accountant']);
+          next();
+        } catch (err) { next(err); }
+      },
+      authorizeWrite: async (req, _res, next) => {
+        try {
+          await requireAnyRole(req, ['admin']);
+          next();
+        } catch (err) { next(err); }
+      },
+      canViewWholesale: async req => {
+        const ctx = await ctxLoader.forRequest(req);
+        return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
+      },
+      authorizeWholesaleWrite: overrides.authorizeWholesaleWrite,
+    },
+
+    vehicles: {
+      canRead: async (actor, _resource, _row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager', 'accountant', 'registration']);
+      },
+      canListAll: async (actor, _resource) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
+      },
+      canCreate: async (actor, _resource, _input) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']);
+      },
+      canUpdate: async (actor, _resource, _row, _input) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']);
+      },
+      allowTransition: overrides.allowVehicleTransition || (async () => false),
+      allowBatchQuantity: overrides.allowBatchQuantity || (async () => false),
+      canReadHistory: async (actor, _row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager']);
+      },
+      canViewStock: async (actor, _query) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'sale', 'manager', 'accountant', 'registration']);
+      },
+    },
+
+    customers: {
+      resolvePolicy: async (req, action) => {
+        const ctx = await ctxLoader.forRequest(req);
+        if (hasAnyRole(ctx, ['manager', 'accountant', 'admin'])) {
+          const canWrite = hasAnyRole(ctx, ['admin']) && ['create', 'update'].includes(action);
+          return {
+            scope: { kind: 'all' },
+            visibleFields: CUSTOMER_SENSITIVE_FIELDS,
+            writeFields: canWrite ? CUSTOMER_WRITE_FIELDS : [],
+          };
+        }
+        if (ctx.roleSet.has('sale')) {
+          return {
+            scope: { kind: 'createdBy', userId: ctx.userId },
+            visibleFields: CUSTOMER_SENSITIVE_FIELDS,
+            writeFields: CUSTOMER_WRITE_FIELDS,
+          };
+        }
+        throw forbidden();
+      },
+    },
+
+    deals: {
+      authorize: async (actorId, action) => {
+        const ctx = await ctxLoader.forActor(actorId);
+        if (hasAnyRole(ctx, ['manager', 'admin']) && action === 'read') return 'all';
+        if (ctx.roleSet.has('sale') && ['read', 'create', 'update', 'close'].includes(action)) return 'own';
+        return null;
+      },
+      verifyCustomer: async (tx, actorId, customerId) => {
+        const ctx = await ctxLoader.forActor(actorId);
+        const client = tx || db;
+        const { rows } = await client.query('SELECT id, created_by FROM public.customers WHERE id = $1', [customerId]);
+        if (!rows[0]) return false;
+        if (hasAnyRole(ctx, ['manager', 'admin'])) return true;
+        return ctx.roleSet.has('sale') && rows[0].created_by === actorId;
+      },
+      activeDealStatuses: overrides.activeDealStatuses,
+      canClose: overrides.canClose || (async () => false),
+    },
+
+    orders: {
+      resolvePolicy: async (req, action) => {
+        const ctx = await ctxLoader.forRequest(req);
+        const writeActions = ['create', 'update', 'addItem', 'updateItem', 'cancel', 'transfer'];
+        if (ctx.roleSet.has('sale')) {
+          return { scope: { kind: 'sale', userId: ctx.userId }, canViewPrice: true, canEditPrice: true };
+        }
+        if (hasAnyRole(ctx, ['manager', 'accountant', 'admin'])) {
+          if (writeActions.includes(action)) throw forbidden();
+          return { scope: { kind: 'all' }, canViewPrice: true, canEditPrice: false };
+        }
+        if (ctx.roleSet.has('registration')) {
+          if (writeActions.includes(action)) throw forbidden();
+          return { scope: { kind: 'all' }, canViewPrice: false, canEditPrice: false };
+        }
+        throw forbidden();
+      },
+      assertDependencies: async (client, { actor, customerId, dealId, variantId, colorId }) => {
+        const cust = await client.query('SELECT id, created_by FROM public.customers WHERE id = $1', [customerId]);
+        if (!cust.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Khong tim thay khach hang.');
+        const ctx = await ctxLoader.forActor(actor);
+        if (ctx.roleSet.has('sale') && !hasAnyRole(ctx, ['manager', 'admin']) && cust.rows[0].created_by !== actor) {
+          throw forbidden();
+        }
+        if (dealId) {
+          const deal = await client.query('SELECT id, assigned_sale_id FROM public.deals WHERE id = $1', [dealId]);
+          if (!deal.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Khong tim thay giao dich.');
+        }
+        const pair = await client.query(
+          `SELECT 1 FROM public.variant_colors vc
+           JOIN public.vehicle_variants vv ON vv.id = vc.variant_id
+           JOIN public.vehicle_models vm ON vm.id = vv.model_id
+           JOIN public.colors c ON c.id = vc.color_id
+           WHERE vc.variant_id = $1 AND vc.color_id = $2
+             AND vc.is_active AND vv.is_active AND vm.is_active AND c.is_active`,
+          [variantId, colorId]
+        );
+        if (!pair.rowCount) throw new ApiError(422, 'VALIDATION_ERROR', 'Cau hinh xe khong con hoat dong.');
+      },
+      assertOrderChange: overrides.assertOrderChange || (async () => true),
+    },
+
+    allocations: {
+      resolvePolicy: async (req, action) => {
+        const ctx = await ctxLoader.forRequest(req);
+        if (hasAnyRole(ctx, ['admin'])) return { scope: { kind: 'all' } };
+        if (hasAnyRole(ctx, ['manager']) && ['list', 'get', 'listAllocations'].includes(action)) {
+          return { scope: { kind: 'all' } };
+        }
+        if (ctx.roleSet.has('sale') && ['list', 'get', 'listAllocations', 'create', 'cancel'].includes(action)) {
+          return { scope: { kind: 'sale', userId: ctx.userId } };
+        }
+        throw forbidden();
+      },
+      assertOrderEligible: async (_client, { order }) => {
+        if (['cancelled', 'closed'].includes(order.status)) {
+          throw new ApiError(409, 'INVALID_TRANSITION', 'Don hang khong hop le de phan bo.');
+        }
+        return true;
+      },
+      assertOrderVersion: orderVersionCheck,
+      assertVehicleAvailable: async (client, { vehicle }) => {
+        if (vehicle.availability_status !== 'available') {
+          throw new ApiError(409, 'INVALID_TRANSITION', 'Xe khong o trang thai san sang.');
+        }
+        const active = await client.query(
+          'SELECT 1 FROM public.vehicle_allocations WHERE vehicle_id = $1 AND released_at IS NULL LIMIT 1',
+          [vehicle.id]
+        );
+        if (active.rowCount) throw new ApiError(409, 'VIN_ALREADY_ALLOCATED', 'Xe da duoc phan bo.');
+        return true;
+      },
+      markVehicleAllocated: async (client, { actor, vehicle }) => {
+        const { rows } = await client.query(
+          `UPDATE public.vehicles SET availability_status = 'held' WHERE id = $1 RETURNING *`,
+          [vehicle.id]
+        );
+        await client.query(
+          `INSERT INTO public.vehicle_status_history (vehicle_id, old_status, new_status, changed_by, reason, changed_at)
+           VALUES ($1, $2, 'held', $3, 'Allocated to order', now())`,
+          [vehicle.id, vehicle.availability_status, actor]
+        );
+        return rows[0];
+      },
+    },
+
+    payments: {
+      authorize: async (actorId, action) => {
+        const ctx = await ctxLoader.forActor(actorId);
+        if (ctx.roleSet.has('accountant') && ['read', 'confirm', 'reject'].includes(action)) return 'all';
+        if (ctx.roleSet.has('manager') && action === 'read') return 'all';
+        if (ctx.roleSet.has('sale') && ['read', 'create'].includes(action)) return 'own';
+        return null;
+      },
+      authorizeOrder: canAccessOrder,
+      verifyFile: canAccessFile,
+      canViewEvidence: async (actorId, row) => {
+        const ctx = await ctxLoader.forActor(actorId);
+        return hasAnyRole(ctx, ['accountant', 'manager']) || row?.requested_by === actorId;
+      },
+      applyDisbursement: overrides.applyDisbursement,
+    },
+
+    finance: {
+      authorize: async (actorId, action) => {
+        const ctx = await ctxLoader.forActor(actorId);
+        if (ctx.roleSet.has('accountant')) return 'all';
+        if (ctx.roleSet.has('manager') && ['loan.read', 'invoice.read'].includes(action)) return 'all';
+        if (ctx.roleSet.has('sale') && ['loan.read', 'invoice.read', 'invoice.create'].includes(action)) return 'own';
+        return null;
+      },
+      authorizeOrder: canAccessOrder,
+      verifyFile: canAccessFile,
+      canViewField: async (actorId, _field, _row) => {
+        const ctx = await ctxLoader.forActor(actorId);
+        return hasAnyRole(ctx, ['accountant', 'manager', 'sale']);
+      },
+      invoiceInitialStatus: overrides.invoiceInitialStatus || 'pending',
+      invoiceTransition: overrides.invoiceTransition,
+      loanTransition: overrides.loanTransition,
+    },
+
+    documents: {
+      resolvePolicy: async (req, action) => {
+        const ctx = await ctxLoader.forRequest(req);
+        const readActions = ['listDocuments', 'getDocument', 'listVersions', 'getVersion', 'getDraft', 'preview'];
+        if (ctx.roleSet.has('sale')) return { scope: { kind: 'sale', userId: ctx.userId } };
+        if (hasAnyRole(ctx, ['manager', 'accountant', 'admin']) && readActions.includes(action)) {
+          return { scope: { kind: 'all' } };
+        }
+        throw forbidden();
+      },
+      assertOrderVersion: orderVersionCheck,
+      assertDocumentEditable: overrides.assertDocumentEditable || (async () => { throw unconfigured('Quy trinh chung tu chua duoc cau hinh.'); }),
+      assertFileAccess: async (client, { actor, fileId }) => {
+        const ok = await canAccessFile(client, actor, fileId);
+        if (!ok) throw new ApiError(404, 'NOT_FOUND', 'Khong tim thay tep.');
+      },
+      buildSnapshot: overrides.buildDocumentSnapshot || (async () => { throw unconfigured('Mau chung tu chua duoc phe duyet.'); }),
+      assertDraftClauses: overrides.assertDraftClauses || (async () => { throw unconfigured('Danh sach dieu khoan mau chua duoc phe duyet.'); }),
+    },
+
+    registration: {
+      canRead: async (actor, row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (hasAnyRole(ctx, ['admin', 'manager'])) return true;
+        if (ctx.roleSet.has('registration')) return row.assigned_to === ctx.userId;
+        if (ctx.roleSet.has('sale')) {
+          const { rows } = await db.query('SELECT sale_id FROM public.sales_orders WHERE id = $1', [row.order_id]);
+          return rows[0]?.sale_id === ctx.userId;
+        }
+        return false;
+      },
+      listScope: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (hasAnyRole(ctx, ['admin', 'manager'])) return { kind: 'all' };
+        if (ctx.roleSet.has('registration')) return { kind: 'assigned', userId: ctx.userId };
+        if (ctx.roleSet.has('sale')) return { kind: 'sale', userId: ctx.userId };
+        throw forbidden();
+      },
+      canCreate: async (actor, order) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']) || (ctx.roleSet.has('sale') && order.sale_id === ctx.userId);
+      },
+      canAssign: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager']);
+      },
+      canUpdate: async (actor, row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']) || (ctx.roleSet.has('registration') && row.assigned_to === ctx.userId);
+      },
+      canCreateItem: async (actor, row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']) || (ctx.roleSet.has('registration') && row.assigned_to === ctx.userId);
+      },
+      canUpdateItem: async (actor, row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return ctx.roleSet.has('registration') && row.assigned_to === ctx.userId;
+      },
+      canSubmitItem: async (actor, row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (!ctx.roleSet.has('sale')) return false;
+        const { rows } = await db.query('SELECT sale_id FROM public.sales_orders WHERE id = $1', [row.order_id]);
+        return rows[0]?.sale_id === ctx.userId;
+      },
+      canViewFileRef: async (actor, _row, fileId) => Boolean(fileId) && (await canAccessFile(null, actor.id, fileId)),
+      canViewSensitiveField: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager', 'registration', 'sale']);
+      },
+      allowInitial: overrides.allowRegistrationInitial || (async () => false),
+      caseTransition: overrides.registrationCaseTransition || (async () => ({ allowed: false })),
+      itemTransition: overrides.registrationItemTransition || (async () => ({ allowed: false })),
+      verifyReplay: async () => true,
+    },
+
+    handovers: {
+      resolvePolicy: async (req, action) => {
+        const ctx = await ctxLoader.forRequest(req);
+        if (ctx.roleSet.has('sale')) return { scope: { kind: 'sale', userId: ctx.userId } };
+        if (hasAnyRole(ctx, ['manager', 'admin']) && ['get', 'checklist', 'getItem', 'readiness'].includes(action)) {
+          return { scope: { kind: 'all' } };
+        }
+        throw forbidden();
+      },
+      assertOrderVersion: orderVersionCheck,
+      assertHandoverEditable: overrides.assertHandoverEditable || (async () => { throw unconfigured('Quy trinh ban giao chua duoc phe duyet.'); }),
+      assertChecklistUpdate: overrides.assertChecklistUpdate || (async () => { throw unconfigured('Danh muc checklist ban giao chua duoc phe duyet.'); }),
+      checkConditions: overrides.checkHandoverConditions || (async () => ({
+        approved: false,
+        conditions: {
+          payment: { configured: false, passed: false },
+          documents: { configured: false, passed: false },
+          vehicle: { configured: false, passed: false },
+          signedDocument: { configured: false, passed: false },
+          checklist: { configured: false, passed: false },
+        },
+      })),
+    },
+
+    approvals: {
+      authorize: async (actorId, action) => {
+        const ctx = await ctxLoader.forActor(actorId);
+        if (ctx.roleSet.has('manager') && ['read', 'approve', 'reject'].includes(action)) return 'all';
+        if (hasAnyRole(ctx, ['sale', 'admin', 'accountant', 'registration']) && ['read', 'create'].includes(action)) return 'own';
+        return null;
+      },
+      authorizeReferences: async (tx, actorId, action, row) => {
+        const ctx = await ctxLoader.forActor(actorId);
+        if (ctx.roleSet.has('manager')) return true;
+        if (row.order_id) return canAccessOrder(tx, actorId, action, row.order_id);
+        if (row.deal_id) {
+          const client = tx || db;
+          const { rows } = await client.query('SELECT assigned_sale_id FROM public.deals WHERE id = $1', [row.deal_id]);
+          return Boolean(rows[0]) && (hasAnyRole(ctx, ['admin']) || rows[0].assigned_sale_id === actorId);
+        }
+        return false;
+      },
+      approveType: overrides.approveType,
+      approveDecision: overrides.approveDecision,
+      states: overrides.approvalStates || { pending: 'pending', approved: 'approved', rejected: 'rejected' },
+    },
+
+    audit: {
+      scope: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (ctx.permSet.has('audit.read') || hasAnyRole(ctx, ['manager'])) return { kind: 'all' };
+        throw forbidden();
+      },
+      canRead: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return ctx.permSet.has('audit.read') || hasAnyRole(ctx, ['manager']);
+      },
+      canViewReason: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return ctx.permSet.has('audit.read') || hasAnyRole(ctx, ['manager']);
+      },
+    },
+
+    files: {
+      authorizeUpload: async (req, _res, next) => {
+        try {
+          await requireAnyRole(req, ['admin', 'sale', 'accountant', 'manager', 'registration']);
+          next();
+        } catch (err) { next(err); }
+      },
+      policy: {
+        canUpload: async (actor, _accessScope) => {
+          const ctx = await ctxLoader.forActor(actor);
+          return hasAnyRole(ctx, ['admin', 'sale', 'accountant', 'manager', 'registration']);
+        },
+        canRead: async (actor, row) => {
+          const ctx = await ctxLoader.forActor(actor);
+          if (row.uploaded_by === ctx.userId) return true;
+          return hasAnyRole(ctx, ['manager', 'accountant', 'admin', 'registration']);
+        },
+      },
+    },
+
+    fordOrders: {
+      canList: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager']);
+      },
+      canRead: async (actor, _row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager']);
+      },
+      canCreate: async (actor, _input) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']);
+      },
+      canUpdate: async (actor, _row, _input) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']);
+      },
+      canExport: async (actor, _row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']);
+      },
+      canViewBankDetails: async (actor, _row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager']);
+      },
+      canViewWsPrice: async (actor, _row) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager']);
+      },
+      allowEditAfterExport: overrides.allowFordOrderEditAfterExport || (async () => false),
+    },
+
+    reporting: {
+      dashboardCapabilities: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (hasAnyRole(ctx, ['manager'])) {
+          return { stock: true, orders: 'all', pendingPayments: 'all', overdueRegistrations: 'all', taskKinds: ALL_TASK_KINDS };
+        }
+        if (hasAnyRole(ctx, ['admin'])) {
+          return { stock: true, orders: 'all', pendingPayments: false, overdueRegistrations: false, taskKinds: ['pending_allocations'] };
+        }
+        if (ctx.roleSet.has('accountant')) {
+          return { stock: false, orders: 'all', pendingPayments: 'all', overdueRegistrations: false, taskKinds: ['pending_payments'] };
+        }
+        if (ctx.roleSet.has('registration')) {
+          return { stock: false, orders: false, pendingPayments: false, overdueRegistrations: 'assigned', taskKinds: ['assigned_registrations'] };
+        }
+        if (ctx.roleSet.has('sale')) {
+          return { stock: true, orders: 'sale', pendingPayments: 'sale', overdueRegistrations: 'sale', taskKinds: ['draft_handovers'] };
+        }
+        throw forbidden();
+      },
+      searchScopes: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (hasAnyRole(ctx, ['manager', 'admin', 'accountant'])) {
+          return { order: 'all', customer: 'all', vehicle: 'all', model: 'all' };
+        }
+        if (ctx.roleSet.has('registration')) {
+          return { order: false, customer: false, vehicle: 'all', model: 'all' };
+        }
+        if (ctx.roleSet.has('sale')) {
+          return { order: 'sale', customer: 'createdBy', vehicle: 'all', model: 'all' };
+        }
+        throw forbidden();
+      },
+      salesReportScope: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (hasAnyRole(ctx, ['manager'])) return { kind: 'all' };
+        if (ctx.roleSet.has('sale')) return { kind: 'sale', userId: ctx.userId };
+        throw forbidden();
+      },
+      canViewOperationsReport: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['manager']);
+      },
+    },
+  };
+}
+
+module.exports = { createPolicies, normalizeRoles };

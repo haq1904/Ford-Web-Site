@@ -1,0 +1,8 @@
+const {invalid}=require('../../shared/errors');
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function id(value,field='id'){if(typeof value!=='string'||!uuid.test(value))throw invalid(field,'UUID khong hop le.');return value;}
+function str(value,field,max,nullable=false){if(value===null&&nullable)return null;if(typeof value!=='string'||!value.trim()||value.length>max)throw invalid(field,'Chuoi khong hop le.');return value;}
+function page(query,filters=[]){if(!query||typeof query!=='object'||Array.isArray(query))throw invalid(null,'Bo loc khong hop le.');for(const key of Object.keys(query))if(!['page','pageSize','sort',...filters].includes(key)||typeof query[key]!=='string')throw invalid(key,'Bo loc khong hop le.');const num=(key,fallback,max)=>{const x=query[key];if(x===undefined)return fallback;if(!/^[1-9]\d*$/.test(x)||!Number.isSafeInteger(+x)||+x>max)throw invalid(key,'So trang khong hop le.');return +x;};const p=num('page',1,2147483647),pageSize=num('pageSize',20,100),offset=(p-1)*pageSize;if(offset>2147483647)throw invalid('page','Trang vuot gioi han.');const sort=query.sort||'-createdAt';if(!['createdAt','-createdAt'].includes(sort))throw invalid('sort','Sap xep khong ho tro.');return {...query,page:p,pageSize,offset,sort};}
+function date(value,field){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))throw invalid(field,'Ngay khong hop le.');const d=new Date(`${value}T00:00:00Z`);if(!Number.isFinite(d.valueOf())||d.toISOString().slice(0,10)!==value)throw invalid(field,'Ngay khong hop le.');return value;}
+function empty(body){if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length)throw invalid(null,'Can body rong {}.');}
+module.exports={id,str,page,date,empty};

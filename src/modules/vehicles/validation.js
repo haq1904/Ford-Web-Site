@@ -1,0 +1,51 @@
+const { invalid, ApiError } = require('../../shared/errors');
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const defs = {
+  vehicles: { variantId: 'uuid', colorId: 'uuid', vin: 'str100?', engineNumber: 'str100?', modelYear: 'year?', sourceStatus: 'str50?', availabilityStatus: 'str50', estimatedArrivalDate: 'date?', actualArrivalDate: 'date?', location: 'text?', note: 'text?' },
+  batches: { variantId: 'uuid', colorId: 'uuid', quantityRemaining: 'quantity', sourceStatus: 'str50?', estimatedArrivalDate: 'date?', note: 'text?' },
+};
+function id(value, field = 'id') { if (typeof value !== 'string' || !uuid.test(value)) throw invalid(field, 'UUID khong hop le.'); return value; }
+function date(value, field) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw invalid(field, 'Ngay khong hop le.');
+  const d = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(d.valueOf()) || d.toISOString().slice(0,10) !== value) throw invalid(field, 'Ngay khong hop le.');
+  return value;
+}
+function payload(resource, input, patch = false) {
+  const fields = defs[resource]; if (!fields) throw new TypeError('Unknown resource');
+  if (!input || typeof input !== 'object' || Array.isArray(input) || !Object.keys(input).length) throw invalid(null, 'Can doi tuong khong rong.');
+  const allowed = patch && resource === 'batches' ? ['quantityRemaining','sourceStatus','estimatedArrivalDate','note'] : Object.keys(fields);
+  for (const key of Object.keys(input)) if (!allowed.includes(key)) throw invalid(key, 'Truong khong duoc ho tro.');
+  if (!patch) for (const field of resource === 'vehicles' ? ['variantId','colorId','availabilityStatus'] : ['variantId','colorId','quantityRemaining']) if (!Object.hasOwn(input,field)) throw invalid(field, 'Truong bat buoc.');
+  for (const [key, value] of Object.entries(input)) {
+    const type = fields[key]; if (value === null && type.endsWith('?')) continue;
+    if (type.startsWith('uuid')) id(value,key);
+    else if (type.startsWith('date')) date(value,key);
+    else if (type.startsWith('quantity') && (!Number.isInteger(value) || value < 0 || value > 2147483647)) throw invalid(key, 'So luong khong hop le.');
+    else if (type.startsWith('year') && (!Number.isInteger(value) || value < -2147483648 || value > 2147483647)) throw invalid(key, 'Nam khong hop le.');
+    else if (type.startsWith('str') || type.startsWith('text')) {
+      const max = type.startsWith('str50') ? 50 : type.startsWith('str100') ? 100 : 10000;
+      if (typeof value !== 'string' || !value.trim() || value.length > max) throw invalid(key, 'Chuoi khong hop le.');
+    }
+  }
+  return input;
+}
+function list(query, allowed) {
+  const keys = ['page','pageSize','sort',...allowed];
+  for (const k of Object.keys(query)) if (!keys.includes(k) || typeof query[k] !== 'string') throw invalid(k,'Bo loc khong hop le.');
+  const n = (k, fallback, max) => { const value=query[k]; if (value === undefined) return fallback; if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(+value) || +value > max) throw invalid(k,'Gia tri khong hop le.'); return +value; };
+  const page=n('page',1,2147483647), pageSize=n('pageSize',20,100), offset=(page-1)*pageSize;
+  if (offset > 2147483647) throw invalid('page','Trang qua lon.');
+  const sort=query.sort || '-createdAt'; if (!['createdAt','-createdAt'].includes(sort)) throw invalid('sort','Sap xep khong duoc ho tro.');
+  for (const key of ['variantId','colorId','modelId']) if (query[key] !== undefined) id(query[key],key);
+  for (const key of ['from','to']) if (query[key] !== undefined) date(query[key],key);
+  return { ...query, page, pageSize, offset, sort };
+}
+function tag(row) { return `"${row.id}:${row.version}"`; }
+function match(header, idValue) {
+  if (!header) throw new ApiError(428,'PRECONDITION_REQUIRED','Can If-Match.');
+  const m = /^"([0-9a-f-]{36}):([1-9]\d*)"$/i.exec(header);
+  if (!m || m[1].toLowerCase() !== idValue.toLowerCase()) throw new ApiError(412,'VERSION_CONFLICT','Phien ban khong hop le.');
+  return m[2];
+}
+module.exports = { id, date, payload, list, tag, match };

@@ -1,0 +1,11 @@
+# Deals module
+
+Unwired module for `/api/v1/deals`: list, detail, create, update, duplicate check, close, history. Transfer requires an approved policy and approval module, and is not implemented. Idempotency storage/audit/outbox are shared integration dependencies, not implemented here.
+
+`createDealStore(db)` requires parameterized `query` and `transaction(fn)`, passing transaction client to `fn`. `createDealService({store, authorize, verifyCustomer, activeDealStatuses, canClose})`: `authorize(actorId, action)` returns `own` or `all`, otherwise denied; action is `read`, `create`, `update`, or `close`. `verifyCustomer(tx, actorId, customerId)` must enforce customer permission inside the supplied transaction and return exactly `true`; any other result denies the link. Never make customer references unconditional. `activeDealStatuses` must be an explicitly approved array; absent/empty fails duplicate checking with `BUSINESS_RULE_UNCONFIGURED`. `canClose(tx, actorId, lockedDeal)` must return true for an approved close; absent/false fails closed. The proposed state strings `new` and `closed` need approved lifecycle rules before deployment.
+
+`createDealRouter` requires authentication, origin/CSRF, and a shared idempotency middleware; mounting without any fails immediately. Middleware for idempotency must be integrated atomically with database writes by the integrator, not merely add a header check. Role policy must enforce Sale-only creation, allowed manager scopes, and record/field restrictions. GET and writes use ETag from a dedicated deal revision trigger; only read endpoints supply a token. History never returns old/new values. Transfer, approved conflict rules, notifications, audit/outbox and durable idempotency remain outstanding.
+
+Proposed migration adds a dedicated deal revision and indexes; it is not applied. Test on an isolated development database, reconcile migration numbering and shared ETag conventions before integration. Date filters use UTC day boundaries. `q` matches contact phone only; expand search only for fields permitted by policy.
+
+Run `node --test tests/deals.test.js` with project dependencies. PostgreSQL integration test is opt-in and rollback-only, requires an already migrated isolated database; never apply migration to a shared project as part of test.

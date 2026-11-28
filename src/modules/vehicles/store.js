@@ -1,0 +1,71 @@
+const { ApiError, invalid } = require('../../shared/errors');
+const columns = {
+  vehicles: { variantId:'variant_id', colorId:'color_id', vin:'vin', engineNumber:'engine_number', modelYear:'model_year', sourceStatus:'source_status', availabilityStatus:'availability_status', estimatedArrivalDate:'estimated_arrival_date', actualArrivalDate:'actual_arrival_date', location:'location', note:'note' },
+  batches: { variantId:'variant_id', colorId:'color_id', quantityRemaining:'quantity_remaining', sourceStatus:'source_status', estimatedArrivalDate:'estimated_arrival_date', note:'note' },
+};
+const table = resource => resource === 'vehicles' ? 'vehicles' : resource === 'batches' ? 'vehicle_batches' : (() => { throw new TypeError('Unknown resource'); })();
+function createVehicleStore(db, audit) {
+  if (!db || typeof db.query !== 'function' || typeof db.transaction !== 'function' || typeof audit !== 'function') throw new TypeError('Database and transaction-aware audit are required');
+  async function activePair(client, variant, color) {
+    const result = await client.query(`SELECT 1 FROM public.variant_colors vc JOIN public.vehicle_variants v ON v.id=vc.variant_id JOIN public.vehicle_models m ON m.id=v.model_id JOIN public.colors c ON c.id=vc.color_id WHERE vc.variant_id=$1 AND vc.color_id=$2 AND vc.is_active AND v.is_active AND m.is_active AND c.is_active FOR SHARE OF vc,v,m,c`, [variant,color]);
+    if (!result.rowCount) throw invalid('variantId','Cau hinh xe va mau khong con hoat dong.');
+  }
+  function translate(error) {
+    if (error.code === '23505' && error.constraint === 'vehicles_vin_key') throw new ApiError(409,'DUPLICATE_VIN','VIN da ton tai.');
+    throw error;
+  }
+  return {
+    async get(resource,id) { return (await db.query(`SELECT * FROM public.${table(resource)} WHERE id=$1`,[id])).rows[0] || null; },
+    async list(resource, params) {
+      const t=table(resource); const values=[]; const where=[]; const mapping={ variantId:'variant_id', colorId:'color_id', vin:'vin', availabilityStatus:'availability_status', sourceStatus:'source_status' };
+      for (const [key,column] of Object.entries(mapping)) if (params[key] !== undefined) { values.push(params[key]); where.push(`${column}=$${values.length}`); }
+      for (const [key,op] of [['from','>='],['to','<=']]) if (params[key] !== undefined) { values.push(params[key]); where.push(`created_at ${op} $${values.length}::date${key === 'to' ? " + interval '1 day' - interval '1 microsecond'" : ''}`); }
+      const filter=where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const count=await db.query(`SELECT count(*)::integer AS total FROM public.${t} ${filter}`,values);
+      const data=await db.query(`SELECT * FROM public.${t} ${filter} ORDER BY created_at ${params.sort.startsWith('-')?'DESC':'ASC'}, id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,params.pageSize,params.offset]);
+      return { rows:data.rows, total:count.rows[0].total };
+    },
+    async create(resource,input,actor) {
+      try { return await db.transaction(async client => {
+        await activePair(client,input.variantId,input.colorId);
+        const map=columns[resource], keys=Object.keys(input);
+        const result=await client.query(`INSERT INTO public.${table(resource)} (${keys.map(k=>map[k]).join(',')}) VALUES (${keys.map((_,i)=>`$${i+1}`).join(',')}) RETURNING *`, keys.map(k=>input[k]));
+        const row=result.rows[0];
+        if (resource === 'vehicles') await client.query('INSERT INTO public.vehicle_status_history(vehicle_id,old_status,new_status,changed_by,reason,changed_at) VALUES ($1,NULL,$2,$3,NULL,now())',[row.id,row.availability_status,actor.id]);
+        await audit(client,{actorId:actor.id,action:`${resource}.create`,entityId:row.id});
+        return row;
+      }); } catch(e) { translate(e); }
+    },
+    async update(resource,id,version,input,actor,authorize,reason = null) {
+      try { return await db.transaction(async client => {
+        const rows=await client.query(`SELECT * FROM public.${table(resource)} WHERE id=$1 FOR UPDATE`,[id]);
+        const row=rows.rows[0]; if (!row) throw new ApiError(404,'NOT_FOUND','Khong tim thay.');
+        await authorize(row);
+        if (String(row.version)!==version) throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.');
+        if (resource === 'vehicles' && ['vin','variantId','colorId','availabilityStatus'].some(k=>Object.hasOwn(input,k))) {
+          const allocated=await client.query('SELECT 1 FROM public.vehicle_allocations WHERE vehicle_id=$1 AND released_at IS NULL LIMIT 1',[id]);
+          if (allocated.rowCount) throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Xe da phan bo can quy trinh duyet.');
+        }
+        if (Object.hasOwn(input,'variantId') || Object.hasOwn(input,'colorId')) await activePair(client,input.variantId || row.variant_id,input.colorId || row.color_id);
+        const keys=Object.keys(input), map=columns[resource];
+        const updated=(await client.query(`UPDATE public.${table(resource)} SET ${keys.map((k,i)=>`${map[k]}=$${i+2}`).join(', ')} WHERE id=$1 RETURNING *`,[id,...keys.map(k=>input[k])])).rows[0];
+        if (resource === 'vehicles' && Object.hasOwn(input,'availabilityStatus') && input.availabilityStatus !== row.availability_status) {
+          await client.query('INSERT INTO public.vehicle_status_history(vehicle_id,old_status,new_status,changed_by,reason,changed_at) VALUES ($1,$2,$3,$4,$5,now())',[id,row.availability_status,updated.availability_status,actor.id,reason]);
+        }
+        await audit(client,{actorId:actor.id,action:`${resource}.update`,entityId:id});
+        return updated;
+      }); } catch(e) { translate(e); }
+    },
+    async history(id, params) {
+      const total=await db.query('SELECT count(*)::integer AS total FROM public.vehicle_status_history WHERE vehicle_id=$1',[id]);
+      const rows=await db.query(`SELECT * FROM public.vehicle_status_history WHERE vehicle_id=$1 ORDER BY created_at ${params.sort.startsWith('-')?'DESC':'ASC'},id LIMIT $2 OFFSET $3`,[id,params.pageSize,params.offset]);
+      return {rows:rows.rows,total:total.rows[0].total};
+    },
+    async stock(params) {
+      const args=[]; const where=['vc.is_active','v.is_active','m.is_active','c.is_active'];
+      for (const [key,col] of [['modelId','m.id'],['variantId','v.id'],['colorId','c.id']]) if(params[key]) {args.push(params[key]); where.push(`${col}=$${args.length}`);}
+      return (await db.query(`SELECT m.id AS model_id,v.id AS variant_id,c.id AS color_id FROM public.variant_colors vc JOIN public.vehicle_variants v ON v.id=vc.variant_id JOIN public.vehicle_models m ON m.id=v.model_id JOIN public.colors c ON c.id=vc.color_id WHERE ${where.join(' AND ')} ORDER BY m.id,v.id,c.id`,args)).rows;
+    },
+  };
+}
+module.exports = { createVehicleStore };
