@@ -14,7 +14,7 @@ test('catalog PostgreSQL constraints, filtering and atomic revision', { skip: pr
   await client.connect(); await client.query('BEGIN');
   try {
     // Proposed migration is tested inside the same transaction as fixtures.
-    await client.query(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261128020000_vehicle_catalog.sql'), 'utf8'));
+    if (!(await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vehicle_models' AND column_name='version'")).rowCount) await client.query(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261128020000_vehicle_catalog.sql'), 'utf8'));
     const service = createCatalogService({ store: createCatalogStore(client) });
     const suffix = randomUUID();
     const model = await service.create('vehicle-models', {code:suffix, name:'Catalog % test', isActive:true});

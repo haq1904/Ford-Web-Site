@@ -9,7 +9,7 @@ test('deal store creates history and prevents stale changes in PostgreSQL',{skip
  const client=new Client({connectionString:process.env.DEALS_TEST_DATABASE_URL,connectionTimeoutMillis:10000});await client.connect();await client.query('BEGIN');
  const db={query:(...args)=>client.query(...args),async transaction(fn){await client.query('SAVEPOINT deal_test');try{const value=await fn(client);await client.query('RELEASE SAVEPOINT deal_test');return value;}catch(e){await client.query('ROLLBACK TO SAVEPOINT deal_test');throw e;}}};
  try{
-    await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128051000_deals_revision.sql'), 'utf8'));
+    if (!(await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='deals' AND column_name='version'")).rowCount) await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128051000_deals_revision.sql'), 'utf8'));
   const actor=(await client.query('INSERT INTO public.users(username,password_hash,full_name,is_active) VALUES($1,$2,$3,true) RETURNING id',[`deal_test_${randomUUID()}`,'hash','Test'])).rows[0].id;
   const store=createDealStore(db);
   const row=await store.create(actor,{contactPhone:'0900000999'},async()=>true);

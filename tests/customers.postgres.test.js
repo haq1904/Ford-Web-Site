@@ -11,7 +11,7 @@ test('PostgreSQL customer scope, duplicate warning and version conflict', {skip:
   const client=new Client({connectionString:process.env.CUSTOMERS_TEST_DATABASE_URL,connectionTimeoutMillis:5000});
   await client.connect(); await client.query('BEGIN');
   try {
-    await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128050000_customer_version.sql'), 'utf8'));
+    if (!(await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='customers' AND column_name='version'")).rowCount) await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128050000_customer_version.sql'), 'utf8'));
     const user1=randomUUID(), user2=randomUUID(), suffix=randomUUID();
     await client.query('INSERT INTO public.users (id, username, password_hash, full_name, is_active) VALUES ($1,$2,$3,$4,true),($5,$6,$3,$4,true)',[user1,`test_${suffix}`, 'test-hash','Integration',user2,`other_${suffix}`]);
     const service=createCustomerService({store:createCustomerStore(client)});

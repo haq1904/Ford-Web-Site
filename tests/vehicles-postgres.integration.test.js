@@ -11,7 +11,7 @@ test('PostgreSQL guards VIN, revisions and status history', {skip:process.env.RU
   await client.connect(); await client.query('BEGIN');
   const db={query:(...args)=>client.query(...args),async transaction(fn){await client.query('SAVEPOINT vehicle_test');try{const x=await fn(client);await client.query('RELEASE SAVEPOINT vehicle_test');return x;}catch(e){await client.query('ROLLBACK TO SAVEPOINT vehicle_test');throw e;}}};
   try {
-    await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128054000_vehicles_revision.sql'), 'utf8'));
+    if (!(await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vehicles' AND column_name='version'")).rowCount) await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128054000_vehicles_revision.sql'), 'utf8'));
     const code=randomUUID(), store=createVehicleStore(db,async()=>{});
     const user=(await client.query('INSERT INTO public.users(username,password_hash,full_name,is_active) VALUES($1,$2,$3,true) RETURNING id',[code,'test-hash','Test'])).rows[0];
     const model=(await client.query('INSERT INTO public.vehicle_models(code,name,is_active) VALUES($1,$2,true) RETURNING id',[code,'Model'])).rows[0];

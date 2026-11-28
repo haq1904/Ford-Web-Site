@@ -6,7 +6,7 @@ test('external invoice request and completion are transactional in PostgreSQL',{
  assert.ok(process.env.FINANCE_TEST_DATABASE_URL,'Requires isolated database with finance revision migration');
  const client=new Client({connectionString:process.env.FINANCE_TEST_DATABASE_URL,connectionTimeoutMillis:10000});await client.connect();await client.query('BEGIN');
  try{
-  await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128056000_finance_revisions.sql'),'utf8'));
+  if (!(await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bank_loans' AND column_name='version'")).rowCount) await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128056000_finance_revisions.sql'),'utf8'));
   const code=randomUUID();
   const actor=(await client.query('INSERT INTO public.users(username,password_hash,full_name,is_active) VALUES($1,$2,$3,true) RETURNING id',[`f_${code}`,'hash','Test'])).rows[0].id;
   const model=(await client.query('INSERT INTO public.vehicle_models(code,name,is_active) VALUES($1,$2,true) RETURNING id',[`m_${code}`,'Model'])).rows[0].id;

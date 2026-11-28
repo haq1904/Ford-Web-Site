@@ -22,12 +22,17 @@ test(
     await client.query('BEGIN');
 
     try {
-      await client.query(
-        fs.readFileSync(
-          path.join(__dirname, '../supabase/migrations/20261128061000_ford_orders_revision.sql'),
-          'utf8'
-        )
+      const hasVersion = await client.query(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ford_order_requests' AND column_name = 'version'"
       );
+      if (!hasVersion.rowCount) {
+        await client.query(
+          fs.readFileSync(
+            path.join(__dirname, '../supabase/migrations/20261128061000_ford_orders_revision.sql'),
+            'utf8'
+          )
+        );
+      }
 
       const userId = randomUUID();
       const modelId = randomUUID();

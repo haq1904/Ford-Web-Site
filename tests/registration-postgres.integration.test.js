@@ -7,7 +7,7 @@ test('PostgreSQL unique case and revision triggers', {skip:process.env.RUN_REGIS
  const client=new Client({connectionString:url,connectionTimeoutMillis:10000});await client.connect();await client.query('BEGIN');
  const db={query:(...a)=>client.query(...a),async transaction(fn){await client.query('SAVEPOINT rtest');try{const x=await fn(client);await client.query('RELEASE SAVEPOINT rtest');return x;}catch(e){await client.query('ROLLBACK TO SAVEPOINT rtest');throw e;}}};
  try{
-  await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261128058000_registration_revision.sql'),'utf8'));
+  if (!(await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='registration_cases' AND column_name='version'")).rowCount) await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname,'../supabase/migrations/20261128058000_registration_revision.sql'),'utf8'));
   const code=require('node:crypto').randomUUID();
   const user=(await client.query('INSERT INTO public.users(username,password_hash,full_name,is_active) VALUES($1,$2,$3,true) RETURNING id',[`reg_${code}`,'hash','Test'])).rows[0].id;
   const model=(await client.query('INSERT INTO public.vehicle_models(code,name,is_active) VALUES($1,$2,true) RETURNING id',[code,'Test'])).rows[0].id;

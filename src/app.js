@@ -8,6 +8,7 @@ const { ApiError } = require('./shared/errors');
 function createApp({ config, store, db, apiRouter }) {
   const app = express();
   app.disable('x-powered-by');
+  if (config.secure) app.set('trust proxy', 1);
 
   // Configure view engine and static folder
   app.set('view engine', 'ejs');

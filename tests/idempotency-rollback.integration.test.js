@@ -1,4 +1,5 @@
 // Opt-in: schema migration and fixtures are rolled back after this test.
+require('dotenv').config({ quiet: true });
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,7 +13,8 @@ test('idempotency migration, replay and conflict on PostgreSQL', { skip: process
   await client.connect();
   await client.query('BEGIN');
   try {
-    await client.query(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261128030000_idempotency.sql'), 'utf8'));
+    const hasTbl = await client.query("SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='api_idempotency'");
+    if (!hasTbl.rowCount) await client.query(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261128030000_idempotency.sql'), 'utf8'));
     const { rows } = await client.query('INSERT INTO public.users(username,password_hash,full_name,is_active) VALUES($1,$2,$3,true) RETURNING id', [`idempotency_${randomUUID()}`, 'test-hash', 'Test']);
     const db = { async transaction(fn) { await client.query('SAVEPOINT idem_test'); try { const value = await fn(client); await client.query('RELEASE SAVEPOINT idem_test'); return value; } catch (error) { await client.query('ROLLBACK TO SAVEPOINT idem_test'); throw error; } } };
     const execute = createIdempotency({ db, secret: 'test-secret-longer-than-thirty-two-bytes' });

@@ -1,5 +1,6 @@
 // Opt in only against a designated test database with the existing migrations applied.
 // All fixture writes are rolled back. Never run against production.
+require('dotenv').config({ quiet: true });
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -19,7 +20,8 @@ test('account store transactions, roles, conflict and session revocation in Post
   } };
   try {
     // Migration and fixtures share the enclosing transaction and are rolled back.
-    await client.query(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261128040000_account_revision.sql'), 'utf8'));
+    const hasVer = await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='version'");
+    if (!hasVer.rowCount) await client.query(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261128040000_account_revision.sql'), 'utf8'));
     const store = createAccountStore(db); const suffix = randomUUID();
     const actor = (await client.query('INSERT INTO public.users(username,password_hash,full_name,is_active) VALUES ($1,$2,$3,true) RETURNING id', [`actor_${suffix}`, 'hash', 'Actor'])).rows[0].id;
     const role = (await client.query('INSERT INTO public.roles(code,name) VALUES ($1,$2) RETURNING id', [`test_${suffix}`, 'Test'])).rows[0].id;

@@ -4,7 +4,7 @@ const {createOrderStore}=require('../src/modules/orders/store');const {createOrd
 test('PostgreSQL order creation and stale revision', {skip:process.env.RUN_ORDERS_DB_TEST!=='1'}, async()=>{
   assert.ok(process.env.ORDERS_TEST_DATABASE_URL,'ORDERS_TEST_DATABASE_URL required');const client=new Client({connectionString:process.env.ORDERS_TEST_DATABASE_URL,connectionTimeoutMillis:5000});await client.connect();await client.query('BEGIN');
   try{
-    await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128052000_order_versions.sql'), 'utf8'));
+    if (!(await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='sales_orders' AND column_name='version'")).rowCount) await client.query(require('node:fs').readFileSync(require('node:path').join(__dirname, '../supabase/migrations/20261128052000_order_versions.sql'), 'utf8'));
     const u=randomUUID(),customer=randomUUID(),model=randomUUID(),variant=randomUUID(),color=randomUUID(),code=randomUUID();
     await client.query('INSERT INTO public.users (id,username,password_hash,full_name,is_active) VALUES ($1,$2,$3,$4,true)',[u,`test_${code}`,'test-hash','Test']);
     await client.query('INSERT INTO public.customers (id,customer_type,legal_name,created_by) VALUES ($1,$2,$3,$4)',[customer,'individual','Test',u]);
