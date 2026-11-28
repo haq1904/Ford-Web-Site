@@ -36,6 +36,12 @@
       Vui lòng thử lại sau: <span id="rate-limit-seconds" style="font-weight: 700; color: #f59e0b;">60</span> giây.
     </div>
 
+    <!-- Banner tự động đăng xuất khi không hoạt động 5 phút -->
+    <div id="idle-logout-alert" class="alert-dark-warning" style="display: none;" role="alert">
+      <strong>Đã tự động đăng xuất!</strong><br>
+      Phiên làm việc đã kết thúc do không có thao tác trong 5 phút. Vui lòng đăng nhập lại.
+    </div>
+
     <form id="login-form" novalidate>
       <div class="ford-input-group">
         <label for="username" class="ford-input-label">Số di động / Tên đăng nhập</label>
@@ -137,7 +143,15 @@
       const errorMessage = document.getElementById('login-error-message');
       const rateLimitAlert = document.getElementById('rate-limit-alert');
       const rateLimitSeconds = document.getElementById('rate-limit-seconds');
+      const idleLogoutAlert = document.getElementById('idle-logout-alert');
       const togglePasswordBtn = document.getElementById('toggle-password');
+
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('reason') === 'idle' && idleLogoutAlert) {
+          idleLogoutAlert.style.display = 'block';
+        }
+      } catch (_) {}
 
       let countdownInterval = null;
 

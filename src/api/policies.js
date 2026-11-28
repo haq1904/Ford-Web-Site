@@ -493,6 +493,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
         },
         canRead: async (actor, row) => {
           const ctx = await ctxLoader.forActor(actor);
+          if (row.access_scope === 'vehicle-image') return hasAnyRole(ctx, ['admin', 'sale', 'accountant', 'manager', 'registration']);
           if (row.uploaded_by === ctx.userId) return true;
           return hasAnyRole(ctx, ['manager', 'accountant', 'admin', 'registration']);
         },

@@ -440,13 +440,13 @@
       const cards = [];
       if (dash && dash.stock) {
         const availableText = (dash.stock.available === null || dash.stock.available === undefined)
-          ? 'Chưa cấu hình'
+          ? 'Chưa có thông tin'
           : String(dash.stock.available);
         const heldText = (dash.stock.held === null || dash.stock.held === undefined)
-          ? 'Chưa cấu hình'
+          ? 'Chưa có thông tin'
           : String(dash.stock.held);
         const incomingText = (dash.stock.incoming === null || dash.stock.incoming === undefined)
-          ? 'Chưa cấu hình'
+          ? 'Chưa có thông tin'
           : String(dash.stock.incoming);
 
         cards.push({
@@ -1119,8 +1119,8 @@
       btnStockLookup.addEventListener('click', function () {
         if (activeSession && dashboardData && dashboardData.stock && window.pmfModal) {
           const st = dashboardData.stock;
-          const availText = (st.available === null || st.available === undefined) ? 'Chưa cấu hình' : `${st.available} Xe`;
-          const heldText = (st.held === null || st.held === undefined) ? 'Chưa cấu hình' : `${st.held} Xe`;
+          const availText = (st.available === null || st.available === undefined) ? 'Chưa có thông tin' : `${st.available} Xe`;
+          const heldText = (st.held === null || st.held === undefined) ? 'Chưa có thông tin' : `${st.held} Xe`;
           window.pmfModal({
             title: 'Tóm Tắt Tồn Kho Xe Khả Dụng',
             bodyHtml: `

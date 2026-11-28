@@ -368,6 +368,34 @@
             roleBadge.style.display = 'inline-flex';
           }
 
+          if (window.pmfIdleLogout && typeof window.pmfIdleLogout.start === 'function') {
+            window.pmfIdleLogout.start({
+              timeoutMs: window.PMF_IDLE_TIMEOUT_MS || (5 * 60 * 1000),
+              warningLeadMs: 30 * 1000,
+              onWarn: function (remainingSeconds) {
+                const msg = `Phiên làm việc sẽ tự động đăng xuất sau ${remainingSeconds} giây nếu không có thao tác.`;
+                if (window.pmfToast && typeof window.pmfToast.warning === 'function') {
+                  window.pmfToast.warning(msg, 'Cảnh báo hết phiên');
+                } else if (typeof window.pmfToast === 'function') {
+                  window.pmfToast(msg, 'warning', 'Cảnh báo hết phiên', 6000);
+                }
+              },
+              onTimeout: async function () {
+                try {
+                  localStorage.removeItem(window.pmfIdleLogout.STORAGE_KEY || 'pmf_last_activity_at');
+                } catch (_err) {}
+                try {
+                  if (window.authClient) {
+                    await window.authClient.logout();
+                  }
+                } catch (_err) {
+                  // Ignore logout errors during idle expiration
+                }
+                window.location.href = '/login?reason=idle';
+              }
+            });
+          }
+
           try {
             const countRes = await window.pmfApi.getUnreadNotificationCount();
             updateHeaderUnreadBadge(countRes && countRes.data ? countRes.data.count : 0);
@@ -391,6 +419,12 @@
           closeUserMenu();
           if (confirm('Bạn có chắc chắn muốn đăng xuất không?')) {
             try {
+              if (window.pmfIdleLogout && typeof window.pmfIdleLogout.stop === 'function') {
+                window.pmfIdleLogout.stop();
+              }
+              try {
+                localStorage.removeItem('pmf_last_activity_at');
+              } catch (_err) {}
               if (window.authClient) {
                 await window.authClient.logout();
               }

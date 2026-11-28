@@ -357,7 +357,7 @@
           historyLabel = 'Phát hiện trùng';
         } else if (hasError) {
           historyStatus = 'ERROR';
-          historyLabel = dealErr?.code === 'BUSINESS_RULE_UNCONFIGURED' ? 'Chưa cấu hình (422)' : 'Lỗi kiểm tra';
+          historyLabel = dealErr?.code === 'BUSINESS_RULE_UNCONFIGURED' ? 'Chưa có thông tin' : 'Lỗi kiểm tra';
         }
 
         const matchSummary = custData?.matchTypes?.length
@@ -708,7 +708,7 @@
       }
 
       if (isAuthenticated) {
-        showToast('Quy trình gửi khiếu nại tranh chấp trực tuyến yêu cầu ID giao dịch (Deal) liên quan hoặc cấu hình quy tắc phê duyệt ngoại lệ (BUSINESS_RULE_UNCONFIGURED). Vui lòng liên hệ Trưởng Phòng Kinh Doanh.', 'error', 'Chưa cấu hình quy tắc');
+        showToast('Quy trình gửi khiếu nại tranh chấp trực tuyến yêu cầu ID giao dịch (Deal) liên quan hoặc quy tắc phê duyệt ngoại lệ. Vui lòng liên hệ Trưởng Phòng Kinh Doanh.', 'error', 'Chưa có thông tin');
         return;
       }
 

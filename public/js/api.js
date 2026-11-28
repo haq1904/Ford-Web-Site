@@ -321,7 +321,13 @@
 
     // Catalog & Vehicles & Stock
     getVehicleModels: q => authClient.requestRaw(`/api/v1/vehicle-models${buildQuery(q)}`),
+    getVehicleModel: id => authClient.requestRaw(`/api/v1/vehicle-models/${encodeURIComponent(id)}`),
+    updateVehicleModel: (id, body, ifMatch) =>
+      authClient.requestRaw(`/api/v1/vehicle-models/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
     getVehicleVariants: q => authClient.requestRaw(`/api/v1/vehicle-variants${buildQuery(q)}`),
+    getVehicleVariant: id => authClient.requestRaw(`/api/v1/vehicle-variants/${encodeURIComponent(id)}`),
+    updateVehicleVariant: (id, body, ifMatch) =>
+      authClient.requestRaw(`/api/v1/vehicle-variants/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
     getColors: q => authClient.requestRaw(`/api/v1/colors${buildQuery(q)}`),
     getVariantColors: q => authClient.requestRaw(`/api/v1/variant-colors${buildQuery(q)}`),
     getVehicles: q => authClient.requestRaw(`/api/v1/vehicles${buildQuery(q)}`),

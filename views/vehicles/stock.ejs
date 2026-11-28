@@ -196,13 +196,24 @@
     <!-- 3. BỘ CHỌN PHIÊN BẢN & MÀU SẮC CHI TIẾT -->
     <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.35rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.95rem; margin-bottom: 1.1rem;">
-        <div>
-          <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;" id="selected-model-title">
-            Đang tải cấu hình dòng xe...
-          </h3>
-          <span style="font-size: 0.85rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="selected-model-category">Đang tải thông tin tồn kho từ hệ thống...</span>
+        <div style="display: flex; align-items: center; gap: 0.9rem; min-width: 0;">
+          <div id="selected-model-thumb" class="pmf-vehicle-hero-thumb">
+            <div class="pmf-vehicle-placeholder" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"></path><circle cx="6.5" cy="16.5" r="2.5"></circle><circle cx="16.5" cy="16.5" r="2.5"></circle></svg>
+            </div>
+          </div>
+          <div style="min-width: 0;">
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;" id="selected-model-title">
+              Đang tải cấu hình dòng xe...
+            </h3>
+            <span style="font-size: 0.85rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="selected-model-category">Đang tải thông tin tồn kho từ hệ thống...</span>
+          </div>
         </div>
-        <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          <button type="button" id="btn-change-vehicle-image" class="btn btn-outline" style="display: none; min-height: 44px; font-size: 0.85rem;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+            <span>Đổi Ảnh</span>
+          </button>
           <span style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-600);">Lọc nhanh màu:</span>
           <select id="stock-color-filter" class="pmf-filter-select">
             <option value="">Tất cả màu sắc của dòng này</option>
@@ -258,6 +269,38 @@
   </main>
 </div>
 
+<!-- MODAL CẬP NHẬT ẢNH MẪU XE (ADMIN) -->
+<div class="pmf-modal-backdrop" id="modal-change-vehicle-image" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="pmf-modal-dialog" style="max-width: 520px; width: 95%;">
+    <div class="pmf-modal-header">
+      <div>
+        <h3 class="pmf-modal-title">Cập Nhật Ảnh Mẫu Xe</h3>
+        <div id="veh-img-target-name" style="font-size: 0.82rem; color: var(--pmf-gray-500); margin-top: 0.15rem;">---</div>
+      </div>
+      <button type="button" class="pmf-modal-close" id="btn-close-veh-img-modal" aria-label="Đóng">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 0.9rem;">
+      <div id="veh-img-error-banner" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.825rem;"></div>
+      <div class="pmf-vehicle-thumb" id="veh-img-preview-box" style="margin-bottom: 0;"></div>
+      <div>
+        <label for="veh-img-file" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Tải ảnh mới từ máy (PNG/JPEG, tối đa 5MB)</label>
+        <input type="file" id="veh-img-file" accept="image/png,image/jpeg" style="width: 100%; font-size: 16px; min-height: 44px; padding: 0.4rem 0;">
+        <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Lưu trực tiếp lên Supabase Storage private bucket và gắn preview vào phiên bản đang chọn.</div>
+      </div>
+      <div>
+        <label for="veh-img-url" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Hoặc nhập URL ảnh (https://, /images/... hoặc /api/v1/files/...)</label>
+        <input type="text" id="veh-img-url" class="pmf-search-input" placeholder="/images/vehicles/ranger.jpg" style="width: 100%; padding: 0 0.9rem; font-size: 16px;">
+      </div>
+    </div>
+    <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="btn-cancel-veh-img-modal" style="min-height: 44px;">Hủy</button>
+      <button type="button" class="btn btn-primary" id="btn-save-veh-img-modal" style="min-height: 44px;">Lưu Ảnh</button>
+    </div>
+  </div>
+</div>
+
 <%- include('../partials/notifications') %>
 <%- include('../partials/modal') %>
 <%- include('../partials/toast') %>
@@ -269,6 +312,7 @@
 
     // State
     let isAuthenticated = false;
+    let isAdmin = false;
     let models = [];
     let apiModels = [];
     let apiVariants = [];
@@ -278,6 +322,37 @@
     let selectedModelId = 'ranger-wildtrak';
     let selectedColorFilter = '';
     let stockError = null;
+
+    const STATIC_IMAGE_BY_CODE = [
+      { re: /ranger/i, url: '/images/vehicles/ranger.jpg' },
+      { re: /everest/i, url: '/images/vehicles/everest.jpg' },
+      { re: /territory/i, url: '/images/vehicles/territory.jpg' },
+      { re: /explorer/i, url: '/images/vehicles/explorer.jpg' },
+      { re: /transit/i, url: '/images/vehicles/transit.jpg' },
+    ];
+
+    function resolveVehicleImageUrl(item) {
+      if (!item) return null;
+      if (item.imageUrl) return item.imageUrl;
+      if (item.imageFileId) return `/api/v1/files/${encodeURIComponent(item.imageFileId)}/preview`;
+      if (!isAuthenticated) {
+        const probe = `${item.code || ''} ${item.id || ''} ${item.name || ''}`;
+        const hit = STATIC_IMAGE_BY_CODE.find(x => x.re.test(probe));
+        if (hit) return hit.url;
+      }
+      return null;
+    }
+
+    function renderVehicleThumbInner(url, altText) {
+      const safeAlt = escapeHtml(altText || 'Hình ảnh xe Ford');
+      const placeholder = `
+        <div class="pmf-vehicle-placeholder" style="${url ? 'display: none;' : 'display: flex;'}" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"></path><circle cx="6.5" cy="16.5" r="2.5"></circle><circle cx="16.5" cy="16.5" r="2.5"></circle></svg>
+        </div>
+      `;
+      if (!url) return placeholder;
+      return `<img src="${escapeHtml(url)}" alt="${safeAlt}" loading="lazy" onerror="this.style.display='none'; if(this.nextElementSibling){this.nextElementSibling.style.display='flex';}">${placeholder}`;
+    }
 
     function escapeHtml(val) {
       if (val === null || val === undefined) return '';
@@ -302,7 +377,7 @@
     }
 
     function formatStockCount(val, prefix) {
-      if (val === null || val === undefined) return 'Chưa cấu hình';
+      if (val === null || val === undefined) return 'Chưa có thông tin';
       return `${prefix || ''}${val} Xe`;
     }
 
@@ -325,6 +400,9 @@
             name: parentModel ? `${parentModel.name} — ${vr.name}` : vr.name,
             category: parentModel ? parentModel.name : 'Ford VN',
             listPrice: vr.wsPrice !== undefined ? vr.wsPrice : null,
+            imageUrl: vr.imageUrl || (parentModel ? parentModel.imageUrl : null) || null,
+            imageFileId: vr.imageFileId || (parentModel ? parentModel.imageFileId : null) || null,
+            isVariant: true,
             colors: colorObjs.map(c => c.name),
             colorObjs: colorObjs,
             isApi: true
@@ -338,6 +416,9 @@
         name: m.name,
         category: m.code,
         listPrice: null,
+        imageUrl: m.imageUrl || null,
+        imageFileId: m.imageFileId || null,
+        isVariant: false,
         colors: apiColors.map(c => c.name),
         colorObjs: apiColors.map(c => ({ id: c.id, name: c.name })),
         isApi: true
@@ -476,6 +557,7 @@
 
       if (session && session.user) {
         isAuthenticated = true;
+        isAdmin = Array.isArray(session.roles) && session.roles.includes('admin');
         stockError = null;
         const [modelsRes, variantsRes, colorsRes, stockRes] = await Promise.allSettled([
           window.pmfApi.getVehicleModels({ pageSize: 100 }),
@@ -549,7 +631,7 @@
           </tr>
         `;
       }
-      if (badgeCount) badgeCount.textContent = 'Chưa cấu hình';
+      if (badgeCount) badgeCount.textContent = 'Chưa có thông tin';
       if (readyListEl) {
         readyListEl.innerHTML = `
           <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); font-size: 0.875rem;">
@@ -583,7 +665,7 @@
           const rows = stockItems.filter(it => it.variantId === m.id || (!m.variantId && it.modelId === m.id));
           const availNums = rows.map(r => r.available).filter(v => typeof v === 'number');
           if (availNums.length === 0) {
-            badgeHtml = `<span class="pmf-badge pmf-num-display badge-cho-coc" style="font-size: 0.72rem;">Chưa cấu hình</span>`;
+            badgeHtml = `<span class="pmf-badge pmf-num-display badge-cho-coc" style="font-size: 0.72rem;">Chưa có thông tin</span>`;
           } else {
             const sumAvail = availNums.reduce((a, b) => a + b, 0);
             badgeHtml = `<span class="pmf-badge pmf-num-display ${sumAvail > 0 ? 'badge-ok' : 'badge-cho-coc'}" style="font-size: 0.72rem;">${sumAvail > 0 ? `${sumAvail} Sẵn Kho` : 'Đặt Hàng'}</span>`;
@@ -606,6 +688,9 @@
             tabindex="0"
           >
             <div>
+              <div class="pmf-vehicle-thumb">
+                ${renderVehicleThumbInner(resolveVehicleImageUrl(m), m.name)}
+              </div>
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.6rem;">
                 <span class="pmf-badge badge-sale" style="font-size: 0.7rem; text-transform: uppercase;">
                   ${escapeHtml(m.category)}
@@ -660,6 +745,14 @@
 
       // Update header
       document.getElementById('selected-model-title').textContent = model.name;
+      const heroThumbEl = document.getElementById('selected-model-thumb');
+      if (heroThumbEl) {
+        heroThumbEl.innerHTML = renderVehicleThumbInner(resolveVehicleImageUrl(model), model.name);
+      }
+      const changeImgBtn = document.getElementById('btn-change-vehicle-image');
+      if (changeImgBtn) {
+        changeImgBtn.style.display = (isAdmin && model.isApi) ? 'inline-flex' : 'none';
+      }
       let priceText = 'Ẩn theo quyền';
       if (isAuthenticated) {
         priceText = model.listPrice !== null && model.listPrice !== undefined
@@ -802,7 +895,7 @@
 
       if (isAuthenticated) {
         if (!model || !model.variantId) {
-          if (badgeCount) badgeCount.textContent = 'Chưa cấu hình';
+          if (badgeCount) badgeCount.textContent = 'Chưa có thông tin';
           container.innerHTML = `
             <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); font-size: 0.875rem;">
               Chưa có cấu hình phiên bản xe để tra cứu VIN chi tiết.
@@ -906,6 +999,141 @@
       return '#64748b';
     }
 
+    function openChangeImageModal() {
+      const model = models.find(m => m.id === selectedModelId);
+      if (!model || !model.isApi) return;
+      const modal = document.getElementById('modal-change-vehicle-image');
+      if (!modal) return;
+
+      const targetEl = document.getElementById('veh-img-target-name');
+      const previewEl = document.getElementById('veh-img-preview-box');
+      const fileEl = document.getElementById('veh-img-file');
+      const urlEl = document.getElementById('veh-img-url');
+      const errEl = document.getElementById('veh-img-error-banner');
+      if (targetEl) targetEl.textContent = model.name;
+      if (previewEl) previewEl.innerHTML = renderVehicleThumbInner(resolveVehicleImageUrl(model), model.name);
+      if (fileEl) fileEl.value = '';
+      if (urlEl) urlEl.value = model.imageUrl || '';
+      if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeChangeImageModal() {
+      const modal = document.getElementById('modal-change-vehicle-image');
+      if (!modal) return;
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+
+    function bindImageUploadModal() {
+      const btnOpen = document.getElementById('btn-change-vehicle-image');
+      const btnClose = document.getElementById('btn-close-veh-img-modal');
+      const btnCancel = document.getElementById('btn-cancel-veh-img-modal');
+      const btnSave = document.getElementById('btn-save-veh-img-modal');
+      const fileEl = document.getElementById('veh-img-file');
+      const urlEl = document.getElementById('veh-img-url');
+      const previewEl = document.getElementById('veh-img-preview-box');
+      const errEl = document.getElementById('veh-img-error-banner');
+      const modal = document.getElementById('modal-change-vehicle-image');
+
+      if (btnOpen) btnOpen.addEventListener('click', openChangeImageModal);
+      if (btnClose) btnClose.addEventListener('click', closeChangeImageModal);
+      if (btnCancel) btnCancel.addEventListener('click', closeChangeImageModal);
+      if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeChangeImageModal(); });
+
+      if (fileEl) {
+        fileEl.addEventListener('change', () => {
+          if (errEl) errEl.style.display = 'none';
+          const file = fileEl.files && fileEl.files[0];
+          if (!file || !previewEl) return;
+          if (!['image/png', 'image/jpeg'].includes(file.type)) {
+            if (errEl) { errEl.textContent = 'Chỉ hỗ trợ ảnh PNG hoặc JPEG.'; errEl.style.display = 'block'; }
+            fileEl.value = '';
+            return;
+          }
+          const objectUrl = URL.createObjectURL(file);
+          previewEl.innerHTML = `<img src="${objectUrl}" alt="Xem trước ảnh">`;
+        });
+      }
+
+      if (btnSave) {
+        btnSave.addEventListener('click', async () => {
+          const model = models.find(m => m.id === selectedModelId);
+          if (!model || !model.isApi) return;
+          if (errEl) errEl.style.display = 'none';
+
+          const file = fileEl && fileEl.files && fileEl.files[0];
+          const manualUrl = urlEl ? urlEl.value.trim() : '';
+
+          if (!file && !manualUrl) {
+            if (errEl) { errEl.textContent = 'Vui lòng chọn tệp ảnh hoặc nhập URL ảnh hợp lệ.'; errEl.style.display = 'block'; }
+            return;
+          }
+
+          const origText = btnSave.textContent;
+          btnSave.disabled = true;
+          btnSave.textContent = 'Đang lưu...';
+
+          try {
+            let nextImageUrl = manualUrl;
+            let nextImageFileId = null;
+
+            if (file) {
+              if (!['image/png', 'image/jpeg'].includes(file.type)) {
+                throw new Error('Chỉ hỗ trợ định dạng PNG hoặc JPEG.');
+              }
+              if (file.size > 5 * 1024 * 1024) {
+                throw new Error('Dung lượng ảnh tối đa là 5MB.');
+              }
+              const fd = new FormData();
+              fd.append('accessScope', 'vehicle-image');
+              fd.append('file', file);
+              const uploadRes = await window.pmfApi.uploadFile(fd);
+              nextImageFileId = uploadRes.data.id;
+              nextImageUrl = `/api/v1/files/${encodeURIComponent(nextImageFileId)}/preview`;
+            }
+
+            if (model.isVariant) {
+              const current = await window.pmfApi.getVehicleVariant(model.id);
+              const updated = await window.pmfApi.updateVehicleVariant(
+                model.id,
+                { imageUrl: nextImageUrl, imageFileId: nextImageFileId },
+                current.etag
+              );
+              const idx = apiVariants.findIndex(v => v.id === model.id);
+              if (idx !== -1 && updated.data) apiVariants[idx] = updated.data;
+            } else {
+              const current = await window.pmfApi.getVehicleModel(model.id);
+              const updated = await window.pmfApi.updateVehicleModel(
+                model.id,
+                { imageUrl: nextImageUrl, imageFileId: nextImageFileId },
+                current.etag
+              );
+              const idx = apiModels.findIndex(m => m.id === model.id);
+              if (idx !== -1 && updated.data) apiModels[idx] = updated.data;
+            }
+
+            models = buildApiModels();
+            renderModelSelector();
+            await selectModel(model.id);
+            closeChangeImageModal();
+            showToast('Đã cập nhật hình ảnh mẫu xe thành công.', 'success', 'Cập nhật ảnh xe');
+          } catch (err) {
+            const msg = window.pmfApi ? window.pmfApi.formatApiError(err) : (err?.message || 'Không thể lưu ảnh.');
+            if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+          } finally {
+            btnSave.disabled = false;
+            btnSave.textContent = origText;
+          }
+        });
+      }
+    }
+
+    bindImageUploadModal();
     init();
   })();
 </script>

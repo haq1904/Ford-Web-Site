@@ -46,7 +46,7 @@ function createFileService({ store, storage, policy, bucket, maxBytes, allowedTy
       if (row.bucket !== bucket || !Number.isSafeInteger(Number(row.size_bytes)) || Number(row.size_bytes) > maxBytes) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Tep khong kha dung.');
       const data = await storage.download(row.bucket, row.object_key, maxBytes);
       if (!Buffer.isBuffer(data) || data.length !== Number(row.size_bytes)) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Tep khong kha dung.');
-      return { data, originalName: row.original_name };
+      return { data, originalName: row.original_name, mimeType: row.mime_type };
     },
   };
 }

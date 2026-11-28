@@ -146,7 +146,7 @@
           <div class="pmf-stacked-row">
             <div class="pmf-stacked-meta">
               <span class="pmf-stacked-label">${esc(row.label)}</span>
-              <span class="pmf-badge badge-cho-coc" style="font-size: 0.72rem;">Chưa cấu hình</span>
+              <span class="pmf-badge badge-cho-coc" style="font-size: 0.72rem;">Chưa có thông tin</span>
             </div>
             <div class="pmf-stacked-track"></div>
           </div>

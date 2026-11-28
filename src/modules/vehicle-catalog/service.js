@@ -1,8 +1,8 @@
 const { ApiError, invalid } = require('../../shared/errors');
 
 const definitions = {
-  'vehicle-models': { table: 'vehicle_models', fields: { code: ['code', 'string', 50], name: ['name', 'string', 150], isActive: ['is_active', 'boolean'] }, create: ['code', 'name', 'isActive'], patch: ['name', 'isActive'], search: ['code', 'name'] },
-  'vehicle-variants': { table: 'vehicle_variants', fields: { modelId: ['model_id', 'uuid'], modelCode: ['model_code', 'string', 80], name: ['name', 'string', 200], description: ['description', 'text'], wsPrice: ['ws_price', 'decimal'], isActive: ['is_active', 'boolean'] }, create: ['modelId', 'modelCode', 'name', 'isActive'], patch: ['name', 'description', 'wsPrice', 'isActive'], search: ['model_code', 'name'], filter: ['modelId'] },
+  'vehicle-models': { table: 'vehicle_models', fields: { code: ['code', 'string', 50], name: ['name', 'string', 150], imageUrl: ['image_url', 'text'], imageFileId: ['image_file_id', 'uuid'], isActive: ['is_active', 'boolean'] }, create: ['code', 'name', 'isActive'], patch: ['name', 'imageUrl', 'imageFileId', 'isActive'], search: ['code', 'name'] },
+  'vehicle-variants': { table: 'vehicle_variants', fields: { modelId: ['model_id', 'uuid'], modelCode: ['model_code', 'string', 80], name: ['name', 'string', 200], description: ['description', 'text'], wsPrice: ['ws_price', 'decimal'], imageUrl: ['image_url', 'text'], imageFileId: ['image_file_id', 'uuid'], isActive: ['is_active', 'boolean'] }, create: ['modelId', 'modelCode', 'name', 'isActive'], patch: ['name', 'description', 'wsPrice', 'imageUrl', 'imageFileId', 'isActive'], search: ['model_code', 'name'], filter: ['modelId'] },
   colors: { table: 'colors', fields: { code: ['code', 'string', 50], name: ['name', 'string', 100], isActive: ['is_active', 'boolean'] }, create: ['code', 'name', 'isActive'], patch: ['name', 'isActive'], search: ['code', 'name'] },
   'variant-colors': { table: 'variant_colors', fields: { variantId: ['variant_id', 'uuid'], colorId: ['color_id', 'uuid'], isActive: ['is_active', 'boolean'] }, create: ['variantId', 'colorId', 'isActive'], patch: ['isActive'], filter: ['variantId'] },
 };
@@ -16,7 +16,13 @@ function checkBody(def, body, patch) {
   for (const key of keys) {
     if (!allowed.includes(key)) throw invalid(key, 'Truong khong duoc ho tro.');
     const [, type, max] = def.fields[key], v = body[key];
-    if (v === null && (type === 'text' || type === 'decimal')) continue;
+    if (v === null && (type === 'text' || type === 'decimal' || key === 'imageFileId')) continue;
+    if (key === 'imageUrl') {
+      if (typeof v !== 'string' || !v.trim() || v.length > 2048 || /[\s\0]/.test(v) || !/^(https:\/\/|\/images\/|\/api\/v1\/files\/)/i.test(v)) {
+        throw invalid(key, 'Duong dan anh khong hop le (chi chap nhan https://, /images/ hoac /api/v1/files/).');
+      }
+      continue;
+    }
     if (type === 'uuid') checkUuid(v, key);
     else if (type === 'boolean' && typeof v !== 'boolean') throw invalid(key, 'Can gia tri boolean.');
     else if (type === 'string' && (typeof v !== 'string' || !v.trim() || [...v].length > max || v.includes('\0'))) throw invalid(key, `Can chuoi khong rong, toi da ${max} ky tu.`);

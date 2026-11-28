@@ -19,6 +19,7 @@ const MIGRATIONS = [
   { file: '20261128059000_approval_revision.sql', table: 'approval_requests', column: 'version' },
   { file: '20261128060000_handover_revision.sql', table: 'handovers', column: 'version' },
   { file: '20261128061000_ford_orders_revision.sql', table: 'ford_order_requests', column: 'version' },
+  { file: '20261128070000_vehicle_images.sql', table: 'vehicle_variants', column: 'image_url' },
 ];
 
 async function isAlreadyApplied(client, entry) {

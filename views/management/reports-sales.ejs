@@ -516,10 +516,10 @@
       if (ordTitleEl) ordTitleEl.textContent = 'Tổng Số Đơn Hàng';
       if (ordEl) ordEl.textContent = `${totalOrders} HĐ`;
       if (commEl) {
-        commEl.textContent = hasUnconfiguredCommission ? 'Chưa cấu hình công thức' : formatMoneySafe(String(totalCommission));
+        commEl.textContent = hasUnconfiguredCommission ? 'Chưa có thông tin' : formatMoneySafe(String(totalCommission));
       }
       if (commSubEl) {
-        commSubEl.textContent = hasUnconfiguredCommission ? 'commissionAmount = null' : 'Theo công thức đã phê duyệt';
+        commSubEl.textContent = hasUnconfiguredCommission ? 'Chưa có thông tin' : 'Theo công thức đã phê duyệt';
       }
     }
 
@@ -602,7 +602,7 @@
             : ('Tư vấn bán hàng #' + (idx + 1));
 
           const commissionHtml = (item.commissionAmount === null || item.commissionAmount === undefined)
-            ? '<span class="pmf-badge badge-cho-coc" style="font-size: 0.75rem;">Chưa cấu hình công thức</span>'
+            ? '<span class="pmf-badge badge-cho-coc" style="font-size: 0.75rem;">Chưa có thông tin</span>'
             : escapeHtml(formatMoneySafe(item.commissionAmount));
 
           tr.innerHTML = `
