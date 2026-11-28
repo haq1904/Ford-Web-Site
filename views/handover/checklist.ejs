@@ -7,70 +7,66 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Page Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>&rsaquo;</span>
-        <a href="/handover" style="color: inherit; text-decoration: none;">Bàn giao xe</a>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Checklist PDI & Phụ Kiện</span>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>&rsaquo;</span>
+          <a href="/handover">Bàn giao xe</a>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Checklist PDI & Phụ Kiện</span>
+        </nav>
+        <h1 class="pmf-page-title">
+          CHECKLIST KIỂM TRA XE PDI & PHỤ KIỆN
+        </h1>
+        <p class="pmf-page-subtitle">
+          Quy trình kiểm tra 50 hạng mục tiêu chuẩn Ford Việt Nam dành cho Kỹ thuật viên & Sale cầm điện thoại kiểm tra quanh xe trước khi khách nhận.
+        </p>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
-            CHECKLIST KIỂM TRA XE PDI & PHỤ KIỆN
-          </h1>
-          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
-            Quy trình kiểm tra 50 hạng mục tiêu chuẩn Ford Việt Nam dành cho Kỹ thuật viên & Sale cầm điện thoại kiểm tra quanh xe trước khi khách nhận.
-          </p>
-        </div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <a href="/handover" class="btn btn-outline" style="min-height: 44px; text-decoration: none;">
-            &larr; Hàng Chờ Bàn Giao
-          </a>
-          <button type="button" class="btn btn-outline" id="btn-pass-all" style="min-height: 44px; color: var(--pmf-success); border-color: var(--pmf-success-border);">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <span>Tất Cả ĐẠT (Pass All)</span>
-          </button>
-          <button type="button" class="btn btn-primary" id="btn-sign-pdi" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-            </svg>
-            <span>Ký Hoàn Tất PDI (OK XE)</span>
-          </button>
-        </div>
+      <div class="pmf-page-actions">
+        <a href="/handover" class="btn btn-outline" style="text-decoration: none;">
+          &larr; Hàng Chờ Bàn Giao
+        </a>
+        <button type="button" class="btn btn-outline" id="btn-pass-all" style="color: var(--pmf-success); border-color: var(--pmf-success-border);">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span>Tất Cả ĐẠT (Pass All)</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-sign-pdi">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span>Ký Hoàn Tất PDI (OK XE)</span>
+        </button>
       </div>
     </div>
 
     <!-- 1. THẺ THÔNG TIN XE KIỂM TRA -->
-    <div class="pmf-card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #002c6c 0%, #071d49 100%); color: #ffffff;">
-      <div class="card-body" style="padding: 1.25rem 1.5rem;">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: center;">
-          <div>
-            <div style="font-size: 0.75rem; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 700;">Dòng xe kiểm tra:</div>
-            <div style="font-size: 1.15rem; font-weight: 800;">Ford Ranger Wildtrak 2.0L 4x4 AT</div>
-            <div style="font-size: 0.8rem; color: rgba(255,255,255,0.85);">Màu: Vàng Luxe &bull; Đơn: PMF-DH-260312</div>
-          </div>
-          <div>
-            <div style="font-size: 0.75rem; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 700;">Số khung (VIN):</div>
-            <div style="font-family: monospace; font-size: 1rem; font-weight: 800; color: #67e8f9;">VNPMF2026WT00189</div>
-            <div style="font-size: 0.75rem; color: rgba(255,255,255,0.7);">Số máy: EN-WT26-9882</div>
-          </div>
-          <div>
-            <div style="font-size: 0.75rem; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 700;">Nhân sự thực hiện:</div>
-            <div style="font-size: 0.95rem; font-weight: 700;">KTV: Nguyễn Văn Minh</div>
-            <div style="font-size: 0.8rem; color: rgba(255,255,255,0.85);">Sale phụ trách: Nguyễn Văn Hùng</div>
-          </div>
-          <div style="text-align: right;">
-            <div style="font-size: 0.75rem; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 700;">Trạng thái kiểm tra:</div>
-            <div style="display: inline-block; background: #22c55e; color: #fff; padding: 0.25rem 0.75rem; border-radius: var(--radius-full); font-weight: 800; font-size: 0.85rem; margin-top: 0.25rem;" id="pdi-header-badge">
-              ĐẠT 100% (OK XE)
-            </div>
+    <div class="pmf-ford-banner" style="margin-bottom: 1.5rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; align-items: center;">
+        <div>
+          <div style="font-size: 0.75rem; text-transform: uppercase; color: #DCE5F9; font-weight: 700;">Dòng xe kiểm tra:</div>
+          <div style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">Ford Ranger Wildtrak 2.0L 4x4 AT</div>
+          <div style="font-size: 0.8rem; color: #DCE5F9;">Màu: Vàng Luxe &bull; Đơn: <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">PMF-DH-260312</span></div>
+        </div>
+        <div>
+          <div style="font-size: 0.75rem; text-transform: uppercase; color: #DCE5F9; font-weight: 700;">Số khung (VIN):</div>
+          <div style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1.05rem; font-weight: 800; color: #93C5FD; letter-spacing: 0.03em;">VNPMF2026WT00189</div>
+          <div style="font-size: 0.75rem; color: #DCE5F9; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">Số máy: EN-WT26-9882</div>
+        </div>
+        <div>
+          <div style="font-size: 0.75rem; text-transform: uppercase; color: #DCE5F9; font-weight: 700;">Nhân sự thực hiện:</div>
+          <div style="font-size: 0.95rem; font-weight: 700;">KTV: Nguyễn Văn Minh</div>
+          <div style="font-size: 0.8rem; color: #DCE5F9;">Sale phụ trách: Nguyễn Văn Hùng</div>
+        </div>
+        <div class="pmf-pdi-banner-status">
+          <div style="font-size: 0.75rem; text-transform: uppercase; color: #DCE5F9; font-weight: 700;">Trạng thái kiểm tra:</div>
+          <div style="display: inline-block; background: #16a34a; color: #fff; padding: 0.3rem 0.85rem; border-radius: var(--radius-full); font-weight: 800; font-size: 0.85rem; margin-top: 0.25rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="pdi-header-badge">
+            ĐẠT 100% (OK XE)
           </div>
         </div>
       </div>
@@ -80,24 +76,24 @@
     <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
         <span style="font-weight: 700; font-size: 0.9rem; color: var(--pmf-gray-800);">Tiến độ kiểm tra các hạng mục:</span>
-        <span style="font-weight: 800; font-size: 1.1rem; color: var(--pmf-success);" id="pdi-percent-label">100%</span>
+        <span style="font-weight: 800; font-size: 1.2rem; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="pdi-percent-label">100%</span>
       </div>
       <div style="width: 100%; height: 10px; background: var(--pmf-gray-200); border-radius: var(--radius-full); overflow: hidden;">
-        <div id="pdi-progress-bar" style="width: 100%; height: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); transition: width 0.3s ease;"></div>
+        <div id="pdi-progress-bar" style="width: 100%; height: 100%; background: linear-gradient(90deg, var(--pmf-ford-blue), var(--pmf-ford-electric)); transition: width 0.3s ease;"></div>
       </div>
-      <div style="margin-top: 0.5rem; font-size: 0.775rem; color: var(--pmf-gray-500); display: flex; justify-content: space-between;">
-        <span id="pdi-count-label">Hoàn tất 20 / 20 tiêu chuẩn kiểm tra</span>
+      <div style="margin-top: 0.5rem; font-size: 0.775rem; color: var(--pmf-gray-500); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem;">
+        <span id="pdi-count-label" style="font-variant-numeric: tabular-nums;">Hoàn tất 20 / 20 tiêu chuẩn kiểm tra</span>
         <span style="color: var(--pmf-success); font-weight: 700;">Đủ điều kiện xuất xưởng</span>
       </div>
     </div>
 
     <!-- 3. CÁC NHÓM HẠNG MỤC PDI CHI TIẾT (4 Cột/Thẻ) -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
       <!-- NHÓM 1: NGOẠI THẤT (EXTERIOR) -->
       <div class="pmf-card" style="padding: 1.25rem;">
         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
           <span style="font-size: 1.25rem;">🚗</span>
-          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">1. Ngoại Thất & Thân Vỏ</h2>
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">1. Ngoại Thất & Thân Vỏ</h2>
         </div>
         <div style="display: flex; flex-direction: column; gap: 0.65rem;">
           <label class="pmf-pdi-checkbox">
@@ -142,7 +138,7 @@
       <div class="pmf-card" style="padding: 1.25rem;">
         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
           <span style="font-size: 1.25rem;">💺</span>
-          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">2. Nội Thất & Tiện Nghi</h2>
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">2. Nội Thất & Tiện Nghi</h2>
         </div>
         <div style="display: flex; flex-direction: column; gap: 0.65rem;">
           <label class="pmf-pdi-checkbox">
@@ -187,7 +183,7 @@
       <div class="pmf-card" style="padding: 1.25rem;">
         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
           <span style="font-size: 1.25rem;">⚙️</span>
-          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">3. Động Cơ & Gầm Xe</h2>
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">3. Động Cơ & Gầm Xe</h2>
         </div>
         <div style="display: flex; flex-direction: column; gap: 0.65rem;">
           <label class="pmf-pdi-checkbox">
@@ -232,7 +228,7 @@
       <div class="pmf-card" style="padding: 1.25rem;">
         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
           <span style="font-size: 1.25rem;">📦</span>
-          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">4. Đồ Nghề & Phụ Kiện Lắp Thêm</h2>
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">4. Đồ Nghề & Phụ Kiện Lắp Thêm</h2>
         </div>
         <div style="display: flex; flex-direction: column; gap: 0.65rem;">
           <label class="pmf-pdi-checkbox">
@@ -283,30 +279,54 @@
 <%- include('../partials/footer') %>
 
 <style>
-  /* 44px touch checkbox for PDI */
+  .pmf-pdi-banner-status {
+    text-align: right;
+  }
+  @media (max-width: 640px) {
+    .pmf-pdi-banner-status {
+      text-align: left;
+    }
+  }
+
+  /* >= 44px touch checkbox for PDI (mobile 375px safe) */
   .pmf-pdi-checkbox {
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
-    padding: 0.75rem 0.85rem;
+    padding: 0.85rem 0.95rem;
     border-radius: var(--radius-md);
     border: 1px solid var(--pmf-gray-200);
     background: #ffffff;
     cursor: pointer;
-    min-height: 48px;
-    transition: all 0.15s ease;
+    min-height: 52px;
+    width: 100%;
+    box-sizing: border-box;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
   }
-  .pmf-pdi-checkbox:hover {
-    background: var(--pmf-gray-50);
-    border-color: var(--pmf-gray-300);
+  @media (hover: hover) and (pointer: fine) {
+    .pmf-pdi-checkbox:hover {
+      background: var(--pmf-ford-blue-50);
+      border-color: var(--pmf-ford-blue-100);
+    }
   }
   .pmf-pdi-checkbox input[type="checkbox"] {
-    width: 20px;
-    height: 20px;
-    margin-top: 2px;
+    position: relative;
+    width: 24px;
+    height: 24px;
+    margin: 2px 0 0 0;
     cursor: pointer;
-    accent-color: var(--pmf-success);
+    accent-color: var(--pmf-ford-blue);
     flex-shrink: 0;
+  }
+  .pmf-pdi-checkbox input[type="checkbox"]::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+  .pmf-pdi-checkbox > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .pmf-pdi-checkbox .pdi-title {
     font-size: 0.85rem;
@@ -320,11 +340,11 @@
     line-height: 1.3;
   }
   .pmf-pdi-checkbox:has(input:checked) {
-    background: #f0fdf4;
-    border-color: #bbf7d0;
+    background: var(--pmf-ford-blue-50);
+    border-color: #C9D6F2;
   }
   .pmf-pdi-checkbox:has(input:checked) .pdi-title {
-    color: #166534;
+    color: var(--pmf-ford-blue);
   }
 </style>
 
@@ -348,10 +368,10 @@
       if (headerBadge) {
         if (percent === 100) {
           headerBadge.textContent = 'ĐẠT 100% (OK XE)';
-          headerBadge.style.background = '#22c55e';
+          headerBadge.style.background = '#16a34a';
         } else {
           headerBadge.textContent = `ĐẠT ${percent}% (ĐANG KIỂM TRA)`;
-          headerBadge.style.background = '#eab308';
+          headerBadge.style.background = '#d97706';
         }
       }
     }
@@ -386,18 +406,18 @@
                 <div style="font-size: 0.875rem;">
                   <div style="background: var(--pmf-success-bg); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-success-border);">
                     <div><strong>Xe:</strong> Ford Ranger Wildtrak 2.0L 4x4 (Vàng Luxe)</div>
-                    <div><strong>Số khung:</strong> VNPMF2026WT00189</div>
+                    <div><strong>Số khung:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">VNPMF2026WT00189</span></div>
                     <div><strong>Kết quả:</strong> <span style="font-weight: 800; color: var(--pmf-success);">50/50 Hạng mục kỹ thuật ĐẠT CHUẨN</span></div>
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Họ tên Kỹ thuật viên PDI ký xác nhận:</label>
-                    <input type="text" class="pmf-search-input" value="Nguyễn Văn Minh (KTV Trưởng)" style="width: 100%;">
+                    <input type="text" class="form-input" value="Nguyễn Văn Minh (KTV Trưởng)" style="width: 100%; min-height: 44px; font-size: 16px;">
                   </div>
 
                   <div>
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú bàn giao xe:</label>
-                    <textarea class="pmf-search-input" style="width: 100%; height: 60px; padding: 0.5rem; resize: none;">Xe đã rửa sạch, kiểm tra áp suất lốp, gắn nơ bàn giao sẵn sàng tại phòng giao xe.</textarea>
+                    <textarea class="form-input" style="width: 100%; height: 68px; font-size: 16px; resize: none;">Xe đã rửa sạch, kiểm tra áp suất lốp, gắn nơ bàn giao sẵn sàng tại phòng giao xe.</textarea>
                   </div>
                 </div>
               `,

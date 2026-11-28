@@ -7,34 +7,32 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Page Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-gray-700); font-weight: 600;">Quản Trị Hệ Thống</span>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Quản Trị Người Dùng & Phân Quyền</span>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-gray-700); font-weight: 600;">Quản Trị Hệ Thống</span>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Quản Trị Người Dùng & Phân Quyền</span>
+        </nav>
+        <h1 class="pmf-page-title">
+          QUẢN TRỊ NGƯỜI DÙNG & PHÂN QUYỀN HỆ THỐNG
+        </h1>
+        <p class="pmf-page-subtitle">
+          Cấp tài khoản, phân quyền 5 vai trò chuẩn Phú Mỹ Ford (Sale, Kế toán, Quản lý, Admin, Đăng ký), khóa tài khoản và thiết lập an toàn mật khẩu.
+        </p>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
-            QUẢN TRỊ NGƯỜI DÙNG & PHÂN QUYỀN HỆ THỐNG
-          </h1>
-          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
-            Cấp tài khoản, phân quyền 5 vai trò chuẩn Phú Mỹ Ford (Sale, Kế toán, Quản lý, Admin, Đăng ký), khóa tài khoản và thiết lập an toàn mật khẩu.
-          </p>
-        </div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <button type="button" class="btn btn-primary" id="btn-create-user" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <line x1="19" y1="8" x2="19" y2="14"></line>
-              <line x1="22" y1="11" x2="16" y2="11"></line>
-            </svg>
-            <span>Thêm Nhân Viên Mới</span>
-          </button>
-        </div>
+      <div class="pmf-page-actions">
+        <button type="button" class="btn btn-primary" id="btn-create-user">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <line x1="19" y1="8" x2="19" y2="14"></line>
+            <line x1="22" y1="11" x2="16" y2="11"></line>
+          </svg>
+          <span>Thêm Nhân Viên Mới</span>
+        </button>
       </div>
     </div>
 
@@ -232,9 +230,9 @@
         const lockBtnColor = item.status === 'ACTIVE' ? 'color: var(--pmf-error); border-color: var(--pmf-error-border);' : 'color: var(--pmf-success); border-color: var(--pmf-success-border);';
 
         tr.innerHTML = `
-          <td data-label="Mã NV / Username" style="font-weight: 700; color: var(--pmf-ford-blue);">
+          <td data-label="Mã NV / Username" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             <div>${item.id}</div>
-            <div style="font-family: monospace; font-size: 0.8rem; color: var(--pmf-gray-600);">${item.username}</div>
+            <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${item.username}</div>
           </td>
           <td data-label="Họ Và Tên">
             <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.9rem;">${item.fullName}</div>
@@ -242,7 +240,7 @@
           </td>
           <td data-label="Email & SĐT">
             <div style="font-size: 0.825rem; color: var(--pmf-gray-800);">${item.email}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.phone}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${item.phone}</div>
           </td>
           <td data-label="Vai Trò">
             ${roleBadge}
@@ -250,15 +248,15 @@
           <td data-label="Trạng Thái">
             ${statusBadge}
           </td>
-          <td data-label="Đăng Nhập Cuối" style="font-size: 0.775rem; color: var(--pmf-gray-600);">
+          <td data-label="Đăng Nhập Cuối" style="font-size: 0.775rem; color: var(--pmf-gray-600); font-variant-numeric: tabular-nums;">
             ${item.lastLogin}
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
-              <button type="button" class="btn btn-outline btn-reset-pwd" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              <button type="button" class="btn btn-outline btn-reset-pwd" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
                 Reset Mật Khẩu
               </button>
-              <button type="button" class="btn btn-outline btn-toggle-lock" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; ${lockBtnColor}">
+              <button type="button" class="btn btn-outline btn-toggle-lock" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; ${lockBtnColor}">
                 ${lockBtnText}
               </button>
             </div>
@@ -283,9 +281,9 @@
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
                   <p>Bạn đang cấp lại mật khẩu tạm thời cho tài khoản <strong>${item.username}</strong> (${item.fullName}).</p>
-                  <div style="background: var(--pmf-gray-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-gray-200);">
+                  <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
                     <div>Mật khẩu tạm khởi tạo:</div>
-                    <div style="font-family: monospace; font-size: 1.2rem; font-weight: 800; color: var(--pmf-ford-blue); letter-spacing: 0.05em; margin: 0.35rem 0;">${tempPwd}</div>
+                    <div style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1.25rem; font-weight: 800; color: var(--pmf-ford-blue); letter-spacing: 0.05em; margin: 0.35rem 0;">${tempPwd}</div>
                     <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Nhân viên bắt buộc phải đổi mật khẩu ở lần đăng nhập kế tiếp.</div>
                   </div>
                 </div>
@@ -364,25 +362,25 @@
               title: 'Cấp Tài Khoản Nhân Sự Mới',
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
-                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.75rem; margin-bottom: 0.75rem;">
                     <div>
                       <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Họ và tên nhân viên:</label>
-                      <input type="text" id="new-fullname" class="pmf-search-input" placeholder="Ví dụ: Hoàng Tuấn Anh" style="width: 100%;">
+                      <input type="text" id="new-fullname" class="form-input" placeholder="Ví dụ: Hoàng Tuấn Anh" style="width: 100%; min-height: 44px; font-size: 16px;">
                     </div>
                     <div>
                       <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Username đăng nhập:</label>
-                      <input type="text" id="new-username" class="pmf-search-input" placeholder="tuananh.h" style="width: 100%;">
+                      <input type="text" id="new-username" class="form-input" placeholder="tuananh.h" style="width: 100%; min-height: 44px; font-size: 16px;">
                     </div>
                   </div>
 
-                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.75rem; margin-bottom: 0.75rem;">
                     <div>
                       <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Email công ty (@phumyford.com.vn):</label>
-                      <input type="email" id="new-email" class="pmf-search-input" placeholder="anh.ht@phumyford.com.vn" style="width: 100%;">
+                      <input type="email" id="new-email" class="form-input" placeholder="anh.ht@phumyford.com.vn" style="width: 100%; min-height: 44px; font-size: 16px;">
                     </div>
                     <div>
                       <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số điện thoại:</label>
-                      <input type="tel" id="new-phone" class="pmf-search-input" placeholder="0901888999" style="width: 100%;">
+                      <input type="tel" id="new-phone" class="form-input" placeholder="0901888999" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                     </div>
                   </div>
 

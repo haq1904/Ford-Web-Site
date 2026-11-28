@@ -6,38 +6,46 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>/</span>
-        <a href="/customers" style="color: inherit; text-decoration: none;">Khách hàng</a>
-        <span>/</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Kiểm tra chống trùng Deal LMS</span>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>/</span>
+          <a href="/customers">Khách hàng</a>
+          <span>/</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Kiểm tra chống trùng Deal LMS</span>
+        </nav>
+
+        <h1 class="pmf-page-title">
+          Kiểm Tra Chống Trùng Deal LMS
+        </h1>
+        <p class="pmf-page-subtitle">
+          Công cụ bắt buộc dành cho Tư Vấn Bán Hàng trước khi tiếp cận khách hoặc lập hợp đồng nhằm bảo vệ quyền lợi Deal hợp lệ theo quy chế Phú Mỹ Ford.
+        </p>
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
-            Kiểm Tra Chống Trùng Deal LMS
-          </h1>
-          <p style="color: var(--pmf-gray-600); font-size: 0.9rem; margin: 0; line-height: 1.5;">
-            Công cụ bắt buộc dành cho Tư Vấn Bán Hàng trước khi tiếp cận khách hoặc lập hợp đồng nhằm bảo vệ quyền lợi Deal hợp lệ theo quy chế Phú Mỹ Ford.
-          </p>
-        </div>
+      <div class="pmf-page-actions">
+        <a href="/customers" class="btn btn-outline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+          </svg>
+          <span>Hồ Sơ Khách Hàng CRM</span>
+        </a>
       </div>
     </div>
 
     <!-- Banner Quy Chế Chống Trùng Deal -->
-    <div class="pmf-card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #002c6c 0%, #0045a5 100%); color: #ffffff; padding: 1.25rem 1.5rem;">
+    <div class="pmf-ford-banner" style="margin-bottom: 1.5rem;">
       <div style="display: flex; align-items: flex-start; gap: 1rem;">
-        <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        <div style="width: 44px; height: 44px; border-radius: 9999px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.22); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #ffffff;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
         </div>
         <div>
-          <h3 style="font-size: 1rem; font-weight: 700; margin: 0 0 0.3rem 0; color: #ffffff;">
-            Quy Chế Bảo Vệ Khách Hàng & Phân Quyền LMS (30 Ngày)
+          <h3 style="font-size: 1.02rem; font-weight: 700; margin: 0 0 0.35rem 0; color: #ffffff;">
+            Quy Chế Bảo Vệ Khách Hàng &amp; Phân Quyền LMS (30 Ngày)
           </h3>
-          <p style="font-size: 0.85rem; color: rgba(255,255,255,0.9); margin: 0; line-height: 1.5;">
+          <p style="font-size: 0.875rem; color: #DCE5F9; margin: 0; line-height: 1.55;">
             Tư vấn bán hàng đầu tiên nhập số điện thoại khách hàng lên hệ thống và có tương tác được bảo vệ quyền chăm sóc độc quyền trong vòng 30 ngày. Mọi đơn hàng tạo trùng số điện thoại đang hoạt động sẽ bị hệ thống tự động từ chối hoặc chuyển về Ban Giám Đốc phân xử.
           </p>
         </div>
@@ -46,14 +54,14 @@
 
     <!-- 1. BỘ CÔNG CỤ TRA CỨU NHANH SỐ ĐIỆN THOẠI -->
     <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.75rem 1.5rem;">
-      <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 0.75rem 0;">
+      <h2 style="font-size: 1.08rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.85rem 0;">
         Nhập Số Điện Thoại Để Kiểm Tra Trùng Lặp
       </h2>
 
       <form id="check-deal-form" onsubmit="return false;" style="display: flex; flex-direction: column; gap: 1rem;">
         <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
           <div style="flex: 1; min-width: 280px; position: relative;">
-            <div style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--pmf-gray-400); display: flex; align-items: center;">
+            <div style="position: absolute; left: 1.15rem; top: 50%; transform: translateY(-50%); color: var(--pmf-ford-blue); display: flex; align-items: center; pointer-events: none;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
             </div>
             <input 
@@ -62,7 +70,7 @@
               id="check-phone-input" 
               class="pmf-search-input" 
               placeholder="Nhập số điện thoại khách hàng (ví dụ: 0903123456)..." 
-              style="padding-left: 2.75rem; height: 50px; font-size: 16px; font-weight: 600; width: 100%; border-radius: var(--radius-md);"
+              style="padding-left: 2.9rem; height: 50px; font-size: 16px; font-weight: 700; width: 100%; border-radius: 9999px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;"
               autocomplete="off"
             >
           </div>
@@ -74,16 +82,22 @@
         </div>
 
         <!-- Thử nghiệm nhanh các số mẫu -->
-        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--pmf-gray-500);">
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.825rem; color: var(--pmf-gray-500);">
           <span>Gợi ý thử nhanh dữ liệu mẫu:</span>
-          <button type="button" class="btn-quick-sample" data-phone="0903123456" style="background: var(--pmf-error-bg); color: var(--pmf-error); border: 1px solid var(--pmf-error-border); border-radius: var(--radius-full); padding: 0.2rem 0.65rem; font-size: 0.75rem; cursor: pointer; font-weight: 600;">
-            ⚠️ 0903123456 (Deal Trùng Sale 01)
+          <button type="button" class="btn-quick-sample" data-phone="0903123456" style="display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; background: var(--pmf-error-bg); color: var(--pmf-error); border: 1px solid var(--pmf-error-border); border-radius: 9999px; padding: 0.45rem 1rem; font-size: 0.825rem; cursor: pointer; font-weight: 600;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0903123456</span>
+            <span>(Deal Trùng Sale 01)</span>
           </button>
-          <button type="button" class="btn-quick-sample" data-phone="0918765432" style="background: var(--pmf-error-bg); color: var(--pmf-error); border: 1px solid var(--pmf-error-border); border-radius: var(--radius-full); padding: 0.2rem 0.65rem; font-size: 0.75rem; cursor: pointer; font-weight: 600;">
-            ⚠️ 0918765432 (Deal Trùng Sale 02)
+          <button type="button" class="btn-quick-sample" data-phone="0918765432" style="display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; background: var(--pmf-error-bg); color: var(--pmf-error); border: 1px solid var(--pmf-error-border); border-radius: 9999px; padding: 0.45rem 1rem; font-size: 0.825rem; cursor: pointer; font-weight: 600;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0918765432</span>
+            <span>(Deal Trùng Sale 02)</span>
           </button>
-          <button type="button" class="btn-quick-sample" data-phone="0988776655" style="background: var(--pmf-success-bg); color: var(--pmf-success); border: 1px solid var(--pmf-success-border); border-radius: var(--radius-full); padding: 0.2rem 0.65rem; font-size: 0.75rem; cursor: pointer; font-weight: 600;">
-            ✅ 0988776655 (Deal Mới Hợp Lệ)
+          <button type="button" class="btn-quick-sample" data-phone="0988776655" style="display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; background: var(--pmf-success-bg); color: var(--pmf-success); border: 1px solid var(--pmf-success-border); border-radius: 9999px; padding: 0.45rem 1rem; font-size: 0.825rem; cursor: pointer; font-weight: 600;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0988776655</span>
+            <span>(Deal Mới Hợp Lệ)</span>
           </button>
         </div>
       </form>
@@ -95,13 +109,13 @@
     </div>
 
     <!-- 2. BẢNG LỊCH SỬ CÁC LƯỢT KIỂM TRA GẦN NHẤT CỦA SALE -->
-    <div class="pmf-card" style="padding: 1.25rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+    <div class="pmf-card" style="padding: 1.35rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.95rem;">
         <div>
-          <h3 style="font-size: 1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">
+          <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">
             Lịch Sử Các Lượt Kiểm Tra Gần Nhất
           </h3>
-          <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin: 0.2rem 0 0 0;">
+          <p style="font-size: 0.825rem; color: var(--pmf-gray-500); margin: 0.25rem 0 0 0;">
             Hệ thống tự động ghi nhật ký thời gian và IP của từng lần kiểm tra để làm bằng chứng bảo vệ deal hợp lệ.
           </p>
         </div>
@@ -140,13 +154,13 @@
     </div>
 
     <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
-      <div class="alert alert-warning" style="margin: 0; font-size: 0.85rem; padding: 0.75rem 1rem;">
-        <strong>Lưu ý:</strong> Yêu cầu khiếu nại sẽ được gửi trực tiếp đến Trưởng Phòng Kinh Doanh & Ban Giám Đốc. Vui lòng cung cấp chứng cứ tiếp xúc khách hàng thực tế (tin nhắn, hình chụp danh thiếp, cuộc gọi).
+      <div class="alert alert-warning" style="margin: 0; font-size: 0.85rem; padding: 0.75rem 1rem; border-radius: 10px;">
+        <strong>Lưu ý:</strong> Yêu cầu khiếu nại sẽ được gửi trực tiếp đến Trưởng Phòng Kinh Doanh &amp; Ban Giám Đốc. Vui lòng cung cấp chứng cứ tiếp xúc khách hàng thực tế (tin nhắn, hình chụp danh thiếp, cuộc gọi).
       </div>
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số Điện Thoại Tranh Chấp</label>
-        <input type="text" id="dispute-phone" class="pmf-search-input" readonly style="width: 100%; background: var(--pmf-gray-100); font-weight: 700; color: var(--pmf-ford-blue);">
+        <input type="text" id="dispute-phone" class="pmf-search-input" readonly style="width: 100%; padding: 0 1.1rem; background: var(--pmf-gray-100); font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
       </div>
 
       <div>
@@ -296,10 +310,10 @@
                 </div>
 
                 <p style="font-size: 0.95rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
-                  Số điện thoại <strong style="font-family: monospace;">${phone}</strong> (${cust.name}) đã được gắn phụ trách bởi tư vấn bán hàng: <strong>${cust.assignedSale}</strong>.
+                  Số điện thoại <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${phone}</strong> (${cust.name}) đã được gắn phụ trách bởi tư vấn bán hàng: <strong>${cust.assignedSale}</strong>.
                 </p>
 
-                <div style="background: #ffffff; border: 1px solid var(--pmf-error-border); border-radius: var(--radius-md); padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800);">
+                <div style="background: #ffffff; border: 1px solid var(--pmf-error-border); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800);">
                   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem;">
                     <div>Họ tên khách: <strong>${cust.name}</strong></div>
                     <div>Loại khách: <strong>${cust.type === 'COMPANY' ? 'Doanh Nghiệp' : 'Cá Nhân'}</strong></div>
@@ -309,7 +323,7 @@
                 </div>
 
                 <div style="font-size: 0.85rem; font-weight: 600; color: #991b1b; margin-bottom: 1rem;">
-                  ⚠️ Lưu ý: Theo quy chế đại lý, bạn tuyệt đối KHÔNG được tự ý báo giá trùng lặp hoặc tạo đơn mới nhằm tránh tranh chấp hoa hồng!
+                  Lưu ý: Theo quy chế đại lý, bạn tuyệt đối KHÔNG được tự ý báo giá trùng lặp hoặc tạo đơn mới nhằm tránh tranh chấp hoa hồng.
                 </div>
 
                 <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
@@ -327,9 +341,9 @@
       } else {
         currentConflictData = null;
         resultContainer.innerHTML = `
-          <div style="background: var(--pmf-success-bg); border: 2px solid var(--pmf-success-border); border-radius: var(--radius-lg); padding: 1.5rem; color: #065f46;">
+          <div style="background: var(--pmf-success-bg); border: 2px solid var(--pmf-success-border); border-radius: 12px; padding: 1.5rem; color: #065f46;">
             <div style="display: flex; align-items: flex-start; gap: 1rem;">
-              <div style="width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--pmf-success); color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <div style="width: 44px; height: 44px; border-radius: 10px; background: var(--pmf-success); color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
               </div>
 
@@ -342,10 +356,10 @@
                 </div>
 
                 <p style="font-size: 0.95rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
-                  Số điện thoại <strong style="font-family: monospace;">${phone}</strong> hoàn toàn mới trên hệ thống Phú Mỹ Ford. Bạn được quyền ghi nhận khách hàng này và bắt đầu lập hợp đồng bán xe.
+                  Số điện thoại <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${phone}</strong> hoàn toàn mới trên hệ thống Phú Mỹ Ford. Bạn được quyền ghi nhận khách hàng này và bắt đầu lập hợp đồng bán xe.
                 </p>
 
-                <div style="background: #ffffff; border: 1px solid var(--pmf-success-border); border-radius: var(--radius-md); padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800);">
+                <div style="background: #ffffff; border: 1px solid var(--pmf-success-border); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800);">
                   <div>Thời hạn bảo vệ deal dự kiến: <strong>30 ngày (tính từ hôm nay)</strong></div>
                   <div style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Khách hàng sẽ được tự động gắn mã tư vấn bán hàng của bạn sau khi tạo đơn hoặc lưu thông tin.</div>
                 </div>
@@ -376,7 +390,7 @@
             </td>
 
             <td data-label="Số Điện Thoại">
-              <strong style="font-family: monospace; color: var(--pmf-ford-blue); font-size: 0.95rem;">${item.phone}</strong>
+              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; color: var(--pmf-ford-blue); font-size: 1rem;">${item.phone}</strong>
             </td>
 
             <td data-label="Thông Tin Đối Chiếu">
@@ -396,11 +410,11 @@
 
             <td data-label="Hành Động" style="text-align: center;">
               ${isConflict ? `
-                <button type="button" class="btn btn-outline btn-re-dispute" data-phone="${item.phone}" style="min-height: 36px; padding: 0.25rem 0.65rem; font-size: 0.8rem; border-color: var(--pmf-error); color: var(--pmf-error);">
+                <button type="button" class="btn btn-outline btn-re-dispute" data-phone="${item.phone}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem; border-color: var(--pmf-error); color: var(--pmf-error);">
                   Tranh chấp
                 </button>
               ` : `
-                <a href="/orders/create?phone=${item.phone}" class="btn btn-primary" style="min-height: 36px; padding: 0.25rem 0.65rem; font-size: 0.8rem;">
+                <a href="/orders/create?phone=${item.phone}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
                   Tạo đơn
                 </a>
               `}

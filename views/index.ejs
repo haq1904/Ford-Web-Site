@@ -17,34 +17,28 @@
     </div>
 
     <!-- 1. HERO HEADER & VAI TRÒ CHUYỂN ĐỔI NHANH -->
-    <div class="pmf-card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #002c6c 0%, #071d49 100%); color: #ffffff;">
-      <div class="card-body" style="padding: 1.75rem 2rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <div style="display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(255,255,255,0.15); padding: 0.25rem 0.65rem; border-radius: var(--radius-full); font-size: 0.75rem; margin-bottom: 0.75rem; font-weight: 600;">
-              <span class="user-status-dot" style="background: #4ade80;"></span>
-              HỆ THỐNG QUẢN LÝ XE & ĐƠN HÀNG (API v1)
-            </div>
-            <h1 style="font-size: 1.65rem; font-weight: 800; margin-bottom: 0.35rem; letter-spacing: -0.02em;" id="hero-greeting">
-              Chào mừng, <span id="hero-user-name">Đang tải...</span>
-            </h1>
-            <p style="color: rgba(255,255,255,0.85); font-size: 0.9rem; max-width: 650px; line-height: 1.5;">
-              Cổng vận hành đại lý Phú Mỹ Ford. Theo dõi kho xe, quản lý hợp đồng, kiểm tra trùng deal và điều phối liên phòng ban.
-            </p>
-          </div>
+    <div class="pmf-ford-hero" style="margin-bottom: 1.5rem;">
+      <div class="pmf-ford-hero-inner">
+        <div class="pmf-ford-hero-copy">
+          <h1 class="pmf-ford-hero-title" id="hero-greeting">
+            Chào mừng, <span id="hero-user-name">Đang tải...</span>
+          </h1>
+          <p class="pmf-ford-hero-sub">
+            Cổng vận hành đại lý Phú Mỹ Ford. Theo dõi kho xe, quản lý hợp đồng, kiểm tra trùng deal và điều phối liên phòng ban.
+          </p>
+        </div>
 
-          <!-- Role Switcher Pills (Chuyển đổi tức thì 5 vai trò để demo/kiểm thử) -->
-          <div style="background: rgba(255,255,255,0.1); padding: 0.65rem; border-radius: var(--radius-lg); backdrop-filter: blur(4px);">
-            <div style="font-size: 0.725rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.7); margin-bottom: 0.4rem;">
-              Chế độ xem theo vai trò:
-            </div>
-            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;" id="role-switcher-container">
-              <button type="button" class="btn-role-tab active" data-switch-role="sale">Sale</button>
-              <button type="button" class="btn-role-tab" data-switch-role="ketoan">Kế toán</button>
-              <button type="button" class="btn-role-tab" data-switch-role="quanly">Quản lý</button>
-              <button type="button" class="btn-role-tab" data-switch-role="admin">Admin</button>
-              <button type="button" class="btn-role-tab" data-switch-role="dangky">Đăng ký</button>
-            </div>
+        <!-- Role Switcher Pills (Chuyển đổi tức thì 5 vai trò để demo/kiểm thử) -->
+        <div class="pmf-role-switcher-box">
+          <div class="pmf-role-switcher-label">
+            Chế độ xem theo vai trò
+          </div>
+          <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;" id="role-switcher-container">
+            <button type="button" class="btn-role-tab active" data-switch-role="sale">Sale</button>
+            <button type="button" class="btn-role-tab" data-switch-role="ketoan">Kế toán</button>
+            <button type="button" class="btn-role-tab" data-switch-role="quanly">Quản lý</button>
+            <button type="button" class="btn-role-tab" data-switch-role="admin">Admin</button>
+            <button type="button" class="btn-role-tab" data-switch-role="dangky">Đăng ký</button>
           </div>
         </div>
       </div>
@@ -263,27 +257,46 @@
 <%- include('partials/footer') %>
 
 <style>
-  /* Role tab button */
-  .btn-role-tab {
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    color: #ffffff;
-    padding: 0.3rem 0.65rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    min-height: 34px;
-    transition: all 0.15s ease;
+  /* Role tab capsule pill button (ford.com.vn) */
+  .pmf-role-switcher-box {
+    background: rgba(0, 20, 46, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 0.75rem 0.9rem;
+    border-radius: 12px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
-  .btn-role-tab:hover {
-    background: rgba(255, 255, 255, 0.2);
+  .pmf-role-switcher-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #CBD5E1;
+    margin-bottom: 0.45rem;
+  }
+  .btn-role-tab {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    padding: 0.4rem 0.95rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border-radius: 9999px;
+    cursor: pointer;
+    min-height: 36px;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-role-tab:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.5);
+    }
   }
   .btn-role-tab.active {
     background: #ffffff;
     color: var(--pmf-ford-blue);
     border-color: #ffffff;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    font-weight: 700;
   }
 </style>
 
@@ -444,7 +457,7 @@
             <span class="pmf-badge ${item.statusClass}">${item.status}</span>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
-            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.25rem 0.65rem; font-size: 0.75rem; min-height: 32px; border-radius: var(--radius-sm);">
+            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 34px;">
               Xem
             </button>
           </td>

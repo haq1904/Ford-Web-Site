@@ -1,8 +1,8 @@
-<header class="pmf-navbar">
+<header class="pmf-navbar pmf-header">
   <div style="display: flex; align-items: center; gap: 0.75rem;">
     <!-- Nút Hamburger Menu trên Mobile (Touch target 44x44px) -->
     <button type="button" id="pmf-sidebar-toggle-btn" class="pmf-sidebar-toggle" aria-label="Mở danh mục menu" title="Mở menu">
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <line x1="3" y1="12" x2="21" y2="12"></line>
         <line x1="3" y1="6" x2="21" y2="6"></line>
         <line x1="3" y1="18" x2="21" y2="18"></line>
@@ -10,7 +10,8 @@
     </button>
 
     <a href="/" class="brand-wrapper" title="Phú Mỹ Ford - Trang chủ">
-      <div class="brand-logo-badge">FORD</div>
+      <img src="/images/ford-logo.svg" alt="Ford" class="pmf-ford-oval-logo">
+      <span class="pmf-brand-divider" aria-hidden="true"></span>
       <div class="brand-titles">
         <span class="brand-name">Phú Mỹ Ford</span>
         <span class="brand-tagline">Hệ Thống Quản Lý Xe & Đơn Hàng</span>
@@ -32,11 +33,11 @@
     <div class="user-pill" id="nav-user-info" style="display: none;">
       <span class="user-status-dot"></span>
       <span id="nav-user-name">Đang tải...</span>
-      <span id="nav-user-role-badge" class="pmf-badge" style="display: none; margin-left: 0.35rem; font-size: 0.7rem; padding: 0.15rem 0.45rem;"></span>
+      <span id="nav-user-role-badge" class="pmf-badge" style="display: none; margin-left: 0.35rem; font-size: 0.7rem; padding: 0.15rem 0.5rem;"></span>
     </div>
 
-    <a href="/change-password" id="nav-change-pwd-btn" class="btn btn-outline" style="display: none; padding: 0.35rem 0.75rem; font-size: 0.8rem; min-height: 38px;">Đổi Mật Khẩu</a>
-    <button type="button" id="nav-logout-btn" class="btn btn-outline" style="display: none; padding: 0.35rem 0.75rem; font-size: 0.8rem; min-height: 38px;">Đăng Xuất</button>
+    <a href="/change-password" id="nav-change-pwd-btn" class="btn btn-outline pmf-header-action-btn" style="display: none;">Đổi Mật Khẩu</a>
+    <button type="button" id="nav-logout-btn" class="btn btn-outline pmf-header-action-btn" style="display: none;">Đăng Xuất</button>
   </div>
 </header>
 
@@ -48,25 +49,37 @@
     justify-content: center;
     width: 44px;
     height: 44px;
-    background: transparent;
+    background: var(--pmf-surface, #ffffff);
     border: 1px solid var(--pmf-gray-200);
-    border-radius: var(--radius-md);
-    color: var(--pmf-gray-700);
+    border-radius: 9999px;
+    color: var(--pmf-ford-blue);
     cursor: pointer;
     flex-shrink: 0;
-    transition: background-color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
   }
   @media (hover: hover) and (pointer: fine) {
     .pmf-sidebar-toggle:hover {
-      background-color: var(--pmf-gray-100);
+      background-color: var(--pmf-ford-blue-50);
+      border-color: #C9D6F2;
     }
   }
+
+  .pmf-header-action-btn {
+    padding: 0.45rem 1rem;
+    font-size: 0.8125rem;
+    min-height: 40px;
+  }
+
   @media (max-width: 768px) {
     .pmf-sidebar-toggle {
       display: inline-flex;
     }
     .brand-tagline {
       display: none;
+    }
+    .pmf-header-action-btn {
+      min-height: 44px;
+      padding: 0.45rem 0.9rem;
     }
   }
 
@@ -77,29 +90,30 @@
     justify-content: center;
     width: 44px;
     height: 44px;
-    background: transparent;
+    background: var(--pmf-surface, #ffffff);
     border: 1px solid var(--pmf-gray-200);
-    border-radius: var(--radius-md);
-    color: var(--pmf-gray-700);
+    border-radius: 9999px;
+    color: var(--pmf-ford-blue);
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease;
   }
   @media (hover: hover) and (pointer: fine) {
     .pmf-bell-btn:hover {
-      background-color: var(--pmf-gray-100);
-      border-color: var(--pmf-gray-300);
+      background-color: var(--pmf-ford-blue-50);
+      border-color: #C9D6F2;
     }
   }
   .pmf-bell-badge {
     position: absolute;
-    top: 6px;
-    right: 6px;
+    top: 4px;
+    right: 4px;
     min-width: 18px;
     height: 18px;
     padding: 0 4px;
     border-radius: 9999px;
     background-color: var(--pmf-error);
     color: #ffffff;
+    font-family: var(--pmf-font-display, 'Barlow', sans-serif);
     font-size: 0.65rem;
     font-weight: 700;
     display: flex;

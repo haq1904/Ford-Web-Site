@@ -5,39 +5,37 @@
   <%- include('../partials/sidebar') %>
 
   <main class="pmf-main-content">
-    <!-- Breadcrumb & Header Tiêu đề -->
-    <div style="margin-bottom: 1.5rem;">
-      <nav aria-label="Breadcrumb" style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>/</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Quản lý Đơn hàng</span>
-      </nav>
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
-            Danh Sách Đơn Hàng & Hợp Đồng Bán Xe
-          </h1>
-          <p style="color: var(--pmf-gray-600); font-size: 0.875rem; margin: 0;">
-            Theo dõi vòng đời đơn hàng: Đặt cọc &rarr; Giữ VIN &rarr; Hồ sơ Ngân hàng &rarr; Đăng ký biển số &rarr; Bàn giao xe PDI.
-          </p>
-        </div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <button type="button" class="btn btn-outline" id="btn-export-excel" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span>Xuất Báo Cáo Excel</span>
-          </button>
-          <a href="/orders/create" class="btn btn-primary" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            <span>+ Tạo Đơn Hàng Mới</span>
-          </a>
-        </div>
+    <!-- Breadcrumb & Header Tiêu đề (Chuẩn Ford Việt Nam) -->
+    <div class="pmf-page-header">
+      <div>
+        <nav aria-label="Breadcrumb" class="pmf-breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>/</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Quản lý Đơn hàng</span>
+        </nav>
+        <h1 class="pmf-page-title">
+          Danh Sách Đơn Hàng & Hợp Đồng Bán Xe
+        </h1>
+        <p class="pmf-page-subtitle">
+          Theo dõi vòng đời đơn hàng: Đặt cọc &rarr; Giữ VIN &rarr; Hồ sơ Ngân hàng &rarr; Đăng ký biển số &rarr; Bàn giao xe PDI.
+        </p>
+      </div>
+      <div class="pmf-page-actions">
+        <button type="button" class="btn btn-outline" id="btn-export-excel">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Xuất Báo Cáo Excel</span>
+        </button>
+        <a href="/orders/create" class="btn btn-primary">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>+ Tạo Đơn Hàng Mới</span>
+        </a>
       </div>
     </div>
 
@@ -202,7 +200,7 @@
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
         </div>
-        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--pmf-gray-800); margin-bottom: 0.25rem;">Không tìm thấy đơn hàng phù hợp</h3>
+        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.25rem;">Không tìm thấy đơn hàng phù hợp</h3>
         <p style="color: var(--pmf-gray-500); font-size: 0.875rem; margin-bottom: 1.25rem;">Thử thay đổi từ khóa tìm kiếm hoặc điều chỉnh lại các tiêu chí lọc.</p>
         <button type="button" class="btn btn-outline" onclick="resetFilters()">Xóa bộ lọc tìm kiếm</button>
       </div>
@@ -213,9 +211,9 @@
           Hiển thị <strong id="order-count-shown">5</strong> trong tổng số <strong id="order-count-total">5</strong> đơn hàng
         </div>
         <div style="display: flex; gap: 0.35rem;">
-          <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.75rem; min-height: 38px; font-size: 0.8rem;" disabled>&larr; Trước</button>
-          <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.85rem; min-height: 38px; font-size: 0.8rem;">1</button>
-          <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.75rem; min-height: 38px; font-size: 0.8rem;" disabled>Sau &rarr;</button>
+          <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.9rem; min-height: 44px; font-size: 0.8rem;" disabled>&larr; Trước</button>
+          <button type="button" class="btn btn-primary" style="padding: 0.35rem 1rem; min-height: 44px; font-size: 0.8rem;">1</button>
+          <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.9rem; min-height: 44px; font-size: 0.8rem;" disabled>Sau &rarr;</button>
         </div>
       </div>
     </div>
@@ -434,12 +432,12 @@
             </span>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
-            <div style="display: flex; justify-content: flex-end; gap: 0.35rem; align-items: center;">
-              <a href="/orders/${order.id}" class="btn btn-outline" style="min-height: 38px; padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="Xem chi tiết đơn hàng">
+            <div style="display: flex; justify-content: flex-end; gap: 0.4rem; align-items: center;">
+              <a href="/orders/${order.id}" class="btn btn-outline" style="min-height: 44px; padding: 0.35rem 0.9rem; font-size: 0.8rem;" title="Xem chi tiết đơn hàng">
                 Chi tiết
               </a>
               <div style="position: relative; display: inline-block;">
-                <button type="button" class="btn btn-outline pmf-dropdown-toggle" data-id="${order.id}" style="min-height: 38px; min-width: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center;" title="Thao tác in chứng từ">
+                <button type="button" class="btn btn-outline pmf-dropdown-toggle" data-id="${order.id}" style="min-height: 44px; min-width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center;" title="Thao tác in chứng từ">
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="1"></circle>
                     <circle cx="12" cy="5" r="1"></circle>

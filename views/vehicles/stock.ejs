@@ -5,33 +5,99 @@
   <%- include('../partials/sidebar') %>
 
   <main class="pmf-main-content">
+    <style>
+      .pmf-model-card {
+        cursor: pointer;
+        padding: 1.1rem;
+        border: 1px solid var(--pmf-gray-200);
+        border-radius: 12px;
+        background: var(--pmf-surface);
+        position: relative;
+        transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .pmf-model-card:hover {
+          border-color: var(--pmf-ford-blue);
+          box-shadow: var(--shadow-md);
+          transform: translateY(-1px);
+        }
+      }
+      .pmf-model-card.is-selected {
+        border: 2px solid var(--pmf-ford-blue);
+        background: var(--pmf-ford-blue-50);
+      }
+      .pmf-model-card-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.3rem;
+        padding: 0.35rem 0.85rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        border: 1px solid var(--pmf-gray-300);
+        background: #ffffff;
+        color: var(--pmf-ford-blue);
+        margin-top: 0.65rem;
+        width: fit-content;
+      }
+      .pmf-model-card.is-selected .pmf-model-card-cta {
+        background: var(--pmf-ford-blue);
+        border-color: var(--pmf-ford-blue);
+        color: #ffffff;
+      }
+      .pmf-ready-vin-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--pmf-surface);
+        border: 1px solid var(--pmf-gray-200);
+        border-radius: 12px;
+        padding: 0.95rem 1.25rem;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .pmf-ready-vin-item:hover {
+          border-color: #C9D6F2;
+          box-shadow: var(--shadow-md);
+        }
+      }
+      .pmf-num-display {
+        font-family: var(--pmf-font-display);
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+
     <!-- Breadcrumb & Page Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>/</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Tra cứu Stock bán hàng đa chiều</span>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>/</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Tra cứu Stock bán hàng đa chiều</span>
+        </nav>
+
+        <h1 class="pmf-page-title">
+          Tra Cứu Stock Bán Hàng Đa Chiều
+        </h1>
+        <p class="pmf-page-subtitle">
+          Công cụ hỗ trợ Tư Vấn Bán Hàng (Sale) &amp; Quản lý kiểm tra nhanh lượng xe sẵn sàng, xe đang về theo từng dòng xe, phiên bản và màu sắc để chốt hợp đồng tức thì.
+        </p>
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
-            Tra Cứu Stock Bán Hàng Đa Chiều
-          </h1>
-          <p style="color: var(--pmf-gray-600); font-size: 0.9rem; margin: 0; line-height: 1.5;">
-            Công cụ hỗ trợ Tư Vấn Bán Hàng (Sale) & Quản lý kiểm tra nhanh lượng xe sẵn sàng, xe đang về theo từng dòng xe, phiên bản và màu sắc để chốt hợp đồng tức thì.
-          </p>
-        </div>
-
-        <div>
-          <a href="/orders/create" class="btn btn-primary" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            <span>Tạo Đơn Hàng Mới</span>
-          </a>
-        </div>
+      <div class="pmf-page-actions">
+        <a href="/orders/create" class="btn btn-primary">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Tạo Đơn Hàng Mới</span>
+        </a>
       </div>
     </div>
 
@@ -96,11 +162,11 @@
 
     <!-- 2. BỘ CHỌN DÒNG XE TRỰC QUAN (Interactive Model Cards) -->
     <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-        <h2 style="font-size: 0.95rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--pmf-gray-600); margin: 0;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
+        <h2 style="font-size: 0.95rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--pmf-ford-blue); margin: 0;">
           BƯỚC 1: CHỌN DÒNG XE FORD
         </h2>
-        <span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Bấm vào thẻ xe để tải ma trận màu và tồn kho</span>
+        <span style="font-size: 0.82rem; color: var(--pmf-gray-500);">Bấm vào thẻ xe để tải ma trận màu và tồn kho</span>
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;" id="model-selector-grid">
@@ -109,17 +175,17 @@
     </div>
 
     <!-- 3. BỘ CHỌN PHIÊN BẢN & MÀU SẮC CHI TIẾT -->
-    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.85rem; margin-bottom: 1rem;">
+    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.35rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.95rem; margin-bottom: 1.1rem;">
         <div>
-          <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;" id="selected-model-title">
+          <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;" id="selected-model-title">
             Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT
           </h3>
-          <span style="font-size: 0.8rem; color: var(--pmf-gray-500);" id="selected-model-category">Phân khúc: Bán tải cao cấp | Giá niêm yết: 979.000.000 đ</span>
+          <span style="font-size: 0.85rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="selected-model-category">Phân khúc: Bán tải cao cấp | Giá niêm yết: 979.000.000 đ</span>
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
           <span style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-600);">Lọc nhanh màu:</span>
-          <select id="stock-color-filter" class="pmf-filter-select" style="height: 40px; min-height: 40px; font-size: 0.85rem;">
+          <select id="stock-color-filter" class="pmf-filter-select">
             <option value="">Tất cả màu sắc của dòng này</option>
           </select>
         </div>
@@ -146,17 +212,17 @@
     </div>
 
     <!-- 5. DANH SÁCH SỐ VIN KHẢ DỤNG GẮN ĐƠN NGAY CHO DÒNG XE NÀY -->
-    <div class="pmf-card" style="padding: 1.25rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+    <div class="pmf-card" style="padding: 1.35rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
         <div>
-          <h3 style="font-size: 1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">
+          <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">
             Số Khung (VIN) Sẵn Sàng Giao Ngay Cho Cấu Hình Đang Chọn
           </h3>
-          <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin: 0.2rem 0 0 0;">
+          <p style="font-size: 0.825rem; color: var(--pmf-gray-500); margin: 0.25rem 0 0 0;">
             Các xe đã hoàn tất kiểm tra kỹ thuật PDI, có sẵn tại kho Phú Mỹ Ford, có thể ký hợp đồng và hẹn ngày bàn giao xe trong 24h.
           </p>
         </div>
-        <span class="pmf-badge badge-ok" id="badge-ready-count">2 VIN có sẵn</span>
+        <span class="pmf-badge badge-ok pmf-num-display" id="badge-ready-count">2 VIN có sẵn</span>
       </div>
 
       <div id="ready-vin-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
@@ -230,40 +296,54 @@
 
         return `
           <div 
-            class="pmf-card model-select-card ${isSelected ? 'is-selected' : ''}" 
+            class="pmf-model-card model-select-card ${isSelected ? 'is-selected' : ''}" 
             data-model-id="${m.id}"
-            style="cursor: pointer; padding: 1rem; border: 2px solid ${isSelected ? 'var(--pmf-ford-blue)' : 'var(--pmf-gray-200)'}; transition: all 0.2s ease; border-radius: var(--radius-lg); background: ${isSelected ? 'var(--pmf-ford-blue-50)' : '#ffffff'}; position: relative;"
+            role="button"
+            tabindex="0"
           >
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
-              <span class="pmf-badge badge-sale" style="font-size: 0.7rem; text-transform: uppercase;">
-                ${m.category}
-              </span>
-              <span class="pmf-badge ${inStockCount > 0 ? 'badge-ok' : 'badge-cho-coc'}" style="font-size: 0.7rem;">
-                ${inStockCount > 0 ? `${inStockCount} Sẵn Kho` : 'Đặt Hàng'}
-              </span>
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.6rem;">
+                <span class="pmf-badge badge-sale" style="font-size: 0.7rem; text-transform: uppercase;">
+                  ${m.category}
+                </span>
+                <span class="pmf-badge pmf-num-display ${inStockCount > 0 ? 'badge-ok' : 'badge-cho-coc'}" style="font-size: 0.72rem;">
+                  ${inStockCount > 0 ? `${inStockCount} Sẵn Kho` : 'Đặt Hàng'}
+                </span>
+              </div>
+
+              <div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.98rem; line-height: 1.35; margin-bottom: 0.45rem;">
+                ${m.name}
+              </div>
+
+              <div class="pmf-num-display" style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">
+                ${window.pmfMock ? window.pmfMock.formatCurrencyShort(m.listPrice) : m.listPrice}
+              </div>
+
+              <div style="font-size: 0.78rem; color: var(--pmf-gray-500); display: flex; align-items: center; gap: 0.25rem;">
+                <span>Màu sắc:</span>
+                <span class="pmf-num-display" style="color: var(--pmf-gray-700); font-weight: 600;">${m.colors.length} tùy chọn</span>
+              </div>
             </div>
 
-            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem; line-height: 1.3; margin-bottom: 0.4rem;">
-              ${m.name}
-            </div>
-
-            <div style="font-size: 0.85rem; font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">
-              ${window.pmfMock ? window.pmfMock.formatCurrencyShort(m.listPrice) : m.listPrice}
-            </div>
-
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); display: flex; align-items: center; gap: 0.25rem;">
-              <span>Màu:</span>
-              <span style="color: var(--pmf-gray-700); font-weight: 500;">${m.colors.length} lựa chọn màu</span>
-            </div>
+            <span class="pmf-model-card-cta">
+              ${isSelected ? 'Đang xem cấu hình' : 'Chọn cấu hình'}
+            </span>
           </div>
         `;
       }).join('');
 
       // Add click listeners
       container.querySelectorAll('.model-select-card').forEach(card => {
-        card.addEventListener('click', function () {
-          const modelId = this.getAttribute('data-model-id');
+        const activate = () => {
+          const modelId = card.getAttribute('data-model-id');
           selectModel(modelId);
+        };
+        card.addEventListener('click', activate);
+        card.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            activate();
+          }
         });
       });
     }
@@ -292,12 +372,15 @@
         };
       }
 
-      // Re-render visual selector cards highlight
+      // Update visual selector cards highlight
       document.querySelectorAll('.model-select-card').forEach(card => {
         const id = card.getAttribute('data-model-id');
         const isMatch = id === modelId;
-        card.style.borderColor = isMatch ? 'var(--pmf-ford-blue)' : 'var(--pmf-gray-200)';
-        card.style.background = isMatch ? 'var(--pmf-ford-blue-50)' : '#ffffff';
+        card.classList.toggle('is-selected', isMatch);
+        const cta = card.querySelector('.pmf-model-card-cta');
+        if (cta) {
+          cta.textContent = isMatch ? 'Đang xem cấu hình' : 'Chọn cấu hình';
+        }
       });
 
       renderMatrix();
@@ -325,25 +408,25 @@
             </td>
 
             <td data-label="Sẵn Giao Ngay" style="text-align: center;">
-              <span class="pmf-badge ${row.inStock > 0 ? 'badge-ok' : 'badge-da-giao'}" style="font-weight: 700; font-size: 0.85rem;">
+              <span class="pmf-badge pmf-num-display ${row.inStock > 0 ? 'badge-ok' : 'badge-da-giao'}" style="font-weight: 700; font-size: 0.875rem;">
                 ${row.inStock} Xe
               </span>
             </td>
 
             <td data-label="Dự Kiến Về" style="text-align: center;">
-              <span class="pmf-badge badge-ok-xe" style="font-weight: 700; font-size: 0.85rem;">
+              <span class="pmf-badge pmf-num-display badge-ok-xe" style="font-weight: 700; font-size: 0.875rem;">
                 +${row.incoming} Xe
               </span>
             </td>
 
             <td data-label="Đã Giữ Cọc" style="text-align: center;">
-              <span class="pmf-badge ${row.reserved > 0 ? 'badge-dang-giu' : 'badge-da-giao'}" style="font-weight: 700; font-size: 0.85rem;">
+              <span class="pmf-badge pmf-num-display ${row.reserved > 0 ? 'badge-dang-giu' : 'badge-da-giao'}" style="font-weight: 700; font-size: 0.875rem;">
                 ${row.reserved} Xe
               </span>
             </td>
 
             <td data-label="Khả Dụng Bán" style="text-align: center;">
-              <strong style="color: ${row.available > 0 ? 'var(--pmf-success)' : 'var(--pmf-error)'}; font-size: 1.05rem;">
+              <strong class="pmf-num-display" style="color: ${row.available > 0 ? 'var(--pmf-success)' : 'var(--pmf-error)'}; font-size: 1.1rem;">
                 ${row.available} Xe
               </strong>
             </td>
@@ -354,7 +437,7 @@
                 class="btn btn-primary btn-order-config" 
                 data-model-id="${row.modelId}" 
                 data-color="${encodeURIComponent(row.color)}"
-                style="min-height: 40px; padding: 0.35rem 0.85rem; font-size: 0.825rem; width: 100%;"
+                style="min-height: 44px; padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 9999px; width: 100%;"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
                 <span>Tạo Đơn Hàng</span>
@@ -385,7 +468,7 @@
 
       if (readyList.length === 0) {
         container.innerHTML = `
-          <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: var(--radius-md); padding: 1.25rem; text-align: center; color: var(--pmf-gray-500); font-size: 0.85rem;">
+          <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); font-size: 0.875rem;">
             Hiện không có số VIN nào có sẵn trong kho cho dòng xe này. Bạn có thể tạo đơn hàng đặt trước xe từ nhà máy Ford VN.
           </div>
         `;
@@ -394,19 +477,19 @@
 
       container.innerHTML = readyList.map(v => {
         return `
-          <div style="display: flex; justify-content: space-between; align-items: center; background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 0.85rem 1.15rem; flex-wrap: wrap; gap: 0.75rem;">
+          <div class="pmf-ready-vin-item">
             <div>
-              <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span style="font-family: monospace; font-weight: 700; color: var(--pmf-ford-blue); font-size: 0.95rem;">${v.vin}</span>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <span class="pmf-num-display" style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 1rem; letter-spacing: 0.02em;">${v.vin}</span>
                 <span class="pmf-badge badge-ok">${v.statusLabel || 'OK XE'}</span>
               </div>
-              <div style="font-size: 0.8rem; color: var(--pmf-gray-600); margin-top: 0.2rem;">
-                Màu: <strong>${v.color}</strong> | Vị trí: <strong>${v.location || 'Kho Quận 7'}</strong> | Số máy: ${v.engineNo || 'EN-WT26-9881'}
+              <div style="font-size: 0.825rem; color: var(--pmf-gray-600); margin-top: 0.3rem;">
+                Màu: <strong>${v.color}</strong> | Vị trí: <strong>${v.location || 'Kho Quận 7'}</strong> | Số máy: <span class="pmf-num-display" style="font-weight: 600;">${v.engineNo || 'EN-WT26-9881'}</span>
               </div>
             </div>
 
             <div style="display: flex; gap: 0.5rem;">
-              <a href="/orders/create?vin=${v.vin}&model=${v.modelId}" class="btn btn-primary" style="min-height: 40px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
+              <a href="/orders/create?vin=${v.vin}&model=${v.modelId}" class="btn btn-primary" style="min-height: 44px; padding: 0.45rem 1.2rem; font-size: 0.85rem; border-radius: 9999px;">
                 Khóa VIN Tạo Đơn &rarr;
               </a>
             </div>

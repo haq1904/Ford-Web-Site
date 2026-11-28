@@ -6,40 +6,38 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Page Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>/</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Đề nghị đặt xe Ford Việt Nam</span>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>/</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Đề nghị đặt xe Ford Việt Nam</span>
+        </nav>
+
+        <h1 class="pmf-page-title">
+          Đề Nghị Đặt Xe Ford Việt Nam
+        </h1>
+        <p class="pmf-page-subtitle">
+          Theo dõi kế hoạch đặt xe sỉ (Wholesale) với Ford Việt Nam, quản lý hạn mức thanh toán Dealer Payment Form Request và tiến độ giao lô xe từ nhà máy.
+        </p>
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
-            Đề Nghị Đặt Xe Ford Việt Nam
-          </h1>
-          <p style="color: var(--pmf-gray-600); font-size: 0.9rem; margin: 0; line-height: 1.5;">
-            Theo dõi kế hoạch đặt xe sỉ (Wholesale) với Ford Việt Nam, quản lý hạn mức thanh toán Dealer Payment Form Request và tiến độ giao lô xe từ nhà máy.
-          </p>
-        </div>
-
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <button type="button" id="btn-export-payment-form" class="btn btn-outline" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span>Xuất Dealer Payment Request</span>
-          </button>
-          <button type="button" id="btn-open-create-ford-order" class="btn btn-primary" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            <span>+ Tạo Phiếu Đặt Xe Mới</span>
-          </button>
-        </div>
+      <div class="pmf-page-actions">
+        <button type="button" id="btn-export-payment-form" class="btn btn-outline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Xuất Dealer Payment Request</span>
+        </button>
+        <button type="button" id="btn-open-create-ford-order" class="btn btn-primary">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>+ Tạo Phiếu Đặt Xe Mới</span>
+        </button>
       </div>
     </div>
 
@@ -177,7 +175,7 @@
       <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Mã Đợt Đề Nghị</label>
-          <input type="text" id="new-batch-code" class="pmf-search-input" value="PMF-FORD-2026-04" readonly style="background: var(--pmf-gray-100); width: 100%;">
+          <input type="text" id="new-batch-code" class="pmf-search-input" value="PMF-FORD-2026-04" readonly style="background: var(--pmf-gray-100); width: 100%; padding: 0 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--pmf-ford-blue);">
         </div>
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Tháng Yêu Cầu Giao Xe</label>
@@ -190,18 +188,18 @@
       </div>
 
       <div>
-        <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-800); margin-bottom: 0.5rem;">
+        <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">
           Số Lượng Đặt Theo Từng Dòng Xe:
         </label>
         
-        <div style="border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); overflow: hidden;">
+        <div style="border: 1px solid var(--pmf-gray-200); border-radius: 12px; overflow: hidden;">
           <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-            <thead style="background: var(--pmf-gray-50); border-bottom: 1px solid var(--pmf-gray-200);">
+            <thead style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border-bottom: 1px solid var(--pmf-gray-200);">
               <tr>
-                <th style="padding: 0.65rem 0.85rem; text-align: left;">Dòng Xe / Phiên Bản</th>
-                <th style="padding: 0.65rem 0.85rem; text-align: left;">Màu Sắc Ưu Tiên</th>
-                <th style="padding: 0.65rem 0.85rem; width: 100px; text-align: center;">Số Lượng</th>
-                <th style="padding: 0.65rem 0.85rem; width: 130px; text-align: right;">Đơn Giá Sỉ</th>
+                <th style="padding: 0.7rem 0.85rem; text-align: left;">Dòng Xe / Phiên Bản</th>
+                <th style="padding: 0.7rem 0.85rem; text-align: left;">Màu Sắc Ưu Tiên</th>
+                <th style="padding: 0.7rem 0.85rem; width: 100px; text-align: center;">Số Lượng</th>
+                <th style="padding: 0.7rem 0.85rem; width: 135px; text-align: right;">Đơn Giá Sỉ</th>
               </tr>
             </thead>
             <tbody>
@@ -209,33 +207,33 @@
                 <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Ranger Wildtrak 4x4</td>
                 <td style="padding: 0.65rem 0.85rem;">Vàng Luxe, Đen Panther</td>
                 <td style="padding: 0.65rem 0.85rem; text-align: center;">
-                  <input type="number" class="pmf-search-input batch-qty-input" data-price="890000000" min="0" value="5" style="width: 70px; height: 38px; text-align: center; padding: 0 0.5rem;">
+                  <input type="number" class="pmf-search-input batch-qty-input" data-price="890000000" min="0" value="5" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                 </td>
-                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700);">890.000.000đ</td>
+                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">890.000.000đ</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
                 <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Everest Titanium+ 4WD</td>
                 <td style="padding: 0.65rem 0.85rem;">Trắng Tuyết, Đen Absolute</td>
                 <td style="padding: 0.65rem 0.85rem; text-align: center;">
-                  <input type="number" class="pmf-search-input batch-qty-input" data-price="1335000000" min="0" value="4" style="width: 70px; height: 38px; text-align: center; padding: 0 0.5rem;">
+                  <input type="number" class="pmf-search-input batch-qty-input" data-price="1335000000" min="0" value="4" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                 </td>
-                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700);">1.335.000.000đ</td>
+                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">1.335.000.000đ</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
                 <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Territory Titanium X</td>
                 <td style="padding: 0.65rem 0.85rem;">Trắng Kim Cương, Đỏ Ruby</td>
                 <td style="padding: 0.65rem 0.85rem; text-align: center;">
-                  <input type="number" class="pmf-search-input batch-qty-input" data-price="845000000" min="0" value="3" style="width: 70px; height: 38px; text-align: center; padding: 0 0.5rem;">
+                  <input type="number" class="pmf-search-input batch-qty-input" data-price="845000000" min="0" value="3" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                 </td>
-                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700);">845.000.000đ</td>
+                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">845.000.000đ</td>
               </tr>
               <tr>
                 <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Transit Trend 16 Chỗ</td>
                 <td style="padding: 0.65rem 0.85rem;">Bạc Nhũ</td>
                 <td style="padding: 0.65rem 0.85rem; text-align: center;">
-                  <input type="number" class="pmf-search-input batch-qty-input" data-price="820000000" min="0" value="2" style="width: 70px; height: 38px; text-align: center; padding: 0 0.5rem;">
+                  <input type="number" class="pmf-search-input batch-qty-input" data-price="820000000" min="0" value="2" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                 </td>
-                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700);">820.000.000đ</td>
+                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">820.000.000đ</td>
               </tr>
             </tbody>
           </table>
@@ -243,20 +241,20 @@
       </div>
 
       <!-- Tóm tắt số lượng & tổng Wholesale -->
-      <div style="background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); border-radius: var(--radius-md); padding: 0.85rem 1rem; display: flex; justify-content: space-between; align-items: center;">
+      <div style="background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); border-radius: 12px; padding: 0.9rem 1.1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <div>
           <span style="font-size: 0.85rem; color: var(--pmf-ford-blue);">Tổng số lượng xe đặt:</span>
-          <strong id="modal-total-qty" style="font-size: 1.1rem; color: var(--pmf-ford-blue-dark); margin-left: 0.35rem;">14 Xe</strong>
+          <strong id="modal-total-qty" style="font-size: 1.15rem; color: var(--pmf-ford-blue); margin-left: 0.35rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">14 Xe</strong>
         </div>
         <div>
           <span style="font-size: 0.85rem; color: var(--pmf-ford-blue);">Tổng Wholesale dự kiến:</span>
-          <strong id="modal-total-wholesale" style="font-size: 1.15rem; color: var(--pmf-ford-blue-dark); margin-left: 0.35rem;">13.965.000.000 đ</strong>
+          <strong id="modal-total-wholesale" style="font-size: 1.2rem; color: var(--pmf-ford-blue); margin-left: 0.35rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">13.965.000.000 đ</strong>
         </div>
       </div>
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Ghi Chú Gửi Ford Việt Nam</label>
-        <textarea id="new-batch-notes" rows="2" style="width: 100%; border: 1px solid var(--pmf-gray-300); border-radius: var(--radius-md); padding: 0.65rem; font-size: 16px; font-family: inherit;" placeholder="Ví dụ: Ưu tiên xuất sớm xe Everest Trắng để kịp giao trước lễ 30/4..."></textarea>
+        <textarea id="new-batch-notes" rows="2" style="width: 100%; border: 1px solid var(--pmf-gray-300); border-radius: 10px; padding: 0.65rem 0.9rem; font-size: 16px; font-family: inherit;" placeholder="Ví dụ: Ưu tiên xuất sớm xe Everest Trắng để kịp giao trước lễ 30/4..."></textarea>
       </div>
     </div>
 
@@ -376,24 +374,24 @@
         return `
           <tr>
             <td data-label="Mã Đợt Đặt">
-              <strong style="color: var(--pmf-ford-blue); font-family: monospace; font-size: 0.95rem;">${b.code}</strong>
+              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; font-size: 1rem;">${b.code}</strong>
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Người tạo: ${b.creator}</div>
             </td>
 
             <td data-label="Ngày Tạo">
-              <div>${b.createdAt}</div>
-              <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">ETA: ${b.deliveryEta}</div>
+              <div style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">${b.createdAt}</div>
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">ETA: ${b.deliveryEta}</div>
             </td>
 
             <td data-label="Cơ Cấu Xe & Số Lượng">
-              <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.9rem;">
+              <div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.95rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                 ${b.qty} Xe
               </div>
               <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${b.breakdown}</div>
             </td>
 
             <td data-label="Tổng Wholesale" style="text-align: right;">
-              <strong style="color: var(--pmf-ford-blue-dark); font-variant-numeric: tabular-nums;">${wholesaleText}</strong>
+              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1rem;">${wholesaleText}</strong>
             </td>
 
             <td data-label="Trạng Thái Duyệt" style="text-align: center;">
@@ -405,10 +403,10 @@
 
             <td data-label="Thao Tác" style="text-align: center;">
               <div style="display: inline-flex; gap: 0.35rem;">
-                <button type="button" class="btn btn-outline btn-view-batch" data-code="${b.code}" style="min-height: 38px; padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="Xem chi tiết">
+                <button type="button" class="btn btn-outline btn-view-batch" data-code="${b.code}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;" title="Xem chi tiết">
                   Chi tiết
                 </button>
-                <button type="button" class="btn btn-primary btn-dl-form" data-code="${b.code}" style="min-height: 38px; padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="Xuất biểu mẫu thanh toán">
+                <button type="button" class="btn btn-primary btn-dl-form" data-code="${b.code}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;" title="Xuất biểu mẫu thanh toán">
                   Excel
                 </button>
               </div>

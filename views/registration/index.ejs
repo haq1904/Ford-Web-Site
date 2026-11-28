@@ -7,41 +7,39 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Page Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-gray-700); font-weight: 600;">Đăng Ký & Bàn Giao</span>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Tiến Độ Đăng Ký Biển Số</span>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-gray-700); font-weight: 600;">Đăng Ký & Bàn Giao</span>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Tiến Độ Đăng Ký Biển Số</span>
+        </nav>
+        <h1 class="pmf-page-title">
+          QUẢN LÝ TIẾN ĐỘ ĐĂNG KÝ BIỂN SỐ & GIẤY HẸN
+        </h1>
+        <p class="pmf-page-subtitle">
+          Điều phối quy trình nộp thuế trước bạ điện tử, dẫn khách bấm biển số, cập nhật biển số mới và theo dõi đăng kiểm lưu hành.
+        </p>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
-            QUẢN LÝ TIẾN ĐỘ ĐĂNG KÝ BIỂN SỐ & GIẤY HẸN
-          </h1>
-          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
-            Điều phối quy trình nộp thuế trước bạ điện tử, dẫn khách bấm biển số, cập nhật biển số mới và theo dõi đăng kiểm lưu hành.
-          </p>
-        </div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <a href="/registration/checklist" class="btn btn-primary" style="min-height: 44px; text-decoration: none;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="9 11 12 14 22 4"></polyline>
-              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-            </svg>
-            <span>Checklist Hồ Sơ ĐK</span>
-          </a>
-          <button type="button" class="btn btn-outline" id="btn-toggle-view" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="7" height="7"></rect>
-              <rect x="14" y="3" width="7" height="7"></rect>
-              <rect x="14" y="14" width="7" height="7"></rect>
-              <rect x="3" y="14" width="7" height="7"></rect>
-            </svg>
-            <span id="view-mode-label">Xem Dạng Kanban</span>
-          </button>
-        </div>
+      <div class="pmf-page-actions">
+        <a href="/registration/checklist" class="btn btn-primary" style="text-decoration: none;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 11 12 14 22 4"></polyline>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span>Checklist Hồ Sơ ĐK</span>
+        </a>
+        <button type="button" class="btn btn-outline" id="btn-toggle-view">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
+          <span id="view-mode-label">Xem Dạng Kanban</span>
+        </button>
       </div>
     </div>
 
@@ -168,39 +166,39 @@
 
     <!-- 3.2. GIAO DIỆN KANBAN 4 BƯỚC TIẾN ĐỘ -->
     <div id="container-kanban-view" style="display: none; margin-bottom: 2rem;">
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; align-items: start;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; align-items: start;">
         <!-- Bước 1 -->
-        <div style="background: var(--pmf-gray-100); border-radius: var(--radius-md); padding: 1rem; border: 1px solid var(--pmf-gray-200);">
+        <div style="background: var(--pmf-gray-100); border-radius: var(--radius-lg); padding: 1rem; border: 1px solid var(--pmf-gray-200);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-800);">1. CHỜ NỘP THUẾ TRƯỚC BẠ</div>
-            <span class="pmf-badge" id="kanban-count-step-1" style="background: #cbd5e1; color: #1e293b;">2</span>
+            <span class="pmf-badge" id="kanban-count-step-1" style="background: var(--pmf-gray-200); color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">2</span>
           </div>
           <div class="kanban-col-cards" id="kanban-col-1" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
         </div>
 
         <!-- Bước 2 -->
-        <div style="background: var(--pmf-warning-bg); border-radius: var(--radius-md); padding: 1rem; border: 1px solid var(--pmf-warning-border);">
+        <div style="background: var(--pmf-warning-bg); border-radius: var(--radius-lg); padding: 1rem; border: 1px solid var(--pmf-warning-border);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-warning);">2. CHỜ BẤM BIỂN SỐ</div>
-            <span class="pmf-badge badge-dang-giu" id="kanban-count-step-2">1</span>
+            <span class="pmf-badge badge-dang-giu" id="kanban-count-step-2" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">1</span>
           </div>
           <div class="kanban-col-cards" id="kanban-col-2" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
         </div>
 
         <!-- Bước 3 -->
-        <div style="background: var(--pmf-ford-blue-50); border-radius: var(--radius-md); padding: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
+        <div style="background: var(--pmf-ford-blue-50); border-radius: var(--radius-lg); padding: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-ford-blue);">3. ĐÃ CÓ BIỂN SỐ</div>
-            <span class="pmf-badge" id="kanban-count-step-3" style="background: #bfdbfe; color: #1e3a8a;">1</span>
+            <span class="pmf-badge" id="kanban-count-step-3" style="background: var(--pmf-ford-blue-100); color: var(--pmf-ford-blue); border: 1px solid #C9D6F2; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">1</span>
           </div>
           <div class="kanban-col-cards" id="kanban-col-3" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
         </div>
 
         <!-- Bước 4 -->
-        <div style="background: var(--pmf-success-bg); border-radius: var(--radius-md); padding: 1rem; border: 1px solid var(--pmf-success-border);">
+        <div style="background: var(--pmf-success-bg); border-radius: var(--radius-lg); padding: 1rem; border: 1px solid var(--pmf-success-border);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-success);">4. GIẤY HẸN & ĐĂNG KIỂM</div>
-            <span class="pmf-badge badge-ok" id="kanban-count-step-4">1</span>
+            <span class="pmf-badge badge-ok" id="kanban-count-step-4" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">1</span>
           </div>
           <div class="kanban-col-cards" id="kanban-col-4" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
         </div>
@@ -281,42 +279,42 @@
         const stepBadge = `<span class="pmf-badge ${stepBadgeClass}">Bước ${item.step}: ${item.stepLabel}</span>`;
 
         const plateHtml = item.plate
-          ? `<span style="display:inline-block; border: 2px solid #000; border-radius: 4px; padding: 2px 8px; font-weight: 800; font-family: monospace; font-size: 0.95rem; background:#fff; letter-spacing: 0.05em;">${item.plate}</span>`
+          ? `<span style="display:inline-block; border: 2px solid var(--pmf-ford-midnight); border-radius: 6px; padding: 2px 8px; font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 0.95rem; background:#fff; color: var(--pmf-ford-blue); letter-spacing: 0.05em;">${item.plate}</span>`
           : '<span style="color: var(--pmf-gray-400); font-size: 0.75rem;">Chưa có biển</span>';
 
         let actionBtnHtml = '';
         if (item.step < 3) {
           actionBtnHtml = `
-            <button type="button" class="btn btn-primary btn-update-plate" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+            <button type="button" class="btn btn-primary btn-update-plate" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Bấm Biển Số
             </button>
           `;
         } else if (item.step === 3) {
           actionBtnHtml = `
-            <button type="button" class="btn btn-primary btn-update-inspection" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+            <button type="button" class="btn btn-primary btn-update-inspection" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Đăng Kiểm & Giấy Hẹn
             </button>
           `;
         } else {
           actionBtnHtml = `
-            <a href="/registration/checklist" class="btn btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; text-decoration: none;">
+            <a href="/registration/checklist" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
               Checklist
             </a>
           `;
         }
 
         tr.innerHTML = `
-          <td data-label="Mã ĐK / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue);">
+          <td data-label="Mã ĐK / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             ${item.id}
             <div style="font-size: 0.75rem; color: var(--pmf-gray-600);">${item.orderNumber}</div>
           </td>
           <td data-label="Khách Hàng">
             <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem;">${item.customerName}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.phone}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${item.phone}</div>
           </td>
           <td data-label="Xe & Số VIN">
             <div style="font-weight: 600; font-size: 0.8rem;">${item.vehicle}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: monospace;">VIN: ${item.vin}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">VIN: ${item.vin}</div>
           </td>
           <td data-label="Tiến Độ 4 Bước">
             ${stepBadge}
@@ -326,7 +324,7 @@
           </td>
           <td data-label="Điểm ĐK & Lịch">
             <div style="font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-800);">${item.location}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-warning); font-weight: 600;">Lịch: ${item.appointmentDate}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Lịch: ${item.appointmentDate}</div>
           </td>
           <td data-label="Nhân Viên">
             <div style="font-weight: 600; font-size: 0.8rem;">${item.assignedStaff}</div>
@@ -359,20 +357,20 @@
           card.style.cssText = 'background: #ffffff; border-radius: var(--radius-md); padding: 0.85rem; border: 1px solid var(--pmf-gray-200); box-shadow: var(--shadow-sm);';
 
           const plateHtml = item.plate
-            ? `<div style="margin-top: 0.35rem;"><span style="border: 2px solid #000; padding: 1px 6px; font-weight: 800; font-family: monospace; font-size: 0.85rem; border-radius: 3px;">${item.plate}</span></div>`
+            ? `<div style="margin-top: 0.35rem;"><span style="border: 2px solid var(--pmf-ford-midnight); padding: 2px 7px; font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 0.875rem; border-radius: 6px; color: var(--pmf-ford-blue); background: #fff;">${item.plate}</span></div>`
             : '';
 
           card.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-              <span style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 0.8rem;">${item.orderNumber}</span>
-              <span style="font-size: 0.7rem; color: var(--pmf-gray-500);">${item.id}</span>
+              <span style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 0.8rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.orderNumber}</span>
+              <span style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.id}</span>
             </div>
             <div style="font-weight: 700; font-size: 0.875rem; color: var(--pmf-gray-900); margin-bottom: 0.2rem;">${item.customerName}</div>
             <div style="font-size: 0.775rem; color: var(--pmf-gray-700); margin-bottom: 0.4rem;">${item.vehicle}</div>
             ${plateHtml}
             <div style="font-size: 0.725rem; color: var(--pmf-gray-500); margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed var(--pmf-gray-200); display: flex; justify-content: space-between;">
               <span>NV: ${item.assignedStaff}</span>
-              <span style="color: var(--pmf-ford-blue); font-weight: 600;">${item.appointmentDate.slice(0, 10)}</span>
+              <span style="color: var(--pmf-ford-blue); font-weight: 600; font-variant-numeric: tabular-nums;">${item.appointmentDate.slice(0, 10)}</span>
             </div>
           `;
 
@@ -396,9 +394,9 @@
               title: `Cập Nhật Biển Số Xe Mới - ${item.customerName}`,
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
-                  <div style="background: var(--pmf-gray-50); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-gray-200);">
+                  <div style="background: var(--pmf-ford-blue-50); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
                     <div><strong>Xe:</strong> ${item.vehicle}</div>
-                    <div><strong>Số VIN:</strong> <span style="font-family: monospace;">${item.vin}</span></div>
+                    <div><strong>Số VIN:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.vin}</span></div>
                     <div><strong>Điểm bấm biển:</strong> ${item.location}</div>
                   </div>
 
@@ -406,7 +404,7 @@
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Biển Số Xe Vừa Bấm Được:
                     </label>
-                    <input type="text" id="modal-plate-input" class="pmf-search-input" value="${defaultPlate}" style="width: 100%; text-transform: uppercase; font-family: monospace; font-size: 1.1rem; font-weight: 800; letter-spacing: 0.05em; text-align: center;">
+                    <input type="text" id="modal-plate-input" class="form-input" value="${defaultPlate}" style="width: 100%; min-height: 44px; text-transform: uppercase; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.05em; text-align: center; color: var(--pmf-ford-blue);">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
@@ -455,14 +453,14 @@
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Số Giấy Hẹn Lấy Đăng Ký Gốc (CSGT cấp):
                     </label>
-                    <input type="text" id="modal-doc-no" class="pmf-search-input" value="${defaultDocNo}" style="width: 100%;">
+                    <input type="text" id="modal-doc-no" class="form-input" value="${defaultDocNo}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Ngày Hẹn Nhận Đăng Ký Gốc:
                     </label>
-                    <input type="date" id="modal-doc-date" class="pmf-search-input" value="${new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)}" style="width: 100%;">
+                    <input type="date" id="modal-doc-date" class="form-input" value="${new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)}" style="width: 100%; min-height: 44px; font-size: 16px;">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">

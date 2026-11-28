@@ -5,25 +5,25 @@
   <%- include('../partials/sidebar') %>
 
   <main class="pmf-main-content">
-    <!-- Breadcrumb & Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <nav aria-label="Breadcrumb" style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>/</span>
-        <a href="/orders" style="color: inherit; text-decoration: none;">Đơn hàng</a>
-        <span>/</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Tạo đơn hàng mới</span>
-      </nav>
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
-            Khởi Tạo Đơn Hàng Mới (Wizard 4 Bước)
-          </h1>
-          <p style="color: var(--pmf-gray-600); font-size: 0.875rem; margin: 0;">
-            Quy trình tạo đơn chuẩn: Xác thực khách hàng LMS &rarr; Chọn xe & số VIN &rarr; Phương án tài chính &rarr; Phê duyệt.
-          </p>
-        </div>
-        <a href="/orders" class="btn btn-outline" style="min-height: 44px;">
+    <!-- Breadcrumb & Header (Chuẩn Ford Việt Nam) -->
+    <div class="pmf-page-header">
+      <div>
+        <nav aria-label="Breadcrumb" class="pmf-breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>/</span>
+          <a href="/orders">Đơn hàng</a>
+          <span>/</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Tạo đơn hàng mới</span>
+        </nav>
+        <h1 class="pmf-page-title">
+          Khởi Tạo Đơn Hàng Mới (Wizard 4 Bước)
+        </h1>
+        <p class="pmf-page-subtitle">
+          Quy trình tạo đơn chuẩn: Xác thực khách hàng LMS &rarr; Chọn xe & số VIN &rarr; Phương án tài chính &rarr; Phê duyệt.
+        </p>
+      </div>
+      <div class="pmf-page-actions">
+        <a href="/orders" class="btn btn-outline">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
@@ -83,18 +83,18 @@
       <!-- ==================== BƯỚC 1: KHÁCH HÀNG ==================== -->
       <div class="pmf-wizard-step-pane active" id="wizard-step-1">
         <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
-          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem;">1</span>
-            Thông Tin Khách Hàng & Kiểm Tra Trùng Deal (LMS Duplicate Check)
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem; flex-shrink: 0;">1</span>
+            <span>Thông Tin Khách Hàng & Kiểm Tra Trùng Deal (LMS Duplicate Check)</span>
           </h2>
 
           <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.5rem;">
             <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
               <span style="font-size: 0.875rem; font-weight: 600; color: var(--pmf-gray-700);">Nguồn khách hàng:</span>
-              <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; cursor: pointer;">
+              <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
                 <input type="radio" name="customer-source" value="NEW" checked onchange="toggleCustomerSource(this.value)"> Nhập khách hàng mới
               </label>
-              <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; cursor: pointer;">
+              <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
                 <input type="radio" name="customer-source" value="EXISTING" onchange="toggleCustomerSource(this.value)"> Chọn từ CRM Phú Mỹ Ford
               </label>
             </div>
@@ -102,7 +102,7 @@
             <!-- Dropdown chọn khách CRM -->
             <div id="existing-customer-block" style="display: none; margin-top: 1rem;">
               <label class="form-label" for="existing-customer-select">Chọn khách hàng có sẵn:</label>
-              <select id="existing-customer-select" class="form-control" onchange="selectCrmCustomer(this.value)" style="font-size: 16px; height: 44px;">
+              <select id="existing-customer-select" class="form-control" onchange="selectCrmCustomer(this.value)">
                 <option value="">-- Chọn hồ sơ khách hàng từ CRM --</option>
                 <option value="CUST-001">Nguyễn Thành Long - 0903123456 (Cá nhân - Q.7, TP.HCM)</option>
                 <option value="CUST-002">Công ty Cổ phần Vận tải & Xây dựng An Phát - 0918765432 (Doanh nghiệp)</option>
@@ -116,12 +116,12 @@
             <!-- Loại khách -->
             <div class="form-group" style="grid-column: span 2;">
               <label class="form-label" style="font-weight: 600;">Loại đối tượng khách hàng <span style="color: var(--pmf-error);">*</span></label>
-              <div style="display: flex; gap: 1.5rem; margin-top: 0.25rem;">
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;">
+              <div style="display: flex; gap: 1.25rem; flex-wrap: wrap; margin-top: 0.25rem;">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
                   <input type="radio" name="cust-type" value="INDIVIDUAL" checked onchange="handleCustTypeChange('INDIVIDUAL')">
                   <strong>Khách hàng Cá nhân</strong>
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
                   <input type="radio" name="cust-type" value="COMPANY" onchange="handleCustTypeChange('COMPANY')">
                   <strong>Khách hàng Doanh nghiệp / Tổ chức</strong>
                 </label>
@@ -131,7 +131,7 @@
             <!-- Họ tên / Tên Doanh nghiệp -->
             <div class="form-group">
               <label class="form-label" for="cust-name" id="cust-name-label">Họ và tên khách hàng <span style="color: var(--pmf-error);">*</span></label>
-              <input type="text" id="cust-name" class="form-control" placeholder="VD: Nguyễn Thành Long" required style="font-size: 16px; height: 44px;" />
+              <input type="text" id="cust-name" class="form-control" placeholder="VD: Nguyễn Thành Long" required />
             </div>
 
             <!-- Số điện thoại & Kiểm tra trùng LMS -->
@@ -139,9 +139,9 @@
               <label class="form-label" for="cust-phone">
                 Số điện thoại liên hệ <span style="color: var(--pmf-error);">*</span>
               </label>
-              <div style="position: relative;">
-                <input type="tel" inputmode="tel" id="cust-phone" class="form-control" placeholder="VD: 0903123456" required style="font-size: 16px; height: 44px; padding-right: 90px;" onblur="checkLmsDuplicate(this.value)" />
-                <button type="button" class="btn btn-outline" onclick="checkLmsDuplicate(document.getElementById('cust-phone').value)" style="position: absolute; right: 4px; top: 4px; bottom: 4px; min-height: 36px; padding: 0 0.65rem; font-size: 0.75rem;">
+              <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <input type="tel" inputmode="tel" id="cust-phone" class="form-control" placeholder="VD: 0903123456" required style="flex: 1; min-width: 0;" onblur="checkLmsDuplicate(this.value)" />
+                <button type="button" class="btn btn-outline" onclick="checkLmsDuplicate(document.getElementById('cust-phone').value)" style="min-height: 44px; padding: 0 1rem; font-size: 0.825rem; flex-shrink: 0;">
                   Kiểm tra
                 </button>
               </div>
@@ -151,25 +151,25 @@
             <!-- CMND / CCCD / Mã số thuế -->
             <div class="form-group">
               <label class="form-label" for="cust-idcard" id="cust-idcard-label">Số CCCD / CMND <span style="color: var(--pmf-error);">*</span></label>
-              <input type="text" inputmode="numeric" id="cust-idcard" class="form-control" placeholder="VD: 079088001234" required style="font-size: 16px; height: 44px;" />
+              <input type="text" inputmode="numeric" id="cust-idcard" class="form-control" placeholder="VD: 079088001234" required />
             </div>
 
             <!-- Email -->
             <div class="form-group">
               <label class="form-label" for="cust-email">Địa chỉ Email</label>
-              <input type="email" inputmode="email" id="cust-email" class="form-control" placeholder="VD: thanhlong@example.com" style="font-size: 16px; height: 44px;" />
+              <input type="email" inputmode="email" id="cust-email" class="form-control" placeholder="VD: thanhlong@example.com" />
             </div>
 
             <!-- Người đại diện (nếu là công ty) -->
             <div class="form-group" id="cust-rep-group" style="display: none;">
               <label class="form-label" for="cust-representative">Người đại diện pháp luật & Chức vụ</label>
-              <input type="text" id="cust-representative" class="form-control" placeholder="VD: Ông Trần Quốc Dũng (Giám đốc)" style="font-size: 16px; height: 44px;" />
+              <input type="text" id="cust-representative" class="form-control" placeholder="VD: Ông Trần Quốc Dũng (Giám đốc)" />
             </div>
 
             <!-- Địa chỉ liên hệ / Trụ sở -->
             <div class="form-group" style="grid-column: span 2;">
               <label class="form-label" for="cust-address">Địa chỉ thường trú / Trụ sở công ty <span style="color: var(--pmf-error);">*</span></label>
-              <input type="text" id="cust-address" class="form-control" placeholder="VD: 124 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP. Hồ Chí Minh" required style="font-size: 16px; height: 44px;" />
+              <input type="text" id="cust-address" class="form-control" placeholder="VD: 124 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP. Hồ Chí Minh" required />
             </div>
           </div>
         </div>
@@ -178,16 +178,16 @@
       <!-- ==================== BƯỚC 2: CẤU HÌNH XE & VIN ==================== -->
       <div class="pmf-wizard-step-pane" id="wizard-step-2" style="display: none;">
         <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
-          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem;">2</span>
-            Cấu Hình Dòng Xe, Màu Sắc & Khóa Giữ Số VIN Kho
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem; flex-shrink: 0;">2</span>
+            <span>Cấu Hình Dòng Xe, Màu Sắc & Khóa Giữ Số VIN Kho</span>
           </h2>
 
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem;">
             <!-- Chọn Dòng xe -->
             <div class="form-group">
               <label class="form-label" for="vehicle-model-select">Dòng xe Ford <span style="color: var(--pmf-error);">*</span></label>
-              <select id="vehicle-model-select" class="form-control" onchange="onModelSelected(this.value)" required style="font-size: 16px; height: 44px;">
+              <select id="vehicle-model-select" class="form-control" onchange="onModelSelected(this.value)" required>
                 <option value="">-- Chọn dòng xe muốn đặt --</option>
                 <option value="ranger-wildtrak" data-price="979000000">Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT (979.000.000đ)</option>
                 <option value="everest-titanium-plus" data-price="1468000000">Ford Everest Titanium+ 2.0L Bi-Turbo 4x4 AT (1.468.000.000đ)</option>
@@ -200,7 +200,7 @@
             <!-- Màu ngoại thất -->
             <div class="form-group">
               <label class="form-label" for="vehicle-color-select">Màu ngoại thất mong muốn <span style="color: var(--pmf-error);">*</span></label>
-              <select id="vehicle-color-select" class="form-control" onchange="onColorSelected()" required style="font-size: 16px; height: 44px;">
+              <select id="vehicle-color-select" class="form-control" onchange="onColorSelected()" required>
                 <option value="">-- Vui lòng chọn dòng xe trước --</option>
               </select>
             </div>
@@ -210,7 +210,7 @@
               <label class="form-label" for="vehicle-vin-select" style="font-weight: 600;">
                 Chọn số khung (VIN) có sẵn trong kho Phú Mỹ Ford hoặc Xe Chờ:
               </label>
-              <select id="vehicle-vin-select" class="form-control" onchange="onVinSelected(this.value)" style="font-size: 16px; height: 44px;">
+              <select id="vehicle-vin-select" class="form-control" onchange="onVinSelected(this.value)">
                 <option value="">-- Chọn số VIN kho hoặc xe chờ nhà máy --</option>
               </select>
               <div id="vin-info-box" style="display: none; margin-top: 0.75rem; background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); border-radius: var(--radius-md); padding: 0.85rem; font-size: 0.85rem;">
@@ -236,35 +236,35 @@
       <!-- ==================== BƯỚC 3: TÀI CHÍNH & PHỤ KIỆN ==================== -->
       <div class="pmf-wizard-step-pane" id="wizard-step-3" style="display: none;">
         <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
-          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem;">3</span>
-            Kế Hoạch Tài Chính, Tiền Cọc & Gói Phụ Kiện Quà Tặng
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem; flex-shrink: 0;">3</span>
+            <span>Kế Hoạch Tài Chính, Tiền Cọc & Gói Phụ Kiện Quà Tặng</span>
           </h2>
 
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem;">
             <!-- Giá bán đàm phán -->
             <div class="form-group">
               <label class="form-label" for="order-sale-price">Giá bán thỏa thuận (VNĐ) <span style="color: var(--pmf-error);">*</span></label>
-              <input type="number" inputmode="numeric" id="order-sale-price" class="form-control" placeholder="VD: 979000000" oninput="calculateFinancials()" required style="font-size: 16px; height: 44px;" />
+              <input type="number" inputmode="numeric" id="order-sale-price" class="form-control" placeholder="VD: 979000000" oninput="calculateFinancials()" required />
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.25rem;" id="sale-price-text">0 đồng</div>
             </div>
 
             <!-- Số tiền cọc đề nghị -->
             <div class="form-group">
               <label class="form-label" for="order-deposit-amount">Số tiền đặt cọc (VNĐ) <span style="color: var(--pmf-error);">*</span></label>
-              <input type="number" inputmode="numeric" id="order-deposit-amount" class="form-control" value="50000000" oninput="calculateFinancials()" required style="font-size: 16px; height: 44px;" />
+              <input type="number" inputmode="numeric" id="order-deposit-amount" class="form-control" value="50000000" oninput="calculateFinancials()" required />
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.25rem;" id="deposit-amount-text">50.000.000 đồng (Tối thiểu 30-50 triệu)</div>
             </div>
 
             <!-- Phương thức thanh toán -->
             <div class="form-group" style="grid-column: span 2;">
               <label class="form-label" style="font-weight: 600;">Hình thức thanh toán <span style="color: var(--pmf-error);">*</span></label>
-              <div style="display: flex; gap: 2rem; margin-top: 0.25rem;">
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;">
+              <div style="display: flex; gap: 1.25rem; flex-wrap: wrap; margin-top: 0.25rem;">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
                   <input type="radio" name="payment-type" value="TIEN_MAT" checked onchange="togglePaymentType('TIEN_MAT')">
                   <strong>Trả thẳng (Tiền mặt / Chuyển khoản Ủy nhiệm chi 100%)</strong>
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
                   <input type="radio" name="payment-type" value="VAY_NGAN_HANG" onchange="togglePaymentType('VAY_NGAN_HANG')">
                   <strong>Vay trả góp Ngân hàng liên kết</strong>
                 </label>
@@ -272,11 +272,11 @@
             </div>
 
             <!-- Khung thông tin Ngân hàng (nếu chọn Vay) -->
-            <div id="bank-loan-block" style="grid-column: span 2; display: none; background: #f0f7ff; border: 1px solid #bae6fd; border-radius: var(--radius-md); padding: 1rem;">
+            <div id="bank-loan-block" style="grid-column: span 2; display: none; background: var(--pmf-ford-blue-50); border: 1px solid #C9D6F2; border-radius: var(--radius-md); padding: 1rem;">
               <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
                 <div class="form-group">
                   <label class="form-label" for="loan-bank-name">Ngân hàng liên kết hỗ trợ vay:</label>
-                  <select id="loan-bank-name" class="form-control" style="font-size: 16px; height: 44px;">
+                  <select id="loan-bank-name" class="form-control">
                     <option value="Vietcombank Nam Sài Gòn">Vietcombank - Ngân hàng TMCP Ngoại Thương VN</option>
                     <option value="Techcombank Quận 7">Techcombank - Ngân hàng TMCP Kỹ Thương VN</option>
                     <option value="VPBank Sài Gòn">VPBank - Ngân hàng TMCP Việt Nam Thịnh Vượng</option>
@@ -285,7 +285,7 @@
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="loan-amount">Số tiền dự kiến vay (VNĐ):</label>
-                  <input type="number" inputmode="numeric" id="loan-amount" class="form-control" placeholder="VD: 700000000" oninput="calculateFinancials()" style="font-size: 16px; height: 44px;" />
+                  <input type="number" inputmode="numeric" id="loan-amount" class="form-control" placeholder="VD: 700000000" oninput="calculateFinancials()" />
                 </div>
               </div>
             </div>
@@ -294,22 +294,22 @@
             <div class="form-group" style="grid-column: span 2;">
               <label class="form-label" style="font-weight: 600;">Gói phụ kiện quà tặng kèm theo hợp đồng:</label>
               <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-top: 0.35rem;">
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.6rem 0.75rem; min-height: 44px; border-radius: 8px; border: 1px solid var(--pmf-gray-200);">
                   <input type="checkbox" name="accessories" value="Film cách nhiệt 3M chính hãng" checked> Film cách nhiệt 3M USA
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.6rem 0.75rem; min-height: 44px; border-radius: 8px; border: 1px solid var(--pmf-gray-200);">
                   <input type="checkbox" name="accessories" value="Lót sàn Simili cao cấp 6D" checked> Lót sàn Simili 6D
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.6rem 0.75rem; min-height: 44px; border-radius: 8px; border: 1px solid var(--pmf-gray-200);">
                   <input type="checkbox" name="accessories" value="Camera hành trình Ford Vietmap" checked> Camera hành trình
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.6rem 0.75rem; min-height: 44px; border-radius: 8px; border: 1px solid var(--pmf-gray-200);">
                   <input type="checkbox" name="accessories" value="Bảo hiểm vật chất 1 năm"> Bảo hiểm vật chất 1 năm
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.6rem 0.75rem; min-height: 44px; border-radius: 8px; border: 1px solid var(--pmf-gray-200);">
                   <input type="checkbox" name="accessories" value="Phủ gầm Ceramic bảo vệ xe"> Phủ Ceramic chống rỉ
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.6rem 0.75rem; min-height: 44px; border-radius: 8px; border: 1px solid var(--pmf-gray-200);">
                   <input type="checkbox" name="accessories" value="Túi cứu hộ khẩn cấp chính hãng"> Túi cứu hộ khẩn cấp
                 </label>
               </div>
@@ -317,20 +317,20 @@
 
             <!-- Bảng dự toán thanh toán đối ứng -->
             <div style="grid-column: span 2; background: #ffffff; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1.25rem; box-shadow: var(--shadow-sm);">
-              <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-800); margin: 0 0 0.75rem 0;">Bảng Dự Toán Thanh Toán Đơn Hàng:</h3>
-              <div style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;">
+              <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.75rem 0;">Bảng Dự Toán Thanh Toán Đơn Hàng:</h3>
+              <div style="display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;">
                 <span style="color: var(--pmf-gray-600);">Tổng giá trị xe thỏa thuận:</span>
                 <strong id="calc-total-price">0đ</strong>
               </div>
-              <div style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;">
+              <div style="display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;">
                 <span style="color: var(--pmf-gray-600);">Số tiền đặt cọc đợt 1 (Đề nghị):</span>
                 <strong style="color: var(--pmf-ford-blue);" id="calc-deposit-price">50.000.000đ</strong>
               </div>
-              <div style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;" id="calc-loan-row" style="display: none;">
+              <div style="display: none; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;" id="calc-loan-row">
                 <span style="color: var(--pmf-gray-600);">Số tiền Ngân hàng giải ngân:</span>
                 <strong style="color: #047857;" id="calc-loan-price">0đ</strong>
               </div>
-              <div style="display: flex; justify-content: space-between; padding: 0.5rem 0 0 0; font-size: 1rem;">
+              <div style="display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0 0 0; font-size: 1rem;">
                 <span style="font-weight: 700; color: var(--pmf-gray-900);">Số tiền khách cần thanh toán đối ứng:</span>
                 <strong style="font-size: 1.15rem; color: #b91c1c;" id="calc-remaining-price">0đ</strong>
               </div>
@@ -342,9 +342,9 @@
       <!-- ==================== BƯỚC 4: XEM TRƯỚC & XÁC NHẬN ==================== -->
       <div class="pmf-wizard-step-pane" id="wizard-step-4" style="display: none;">
         <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
-          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem;">4</span>
-            Xem Trước Thông Tin Đơn Hàng & Xác Nhận Gửi Kế Toán Duyệt Cọc
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem; flex-shrink: 0;">4</span>
+            <span>Xem Trước Thông Tin Đơn Hàng & Xác Nhận Gửi Kế Toán Duyệt Cọc</span>
           </h2>
 
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; margin-bottom: 1.5rem;">
@@ -438,7 +438,28 @@
 <%- include('../partials/footer') %>
 
 <style>
-  /* Stepper responsive styles */
+  /* Form Controls (Ford Vietnam Token System) */
+  #order-wizard-form .form-control {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.625rem 0.9rem;
+    font-family: var(--pmf-font-sans);
+    font-size: 16px;
+    color: var(--pmf-gray-800);
+    background-color: var(--pmf-surface);
+    border: 1px solid var(--pmf-gray-300);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    box-sizing: border-box;
+  }
+
+  #order-wizard-form .form-control:focus {
+    border-color: var(--pmf-ford-electric);
+    box-shadow: 0 0 0 3px rgba(23, 0, 244, 0.14);
+  }
+
+  /* Stepper responsive styles (Ford Blue #00095B) */
   .pmf-stepper-container {
     display: flex;
     align-items: center;
@@ -452,10 +473,11 @@
     gap: 0.65rem;
     z-index: 2;
     cursor: pointer;
+    min-height: 44px;
   }
   .pmf-step-circle {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     background: var(--pmf-gray-200);
     color: var(--pmf-gray-600);
@@ -464,12 +486,16 @@
     justify-content: center;
     font-weight: 700;
     font-size: 0.9rem;
-    transition: all 0.2s ease;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   }
   .pmf-step-item.active .pmf-step-circle {
     background: var(--pmf-ford-blue);
     color: #ffffff;
-    box-shadow: 0 0 0 4px var(--pmf-ford-blue-100);
+    box-shadow: 0 0 0 4px rgba(0, 9, 91, 0.14);
+  }
+  .pmf-step-item.active .pmf-step-title {
+    color: var(--pmf-ford-blue);
   }
   .pmf-step-item.completed .pmf-step-circle {
     background: var(--pmf-success);
@@ -478,7 +504,7 @@
   .pmf-step-title {
     font-size: 0.85rem;
     font-weight: 700;
-    color: var(--pmf-gray-900);
+    color: var(--pmf-gray-800);
   }
   .pmf-step-desc {
     font-size: 0.725rem;
@@ -489,6 +515,7 @@
     height: 2px;
     background: var(--pmf-gray-200);
     margin: 0 0.75rem;
+    min-width: 16px;
   }
   .pmf-step-line.active {
     background: var(--pmf-ford-blue);

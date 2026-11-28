@@ -7,33 +7,31 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Page Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hóa Đơn Điện Tử VAT</span>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hóa Đơn Điện Tử VAT</span>
+        </nav>
+        <h1 class="pmf-page-title">
+          QUẢN LÝ ĐỀ NGHỊ XUẤT HÓA ĐƠN VAT
+        </h1>
+        <p class="pmf-page-subtitle">
+          Tiếp nhận các đơn hàng đã thu đủ 100% tiền, kiểm tra thông tin xuất hóa đơn doanh nghiệp / cá nhân và phát hành HĐĐT hợp chuẩn cơ quan thuế.
+        </p>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
-            QUẢN LÝ ĐỀ NGHỊ XUẤT HÓA ĐƠN VAT
-          </h1>
-          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
-            Tiếp nhận các đơn hàng đã thu đủ 100% tiền, kiểm tra thông tin xuất hóa đơn doanh nghiệp / cá nhân và phát hành HĐĐT hợp chuẩn cơ quan thuế.
-          </p>
-        </div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <button type="button" class="btn btn-outline" id="btn-export-invoices" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span>Bảng Kê Hóa Đơn VAT</span>
-          </button>
-        </div>
+      <div class="pmf-page-actions">
+        <button type="button" class="btn btn-outline" id="btn-export-invoices">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Bảng Kê Hóa Đơn VAT</span>
+        </button>
       </div>
     </div>
 
@@ -226,8 +224,8 @@
         }
 
         const typeBadge = item.customerType === 'COMPANY'
-          ? '<span class="pmf-badge" style="background:#e0f2fe; color:#0369a1; font-size:0.675rem;">Công ty</span>'
-          : '<span class="pmf-badge" style="background:#f1f5f9; color:#475569; font-size:0.675rem;">Cá nhân</span>';
+          ? '<span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-size: 0.675rem;">Công ty</span>'
+          : '<span class="pmf-badge" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700); border: 1px solid var(--pmf-gray-200); font-size: 0.675rem;">Cá nhân</span>';
 
         const formattedNet = window.mockData ? window.mockData.formatCurrency(item.netAmount) : (item.netAmount.toLocaleString('vi-VN') + 'đ');
         const formattedTotal = window.mockData ? window.mockData.formatCurrency(item.totalAmount) : (item.totalAmount.toLocaleString('vi-VN') + 'đ');
@@ -235,23 +233,23 @@
         let actionsHtml = '';
         if (item.status === 'CHO_XUAT') {
           actionsHtml = `
-            <button type="button" class="btn btn-primary btn-issue-invoice" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+            <button type="button" class="btn btn-primary btn-issue-invoice" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Xuất Hóa Đơn
             </button>
-            <button type="button" class="btn btn-outline btn-view-invoice-info" data-id="${item.id}" style="padding: 0.35rem 0.5rem; font-size: 0.8rem; min-height: 38px;">
+            <button type="button" class="btn btn-outline btn-view-invoice-info" data-id="${item.id}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px;">
               Chi Tiết
             </button>
           `;
         } else {
           actionsHtml = `
-            <button type="button" class="btn btn-outline btn-download-pdf" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; color: var(--pmf-ford-blue);">
+            <button type="button" class="btn btn-outline btn-download-pdf" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-ford-blue);">
               Tải PDF HĐ
             </button>
           `;
         }
 
         tr.innerHTML = `
-          <td data-label="Mã Đề Nghị / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue);">
+          <td data-label="Mã Đề Nghị / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             ${item.id}
             <div style="font-size: 0.75rem; color: var(--pmf-gray-600);"><a href="/orders/${item.orderId}" style="color: inherit; text-decoration: underline;">${item.orderNumber}</a></div>
           </td>
@@ -260,27 +258,27 @@
             <div style="font-size: 0.725rem; color: var(--pmf-gray-500); max-width: 280px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${item.address}</div>
             <div style="margin-top: 0.2rem;">${typeBadge}</div>
           </td>
-          <td data-label="Mã Số Thuế / CCCD" style="font-family: monospace; font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-800);">
+          <td data-label="Mã Số Thuế / CCCD" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.9rem; color: var(--pmf-gray-800);">
             ${item.taxCode}
           </td>
           <td data-label="Xe & Số VIN">
             <div style="font-weight: 600; font-size: 0.8rem; color: var(--pmf-gray-900);">${item.vehicleName}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: monospace;">VIN: ${item.vin}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: monospace;">Số máy: ${item.engineNo}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">VIN: ${item.vin}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">Số máy: ${item.engineNo}</div>
           </td>
-          <td data-label="Giá Chưa Thuế" style="text-align: right; font-size: 0.85rem; color: var(--pmf-gray-700);">
+          <td data-label="Giá Chưa Thuế" style="text-align: right; font-size: 0.875rem; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             ${formattedNet}
-            <div style="font-size: 0.7rem; color: var(--pmf-gray-400);">VAT 10%: ${window.mockData.formatCurrency(item.vatAmount)}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-400);">VAT 10%: ${window.mockData.formatCurrency(item.vatAmount)}</div>
           </td>
-          <td data-label="Tổng Thanh Toán" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 0.95rem;">
+          <td data-label="Tổng Thanh Toán" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             ${formattedTotal}
           </td>
           <td data-label="Tài Chính">
-            <span class="pmf-badge badge-ok" style="font-size: 0.7rem;">${item.paidRatio}</span>
+            <span class="pmf-badge badge-ok" style="font-size: 0.7rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.paidRatio}</span>
           </td>
           <td data-label="Trạng Thái HĐ">
             ${statusBadge}
-            ${item.invoiceNo ? `<div style="font-size: 0.725rem; color: var(--pmf-ford-blue); font-weight: 600; margin-top: 0.2rem;">Số: ${item.invoiceNo}</div>` : ''}
+            ${item.invoiceNo ? `<div style="font-size: 0.75rem; color: var(--pmf-ford-blue); font-weight: 700; margin-top: 0.2rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">Số: ${item.invoiceNo}</div>` : ''}
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
@@ -306,32 +304,32 @@
               title: `Phát Hành Hóa Đơn Điện Tử VAT - ${item.orderNumber}`,
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
-                  <div style="background: var(--pmf-gray-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-gray-200);">
+                  <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
                     <div><strong>Tên người mua:</strong> ${item.buyerName}</div>
-                    <div><strong>Mã số thuế / CCCD:</strong> ${item.taxCode}</div>
+                    <div><strong>Mã số thuế / CCCD:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.taxCode}</span></div>
                     <div><strong>Địa chỉ:</strong> ${item.address}</div>
-                    <div><strong>Tổng thanh toán (đã gồm VAT):</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue);">${window.mockData.formatCurrency(item.totalAmount)}</span></div>
+                    <div><strong>Tổng thanh toán (đã gồm VAT):</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${window.mockData.formatCurrency(item.totalAmount)}</span></div>
                   </div>
 
-                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem; margin-bottom: 0.75rem;">
                     <div>
                       <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Mẫu số HĐ:</label>
-                      <input type="text" class="pmf-search-input" value="1C26T" style="width: 100%;">
+                      <input type="text" class="form-input" value="1C26T" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                     </div>
                     <div>
                       <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ký hiệu HĐ:</label>
-                      <input type="text" class="pmf-search-input" value="C26MPF" style="width: 100%;">
+                      <input type="text" class="form-input" value="C26MPF" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                     </div>
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số Hóa Đơn Điện Tử:</label>
-                    <input type="text" id="modal-invoice-no" class="pmf-search-input" value="${defaultInvNo}" style="width: 100%;">
+                    <input type="text" id="modal-invoice-no" class="form-input" value="${defaultInvNo}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ngày lập hóa đơn:</label>
-                    <input type="date" id="modal-invoice-date" class="pmf-search-input" value="${new Date().toISOString().slice(0, 10)}" style="width: 100%;">
+                    <input type="date" id="modal-invoice-date" class="form-input" value="${new Date().toISOString().slice(0, 10)}" style="width: 100%; min-height: 44px; font-size: 16px;">
                   </div>
 
                   <div>

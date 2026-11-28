@@ -1,15 +1,37 @@
 :root {
-  --pmf-blue-dark: #071d49;
-  --pmf-blue: #002c6c;
-  --pmf-blue-light: #0045a5;
-  --pmf-blue-subtle: #e8f0fe;
-  --pmf-gray-50: #f8fafc;
-  --pmf-gray-100: #f1f5f9;
-  --pmf-gray-200: #e2e8f0;
-  --pmf-gray-300: #cbd5e1;
-  --pmf-gray-500: #64748b;
-  --pmf-gray-700: #334155;
-  --pmf-gray-900: #0f172a;
+  /* Official Ford Vietnam (ford.com.vn) Palette */
+  --pmf-ford-blue: #00095B;
+  --pmf-ford-midnight: #00142E;
+  --pmf-ford-electric: #1700F4;
+  --pmf-ford-blue-light: #0044CC;
+  --pmf-ford-blue-dark: #00142E;
+  --pmf-ford-blue-50: #F0F3FA;
+  --pmf-ford-blue-100: #E0E7F7;
+  --pmf-ford-blue-subtle: #EDF1FA;
+
+  /* Legacy variable aliases for backward compatibility */
+  --pmf-blue-dark: #00142E;
+  --pmf-blue: #00095B;
+  --pmf-blue-light: #0044CC;
+  --pmf-blue-subtle: #EDF1FA;
+
+  /* Surfaces & Neutrals */
+  --pmf-surface: #FFFFFF;
+  --pmf-gray-50: #F5F6F8;
+  --pmf-gray-100: #EDF0F5;
+  --pmf-gray-200: #E3E6EC;
+  --pmf-gray-300: #C9CFD9;
+  --pmf-gray-400: #8D96A5;
+  --pmf-gray-500: #5C6573;
+  --pmf-gray-700: #374151;
+  --pmf-gray-800: #1F2937;
+  --pmf-gray-900: #1F2937;
+
+  /* Typography */
+  --pmf-font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --pmf-font-display: 'Barlow', 'Be Vietnam Pro', sans-serif;
+
+  /* Semantic Status */
   --pmf-error: #dc2626;
   --pmf-error-bg: #fef2f2;
   --pmf-error-border: #fecaca;
@@ -19,12 +41,15 @@
   --pmf-warning: #d97706;
   --pmf-warning-bg: #fffbeb;
   --pmf-warning-border: #fde68a;
+
+  /* Two-Speed Geometry & Elevation */
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.05);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.04);
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+  --shadow-sm: none;
+  --shadow-md: 0 10px 24px -6px rgba(0, 9, 91, 0.10);
+  --shadow-lg: 0 16px 36px -8px rgba(0, 20, 46, 0.16);
 }
 
 *, *::before, *::after {
@@ -34,15 +59,26 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+::selection {
+  background-color: var(--pmf-ford-blue-100);
+  color: var(--pmf-ford-blue);
+}
+
+:focus-visible {
+  outline: 2px solid var(--pmf-ford-electric);
+  outline-offset: 2px;
+}
+
 html {
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  scrollbar-color: var(--pmf-gray-300) transparent;
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: var(--pmf-gray-900);
+  font-family: var(--pmf-font-sans);
+  color: var(--pmf-gray-800);
   background-color: var(--pmf-gray-50);
   line-height: 1.5;
   min-height: 100vh;
@@ -53,13 +89,20 @@ body {
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  color: var(--pmf-ford-blue);
+  letter-spacing: -0.02em;
 }
 
 /* Header & Brand */
 .pmf-navbar {
-  background: #ffffff;
+  background: var(--pmf-surface);
   border-bottom: 1px solid var(--pmf-gray-200);
-  padding: 0.75rem 1.5rem;
+  min-height: 72px;
+  padding: 0.625rem 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -68,23 +111,39 @@ body {
   z-index: 50;
 }
 
+@media (max-width: 768px) {
+  .pmf-navbar {
+    min-height: 60px;
+    padding: 0.5rem 1rem;
+  }
+}
+
 .brand-wrapper {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0.75rem;
   text-decoration: none;
   color: inherit;
 }
 
-.brand-logo-badge {
-  background: var(--pmf-blue);
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 0.85rem;
-  letter-spacing: 0.05em;
-  padding: 0.35rem 0.65rem;
-  border-radius: var(--radius-sm);
-  text-transform: uppercase;
+.pmf-ford-oval-logo {
+  height: 30px;
+  width: auto;
+  display: block;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .pmf-ford-oval-logo {
+    height: 26px;
+  }
+}
+
+.pmf-brand-divider {
+  width: 1px;
+  height: 24px;
+  background-color: var(--pmf-gray-200);
+  flex-shrink: 0;
 }
 
 .brand-titles {
@@ -93,31 +152,36 @@ body {
 }
 
 .brand-name {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 700;
-  color: var(--pmf-blue-dark);
+  color: var(--pmf-ford-blue);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
 }
 
 .brand-tagline {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--pmf-gray-500);
+  line-height: 1.25;
 }
 
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.65rem;
 }
 
 .user-pill {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.35rem 0.75rem;
-  background: var(--pmf-gray-100);
+  padding: 0.4rem 0.85rem;
+  background: var(--pmf-ford-blue-50);
+  border: 1px solid #C9D6F2;
+  color: var(--pmf-ford-blue);
   border-radius: 9999px;
-  font-size: 0.85rem;
-  font-weight: 500;
+  font-size: 0.825rem;
+  font-weight: 600;
 }
 
 .user-status-dot {
@@ -136,22 +200,25 @@ body {
   padding: 2rem 1.5rem;
 }
 
-/* Cards */
+/* Showroom Architectural Cards */
 .pmf-card {
-  background: #ffffff;
+  background: var(--pmf-surface);
   border: 1px solid var(--pmf-gray-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  border-radius: 12px;
+  box-shadow: none;
   overflow: hidden;
-  transition: box-shadow 0.2s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.pmf-card:hover {
-  box-shadow: var(--shadow-md);
+@media (hover: hover) and (pointer: fine) {
+  .pmf-card:hover {
+    border-color: #C9D6F2;
+    box-shadow: 0 10px 24px -6px rgba(0, 9, 91, 0.10);
+  }
 }
 
 .card-header {
-  padding: 1.25rem 1.5rem;
+  padding: 1.15rem 1.5rem;
   border-bottom: 1px solid var(--pmf-gray-200);
   display: flex;
   justify-content: space-between;
@@ -159,30 +226,31 @@ body {
 }
 
 .card-title {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 700;
-  color: var(--pmf-gray-900);
+  color: var(--pmf-ford-blue);
 }
 
 .card-body {
   padding: 1.5rem;
 }
 
-/* Auth Center Box */
+/* Auth Center Box (/change-password) */
 .auth-container {
   min-height: calc(100vh - 160px);
+  min-height: calc(100dvh - 160px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem 0;
+  padding: 1.5rem 1rem;
 }
 
 .auth-card {
   width: 100%;
   max-width: 440px;
-  background: #ffffff;
+  background: var(--pmf-surface);
   border: 1px solid var(--pmf-gray-200);
-  border-radius: var(--radius-lg);
+  border-radius: 12px;
   box-shadow: var(--shadow-lg);
   padding: 2.25rem 2rem;
 }
@@ -195,7 +263,7 @@ body {
 .auth-header h1 {
   font-size: 1.5rem;
   font-weight: 800;
-  color: var(--pmf-blue-dark);
+  color: var(--pmf-ford-blue);
   margin-bottom: 0.35rem;
 }
 
@@ -223,19 +291,20 @@ body {
 
 .form-input {
   width: 100%;
-  padding: 0.65rem 0.875rem;
+  padding: 0.65rem 0.95rem;
+  font-family: var(--pmf-font-sans);
   font-size: 0.95rem;
-  color: var(--pmf-gray-900);
-  background: #ffffff;
+  color: var(--pmf-gray-800);
+  background: var(--pmf-surface);
   border: 1px solid var(--pmf-gray-300);
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .form-input:focus {
-  border-color: var(--pmf-blue);
-  box-shadow: 0 0 0 3px rgba(0, 44, 108, 0.15);
+  border-color: var(--pmf-ford-electric);
+  box-shadow: 0 0 0 3px rgba(23, 0, 244, 0.14);
 }
 
 .form-input.is-invalid {
@@ -260,7 +329,7 @@ body {
 }
 
 .toggle-password-btn:hover {
-  color: var(--pmf-gray-900);
+  color: var(--pmf-ford-blue);
 }
 
 .field-error {
@@ -271,53 +340,72 @@ body {
   font-weight: 500;
 }
 
-/* Buttons */
+/* Capsule / Pill Buttons (ford.com.vn Two-Speed Geometry) */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  font-size: 0.9rem;
+  font-family: var(--pmf-font-sans);
+  font-size: 0.875rem;
   font-weight: 600;
-  padding: 0.65rem 1.25rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
+  padding: 0.625rem 1.35rem;
+  border-radius: 9999px;
+  border: 1.5px solid transparent;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
   text-decoration: none;
+  min-height: 44px;
 }
 
 .btn-primary {
-  background: var(--pmf-blue);
+  background: var(--pmf-ford-blue);
+  border-color: var(--pmf-ford-blue);
   color: #ffffff;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--pmf-blue-dark);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--pmf-ford-electric);
+    border-color: var(--pmf-ford-electric);
+  }
 }
 
 .btn-primary:active:not(:disabled) {
-  transform: scale(0.99);
+  background: var(--pmf-ford-midnight);
+  border-color: var(--pmf-ford-midnight);
+  transform: scale(0.985);
 }
 
 .btn-outline {
-  background: transparent;
-  border-color: var(--pmf-gray-300);
-  color: var(--pmf-gray-700);
+  background: #ffffff;
+  border-color: var(--pmf-ford-blue);
+  color: var(--pmf-ford-blue);
 }
 
-.btn-outline:hover:not(:disabled) {
-  background: var(--pmf-gray-100);
-  border-color: var(--pmf-gray-500);
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover:not(:disabled) {
+    background: var(--pmf-ford-blue-50);
+    border-color: var(--pmf-ford-electric);
+    color: var(--pmf-ford-blue);
+  }
+}
+
+.btn-outline:active:not(:disabled) {
+  background: var(--pmf-ford-blue-100);
 }
 
 .btn-danger {
   background: var(--pmf-error);
+  border-color: var(--pmf-error);
   color: #ffffff;
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: #b91c1c;
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
 }
 
 .btn-block {
@@ -455,15 +543,15 @@ body {
   color: var(--pmf-blue-dark);
 }
 
-/* Footer */
+/* Footer (Ford Midnight Navy #00142E) */
 .pmf-footer {
   margin-top: auto;
-  border-top: 1px solid var(--pmf-gray-200);
-  background: #ffffff;
-  padding: 1.25rem 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  background: var(--pmf-ford-midnight);
+  padding: 1.25rem 1.5rem calc(1.25rem + env(safe-area-inset-bottom));
   text-align: center;
   font-size: 0.8rem;
-  color: var(--pmf-gray-500);
+  color: #CBD5E1;
 }
 
 /* Spinner */
@@ -481,10 +569,10 @@ body {
 }
 
 
-/* --- Ford Dark Portal & Vehicle Background (Official Aesthetic) --- */
+/* --- Ford Dark Portal & Vehicle Background (Official ford.com.vn Aesthetic) --- */
 .ford-login-body {
   position: relative;
-  background-color: #0b0f14;
+  background-color: #00142E;
   color: #f1f5f9;
   min-height: 100vh;
   min-height: 100dvh;
@@ -508,7 +596,7 @@ body {
   right: 0;
   bottom: 0;
   background-image: 
-    linear-gradient(180deg, rgba(11, 15, 20, 0.78) 0%, rgba(11, 15, 20, 0.90) 100%),
+    linear-gradient(180deg, rgba(0, 20, 46, 0.82) 0%, rgba(0, 9, 91, 0.70) 50%, rgba(0, 20, 46, 0.94) 100%),
     url('/images/ford-bg.jpg');
   background-size: cover;
   background-position: center center;
@@ -531,7 +619,7 @@ body {
   height: 52px;
   max-width: 100%;
   width: auto;
-  filter: drop-shadow(0 4px 16px rgba(0, 44, 108, 0.5));
+  filter: drop-shadow(0 6px 18px rgba(0, 9, 91, 0.55));
   transition: transform 0.25s ease;
 }
 
@@ -543,18 +631,19 @@ body {
   width: 100%;
   max-width: 440px;
   margin: 0.5rem auto 2.5rem;
-  background: rgba(20, 24, 30, 0.92);
+  background: rgba(0, 20, 46, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 25px 50px -12px rgba(0, 10, 30, 0.82);
   padding: 2.5rem 2.25rem;
   box-sizing: border-box;
 }
 
 .ford-title {
   text-align: center;
+  font-family: var(--pmf-font-sans);
   font-size: 1.4rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -570,7 +659,7 @@ body {
 .ford-input-label {
   display: block;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: #CBD5E1;
   margin-bottom: 0.45rem;
   font-weight: 500;
 }
@@ -578,9 +667,9 @@ body {
 .ford-phone-wrapper {
   display: flex;
   align-items: stretch;
-  background: #0f1318;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
+  background: rgba(5, 16, 36, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
   overflow: hidden;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   width: 100%;
@@ -588,8 +677,8 @@ body {
 }
 
 .ford-phone-wrapper:focus-within {
-  border-color: #0066cc;
-  box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.25);
+  border-color: #1700F4;
+  box-shadow: 0 0 0 3px rgba(23, 0, 244, 0.28);
 }
 
 .ford-flag-badge {
@@ -597,8 +686,8 @@ body {
   align-items: center;
   justify-content: center;
   padding: 0 0.85rem;
-  background: rgba(255, 255, 255, 0.04);
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 1.1rem;
   flex-shrink: 0;
 }
@@ -611,28 +700,29 @@ body {
   border: none;
   padding: 0.75rem 0.85rem;
   color: #ffffff;
+  font-family: var(--pmf-font-sans);
   font-size: 0.95rem;
   outline: none;
   box-sizing: border-box;
 }
 
 .ford-phone-input::placeholder {
-  color: #64748b;
+  color: #8D96A5;
 }
 
 .ford-pwd-wrapper {
   position: relative;
-  background: #0f1318;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
+  background: rgba(5, 16, 36, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   width: 100%;
   box-sizing: border-box;
 }
 
 .ford-pwd-wrapper:focus-within {
-  border-color: #0066cc;
-  box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.25);
+  border-color: #1700F4;
+  box-shadow: 0 0 0 3px rgba(23, 0, 244, 0.28);
 }
 
 .ford-pwd-input {
@@ -641,13 +731,14 @@ body {
   border: none;
   padding: 0.75rem 2.85rem 0.75rem 0.85rem;
   color: #ffffff;
+  font-family: var(--pmf-font-sans);
   font-size: 0.95rem;
   outline: none;
   box-sizing: border-box;
 }
 
 .ford-pwd-input::placeholder {
-  color: #64748b;
+  color: #8D96A5;
 }
 
 .ford-pwd-toggle {
@@ -657,7 +748,7 @@ body {
   transform: translateY(-50%);
   background: none;
   border: none;
-  color: #94a3b8;
+  color: #CBD5E1;
   cursor: pointer;
   padding: 0.25rem;
   display: flex;
@@ -674,7 +765,7 @@ body {
   display: block;
   text-align: right;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: #CBD5E1;
   text-decoration: none;
   margin-top: 0.5rem;
   transition: color 0.15s ease;
@@ -688,28 +779,29 @@ body {
 .ford-submit-pill-btn {
   width: 100%;
   padding: 0.85rem 1.25rem;
-  background: #002c6c;
+  background: #00095B;
   color: #ffffff;
-  border: 1px solid #0045a5;
+  border: 1.5px solid #3B5BFF;
   border-radius: 9999px;
+  font-family: var(--pmf-font-sans);
   font-size: 0.95rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
   margin-top: 1.5rem;
-  transition: all 0.2s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  box-shadow: 0 4px 14px rgba(0, 44, 108, 0.4);
+  box-shadow: 0 6px 18px rgba(0, 9, 91, 0.48);
 }
 
 .ford-submit-pill-btn:hover:not(:disabled) {
-  background: #0045a5;
-  box-shadow: 0 6px 20px rgba(0, 69, 165, 0.6);
-  border-color: #3b82f6;
+  background: #1700F4;
+  box-shadow: 0 8px 24px rgba(23, 0, 244, 0.55);
+  border-color: #6B7CFF;
   transform: translateY(-1px);
 }
 
@@ -726,7 +818,7 @@ body {
 .ford-create-account {
   text-align: center;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: #CBD5E1;
   margin-top: 1.5rem;
 }
 
@@ -739,9 +831,9 @@ body {
 .ford-demo-dark {
   margin-top: 1.5rem;
   padding: 0.85rem 1rem;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  border-radius: 8px;
+  background: rgba(0, 10, 28, 0.55);
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
   font-size: 0.8rem;
   width: 100%;
   box-sizing: border-box;
@@ -758,21 +850,21 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.25rem 0.55rem;
+  padding: 0.25rem 0.65rem;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 6px;
-  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+  color: #CBD5E1;
   font-family: monospace;
   font-size: 0.8rem;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   user-select: none;
 }
 
 .ford-demo-chip:hover {
-  background: #002c6c;
-  border-color: #0066cc;
+  background: #00095B;
+  border-color: #1700F4;
   color: #ffffff;
 }
 

@@ -7,23 +7,21 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Page Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-gray-700); font-weight: 600;">Ban Giám Đốc</span>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Trung Tâm Duyệt Ngoại Lệ</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
-            TRUNG TÂM DUYỆT NGOẠI LỆ CHO QUẢN LÝ
-          </h1>
-          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
-            Thẩm định và phê duyệt các đề xuất đặc biệt ngoài chính sách: Tranh chấp deal LMS, giữ VIN chưa đủ cọc, giảm giá vượt khung và hủy đơn hoàn cọc.
-          </p>
-        </div>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-gray-700); font-weight: 600;">Ban Giám Đốc</span>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Trung Tâm Duyệt Ngoại Lệ</span>
+        </nav>
+        <h1 class="pmf-page-title">
+          TRUNG TÂM DUYỆT NGOẠI LỆ CHO QUẢN LÝ
+        </h1>
+        <p class="pmf-page-subtitle">
+          Thẩm định và phê duyệt các đề xuất đặc biệt ngoài chính sách: Tranh chấp deal LMS, giữ VIN chưa đủ cọc, giảm giá vượt khung và hủy đơn hoàn cọc.
+        </p>
       </div>
     </div>
 
@@ -94,7 +92,14 @@
       </div>
     </div>
 
-    <!-- 2. BỘ LỌC TÌM KIẾM -->
+    <!-- 2. BỘ LỌC TÌM KIẾM & TAB TRẠNG THÁI PILL -->
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.9rem;" id="approval-status-pills" role="tablist" aria-label="Lọc nhanh trạng thái phê duyệt">
+      <button type="button" class="pmf-pill-tab active" data-status="">Tất cả đề xuất</button>
+      <button type="button" class="pmf-pill-tab" data-status="CHO_DUYET">Chờ phê duyệt</button>
+      <button type="button" class="pmf-pill-tab" data-status="DA_DUYET">Đã chấp thuận</button>
+      <button type="button" class="pmf-pill-tab" data-status="TU_CHOI">Đã bác bỏ</button>
+    </div>
+
     <div class="pmf-filter-bar">
       <div class="pmf-filter-group">
         <div class="pmf-search-wrapper">
@@ -121,7 +126,7 @@
       </div>
 
       <div class="pmf-action-group">
-        <button type="button" class="btn btn-outline" id="btn-refresh-approval" style="min-height: 44px;">
+        <button type="button" class="btn btn-outline" id="btn-refresh-approval">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"></polyline>
             <polyline points="1 20 1 14 7 14"></polyline>
@@ -162,6 +167,38 @@
 <%- include('../partials/modal') %>
 <%- include('../partials/toast') %>
 <%- include('../partials/footer') %>
+
+<style>
+  .pmf-pill-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.45rem 1.2rem;
+    border-radius: 9999px;
+    border: 1.5px solid var(--pmf-gray-300);
+    background: #ffffff;
+    color: var(--pmf-gray-700);
+    font-family: var(--pmf-font-sans);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pmf-pill-tab:hover:not(.active) {
+      background: var(--pmf-ford-blue-50);
+      border-color: var(--pmf-ford-blue);
+      color: var(--pmf-ford-blue);
+    }
+  }
+  .pmf-pill-tab.active {
+    background: var(--pmf-ford-blue);
+    border-color: var(--pmf-ford-blue);
+    color: #ffffff;
+    font-weight: 700;
+  }
+</style>
 
 <script>
   (function () {
@@ -219,7 +256,7 @@
           statusBadge = '<span class="pmf-badge badge-huy">Đã bác bỏ</span>';
         }
 
-        let priorityBadge = '<span class="pmf-badge" style="background:#fef3c7; color:#92400e;">Trung bình</span>';
+        let priorityBadge = '<span class="pmf-badge" style="background: var(--pmf-warning-bg); color: var(--pmf-warning); border: 1px solid var(--pmf-warning-border);">Trung bình</span>';
         if (item.priority === 'Khẩn cấp') {
           priorityBadge = '<span class="pmf-badge badge-huy">Khẩn cấp</span>';
         } else if (item.priority === 'Cao') {
@@ -229,10 +266,10 @@
         let actionsHtml = '';
         if (item.status === 'CHO_DUYET') {
           actionsHtml = `
-            <button type="button" class="btn btn-primary btn-approve-action" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+            <button type="button" class="btn btn-primary btn-approve-action" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Phê Duyệt
             </button>
-            <button type="button" class="btn btn-outline btn-reject-action" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+            <button type="button" class="btn btn-outline btn-reject-action" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
               Bác Bỏ
             </button>
           `;
@@ -243,11 +280,11 @@
         }
 
         tr.innerHTML = `
-          <td data-label="Mã Đề Xuất" style="font-weight: 700; color: var(--pmf-ford-blue);">
+          <td data-label="Mã Đề Xuất" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             ${item.id}
           </td>
           <td data-label="Nhóm Ngoại Lệ">
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1; font-size:0.7rem; font-weight:700;">
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-size: 0.7rem; font-weight: 700;">
               ${item.typeLabel}
             </span>
           </td>
@@ -258,7 +295,7 @@
           <td data-label="Tư Vấn Bán Hàng">
             <div style="font-weight: 600; font-size: 0.825rem; color: var(--pmf-gray-800);">${item.requester}</div>
           </td>
-          <td data-label="Thời Gian" style="font-size: 0.775rem; color: var(--pmf-gray-500);">
+          <td data-label="Thời Gian" style="font-size: 0.775rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">
             ${item.createdAt}
           </td>
           <td data-label="Mức Độ">
@@ -302,7 +339,7 @@
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Ý kiến chỉ đạo / Điều kiện kèm theo:
                     </label>
-                    <textarea id="modal-approval-note" class="pmf-search-input" style="width: 100%; height: 75px; padding: 0.5rem; resize: none;" placeholder="Ví dụ: Đồng ý gia hạn giữ VIN thêm 48h, quá hạn tự động nhả về kho chung..."></textarea>
+                    <textarea id="modal-approval-note" class="form-input" style="width: 100%; height: 76px; font-size: 16px; resize: none;" placeholder="Ví dụ: Đồng ý gia hạn giữ VIN thêm 48h, quá hạn tự động nhả về kho chung..."></textarea>
                   </div>
                 </div>
               `,
@@ -354,7 +391,7 @@
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Ghi chú phản hồi cho nhân sự:
                     </label>
-                    <textarea class="pmf-search-input" style="width: 100%; height: 60px; padding: 0.5rem; resize: none;" placeholder="Giải thích thêm cho Sale..."></textarea>
+                    <textarea class="form-input" style="width: 100%; height: 68px; font-size: 16px; resize: none;" placeholder="Giải thích thêm cho Sale..."></textarea>
                   </div>
                 </div>
               `,
@@ -385,7 +422,29 @@
       if (typeSelect) typeSelect.addEventListener('change', renderTable);
 
       const statusSelect = document.getElementById('filter-approval-status');
-      if (statusSelect) statusSelect.addEventListener('change', renderTable);
+      const statusPills = document.querySelectorAll('#approval-status-pills .pmf-pill-tab');
+
+      function syncStatusPills(val) {
+        statusPills.forEach(p => {
+          p.classList.toggle('active', p.getAttribute('data-status') === val);
+        });
+      }
+
+      statusPills.forEach(pill => {
+        pill.addEventListener('click', function () {
+          const val = this.getAttribute('data-status') || '';
+          syncStatusPills(val);
+          if (statusSelect) statusSelect.value = val;
+          renderTable();
+        });
+      });
+
+      if (statusSelect) {
+        statusSelect.addEventListener('change', function () {
+          syncStatusPills(this.value);
+          renderTable();
+        });
+      }
 
       const refreshBtn = document.getElementById('btn-refresh-approval');
       if (refreshBtn) {
@@ -393,6 +452,7 @@
           if (searchInput) searchInput.value = '';
           if (typeSelect) typeSelect.value = '';
           if (statusSelect) statusSelect.value = '';
+          syncStatusPills('');
           loadApprovals();
           if (window.pmfToast) window.pmfToast('Đã làm mới trung tâm duyệt ngoại lệ', 'info');
         });

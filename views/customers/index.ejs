@@ -6,39 +6,37 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>/</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Hồ sơ khách hàng CRM</span>
+    <div class="pmf-page-header">
+      <div>
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>/</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Hồ sơ khách hàng CRM</span>
+        </nav>
+
+        <h1 class="pmf-page-title">
+          Quản Lý Khách Hàng & Hồ Sơ CRM
+        </h1>
+        <p class="pmf-page-subtitle">
+          Quản lý tập trung dữ liệu khách hàng cá nhân và doanh nghiệp, lịch sử mua xe, giấy tờ pháp lý và phân công Sale chăm sóc.
+        </p>
       </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
-            Quản Lý Khách Hàng & Hồ Sơ CRM
-          </h1>
-          <p style="color: var(--pmf-gray-600); font-size: 0.9rem; margin: 0; line-height: 1.5;">
-            Quản lý tập trung dữ liệu khách hàng cá nhân và doanh nghiệp, lịch sử mua xe, giấy tờ pháp lý và phân công Sale chăm sóc.
-          </p>
-        </div>
-
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <a href="/customers/check-deal" class="btn btn-outline" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <span>Kiểm Tra Trùng Deal (LMS)</span>
-          </a>
-          <button type="button" id="btn-open-create-customer" class="btn btn-primary" style="min-height: 44px;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            <span>+ Thêm Khách Hàng Mới</span>
-          </button>
-        </div>
+      <div class="pmf-page-actions">
+        <a href="/customers/check-deal" class="btn btn-outline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <span>Kiểm Tra Trùng Deal (LMS)</span>
+        </a>
+        <button type="button" id="btn-open-create-customer" class="btn btn-primary">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>+ Thêm Khách Hàng Mới</span>
+        </button>
       </div>
     </div>
 
@@ -201,10 +199,10 @@
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Loại Khách Hàng</label>
         <div style="display: flex; gap: 1.5rem;">
-          <label style="display: flex; align-items: center; gap: 0.35rem; cursor: pointer; font-size: 0.9rem;">
+          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.9rem; min-height: 44px;">
             <input type="radio" name="new-cust-type" value="INDIVIDUAL" checked> Cá Nhân
           </label>
-          <label style="display: flex; align-items: center; gap: 0.35rem; cursor: pointer; font-size: 0.9rem;">
+          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.9rem; min-height: 44px;">
             <input type="radio" name="new-cust-type" value="COMPANY"> Doanh Nghiệp (Có MST)
           </label>
         </div>
@@ -212,28 +210,28 @@
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Họ Và Tên / Tên Doanh Nghiệp *</label>
-        <input type="text" id="new-cust-name" class="pmf-search-input" placeholder="Ví dụ: Nguyễn Văn An / Cty TNHH Phú Mỹ" style="width: 100%;">
+        <input type="text" id="new-cust-name" class="pmf-search-input" placeholder="Ví dụ: Nguyễn Văn An / Cty TNHH Phú Mỹ" style="width: 100%; padding: 0 1.1rem;">
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem;">
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số Điện Thoại (Bắt buộc) *</label>
-          <input type="tel" inputmode="tel" id="new-cust-phone" class="pmf-search-input" placeholder="090XXXXXXX" style="width: 100%;">
+          <input type="tel" inputmode="tel" id="new-cust-phone" class="pmf-search-input" placeholder="090XXXXXXX" style="width: 100%; padding: 0 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
         </div>
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số CCCD / Mã Số Thuế</label>
-          <input type="text" id="new-cust-idcard" class="pmf-search-input" placeholder="079... / 031..." style="width: 100%;">
+          <input type="text" id="new-cust-idcard" class="pmf-search-input" placeholder="079... / 031..." style="width: 100%; padding: 0 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
         </div>
       </div>
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Email Liên Hệ</label>
-        <input type="email" inputmode="email" id="new-cust-email" class="pmf-search-input" placeholder="khachhang@gmail.com" style="width: 100%;">
+        <input type="email" inputmode="email" id="new-cust-email" class="pmf-search-input" placeholder="khachhang@gmail.com" style="width: 100%; padding: 0 1.1rem;">
       </div>
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Địa Chỉ Thường Trú / Trụ Sở</label>
-        <input type="text" id="new-cust-address" class="pmf-search-input" placeholder="Số nhà, đường, phường, quận..." style="width: 100%;">
+        <input type="text" id="new-cust-address" class="pmf-search-input" placeholder="Số nhà, đường, phường, quận..." style="width: 100%; padding: 0 1.1rem;">
       </div>
 
       <div>
@@ -331,9 +329,9 @@
         return `
           <tr>
             <td data-label="Tên Khách Hàng">
-              <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem;">${c.name}</div>
+              <div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.95rem;">${c.name}</div>
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">
-                ${isCompany ? `MST: <strong>${c.taxCode || '---'}</strong>` : `CCCD: <strong>${c.idCard || '---'}</strong>`}
+                ${isCompany ? `MST: <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${c.taxCode || '---'}</strong>` : `CCCD: <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${c.idCard || '---'}</strong>`}
               </div>
             </td>
 
@@ -344,7 +342,7 @@
             </td>
 
             <td data-label="Số Điện Thoại">
-              <a href="tel:${c.phone}" style="font-family: monospace; font-weight: 700; color: var(--pmf-ford-blue); text-decoration: none;">
+              <a href="tel:${c.phone}" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--pmf-ford-blue); text-decoration: none; font-size: 0.98rem;">
                 ${c.phone}
               </a>
               ${c.email ? `<div style="font-size: 0.75rem; color: var(--pmf-gray-500); overflow: hidden; text-overflow: ellipsis; max-width: 140px;">${c.email}</div>` : ''}
@@ -368,10 +366,10 @@
 
             <td data-label="Thao Tác" style="text-align: center;">
               <div style="display: inline-flex; gap: 0.35rem;">
-                <button type="button" class="btn btn-outline btn-view-cust" data-id="${c.id}" style="min-height: 38px; padding: 0.35rem 0.65rem; font-size: 0.8rem;">
+                <button type="button" class="btn btn-outline btn-view-cust" data-id="${c.id}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
                   Hồ sơ
                 </button>
-                <a href="/orders/create?customerId=${c.id}" class="btn btn-primary" style="min-height: 38px; padding: 0.35rem 0.65rem; font-size: 0.8rem;">
+                <a href="/orders/create?customerId=${c.id}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
                   Tạo đơn
                 </a>
               </div>
@@ -400,7 +398,7 @@
       const body = document.getElementById('cust-modal-body');
 
       body.innerHTML = `
-        <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.25rem;">
+        <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 1rem; margin-bottom: 1.25rem;">
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.85rem; font-size: 0.875rem;">
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Phân Loại Khách:</span>
@@ -408,11 +406,11 @@
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Số Điện Thoại:</span>
-              <strong style="font-family: monospace; color: var(--pmf-ford-blue); font-size: 1rem;">${c.phone}</strong>
+              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; color: var(--pmf-ford-blue); font-size: 1.05rem;">${c.phone}</strong>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">${isCompany ? 'Mã Số Thuế:' : 'Số CCCD Gốc:'}</span>
-              <strong style="font-family: monospace;">${c.taxCode || c.idCard || 'Đang cập nhật'}</strong>
+              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${c.taxCode || c.idCard || 'Đang cập nhật'}</strong>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Email Tiếp Nhận:</span>
@@ -429,11 +427,11 @@
           </div>
         </div>
 
-        <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--pmf-gray-800); margin: 0 0 0.5rem 0;">Lịch Sử Hợp Đồng Mua Xe</h4>
-        <div style="border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 0.85rem; font-size: 0.85rem; background: #ffffff;">
+        <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.5rem 0;">Lịch Sử Hợp Đồng Mua Xe</h4>
+        <div style="border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 0.85rem 1rem; font-size: 0.85rem; background: #ffffff;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
-              <strong style="color: var(--pmf-ford-blue);">PMF-DH-260312</strong>
+              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">PMF-DH-260312</strong>
               <div style="color: var(--pmf-gray-600);">Ford Ranger Wildtrak 2.0L 4x4 (Vàng Luxe)</div>
             </div>
             <span class="pmf-badge badge-da-coc">Đã nhận cọc 50tr</span>

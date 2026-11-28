@@ -5,38 +5,38 @@
   <%- include('../partials/sidebar') %>
 
   <main class="pmf-main-content">
-    <!-- Breadcrumb & Order Title Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <nav aria-label="Breadcrumb" style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>/</span>
-        <a href="/orders" style="color: inherit; text-decoration: none;">Đơn hàng</a>
-        <span>/</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 600;" id="breadcrumb-order-id">PMF-DH-260312</span>
-      </nav>
+    <!-- Breadcrumb & Order Title Header (Chuẩn Ford Việt Nam) -->
+    <div class="pmf-page-header">
+      <div>
+        <nav aria-label="Breadcrumb" class="pmf-breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>/</span>
+          <a href="/orders">Đơn hàng</a>
+          <span>/</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;" id="breadcrumb-order-id">PMF-DH-260312</span>
+        </nav>
 
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-            <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0; letter-spacing: -0.02em;" id="header-order-title">
-              Đơn Hàng: PMF-DH-260312
-            </h1>
-            <span class="pmf-badge badge-da-coc" id="header-order-badge">
-              <span class="pmf-badge-dot"></span>
-              Đã nhận cọc (Khóa VIN)
-            </span>
-          </div>
-          <div style="font-size: 0.85rem; color: var(--pmf-gray-600); margin-top: 0.35rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <span>Ngày tạo: <strong>26/02/2026 14:30</strong></span>
-            <span>&bull;</span>
-            <span>Sale phụ trách: <strong>Nguyễn Văn Hùng</strong></span>
-            <span>&bull;</span>
-            <span>Hợp đồng: <strong>HĐMB-2026/0312-PMF</strong></span>
-          </div>
+        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <h1 class="pmf-page-title" id="header-order-title">
+            Đơn Hàng: PMF-DH-260312
+          </h1>
+          <span class="pmf-badge badge-da-coc" id="header-order-badge">
+            <span class="pmf-badge-dot"></span>
+            Đã nhận cọc (Khóa VIN)
+          </span>
         </div>
+        <p class="pmf-page-subtitle" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <span>Ngày tạo: <strong>26/02/2026 14:30</strong></span>
+          <span>&bull;</span>
+          <span>Sale phụ trách: <strong>Nguyễn Văn Hùng</strong></span>
+          <span>&bull;</span>
+          <span>Hợp đồng: <strong>HĐMB-2026/0312-PMF</strong></span>
+        </p>
+      </div>
 
-        <!-- Quick Back Button -->
-        <a href="/orders" class="btn btn-outline" style="min-height: 44px;">
+      <!-- Quick Back Button -->
+      <div class="pmf-page-actions">
+        <a href="/orders" class="btn btn-outline">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
@@ -132,22 +132,22 @@
     <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: start;" id="detail-two-col-layout">
 
       <!-- ==================== CỘT TRÁI (THÔNG TIN ĐƠN HÀNG) ==================== -->
-      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+      <div style="display: flex; flex-direction: column; gap: 1.5rem; min-width: 0;">
 
         <!-- Khối 1: Thông tin Khách hàng & Hợp đồng -->
         <div class="pmf-card" style="padding: 1.5rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.5rem;">
-            <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.5rem;">
+            <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--pmf-ford-blue);">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
               <span>Thông Tin Khách Hàng & Pháp Nhân</span>
             </h2>
-            <span class="pmf-badge" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">Khách hàng Cá nhân</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border-color: #C9D6F2;">Khách hàng Cá nhân</span>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem;">
+          <div class="pmf-detail-info-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem;">
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Họ và tên:</span>
               <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem;">Nguyễn Thành Long</div>
@@ -173,8 +173,8 @@
 
         <!-- Khối 2: Thông tin Xe & Số VIN -->
         <div class="pmf-card" style="padding: 1.5rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.5rem;">
-            <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.5rem;">
+            <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--pmf-ford-blue);">
                 <path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path>
                 <path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path>
@@ -188,7 +188,7 @@
             </span>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem;">
+          <div class="pmf-detail-info-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem;">
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Dòng xe & Phiên bản:</span>
               <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem;">Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT</div>
@@ -220,8 +220,8 @@
 
         <!-- Khối 3: Tài chính & Tiến độ giải ngân -->
         <div class="pmf-card" style="padding: 1.5rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.5rem;">
-            <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.5rem;">
+            <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--pmf-ford-blue);">
                 <rect x="2" y="4" width="20" height="16" rx="2"></rect>
                 <line x1="2" y1="10" x2="22" y2="10"></line>
@@ -233,7 +233,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; background: var(--pmf-gray-50); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">
+          <div class="pmf-detail-finance-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; background: var(--pmf-ford-blue-50); border: 1px solid #C9D6F2; padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">
             <div>
               <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Tổng giá trị xe:</span>
               <div style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-gray-900);">979.000.000đ</div>
@@ -253,11 +253,11 @@
           </div>
 
           <!-- Bảng lịch sử các đợt thanh toán -->
-          <h3 style="font-size: 0.875rem; font-weight: 700; color: var(--pmf-gray-700); margin: 0 0 0.5rem 0;">Lịch sử giao dịch & Phiếu thu tiền:</h3>
-          <div style="border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); overflow: hidden;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
+          <h3 style="font-size: 0.875rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.5rem 0;">Lịch sử giao dịch & Phiếu thu tiền:</h3>
+          <div style="border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); overflow-x: auto;">
+            <table style="width: 100%; min-width: 600px; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
               <thead>
-                <tr style="background: var(--pmf-gray-100); color: var(--pmf-gray-600); border-bottom: 1px solid var(--pmf-gray-200);">
+                <tr style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border-bottom: 1px solid var(--pmf-gray-200);">
                   <th style="padding: 0.65rem 0.85rem;">Mã Giao Dịch</th>
                   <th style="padding: 0.65rem 0.85rem;">Nội Dung Thu</th>
                   <th style="padding: 0.65rem 0.85rem;">Số Tiền</th>
@@ -294,7 +294,7 @@
 
         <!-- Khối 4: Phụ kiện & Quà tặng -->
         <div class="pmf-card" style="padding: 1.5rem;">
-          <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 0.85rem 0; display: flex; align-items: center; gap: 0.5rem;">
+          <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.85rem 0; display: flex; align-items: center; gap: 0.5rem;">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--pmf-ford-blue);">
               <polyline points="20 12 20 22 4 22 4 12"></polyline>
               <rect x="2" y="7" width="20" height="5"></rect>
@@ -304,7 +304,7 @@
             </svg>
             <span>Gói Phụ Kiện Chính Hãng & Khuyến Mãi Đi Kèm</span>
           </h2>
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; font-size: 0.875rem;">
+          <div class="pmf-detail-info-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; font-size: 0.875rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem; background: var(--pmf-gray-50); padding: 0.65rem; border-radius: 6px;">
               <span style="color: var(--pmf-success); font-weight: 700;">&#10004;</span>
               <span>Film cách nhiệt 3M Crystalline chính hãng (Bảo hành 10 năm)</span>
@@ -326,11 +326,11 @@
       </div>
 
       <!-- ==================== CỘT PHẢI (ACTION BUTTONS & TIMELINE) ==================== -->
-      <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+      <div style="display: flex; flex-direction: column; gap: 1.5rem; min-width: 0;">
 
         <!-- Khối Action Buttons -->
         <div class="pmf-card" style="padding: 1.5rem;">
-          <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0;">
+          <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 1rem 0;">
             Thao Tác Theo Vai Trò
           </h2>
 
@@ -387,7 +387,7 @@
 
         <!-- Khối Timeline Nhật ký trao đổi liên phòng ban -->
         <div class="pmf-card" style="padding: 1.5rem;">
-          <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0;">
+          <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 1rem 0;">
             Nhật Ký & Lịch Sử Liên Phòng Ban
           </h2>
 
@@ -416,8 +416,8 @@
           <!-- Quick Comment Input -->
           <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--pmf-gray-200);">
             <div style="position: relative;">
-              <textarea id="quick-note-input" class="form-control" placeholder="Viết ghi chú liên phòng ban (Kế toán, Đăng ký, Kho xe)..." rows="2" style="font-size: 16px; width: 100%; border-radius: var(--radius-md); padding: 0.65rem; border: 1px solid var(--pmf-gray-300);"></textarea>
-              <button type="button" class="btn btn-primary" onclick="sendQuickNote()" style="margin-top: 0.5rem; width: 100%; min-height: 40px; font-size: 0.85rem;">
+              <textarea id="quick-note-input" class="form-control pmf-note-textarea" placeholder="Viết ghi chú liên phòng ban (Kế toán, Đăng ký, Kho xe)..." rows="2" style="font-size: 16px; width: 100%; border-radius: var(--radius-md); padding: 0.65rem; border: 1px solid var(--pmf-gray-300);"></textarea>
+              <button type="button" class="btn btn-primary" onclick="sendQuickNote()" style="margin-top: 0.65rem; width: 100%; min-height: 44px; font-size: 0.875rem;">
                 Gửi Ghi Chú Nội Bộ
               </button>
             </div>
@@ -434,7 +434,7 @@
 <%- include('../partials/footer') %>
 
 <style>
-  /* Lifecycle Stepper Styling */
+  /* Lifecycle Stepper Styling (Ford Blue #00095B) */
   .pmf-lifecycle-stepper {
     display: flex;
     align-items: flex-start;
@@ -453,8 +453,8 @@
     min-width: 90px;
   }
   .step-icon-wrap {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -462,7 +462,7 @@
     margin-bottom: 0.4rem;
     font-weight: 700;
     font-size: 0.85rem;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   }
   .pmf-lifecycle-step.completed .step-icon-wrap {
     background: var(--pmf-success);
@@ -471,7 +471,10 @@
   .pmf-lifecycle-step.in-progress .step-icon-wrap {
     background: var(--pmf-ford-blue);
     color: #ffffff;
-    box-shadow: 0 0 0 4px var(--pmf-ford-blue-100);
+    box-shadow: 0 0 0 4px rgba(0, 9, 91, 0.14);
+  }
+  .pmf-lifecycle-step.in-progress .step-title {
+    color: var(--pmf-ford-blue);
   }
   .pmf-lifecycle-step.pending .step-icon-wrap {
     background: var(--pmf-gray-200);
@@ -496,10 +499,20 @@
     flex: 1;
     height: 3px;
     background: var(--pmf-gray-200);
-    margin-top: 18px;
+    margin-top: 19px;
   }
   .step-connector.completed {
     background: var(--pmf-success);
+  }
+
+  .pmf-note-textarea {
+    font-family: var(--pmf-font-sans);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .pmf-note-textarea:focus {
+    border-color: var(--pmf-ford-electric) !important;
+    box-shadow: 0 0 0 3px rgba(23, 0, 244, 0.14);
   }
 
   @media (max-width: 900px) {
@@ -517,6 +530,15 @@
     }
     .step-connector {
       display: none;
+    }
+    .pmf-detail-info-grid {
+      grid-template-columns: 1fr !important;
+    }
+    .pmf-detail-info-grid [style*="grid-column: span 2"] {
+      grid-column: span 1 !important;
+    }
+    .pmf-detail-finance-grid {
+      grid-template-columns: repeat(2, 1fr) !important;
     }
   }
 </style>

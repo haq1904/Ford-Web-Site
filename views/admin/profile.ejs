@@ -7,40 +7,40 @@
 
   <main class="pmf-main-content">
     <!-- Breadcrumb & Page Header -->
-    <div style="margin-bottom: 1.5rem;">
-      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
-        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-gray-700); font-weight: 600;">Tài Khoản</span>
-        <span>&rsaquo;</span>
-        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hồ Sơ Cá Nhân & Phiên Làm Việc</span>
-      </div>
+    <div class="pmf-page-header">
       <div>
-        <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+        <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Trang chủ</a>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-gray-700); font-weight: 600;">Tài Khoản</span>
+          <span>&rsaquo;</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hồ Sơ Cá Nhân & Phiên Làm Việc</span>
+        </nav>
+        <h1 class="pmf-page-title">
           HỒ SƠ CÁ NHÂN & QUẢN LÝ PHIÊN LÀM VIỆC
         </h1>
-        <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+        <p class="pmf-page-subtitle">
           Thông tin nhận diện tài khoản, các vai trò & quyền hạn hiệu lực, quản lý danh sách thiết bị đang đăng nhập và thiết lập an toàn mật khẩu.
         </p>
       </div>
     </div>
 
     <!-- 1. BẢNG THÔNG TIN HỒ SƠ & PHÂN QUYỀN HIỆU LỰC -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
       <!-- THẺ 1: THÔNG TIN TÀI KHOẢN -->
       <div class="pmf-card" style="padding: 1.5rem;">
         <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
-          <div style="width: 64px; height: 64px; border-radius: var(--radius-full); background: linear-gradient(135deg, var(--pmf-ford-blue), var(--pmf-ford-blue-light)); color: #fff; font-size: 1.5rem; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-md);">
+          <div style="width: 64px; height: 64px; border-radius: var(--radius-full); background: linear-gradient(135deg, var(--pmf-ford-blue) 0%, var(--pmf-ford-electric) 100%); color: #fff; font-size: 1.5rem; font-weight: 800; font-family: var(--pmf-font-display); display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-md); flex-shrink: 0;">
             <span id="profile-avatar-char">NV</span>
           </div>
-          <div>
-            <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0;" id="profile-full-name">
+          <div style="min-width: 0;">
+            <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0;" id="profile-full-name">
               Nguyễn Văn Hùng
             </h2>
             <div style="font-size: 0.85rem; color: var(--pmf-gray-500); margin: 0.15rem 0;">
-              Username: <strong style="color: var(--pmf-gray-800); font-family: monospace;" id="profile-username">sale</strong>
+              Username: <strong style="color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="profile-username">sale</strong>
             </div>
-            <div style="display: flex; gap: 0.35rem; margin-top: 0.35rem;" id="profile-role-badges">
+            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem;" id="profile-role-badges">
               <span class="pmf-badge badge-sale">SALE</span>
               <span class="pmf-badge badge-ok">Đang hoạt động</span>
             </div>
@@ -50,20 +50,20 @@
         <div style="display: flex; flex-direction: column; gap: 0.75rem;">
           <div>
             <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Email công vụ:</label>
-            <input type="email" id="profile-input-email" class="pmf-search-input" value="hung.nv@phumyford.com.vn" style="width: 100%;">
+            <input type="email" id="profile-input-email" class="form-input" value="hung.nv@phumyford.com.vn" style="width: 100%; min-height: 44px; font-size: 16px;">
           </div>
 
           <div>
             <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Số điện thoại:</label>
-            <input type="tel" id="profile-input-phone" class="pmf-search-input" value="0903456789" style="width: 100%;">
+            <input type="tel" id="profile-input-phone" class="form-input" value="0903456789" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
           </div>
 
           <div>
             <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Phòng ban công tác:</label>
-            <input type="text" class="pmf-search-input" value="Phòng Kinh Doanh Đại Lý - Phú Mỹ Ford Quận 7" readonly style="width: 100%; background: var(--pmf-gray-50);">
+            <input type="text" class="form-input" value="Phòng Kinh Doanh Đại Lý - Phú Mỹ Ford Quận 7" readonly style="width: 100%; min-height: 44px; font-size: 16px; background: var(--pmf-gray-50);">
           </div>
 
-          <div style="display: flex; gap: 0.75rem; margin-top: 0.5rem;">
+          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem;">
             <button type="button" class="btn btn-primary" id="btn-save-profile" style="flex: 1; min-height: 44px;">
               Lưu Thông Tin
             </button>
@@ -76,7 +76,7 @@
 
       <!-- THẺ 2: QUYỀN HẠN THỰC THI (PERMISSIONS) & BẢO MẬT -->
       <div class="pmf-card" style="padding: 1.5rem;">
-        <h3 style="font-size: 1rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 1rem 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
+        <h3 style="font-size: 1rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0 0 1rem 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
           Quyền Hạn Thực Thi & Tiêu Chuẩn Bảo Mật
         </h3>
 
@@ -85,14 +85,14 @@
             DANH SÁCH QUYỀN ĐƯỢC CẤP (PERMISSIONS):
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 0.4rem;" id="profile-permissions-container">
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">vehicles:read</span>
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">stock:read</span>
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">customers:create</span>
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">customers:read</span>
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">orders:create</span>
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">orders:read</span>
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">lms:check_deal</span>
-            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">reports:self</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">vehicles:read</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">stock:read</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">customers:create</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">customers:read</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">orders:create</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">orders:read</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">lms:check_deal</span>
+            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">reports:self</span>
           </div>
         </div>
 
@@ -126,7 +126,7 @@
     <div class="pmf-card" style="margin-bottom: 2rem;">
       <div class="card-header" style="padding: 1.25rem; border-bottom: 1px solid var(--pmf-gray-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <div>
-          <h2 style="font-size: 1.05rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.15rem 0;">
+          <h2 style="font-size: 1.05rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0 0 0.15rem 0;">
             CÁC PHIÊN LÀM VIỆC ĐANG HOẠT ĐỘNG (ACTIVE SESSIONS)
           </h2>
           <div style="font-size: 0.8rem; color: var(--pmf-gray-500);">
@@ -161,9 +161,9 @@
                   </div>
                 </div>
               </td>
-              <td data-label="Địa Chỉ IP" style="font-family: monospace; font-weight: 600;">118.69.182.45 (TP.HCM)</td>
-              <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600);">Hôm nay, 08:30</td>
-              <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-success); font-weight: 600;">Còn 6 giờ 45 phút</td>
+              <td data-label="Địa Chỉ IP" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">118.69.182.45 (TP.HCM)</td>
+              <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600); font-variant-numeric: tabular-nums;">Hôm nay, 08:30</td>
+              <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-success); font-weight: 600; font-variant-numeric: tabular-nums;">Còn 6 giờ 45 phút</td>
               <td data-label="Tình Trạng">
                 <span class="pmf-badge badge-ok"><span class="pmf-badge-dot"></span>Đang dùng</span>
               </td>
@@ -181,14 +181,14 @@
                   </div>
                 </div>
               </td>
-              <td data-label="Địa Chỉ IP" style="font-family: monospace; font-weight: 600;">14.238.102.19 (4G Viettel)</td>
-              <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600);">Hôm qua, 18:20</td>
-              <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-warning); font-weight: 600;">Còn 1 giờ 15 phút</td>
+              <td data-label="Địa Chỉ IP" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">14.238.102.19 (4G Viettel)</td>
+              <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600); font-variant-numeric: tabular-nums;">Hôm qua, 18:20</td>
+              <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Còn 1 giờ 15 phút</td>
               <td data-label="Tình Trạng">
-                <span class="pmf-badge" style="background:#f1f5f9; color:#475569;">Thiết bị khác</span>
+                <span class="pmf-badge" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700); border: 1px solid var(--pmf-gray-200);">Thiết bị khác</span>
               </td>
               <td data-label="Thao Tác" style="text-align: right;">
-                <button type="button" class="btn btn-outline" id="btn-revoke-mobile-session" style="padding: 0.25rem 0.65rem; font-size: 0.75rem; min-height: 32px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+                <button type="button" class="btn btn-outline" id="btn-revoke-mobile-session" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
                   Thu Hồi
                 </button>
               </td>
