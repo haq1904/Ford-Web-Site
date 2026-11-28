@@ -24,7 +24,7 @@
         </p>
       </div>
       <div class="pmf-page-actions">
-        <a href="/registration/checklist" class="btn btn-primary" style="text-decoration: none;">
+        <a href="/registration/checklist" id="btn-open-reg-checklist" class="btn btn-primary" style="text-decoration: none;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 11 12 14 22 4"></polyline>
             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
@@ -43,6 +43,8 @@
       </div>
     </div>
 
+    <div id="reg-api-banner" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-error-border); background: var(--pmf-error-bg); color: var(--pmf-error); font-size: 0.875rem; font-weight: 600;"></div>
+
     <!-- 1. LƯỚI CHỈ SỐ KPI ĐĂNG KÝ XE -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
@@ -53,11 +55,11 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="7" y1="8" x2="17" y2="8"></line><line x1="7" y1="12" x2="17" y2="12"></line><line x1="7" y1="16" x2="13" y2="16"></line></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">5 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-reg-total">5 Xe</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đúng tiến độ</span>
-          <span>3 Cá nhân, 2 Công ty</span>
+          <span id="kpi-reg-total-sub">3 Cá nhân, 2 Công ty</span>
         </div>
       </div>
 
@@ -69,7 +71,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">2 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-reg-step2" style="color: var(--pmf-warning);">2 Xe</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Hôm nay</span>
@@ -85,7 +87,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-success);">2 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-reg-done" style="color: var(--pmf-success);">2 Xe</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Sẵn sàng giao</span>
@@ -101,11 +103,11 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">1 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-reg-step1">1 Xe</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Chờ xuất HĐ GTGT</span>
-          <span>Transit An Phát</span>
+          <span id="kpi-reg-step1-sub">Transit An Phát</span>
         </div>
       </div>
     </div>
@@ -217,12 +219,192 @@
   (function () {
     let regData = [];
     let isKanbanView = false;
+    let currentSession = null;
+    let isAuthenticatedMode = false;
+    let activeChecklistCountByCase = {};
 
-    function loadRegistrations() {
-      if (window.mockData) {
-        regData = window.mockData.getRegistrations();
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showBanner(message, variant) {
+      const banner = document.getElementById('reg-api-banner');
+      if (!banner) return;
+      if (!message) {
+        banner.style.display = 'none';
+        banner.textContent = '';
+        return;
       }
-      renderViews();
+      if (variant === 'info') {
+        banner.style.borderColor = 'var(--pmf-ford-blue-100)';
+        banner.style.background = 'var(--pmf-ford-blue-50)';
+        banner.style.color = 'var(--pmf-ford-blue)';
+      } else {
+        banner.style.borderColor = 'var(--pmf-error-border)';
+        banner.style.background = 'var(--pmf-error-bg)';
+        banner.style.color = 'var(--pmf-error)';
+      }
+      banner.textContent = message;
+      banner.style.display = 'block';
+    }
+
+    function notifyError(err, title) {
+      const msg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
+        ? window.pmfApi.formatApiError(err)
+        : ((err && err.message) || 'Đã xảy ra lỗi khi thao tác.');
+      showBanner(msg, 'error');
+      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'error', title || 'Lỗi thao tác', 5000);
+      } else {
+        alert(msg);
+      }
+      return msg;
+    }
+
+    function notifySuccess(msg, title) {
+      if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'success', title || 'Thành công', 4500);
+      }
+    }
+
+    function mapStatusToStep(rawStatus, licensePlate) {
+      const st = String(rawStatus || '').toLowerCase();
+      if (['completed', 'done', 'inspection_done'].includes(st)) {
+        return { step: 4, label: 'Đã có giấy hẹn & Đăng kiểm' };
+      }
+      if (['plate_issued', 'has_plate'].includes(st) || (licensePlate && !['pending', 'draft'].includes(st))) {
+        return { step: 3, label: 'Đã có biển số' };
+      }
+      if (['accepted', 'assigned', 'in_progress', 'waiting_plate', 'tax_paid'].includes(st)) {
+        return { step: 2, label: 'Chờ bấm biển số' };
+      }
+      return { step: 1, label: rawStatus ? ('Chờ xử lý (' + rawStatus + ')') : 'Chờ nộp thuế trước bạ' };
+    }
+
+    function normalizeApiCase(row, ordersMap) {
+      const order = ordersMap[row.orderId] || null;
+      const mapped = mapStatusToStep(row.status, row.licensePlate);
+      return {
+        id: row.id,
+        isApi: true,
+        orderId: row.orderId,
+        orderNumber: order ? order.orderCode : (row.orderId ? row.orderId.slice(0, 8) : '-'),
+        customerName: order && order.customerName ? order.customerName : ('Đơn ' + (order ? order.orderCode : (row.orderId || '').slice(0, 8))),
+        phone: order && order.phone ? order.phone : '—',
+        vehicle: row.note || (order ? ('Loại: ' + (order.purchaseType === 'bank_loan' ? 'Trả góp NH' : 'Tiền mặt')) : 'Hồ sơ đăng ký xe'),
+        vin: row.orderId ? row.orderId.slice(0, 12).toUpperCase() : '—',
+        step: mapped.step,
+        stepLabel: mapped.label,
+        rawStatus: row.status,
+        plate: row.licensePlate || '',
+        location: 'Điểm ĐK theo hồ sơ',
+        appointmentDate: row.estimatedCompletionDate || (row.updatedAt ? String(row.updatedAt).slice(0, 10) : 'Chưa hẹn'),
+        assignedStaff: row.assignedTo ? row.assignedTo.slice(0, 8) : 'Chưa phân công',
+        note: row.note || '',
+      };
+    }
+
+    function updateKpis() {
+      const totalEl = document.getElementById('kpi-reg-total');
+      const totalSubEl = document.getElementById('kpi-reg-total-sub');
+      const step2El = document.getElementById('kpi-reg-step2');
+      const doneEl = document.getElementById('kpi-reg-done');
+      const step1El = document.getElementById('kpi-reg-step1');
+      const step1SubEl = document.getElementById('kpi-reg-step1-sub');
+
+      const total = regData.length;
+      const step1 = regData.filter(r => r.step === 1).length;
+      const step2 = regData.filter(r => r.step === 2).length;
+      const done = regData.filter(r => r.step >= 3).length;
+
+      if (totalEl) totalEl.textContent = `${total} Xe`;
+      if (totalSubEl && isAuthenticatedMode) totalSubEl.textContent = `Dữ liệu thực tế từ hệ thống`;
+      if (step2El) step2El.textContent = `${step2} Xe`;
+      if (doneEl) doneEl.textContent = `${done} Xe`;
+      if (step1El) step1El.textContent = `${step1} Xe`;
+      if (step1SubEl && isAuthenticatedMode) step1SubEl.textContent = step1 > 0 ? `${step1} hồ sơ mới` : 'Không có tồn đọng';
+    }
+
+    async function loadRegistrations() {
+      showBanner('');
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          currentSession = await window.pmfApi.ensureSession();
+        } catch (err) {
+          isAuthenticatedMode = false;
+          notifyError(err, 'Lỗi phiên làm việc');
+          return;
+        }
+      }
+
+      if (!currentSession) {
+        isAuthenticatedMode = false;
+        if (window.mockData) {
+          regData = window.mockData.getRegistrations();
+        }
+        updateKpis();
+        renderViews();
+        return;
+      }
+
+      isAuthenticatedMode = true;
+      try {
+        const [casesRes, ordersRes] = await Promise.allSettled([
+          window.pmfApi.getRegistrationCases({ pageSize: 100 }),
+          window.pmfApi.getOrders({ pageSize: 100 }),
+        ]);
+
+        if (casesRes.status === 'rejected') {
+          regData = [];
+          updateKpis();
+          renderViews();
+          notifyError(casesRes.reason, 'Không thể tải danh sách đăng ký');
+          return;
+        }
+
+        const ordersMap = {};
+        if (ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value?.data)) {
+          ordersRes.value.data.forEach(o => {
+            ordersMap[o.id] = o;
+          });
+        }
+
+        const rawCases = Array.isArray(casesRes.value?.data) ? casesRes.value.data : [];
+        regData = rawCases.map(row => normalizeApiCase(row, ordersMap));
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const queryCaseId = urlParams.get('caseId');
+        const targetCaseId = (queryCaseId && regData.some(c => c.id === queryCaseId))
+          ? queryCaseId
+          : (regData[0] ? regData[0].id : null);
+
+        if (targetCaseId) {
+          const checklistLink = document.getElementById('btn-open-reg-checklist');
+          if (checklistLink) {
+            checklistLink.href = '/registration/checklist?caseId=' + encodeURIComponent(targetCaseId);
+          }
+          try {
+            const clRes = await window.pmfApi.getRegistrationChecklist(targetCaseId);
+            const clItems = Array.isArray(clRes?.data) ? clRes.data : [];
+            activeChecklistCountByCase[targetCaseId] = clItems.length;
+          } catch (clErr) {
+            // Do not block listing if checklist fetch fails
+          }
+        }
+
+        updateKpis();
+        renderViews();
+      } catch (err) {
+        notifyError(err, 'Không thể tải hồ sơ đăng ký');
+      }
     }
 
     function renderViews() {
@@ -237,13 +419,14 @@
       return regData.filter(item => {
         if (stepFilter && item.step !== parseInt(stepFilter, 10)) return false;
         if (q) {
-          const match = item.customerName.toLowerCase().includes(q) ||
-                        item.phone.includes(q) ||
-                        item.orderNumber.toLowerCase().includes(q) ||
-                        item.vin.toLowerCase().includes(q) ||
+          const match = (item.customerName || '').toLowerCase().includes(q) ||
+                        (item.phone || '').includes(q) ||
+                        (item.orderNumber || '').toLowerCase().includes(q) ||
+                        (item.vin || '').toLowerCase().includes(q) ||
                         (item.plate && item.plate.toLowerCase().includes(q)) ||
-                        item.vehicle.toLowerCase().includes(q) ||
-                        item.assignedStaff.toLowerCase().includes(q);
+                        (item.vehicle || '').toLowerCase().includes(q) ||
+                        (item.assignedStaff || '').toLowerCase().includes(q) ||
+                        String(item.id || '').toLowerCase().includes(q);
           if (!match) return false;
         }
         return true;
@@ -261,7 +444,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
-              Không có hồ sơ đăng ký nào khớp với bộ lọc.
+              ${isAuthenticatedMode ? 'Chưa có hồ sơ đăng ký xe nào trên hệ thống hoặc không khớp bộ lọc.' : 'Không có hồ sơ đăng ký nào khớp với bộ lọc.'}
             </td>
           </tr>
         `;
@@ -276,58 +459,75 @@
         else if (item.step === 3) stepBadgeClass = 'badge-ok';
         else if (item.step === 4) stepBadgeClass = 'badge-ok-xe';
 
-        const stepBadge = `<span class="pmf-badge ${stepBadgeClass}">Bước ${item.step}: ${item.stepLabel}</span>`;
+        const stepBadge = `<span class="pmf-badge ${stepBadgeClass}">Bước ${escapeHtml(item.step)}: ${escapeHtml(item.stepLabel)}</span>`;
 
         const plateHtml = item.plate
-          ? `<span style="display:inline-block; border: 2px solid var(--pmf-ford-midnight); border-radius: 6px; padding: 2px 8px; font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 0.95rem; background:#fff; color: var(--pmf-ford-blue); letter-spacing: 0.05em;">${item.plate}</span>`
+          ? `<span style="display:inline-block; border: 2px solid var(--pmf-ford-midnight); border-radius: 6px; padding: 2px 8px; font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 0.95rem; background:#fff; color: var(--pmf-ford-blue); letter-spacing: 0.05em;">${escapeHtml(item.plate)}</span>`
           : '<span style="color: var(--pmf-gray-400); font-size: 0.75rem;">Chưa có biển</span>';
+
+        const checklistHref = isAuthenticatedMode
+          ? `/registration/checklist?caseId=${encodeURIComponent(item.id)}`
+          : '/registration/checklist';
 
         let actionBtnHtml = '';
         if (item.step < 3) {
           actionBtnHtml = `
-            <button type="button" class="btn btn-primary btn-update-plate" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
+            <button type="button" class="btn btn-primary btn-update-plate" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Bấm Biển Số
             </button>
+            <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.75rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
+              Checklist
+            </a>
           `;
         } else if (item.step === 3) {
           actionBtnHtml = `
-            <button type="button" class="btn btn-primary btn-update-inspection" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
+            <button type="button" class="btn btn-primary btn-update-inspection" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Đăng Kiểm & Giấy Hẹn
             </button>
+            <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.75rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
+              Checklist
+            </a>
           `;
         } else {
           actionBtnHtml = `
-            <a href="/registration/checklist" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
+            <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
               Checklist
             </a>
           `;
         }
 
+        const displayId = item.isApi ? escapeHtml(String(item.id).slice(0, 8)) : escapeHtml(item.id);
+        const clCount = activeChecklistCountByCase[item.id];
+        const clHint = typeof clCount === 'number'
+          ? `<div style="font-size: 0.7rem; color: var(--pmf-ford-blue); margin-top: 0.2rem;">Checklist: ${clCount} mục</div>`
+          : '';
+
         tr.innerHTML = `
           <td data-label="Mã ĐK / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${item.id}
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-600);">${item.orderNumber}</div>
+            <span title="${escapeHtml(item.id)}">${displayId}</span>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-600);">${escapeHtml(item.orderNumber)}</div>
           </td>
           <td data-label="Khách Hàng">
-            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem;">${item.customerName}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${item.phone}</div>
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem;">${escapeHtml(item.customerName)}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${escapeHtml(item.phone)}</div>
           </td>
           <td data-label="Xe & Số VIN">
-            <div style="font-weight: 600; font-size: 0.8rem;">${item.vehicle}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">VIN: ${item.vin}</div>
+            <div style="font-weight: 600; font-size: 0.8rem;">${escapeHtml(item.vehicle)}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.isApi ? 'Mã ĐH' : 'VIN'}: ${escapeHtml(item.vin)}</div>
           </td>
           <td data-label="Tiến Độ 4 Bước">
             ${stepBadge}
+            ${clHint}
           </td>
           <td data-label="Biển Số Xe">
             ${plateHtml}
           </td>
           <td data-label="Điểm ĐK & Lịch">
-            <div style="font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-800);">${item.location}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Lịch: ${item.appointmentDate}</div>
+            <div style="font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-800);">${escapeHtml(item.location)}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Lịch: ${escapeHtml(item.appointmentDate)}</div>
           </td>
           <td data-label="Nhân Viên">
-            <div style="font-weight: 600; font-size: 0.8rem;">${item.assignedStaff}</div>
+            <div style="font-weight: 600; font-size: 0.8rem;">${escapeHtml(item.assignedStaff)}</div>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
@@ -357,25 +557,38 @@
           card.style.cssText = 'background: #ffffff; border-radius: var(--radius-md); padding: 0.85rem; border: 1px solid var(--pmf-gray-200); box-shadow: var(--shadow-sm);';
 
           const plateHtml = item.plate
-            ? `<div style="margin-top: 0.35rem;"><span style="border: 2px solid var(--pmf-ford-midnight); padding: 2px 7px; font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 0.875rem; border-radius: 6px; color: var(--pmf-ford-blue); background: #fff;">${item.plate}</span></div>`
+            ? `<div style="margin-top: 0.35rem;"><span style="border: 2px solid var(--pmf-ford-midnight); padding: 2px 7px; font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 0.875rem; border-radius: 6px; color: var(--pmf-ford-blue); background: #fff;">${escapeHtml(item.plate)}</span></div>`
             : '';
 
+          const displayId = item.isApi ? escapeHtml(String(item.id).slice(0, 8)) : escapeHtml(item.id);
           card.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-              <span style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 0.8rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.orderNumber}</span>
-              <span style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.id}</span>
+              <span style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 0.8rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(item.orderNumber)}</span>
+              <span style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${displayId}</span>
             </div>
-            <div style="font-weight: 700; font-size: 0.875rem; color: var(--pmf-gray-900); margin-bottom: 0.2rem;">${item.customerName}</div>
-            <div style="font-size: 0.775rem; color: var(--pmf-gray-700); margin-bottom: 0.4rem;">${item.vehicle}</div>
+            <div style="font-weight: 700; font-size: 0.875rem; color: var(--pmf-gray-900); margin-bottom: 0.2rem;">${escapeHtml(item.customerName)}</div>
+            <div style="font-size: 0.775rem; color: var(--pmf-gray-700); margin-bottom: 0.4rem;">${escapeHtml(item.vehicle)}</div>
             ${plateHtml}
             <div style="font-size: 0.725rem; color: var(--pmf-gray-500); margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed var(--pmf-gray-200); display: flex; justify-content: space-between;">
-              <span>NV: ${item.assignedStaff}</span>
-              <span style="color: var(--pmf-ford-blue); font-weight: 600; font-variant-numeric: tabular-nums;">${item.appointmentDate.slice(0, 10)}</span>
+              <span>NV: ${escapeHtml(item.assignedStaff)}</span>
+              <span style="color: var(--pmf-ford-blue); font-weight: 600; font-variant-numeric: tabular-nums;">${escapeHtml(String(item.appointmentDate).slice(0, 10))}</span>
             </div>
           `;
 
           col.appendChild(card);
         });
+      }
+    }
+
+    async function performCaseUpdate(id, payload, successTitle, successMessage) {
+      try {
+        const detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(id));
+        const etag = detailRes && detailRes.etag;
+        await window.pmfApi.updateRegistrationCase(id, payload, etag);
+        notifySuccess(successMessage, successTitle);
+        await loadRegistrations();
+      } catch (err) {
+        notifyError(err, 'Không thể cập nhật hồ sơ đăng ký');
       }
     }
 
@@ -387,7 +600,7 @@
           const item = regData.find(r => r.id === id);
           if (!item) return;
 
-          const defaultPlate = '51K-' + Math.floor(100 + Math.random() * 900) + '.' + Math.floor(10 + Math.random() * 90);
+          const defaultPlate = item.plate || ('51K-' + Math.floor(100 + Math.random() * 900) + '.' + Math.floor(10 + Math.random() * 90));
 
           if (window.pmfModal) {
             window.pmfModal({
@@ -395,40 +608,55 @@
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
                   <div style="background: var(--pmf-ford-blue-50); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
-                    <div><strong>Xe:</strong> ${item.vehicle}</div>
-                    <div><strong>Số VIN:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.vin}</span></div>
-                    <div><strong>Điểm bấm biển:</strong> ${item.location}</div>
+                    <div><strong>Xe / Ghi chú:</strong> ${escapeHtml(item.vehicle)}</div>
+                    <div><strong>Đơn hàng:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(item.orderNumber)}</span></div>
+                    <div><strong>Điểm bấm biển:</strong> ${escapeHtml(item.location)}</div>
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Biển Số Xe Vừa Bấm Được:
                     </label>
-                    <input type="text" id="modal-plate-input" class="form-input" value="${defaultPlate}" style="width: 100%; min-height: 44px; text-transform: uppercase; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.05em; text-align: center; color: var(--pmf-ford-blue);">
+                    <input type="text" id="modal-plate-input" class="form-input" value="${escapeHtml(defaultPlate)}" style="width: 100%; min-height: 44px; text-transform: uppercase; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.05em; text-align: center; color: var(--pmf-ford-blue);">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Người Bấm Biển Số:
                     </label>
-                    <select class="pmf-filter-select" style="width: 100%;">
-                      <option>Khách hàng tự bấm trực tiếp</option>
-                      <option>Đại lý Phú Mỹ Ford bấm hộ theo giấy ủy quyền</option>
+                    <select id="modal-plate-by" class="pmf-filter-select" style="width: 100%;">
+                      <option value="Khách hàng tự bấm trực tiếp">Khách hàng tự bấm trực tiếp</option>
+                      <option value="Đại lý Phú Mỹ Ford bấm hộ theo giấy ủy quyền">Đại lý Phú Mỹ Ford bấm hộ theo giấy ủy quyền</option>
                     </select>
                   </div>
                 </div>
               `,
               confirmText: 'Lưu Biển Số & Chuyển Bước 3',
-              onConfirm: () => {
-                const plate = document.getElementById('modal-plate-input').value || defaultPlate;
+              onConfirm: async () => {
+                const plate = (document.getElementById('modal-plate-input').value || defaultPlate).trim().toUpperCase();
+                const byText = document.getElementById('modal-plate-by')?.value || '';
+
+                if (isAuthenticatedMode) {
+                  await performCaseUpdate(
+                    item.id,
+                    {
+                      licensePlate: plate,
+                      status: 'plate_issued',
+                      note: byText ? ('Bấm biển: ' + byText) : undefined,
+                      reason: 'Cập nhật biển số xe mới',
+                    },
+                    'Cập Nhật Biển Số Thành Công',
+                    `Đã cập nhật biển số [${plate}] cho hồ sơ ${item.orderNumber}.`
+                  );
+                  return;
+                }
+
                 item.plate = plate;
                 item.step = 3;
                 item.stepLabel = 'Đã có biển số';
 
                 renderViews();
-                if (window.pmfToast) {
-                  window.pmfToast(`Chúc mừng khách hàng ${item.customerName} đã bấm được biển số [${plate}] cho xe ${item.vehicle}!`, 'success', 'Cập Nhật Biển Số Thành Công', 5000);
-                }
+                notifySuccess(`Chúc mừng khách hàng ${item.customerName} đã bấm được biển số [${plate}] cho xe ${item.vehicle}!`, 'Cập Nhật Biển Số Thành Công');
               }
             });
           }
@@ -443,31 +671,32 @@
           if (!item) return;
 
           const defaultDocNo = 'GH-2026/' + Math.floor(1000 + Math.random() * 9000);
+          const defaultDate = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
 
           if (window.pmfModal) {
             window.pmfModal({
-              title: `Cập Nhật Giấy Hẹn & Đăng Kiểm - Biển ${item.plate}`,
+              title: `Cập Nhật Giấy Hẹn & Đăng Kiểm - Biển ${item.plate || ''}`,
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Số Giấy Hẹn Lấy Đăng Ký Gốc (CSGT cấp):
                     </label>
-                    <input type="text" id="modal-doc-no" class="form-input" value="${defaultDocNo}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+                    <input type="text" id="modal-doc-no" class="form-input" value="${escapeHtml(defaultDocNo)}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Ngày Hẹn Nhận Đăng Ký Gốc:
                     </label>
-                    <input type="date" id="modal-doc-date" class="form-input" value="${new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)}" style="width: 100%; min-height: 44px; font-size: 16px;">
+                    <input type="date" id="modal-doc-date" class="form-input" value="${escapeHtml(defaultDate)}" style="width: 100%; min-height: 44px; font-size: 16px;">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Trạm Đăng Kiểm Thực Hiện:
                     </label>
-                    <select class="pmf-filter-select" style="width: 100%;">
+                    <select id="modal-inspection-station" class="pmf-filter-select" style="width: 100%;">
                       <option>Trung tâm Đăng kiểm 50-06V (Huỳnh Tấn Phát, Q7)</option>
                       <option>Trung tâm Đăng kiểm 50-03V (Bình Thạnh)</option>
                       <option>Miễn kiểm định lần đầu (Dán tem lưu hành 36 tháng)</option>
@@ -476,14 +705,31 @@
                 </div>
               `,
               confirmText: 'Hoàn Tất Đăng Kiểm & Bàn Giao',
-              onConfirm: () => {
+              onConfirm: async () => {
+                const docNo = (document.getElementById('modal-doc-no')?.value || defaultDocNo).trim();
+                const docDate = document.getElementById('modal-doc-date')?.value || defaultDate;
+                const station = document.getElementById('modal-inspection-station')?.value || '';
+
+                if (isAuthenticatedMode) {
+                  await performCaseUpdate(
+                    item.id,
+                    {
+                      status: 'completed',
+                      estimatedCompletionDate: docDate,
+                      note: `Giấy hẹn: ${docNo} | ${station}`,
+                      reason: 'Hoàn tất đăng kiểm và giấy hẹn CSGT',
+                    },
+                    'Hoàn Tất Đăng Kiểm',
+                    `Đã hoàn tất đăng kiểm cho hồ sơ ${item.orderNumber}.`
+                  );
+                  return;
+                }
+
                 item.step = 4;
                 item.stepLabel = 'Đã có giấy hẹn & Đăng kiểm';
 
                 renderViews();
-                if (window.pmfToast) {
-                  window.pmfToast(`Đã hoàn tất thủ tục đăng ký & đăng kiểm cho xe ${item.vehicle} (${item.plate}). Xe sẵn sàng bàn giao cho khách!`, 'success', 'Hoàn Tất Đăng Kiểm', 5000);
-                }
+                notifySuccess(`Đã hoàn tất thủ tục đăng ký & đăng kiểm cho xe ${item.vehicle} (${item.plate}). Xe sẵn sàng bàn giao cho khách!`, 'Hoàn Tất Đăng Kiểm');
               }
             });
           }
@@ -506,7 +752,7 @@
           if (searchInput) searchInput.value = '';
           if (stepSelect) stepSelect.value = '';
           loadRegistrations();
-          if (window.pmfToast) window.pmfToast('Đã làm mới danh sách đăng ký xe', 'info');
+          if (typeof window.pmfToast === 'function') window.pmfToast('Đã làm mới danh sách đăng ký xe', 'info');
         });
       }
 

@@ -50,7 +50,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"></path><path d="M18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4"></path><circle cx="8" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value">6 Đợt</div>
+        <div class="pmf-kpi-value" id="ford-kpi-total-batches">6 Đợt</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đạt kế hoạch</span>
           <span>Phân bổ theo chỉ tiêu quý 1 & 2</span>
@@ -64,7 +64,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-warning);">28 Xe</div>
+        <div class="pmf-kpi-value" id="ford-kpi-total-qty" style="color: var(--pmf-warning);">28 Xe</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Hải Dương & Nhập Thái</span>
           <span>Dự kiến cập kho trong tháng 3</span>
@@ -78,7 +78,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-success);">34.5 Tỷ</div>
+        <div class="pmf-kpi-value" id="ford-kpi-total-value" style="color: var(--pmf-success);">34.5 Tỷ</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">+15%</span>
           <span>Đã bảo lãnh thanh toán qua VCB</span>
@@ -92,7 +92,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-ford-blue);">78%</div>
+        <div class="pmf-kpi-value" id="ford-kpi-exported" style="color: var(--pmf-ford-blue);">78%</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">An toàn</span>
           <span>Còn trống 15.5 Tỷ để đặt thêm lô mới</span>
@@ -172,18 +172,21 @@
     </div>
 
     <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+      <div id="create-ford-order-error" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.85rem;"></div>
+
       <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Mã Đợt Đề Nghị</label>
           <input type="text" id="new-batch-code" class="pmf-search-input" value="PMF-FORD-2026-04" readonly style="background: var(--pmf-gray-100); width: 100%; padding: 0 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--pmf-ford-blue);">
         </div>
         <div>
-          <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Tháng Yêu Cầu Giao Xe</label>
-          <select id="new-batch-month" class="pmf-filter-select" style="width: 100%;">
+          <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Ngày / Tháng Yêu Cầu</label>
+          <select id="new-batch-month" class="pmf-filter-select" style="width: 100%; margin-bottom: 0.35rem;">
             <option value="2026-04">Tháng 04/2026 (Quý 2)</option>
             <option value="2026-05">Tháng 05/2026 (Quý 2)</option>
             <option value="2026-06">Tháng 06/2026 (Quý 2)</option>
           </select>
+          <input type="date" id="new-batch-date" class="pmf-search-input" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
         </div>
       </div>
 
@@ -199,10 +202,10 @@
                 <th style="padding: 0.7rem 0.85rem; text-align: left;">Dòng Xe / Phiên Bản</th>
                 <th style="padding: 0.7rem 0.85rem; text-align: left;">Màu Sắc Ưu Tiên</th>
                 <th style="padding: 0.7rem 0.85rem; width: 100px; text-align: center;">Số Lượng</th>
-                <th style="padding: 0.7rem 0.85rem; width: 135px; text-align: right;">Đơn Giá Sỉ</th>
+                <th style="padding: 0.7rem 0.85rem; width: 155px; text-align: right;">Đơn Giá Sỉ</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="create-ford-order-tbody">
               <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
                 <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Ranger Wildtrak 4x4</td>
                 <td style="padding: 0.65rem 0.85rem;">Vàng Luxe, Đen Panther</td>
@@ -276,8 +279,8 @@
   (function () {
     'use strict';
 
-    // Mock batches data
-    const FORD_BATCHES = [
+    // Mock batches data (preview fallback when unauthenticated)
+    const MOCK_FORD_BATCHES = [
       {
         code: 'PMF-FORD-2026-03',
         createdAt: '2026-02-24',
@@ -328,6 +331,24 @@
       }
     ];
 
+    const STATUS_MAP = {
+      'draft': { label: 'Bản nháp (draft)', class: 'badge-dang-giu' },
+      'submitted': { label: 'Đã gửi (submitted)', class: 'badge-ok-xe' },
+      'approved': { label: 'Đã duyệt (approved)', class: 'badge-ok' },
+      'exported': { label: 'Đã xuất biểu mẫu', class: 'badge-da-giao' },
+      'APPROVED_FORD': { label: 'Ford VN Đã Xác Nhận', class: 'badge-ok' },
+      'WAITING_DIRECTOR': { label: 'Chờ Giám Đốc Duyệt', class: 'badge-dang-giu' },
+      'DELIVERING': { label: 'Đang Vận Chuyển Về', class: 'badge-ok-xe' },
+      'COMPLETED': { label: 'Đã Hoàn Tất Nhập Kho', class: 'badge-da-giao' }
+    };
+
+    let isAuthenticated = false;
+    let batches = [];
+    let catalogVariants = [];
+    let catalogColors = [];
+    let variantColors = [];
+    let listError = null;
+
     const tbody = document.getElementById('ford-orders-tbody');
     const searchInput = document.getElementById('ford-order-search');
     const statusFilter = document.getElementById('ford-order-status-filter');
@@ -336,22 +357,225 @@
     const exportBtn = document.getElementById('btn-export-payment-form');
     const createBtn = document.getElementById('btn-open-create-ford-order');
     const createModal = document.getElementById('modal-create-ford-order');
+    const dateInput = document.getElementById('new-batch-date');
+
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type, title) {
+      const safeMsg = escapeHtml(msg);
+      const safeTitle = title ? escapeHtml(title) : null;
+      if (window.pmfToast && typeof window.pmfToast[type] === 'function') {
+        window.pmfToast[type](safeMsg, safeTitle);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(safeMsg, type || 'info', safeTitle);
+      } else if (type === 'error') {
+        alert(msg);
+      }
+    }
+
+    function parseFilenameFromDisposition(disposition, fallback) {
+      if (!disposition) return fallback;
+      const m = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i.exec(disposition);
+      if (m && m[1]) {
+        return m[1].replace(/['"]/g, '').trim() || fallback;
+      }
+      return fallback;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function updateKpis() {
+      if (!isAuthenticated) return;
+      const elBatches = document.getElementById('ford-kpi-total-batches');
+      const elQty = document.getElementById('ford-kpi-total-qty');
+      const elVal = document.getElementById('ford-kpi-total-value');
+      const elExp = document.getElementById('ford-kpi-exported');
+
+      if (listError) {
+        if (elBatches) elBatches.textContent = '---';
+        if (elQty) elQty.textContent = '---';
+        if (elVal) elVal.textContent = '---';
+        if (elExp) elExp.textContent = '---';
+        return;
+      }
+
+      const totalBatches = batches.length;
+      const totalQty = batches.reduce((acc, b) => acc + (Number(b.qty) || 0), 0);
+      const hasVisibleTotal = batches.some(b => b.total !== undefined && b.total !== null);
+      const totalMoney = batches.reduce((acc, b) => acc + (Number(b.total) || 0), 0);
+      const exportedCount = batches.filter(b => Boolean(b.exportedAt)).length;
+
+      if (elBatches) elBatches.textContent = `${totalBatches} Đợt`;
+      if (elQty) elQty.textContent = `${totalQty} Xe`;
+      if (elVal) elVal.textContent = hasVisibleTotal ? window.pmfApi.formatMoney(String(totalMoney)) : 'Ẩn theo quyền';
+      if (elExp) elExp.textContent = `${exportedCount}/${totalBatches} Đã xuất`;
+    }
+
+    function renderCreateModalItems() {
+      const modalTbody = document.getElementById('create-ford-order-tbody');
+      if (!modalTbody || !isAuthenticated) return;
+
+      const pairs = variantColors.filter(vc => vc.isActive !== false);
+      if (pairs.length === 0) {
+        modalTbody.innerHTML = `
+          <tr>
+            <td colspan="4" style="padding: 1rem; text-align: center; color: var(--pmf-gray-500);">
+              Chưa có cấu hình Phiên bản &amp; Màu sắc hoạt động trong danh mục.
+            </td>
+          </tr>
+        `;
+        calculateTotals();
+        return;
+      }
+
+      modalTbody.innerHTML = pairs.slice(0, 20).map((vc, idx) => {
+        const variant = catalogVariants.find(v => v.id === vc.variantId);
+        const color = catalogColors.find(c => c.id === vc.colorId);
+        const variantName = variant ? `${variant.name} (${variant.modelCode || ''})` : vc.variantId;
+        const colorName = color ? color.name : vc.colorId;
+        const defaultPrice = variant && variant.wsPrice !== undefined && variant.wsPrice !== null
+          ? String(variant.wsPrice)
+          : '';
+
+        return `
+          <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
+            <td style="padding: 0.65rem 0.85rem; font-weight: 600;">${escapeHtml(variantName)}</td>
+            <td style="padding: 0.65rem 0.85rem;">${escapeHtml(colorName)}</td>
+            <td style="padding: 0.65rem 0.85rem; text-align: center;">
+              <input type="number" class="pmf-search-input batch-qty-input" data-variant-id="${escapeHtml(vc.variantId)}" data-color-id="${escapeHtml(vc.colorId)}" data-idx="${idx}" min="0" value="${idx === 0 ? 1 : 0}" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+            </td>
+            <td style="padding: 0.65rem 0.85rem; text-align: right;">
+              <input type="text" class="pmf-search-input batch-wsprice-input" data-idx="${idx}" value="${escapeHtml(defaultPrice)}" placeholder="Đơn giá sỉ (VND)" style="width: 140px; height: 44px; text-align: right; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 16px;">
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      modalTbody.querySelectorAll('.batch-qty-input, .batch-wsprice-input').forEach(inp => {
+        inp.addEventListener('input', calculateTotals);
+      });
+      calculateTotals();
+    }
+
+    async function loadFordOrders() {
+      listError = null;
+      const statusParam = statusFilter?.value || '';
+      const query = { pageSize: 50 };
+      if (statusParam) query.status = statusParam;
+
+      const [ordersRes, variantsRes, colorsRes, vcRes] = await Promise.allSettled([
+        window.pmfApi.getFordOrderRequests(query),
+        window.pmfApi.getVehicleVariants({ pageSize: 100 }),
+        window.pmfApi.getColors({ pageSize: 100 }),
+        window.pmfApi.getVariantColors({ pageSize: 100 })
+      ]);
+
+      if (variantsRes.status === 'fulfilled') catalogVariants = variantsRes.value?.data || [];
+      if (colorsRes.status === 'fulfilled') catalogColors = colorsRes.value?.data || [];
+      if (vcRes.status === 'fulfilled') variantColors = vcRes.value?.data || [];
+
+      if (ordersRes.status === 'rejected') {
+        batches = [];
+        listError = ordersRes.reason;
+        showToast(window.pmfApi.formatApiError(ordersRes.reason), 'error', 'Không thể tải danh sách đặt xe');
+        updateKpis();
+        renderTable();
+        renderCreateModalItems();
+        return;
+      }
+
+      const headers = ordersRes.value?.data || [];
+      // Fetch details for each row to obtain items breakdown, total (if visible), and ETag
+      const detailResults = await Promise.allSettled(
+        headers.map(h => window.pmfApi.getFordOrderRequest(h.id))
+      );
+
+      batches = headers.map((h, idx) => {
+        const detRes = detailResults[idx];
+        const detail = detRes && detRes.status === 'fulfilled' ? detRes.value?.data : null;
+        const etag = detRes && detRes.status === 'fulfilled' ? detRes.value?.etag : null;
+        const items = detail?.items || [];
+        const qty = items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+        const breakdown = items.length > 0
+          ? items.map(it => `${it.quantity} ${it.modelCodeSnapshot || it.modelDescriptionSnapshot || ''} (${it.colorDescriptionSnapshot || it.colorCodeSnapshot || ''})`).join(', ')
+          : (h.note || 'Chưa có chi tiết dòng xe');
+
+        return {
+          id: h.id,
+          etag: etag,
+          code: h.requestNumber || h.id,
+          createdAt: h.requestDate || (h.createdAt ? String(h.createdAt).slice(0, 10) : ''),
+          deliveryEta: h.exportedAt ? `Xuất: ${String(h.exportedAt).slice(0, 10)}` : 'Chưa xuất Excel',
+          exportedAt: h.exportedAt,
+          qty: qty,
+          breakdown: breakdown,
+          total: detail && detail.total !== undefined ? detail.total : undefined,
+          totalWholesale: detail && detail.total !== undefined ? detail.total : null,
+          status: h.status || 'draft',
+          creator: h.createdBy || '---',
+          note: h.note || '',
+          bankDetails: detail?.bankDetails,
+          rawDetail: detail || h
+        };
+      });
+
+      if (statusFilter && isAuthenticated) {
+        const dynamicStatuses = [...new Set(['draft', 'submitted', 'approved', 'exported', ...batches.map(b => b.status).filter(Boolean)])];
+        const prev = statusFilter.value;
+        statusFilter.innerHTML = '<option value="">Tất cả trạng thái duyệt</option>' +
+          dynamicStatuses.map(st => `<option value="${escapeHtml(st)}">${escapeHtml((STATUS_MAP[st] || { label: st }).label)}</option>`).join('');
+        statusFilter.value = prev;
+      }
+
+      updateKpis();
+      renderCreateModalItems();
+      renderTable();
+    }
 
     function renderTable() {
       if (!tbody) return;
+
+      if (isAuthenticated && listError) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--pmf-error);">
+              <div style="font-weight: 700; margin-bottom: 0.35rem;">Không thể tải danh sách đề nghị đặt xe</div>
+              <div style="font-size: 0.875rem;">${escapeHtml(window.pmfApi.formatApiError(listError))}</div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
 
       const q = (searchInput?.value || '').toLowerCase().trim();
       const st = statusFilter?.value || '';
       const m = monthFilter?.value || '';
 
-      const filtered = FORD_BATCHES.filter(b => {
-        if (q && !b.code.toLowerCase().includes(q) && !b.breakdown.toLowerCase().includes(q) && !b.creator.toLowerCase().includes(q)) {
+      const filtered = batches.filter(b => {
+        if (q && !(b.code || '').toLowerCase().includes(q) && !(b.breakdown || '').toLowerCase().includes(q) && !(b.creator || '').toLowerCase().includes(q)) {
           return false;
         }
         if (st && b.status !== st) {
           return false;
         }
-        if (m && !b.deliveryEta.startsWith(m) && !b.createdAt.startsWith(m)) {
+        if (m && !(b.deliveryEta || '').startsWith(m) && !(b.createdAt || '').startsWith(m)) {
           return false;
         }
         return true;
@@ -369,44 +593,52 @@
       }
 
       tbody.innerHTML = filtered.map(b => {
-        const wholesaleText = window.pmfMock ? window.pmfMock.formatCurrency(b.totalWholesale) : `${b.totalWholesale} đ`;
+        const stInfo = STATUS_MAP[b.status] || { label: b.statusLabel || b.status, class: 'badge-ok-xe' };
+        let wholesaleText = 'Ẩn theo quyền';
+        if (isAuthenticated) {
+          wholesaleText = (b.total !== undefined && b.total !== null)
+            ? window.pmfApi.formatMoney(b.total)
+            : 'Ẩn theo quyền';
+        } else {
+          wholesaleText = window.pmfMock ? window.pmfMock.formatCurrency(b.totalWholesale) : `${b.totalWholesale} đ`;
+        }
 
         return `
           <tr>
             <td data-label="Mã Đợt Đặt">
-              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; font-size: 1rem;">${b.code}</strong>
-              <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Người tạo: ${b.creator}</div>
+              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; font-size: 1rem;">${escapeHtml(b.code)}</strong>
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Người tạo: ${escapeHtml(b.creator)}</div>
             </td>
 
             <td data-label="Ngày Tạo">
-              <div style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">${b.createdAt}</div>
-              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">ETA: ${b.deliveryEta}</div>
+              <div style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">${escapeHtml(b.createdAt)}</div>
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(b.deliveryEta)}</div>
             </td>
 
             <td data-label="Cơ Cấu Xe & Số Lượng">
               <div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.95rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-                ${b.qty} Xe
+                ${escapeHtml(b.qty)} Xe
               </div>
-              <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${b.breakdown}</div>
+              <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${escapeHtml(b.breakdown)}</div>
             </td>
 
             <td data-label="Tổng Wholesale" style="text-align: right;">
-              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1rem;">${wholesaleText}</strong>
+              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1rem;">${escapeHtml(wholesaleText)}</strong>
             </td>
 
             <td data-label="Trạng Thái Duyệt" style="text-align: center;">
-              <span class="pmf-badge ${b.statusClass}">
+              <span class="pmf-badge ${escapeHtml(stInfo.class)}">
                 <span class="pmf-badge-dot"></span>
-                ${b.statusLabel}
+                ${escapeHtml(stInfo.label)}
               </span>
             </td>
 
             <td data-label="Thao Tác" style="text-align: center;">
               <div style="display: inline-flex; gap: 0.35rem;">
-                <button type="button" class="btn btn-outline btn-view-batch" data-code="${b.code}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;" title="Xem chi tiết">
+                <button type="button" class="btn btn-outline btn-view-batch" data-id="${escapeHtml(b.id || b.code)}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;" title="Xem chi tiết">
                   Chi tiết
                 </button>
-                <button type="button" class="btn btn-primary btn-dl-form" data-code="${b.code}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;" title="Xuất biểu mẫu thanh toán">
+                <button type="button" class="btn btn-primary btn-dl-form" data-id="${escapeHtml(b.id || '')}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;" title="Xuất biểu mẫu thanh toán">
                   Excel
                 </button>
               </div>
@@ -416,29 +648,97 @@
       }).join('');
 
       tbody.querySelectorAll('.btn-view-batch').forEach(btn => {
-        btn.addEventListener('click', function () {
+        btn.addEventListener('click', async function () {
+          const id = this.getAttribute('data-id');
           const code = this.getAttribute('data-code');
-          if (window.pmfToast) {
-            window.pmfToast(`Đang mở chi tiết tiến trình sản xuất nhà máy cho đợt ${code}...`, 'info');
+          if (!isAuthenticated) {
+            showToast(`Đang mở chi tiết tiến trình sản xuất nhà máy cho đợt ${code}...`, 'info');
+            return;
+          }
+          try {
+            const res = await window.pmfApi.getFordOrderRequest(id);
+            const d = res?.data;
+            if (!d) return;
+            const totalText = d.total !== undefined && d.total !== null ? window.pmfApi.formatMoney(d.total) : 'Ẩn theo quyền';
+            const bankText = d.bankDetails !== undefined ? (d.bankDetails || '---') : 'Ẩn theo quyền';
+            const itemsHtml = (d.items || []).map(it => `
+              <li style="margin-bottom: 0.35rem;">
+                <strong>${escapeHtml(it.modelDescriptionSnapshot || it.modelCodeSnapshot)}</strong> — Màu: ${escapeHtml(it.colorDescriptionSnapshot || it.colorCodeSnapshot)} — SL: <strong>${escapeHtml(it.quantity)}</strong>
+                ${it.lineTotal !== undefined ? ` — Thành tiền: <strong>${escapeHtml(window.pmfApi.formatMoney(it.lineTotal))}</strong>` : ''}
+              </li>
+            `).join('');
+
+            if (window.pmfModal) {
+              window.pmfModal({
+                title: `Chi Tiết Đề Nghị ${d.requestNumber}`,
+                bodyHtml: `
+                  <div style="font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <div><strong>Ngày đề nghị:</strong> ${escapeHtml(d.requestDate)}</div>
+                    <div><strong>Trạng thái:</strong> ${escapeHtml(d.status)}</div>
+                    <div><strong>Tổng Wholesale:</strong> ${escapeHtml(totalText)}</div>
+                    <div><strong>Ngân hàng:</strong> ${escapeHtml(bankText)}</div>
+                    <div><strong>Ghi chú:</strong> ${escapeHtml(d.note || '---')}</div>
+                    <div><strong>Danh sách xe:</strong><ul style="margin: 0.35rem 0 0 1.25rem;">${itemsHtml}</ul></div>
+                  </div>
+                `,
+                confirmText: 'Đóng'
+              });
+            }
+          } catch (err) {
+            showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể xem chi tiết');
           }
         });
       });
 
       tbody.querySelectorAll('.btn-dl-form').forEach(btn => {
-        btn.addEventListener('click', function () {
+        btn.addEventListener('click', async function () {
+          const id = this.getAttribute('data-id');
           const code = this.getAttribute('data-code');
-          if (window.pmfToast) {
-            window.pmfToast(`Đang xuất Dealer Payment Form Request cho ${code}...`, 'info');
-            setTimeout(() => {
-              window.pmfToast(`Tải xuống thành công Dealer_Payment_Request_${code}.xlsx!`, 'success');
-            }, 600);
-          }
+          await handleExportBatch(id, code, this);
         });
       });
     }
 
+    async function handleExportBatch(id, code, triggerBtn) {
+      if (!isAuthenticated) {
+        showToast(`Đang xuất Dealer Payment Form Request cho ${code}...`, 'info');
+        setTimeout(() => {
+          showToast(`Tải xuống thành công Dealer_Payment_Request_${code}.xlsx!`, 'success');
+        }, 600);
+        return;
+      }
+
+      if (!id) {
+        showToast('Không tìm thấy mã đợt đặt xe hợp lệ để xuất biểu mẫu.', 'warning');
+        return;
+      }
+
+      const batch = batches.find(b => b.id === id);
+      if (triggerBtn) triggerBtn.disabled = true;
+      try {
+        const res = await window.pmfApi.exportFordOrderRequest(id, batch?.etag || undefined);
+        const filename = parseFilenameFromDisposition(res.contentDisposition, `Dealer_Payment_Request_${code || id}.xlsx`);
+        if (res.data instanceof Blob) {
+          downloadBlob(res.data, filename);
+          showToast(`Đã xuất thành công biểu mẫu ${filename}!`, 'success');
+          await loadFordOrders();
+        } else {
+          showToast('Phản hồi tải xuống không phải tệp nhị phân hợp lệ.', 'error');
+        }
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Xuất biểu mẫu thất bại');
+      } finally {
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
+    }
+
     // Modal Create
     createBtn?.addEventListener('click', () => {
+      const errEl = document.getElementById('create-ford-order-error');
+      if (errEl) errEl.style.display = 'none';
+      if (dateInput && !dateInput.value) {
+        dateInput.value = new Date().toISOString().slice(0, 10);
+      }
       createModal.classList.add('is-open');
       createModal.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
@@ -460,7 +760,12 @@
 
       document.querySelectorAll('.batch-qty-input').forEach(input => {
         const qty = parseInt(input.value, 10) || 0;
-        const price = parseInt(input.getAttribute('data-price'), 10) || 0;
+        let price = parseFloat(input.getAttribute('data-price'));
+        if (Number.isNaN(price)) {
+          const idx = input.getAttribute('data-idx');
+          const priceInp = document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`);
+          price = parseFloat(priceInp?.value || '0') || 0;
+        }
         totalQty += qty;
         totalWholesale += qty * price;
       });
@@ -469,40 +774,137 @@
       const wholeEl = document.getElementById('modal-total-wholesale');
 
       if (qtyEl) qtyEl.textContent = `${totalQty} Xe`;
-      if (wholeEl) wholeEl.textContent = window.pmfMock ? window.pmfMock.formatCurrency(totalWholesale) : `${totalWholesale} đ`;
+      if (wholeEl) {
+        wholeEl.textContent = isAuthenticated
+          ? window.pmfApi.formatMoney(String(totalWholesale))
+          : (window.pmfMock ? window.pmfMock.formatCurrency(totalWholesale) : `${totalWholesale} đ`);
+      }
     }
 
     document.querySelectorAll('.batch-qty-input').forEach(input => {
       input.addEventListener('input', calculateTotals);
     });
 
-    document.getElementById('btn-submit-create-ford-order')?.addEventListener('click', () => {
-      closeCreateModal();
-      if (window.pmfToast) {
-        window.pmfToast('Đã gửi đề nghị đặt xe lên Ban Giám Đốc phê duyệt thành công!', 'success', 'Tạo Phiếu Đặt Xe');
+    document.getElementById('btn-submit-create-ford-order')?.addEventListener('click', async function () {
+      if (!isAuthenticated) {
+        closeCreateModal();
+        showToast('Đã gửi đề nghị đặt xe lên Ban Giám Đốc phê duyệt thành công!', 'success', 'Tạo Phiếu Đặt Xe');
+        return;
+      }
+
+      const errEl = document.getElementById('create-ford-order-error');
+      if (errEl) errEl.style.display = 'none';
+
+      const requestDate = dateInput?.value || `${document.getElementById('new-batch-month')?.value || '2026-04'}-01`;
+      const note = document.getElementById('new-batch-notes')?.value.trim();
+
+      const items = [];
+      let invalidPrice = false;
+      document.querySelectorAll('.batch-qty-input').forEach(input => {
+        const qty = parseInt(input.value, 10) || 0;
+        if (qty <= 0) return;
+        const variantId = input.getAttribute('data-variant-id');
+        const colorId = input.getAttribute('data-color-id');
+        const idx = input.getAttribute('data-idx');
+        const wsPriceRaw = (document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`)?.value || '').trim();
+        if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(wsPriceRaw)) {
+          invalidPrice = true;
+          return;
+        }
+        items.push({ variantId, colorId, quantity: qty, wsPrice: wsPriceRaw });
+      });
+
+      if (invalidPrice) {
+        const msg = 'Vui lòng nhập Đơn giá sỉ hợp lệ (số không âm, tối đa 2 chữ số thập phân) cho các dòng xe có số lượng > 0.';
+        if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+        showToast(msg, 'warning');
+        return;
+      }
+
+      if (items.length === 0) {
+        const msg = 'Vui lòng chọn ít nhất 1 dòng xe với số lượng lớn hơn 0.';
+        if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+        showToast(msg, 'warning');
+        return;
+      }
+
+      const payload = { requestDate, items };
+      if (note) payload.note = note;
+
+      this.disabled = true;
+      try {
+        await window.pmfApi.createFordOrderRequest(payload);
+        closeCreateModal();
+        showToast('Đã tạo phiếu đề nghị đặt xe Ford VN thành công!', 'success', 'Tạo Phiếu Đặt Xe');
+        await loadFordOrders();
+      } catch (err) {
+        const msg = window.pmfApi.formatApiError(err);
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.style.display = 'block';
+        }
+        showToast(msg, 'error', 'Tạo phiếu thất bại');
+      } finally {
+        this.disabled = false;
       }
     });
 
-    exportBtn?.addEventListener('click', () => {
-      if (window.pmfToast) {
-        window.pmfToast('Đang kết xuất biểu mẫu Dealer Payment Request (Ford VN) chuẩn định dạng Excel...', 'info');
+    exportBtn?.addEventListener('click', async function () {
+      if (!isAuthenticated) {
+        showToast('Đang kết xuất biểu mẫu Dealer Payment Request (Ford VN) chuẩn định dạng Excel...', 'info');
         setTimeout(() => {
-          window.pmfToast('Đã tải xuống file Dealer_Payment_Request_PMF_2026.xlsx thành công!', 'success');
+          showToast('Đã tải xuống file Dealer_Payment_Request_PMF_2026.xlsx thành công!', 'success');
         }, 700);
+        return;
       }
+
+      const firstBatch = batches[0];
+      if (!firstBatch) {
+        showToast('Chưa có đợt đặt xe nào để xuất biểu mẫu Dealer Payment Request.', 'warning');
+        return;
+      }
+      await handleExportBatch(firstBatch.id, firstBatch.code, this);
     });
 
     searchInput?.addEventListener('input', renderTable);
-    statusFilter?.addEventListener('change', renderTable);
+    statusFilter?.addEventListener('change', () => {
+      if (isAuthenticated) loadFordOrders();
+      else renderTable();
+    });
     monthFilter?.addEventListener('change', renderTable);
-    refreshBtn?.addEventListener('click', () => {
+    refreshBtn?.addEventListener('click', async () => {
       if (searchInput) searchInput.value = '';
       if (statusFilter) statusFilter.value = '';
       if (monthFilter) monthFilter.value = '';
-      renderTable();
-      if (window.pmfToast) window.pmfToast('Đã làm mới danh sách đợt đặt xe.', 'info');
+      if (isAuthenticated) {
+        await loadFordOrders();
+      } else {
+        renderTable();
+      }
+      showToast('Đã làm mới danh sách đợt đặt xe.', 'info');
     });
 
-    renderTable();
+    async function init() {
+      let session = null;
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          session = await window.pmfApi.ensureSession();
+        } catch (err) {
+          showToast(window.pmfApi.formatApiError(err), 'error');
+        }
+      }
+
+      if (session && session.user) {
+        isAuthenticated = true;
+        await loadFordOrders();
+        return;
+      }
+
+      isAuthenticated = false;
+      batches = MOCK_FORD_BATCHES.slice();
+      renderTable();
+    }
+
+    init();
   })();
 </script>

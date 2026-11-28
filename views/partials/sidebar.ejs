@@ -400,9 +400,44 @@
       });
     }
 
+    let hasRealSession = false;
+
+    function normalizeRole(role) {
+      const r = String(role || 'sale').trim().toLowerCase();
+      if (r === 'accountant') return 'ketoan';
+      if (r === 'manager') return 'quanly';
+      if (r === 'registration') return 'dangky';
+      return r || 'sale';
+    }
+
+    function showSidebarError(err) {
+      const msg = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
+        ? window.pmfApi.formatApiError(err)
+        : (err && err.message ? err.message : 'Đã xảy ra lỗi.');
+      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(msg, 'error');
+      } else {
+        console.error(msg);
+      }
+    }
+
+    window.pmfUpdateSidebarUnreadCount = function (unreadCount) {
+      const countBadge = document.getElementById('pmf-sidebar-noti-count');
+      if (!countBadge) return;
+      const count = Number(unreadCount || 0);
+      if (count > 0) {
+        countBadge.textContent = count > 99 ? '99+' : String(count);
+        countBadge.style.display = 'inline-block';
+      } else {
+        countBadge.style.display = 'none';
+      }
+    };
+
     // Lọc menu theo vai trò (Role filtering)
     window.pmfSetSidebarRole = function (role) {
-      const r = (role || 'sale').toLowerCase();
+      const r = normalizeRole(role);
 
       // Cập nhật thẻ vai trò
       if (roleTag) {
@@ -425,18 +460,10 @@
         }
       });
 
-      // Cập nhật số thông báo chưa đọc
-      if (window.mockData) {
+      // Cập nhật số thông báo chưa đọc (chỉ fallback mockData khi chưa đăng nhập)
+      if (!hasRealSession && window.mockData) {
         const unreadCount = window.mockData.getUnreadNotificationCount(r);
-        const countBadge = document.getElementById('pmf-sidebar-noti-count');
-        if (countBadge) {
-          if (unreadCount > 0) {
-            countBadge.textContent = unreadCount;
-            countBadge.style.display = 'inline-block';
-          } else {
-            countBadge.style.display = 'none';
-          }
-        }
+        window.pmfUpdateSidebarUnreadCount(unreadCount);
       }
     };
 
@@ -445,21 +472,33 @@
       highlightActiveLink();
 
       try {
-        if (window.authClient) {
-          const data = await window.authClient.getMe();
-          if (data && data.user) {
-            if (userName) userName.textContent = data.user.fullName || data.user.username;
-            if (avatar) avatar.textContent = (data.user.fullName || data.user.username).charAt(0).toUpperCase();
+        const session = window.pmfApi && typeof window.pmfApi.ensureSession === 'function'
+          ? await window.pmfApi.ensureSession()
+          : null;
 
-            const primaryRole = (data.roles && data.roles[0]) ? data.roles[0].toLowerCase() : 'sale';
-            window.pmfSetSidebarRole(primaryRole);
-            return;
+        if (session && session.user) {
+          hasRealSession = true;
+          const displayName = session.user.fullName || session.user.username;
+          if (userName) userName.textContent = displayName;
+          if (avatar) avatar.textContent = displayName.charAt(0).toUpperCase();
+
+          const rawRole = (session.roles && session.roles[0]) ? session.roles[0] : 'sale';
+          const primaryRole = normalizeRole(rawRole);
+          window.pmfSetSidebarRole(primaryRole);
+
+          try {
+            const countRes = await window.pmfApi.getUnreadNotificationCount();
+            window.pmfUpdateSidebarUnreadCount(countRes && countRes.data ? countRes.data.count : 0);
+          } catch (countErr) {
+            showSidebarError(countErr);
           }
+          return;
         }
       } catch (err) {
-        // Fallback chế độ demo mặc định: sale
+        showSidebarError(err);
       }
 
+      hasRealSession = false;
       window.pmfSetSidebarRole('sale');
       if (userName) userName.textContent = 'Demo User';
     });

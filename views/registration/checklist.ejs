@@ -38,6 +38,8 @@
       </div>
     </div>
 
+    <div id="reg-checklist-api-banner" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-error-border); background: var(--pmf-error-bg); color: var(--pmf-error); font-size: 0.875rem; font-weight: 600;"></div>
+
     <!-- 1. CHỌN HỒ SƠ ĐƠN HÀNG & LOẠI KHÁCH HÀNG -->
     <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
@@ -85,7 +87,44 @@
     </div>
 
     <!-- 3. HAI NHÓM CHECKLIST CHI TIẾT -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+    <div id="api-checklist-section" style="display: none; margin-bottom: 2rem;">
+      <div class="pmf-card" style="padding: 1.25rem; margin-bottom: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          <div>
+            <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">Thông Tin Hồ Sơ Đăng Ký (API)</h2>
+            <div id="api-case-meta" style="font-size: 0.8rem; color: var(--pmf-gray-600); margin-top: 0.25rem;">Đang tải...</div>
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline" id="btn-accept-case" style="min-height: 44px; font-size: 0.825rem;">Tiếp Nhận Hồ Sơ</button>
+            <button type="button" class="btn btn-outline" id="btn-complete-case" style="min-height: 44px; font-size: 0.825rem; color: var(--pmf-success); border-color: var(--pmf-success-border);">Hoàn Tất Đăng Ký</button>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0.75rem;">
+          <div>
+            <label for="api-case-plate" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Biển số xe:</label>
+            <input type="text" id="api-case-plate" class="form-input" placeholder="VD: 51K-123.45" style="width: 100%; min-height: 44px; font-size: 16px;">
+          </div>
+          <div>
+            <label for="api-case-est-date" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Ngày dự kiến hoàn tất:</label>
+            <input type="date" id="api-case-est-date" class="form-input" style="width: 100%; min-height: 44px; font-size: 16px;">
+          </div>
+          <div>
+            <label for="api-case-note" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Ghi chú hồ sơ:</label>
+            <input type="text" id="api-case-note" class="form-input" placeholder="Ghi chú tiến độ..." style="width: 100%; min-height: 44px; font-size: 16px;">
+          </div>
+        </div>
+      </div>
+
+      <div class="pmf-card" style="padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">Danh Sách Hạng Mục Checklist Hồ Sơ</h2>
+          <span class="pmf-badge badge-ok" id="api-checklist-badge">0 hạng mục</span>
+        </div>
+        <div id="api-checklist-items" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+      </div>
+    </div>
+
+    <div id="static-checklist-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
       <!-- NHÓM 1: GIẤY TỜ KHÁCH HÀNG (CÁ NHÂN HOẶC DOANH NGHIỆP) -->
       <div class="pmf-card" style="padding: 1.25rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200);">
@@ -343,26 +382,283 @@
 
 <script>
   (function () {
+    let currentSession = null;
+    let isAuthenticatedMode = false;
+    let apiCases = [];
+    let activeCaseId = null;
+    let activeCaseData = null;
+    let activeCaseEtag = null;
+    let apiChecklistItems = [];
+
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showBanner(message, variant) {
+      const banner = document.getElementById('reg-checklist-api-banner');
+      if (!banner) return;
+      if (!message) {
+        banner.style.display = 'none';
+        banner.textContent = '';
+        return;
+      }
+      if (variant === 'info') {
+        banner.style.borderColor = 'var(--pmf-ford-blue-100)';
+        banner.style.background = 'var(--pmf-ford-blue-50)';
+        banner.style.color = 'var(--pmf-ford-blue)';
+      } else {
+        banner.style.borderColor = 'var(--pmf-error-border)';
+        banner.style.background = 'var(--pmf-error-bg)';
+        banner.style.color = 'var(--pmf-error)';
+      }
+      banner.textContent = message;
+      banner.style.display = 'block';
+    }
+
+    function notifyError(err, title) {
+      const msg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
+        ? window.pmfApi.formatApiError(err)
+        : ((err && err.message) || 'Đã xảy ra lỗi.');
+      showBanner(msg, 'error');
+      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'error', title || 'Lỗi thao tác', 5000);
+      } else {
+        alert(msg);
+      }
+      return msg;
+    }
+
+    function notifySuccess(msg, title) {
+      if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'success', title || 'Thành công', 4500);
+      }
+    }
+
     function updateProgress() {
-      const activeGroup = document.getElementById('btn-tab-individual').classList.contains('active')
-        ? document.getElementById('group-individual-checklist')
-        : document.getElementById('group-company-checklist');
-
-      const clientInputs = activeGroup.querySelectorAll('input[type="checkbox"]');
-      const carInputs = document.querySelectorAll('.pmf-card:last-child input[type="checkbox"]');
-
-      const allInputs = [...clientInputs, ...carInputs];
-      const checkedInputs = allInputs.filter(input => input.checked);
-
-      const percent = Math.round((checkedInputs.length / allInputs.length) * 100);
-
       const bar = document.getElementById('checklist-progress-bar');
       const label = document.getElementById('progress-percent-label');
       const countLabel = document.getElementById('progress-count-label');
 
+      if (isAuthenticatedMode) {
+        const total = apiChecklistItems.length;
+        const done = apiChecklistItems.filter(it => ['approved', 'verified', 'completed', 'submitted'].includes(String(it.status || '').toLowerCase())).length;
+        const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+        if (bar) bar.style.width = percent + '%';
+        if (label) label.textContent = percent + '%';
+        if (countLabel) countLabel.textContent = `Hoàn tất ${done} / ${total} hạng mục trên hệ thống`;
+        return;
+      }
+
+      const activeGroup = document.getElementById('btn-tab-individual').classList.contains('active')
+        ? document.getElementById('group-individual-checklist')
+        : document.getElementById('group-company-checklist');
+
+      const clientInputs = activeGroup ? activeGroup.querySelectorAll('input[type="checkbox"]') : [];
+      const staticGrid = document.getElementById('static-checklist-grid');
+      const carInputs = staticGrid ? staticGrid.querySelectorAll('.pmf-card:last-child input[type="checkbox"]') : [];
+
+      const allInputs = [...clientInputs, ...carInputs];
+      const checkedInputs = allInputs.filter(input => input.checked);
+
+      const percent = allInputs.length > 0 ? Math.round((checkedInputs.length / allInputs.length) * 100) : 0;
+
       if (bar) bar.style.width = percent + '%';
       if (label) label.textContent = percent + '%';
       if (countLabel) countLabel.textContent = `Hoàn tất ${checkedInputs.length} / ${allInputs.length} hạng mục bắt buộc`;
+    }
+
+    function renderApiChecklist() {
+      const container = document.getElementById('api-checklist-items');
+      const badge = document.getElementById('api-checklist-badge');
+      const metaEl = document.getElementById('api-case-meta');
+      const plateInput = document.getElementById('api-case-plate');
+      const estDateInput = document.getElementById('api-case-est-date');
+      const noteInput = document.getElementById('api-case-note');
+
+      if (activeCaseData) {
+        if (metaEl) {
+          metaEl.textContent = `Mã hồ sơ: ${activeCaseData.id} • Trạng thái: ${activeCaseData.status} • Đơn hàng: ${activeCaseData.orderId || '-'}`;
+        }
+        if (plateInput) plateInput.value = activeCaseData.licensePlate || '';
+        if (estDateInput) estDateInput.value = activeCaseData.estimatedCompletionDate || '';
+        if (noteInput) noteInput.value = activeCaseData.note || '';
+      } else {
+        if (metaEl) metaEl.textContent = 'Chưa chọn hồ sơ đăng ký.';
+      }
+
+      if (badge) badge.textContent = `${apiChecklistItems.length} hạng mục`;
+      if (!container) return;
+
+      container.innerHTML = '';
+      if (apiChecklistItems.length === 0) {
+        container.innerHTML = `
+          <div style="padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); background: var(--pmf-gray-50); border-radius: var(--radius-md); border: 1px dashed var(--pmf-gray-300);">
+            Hồ sơ đăng ký này chưa có hạng mục checklist nào trên hệ thống. Bạn vẫn có thể cập nhật thông tin hồ sơ ở trên và bấm "Lưu Trạng Thái Hồ Sơ".
+          </div>
+        `;
+        updateProgress();
+        return;
+      }
+
+      apiChecklistItems.forEach(item => {
+        const isDone = ['approved', 'verified', 'completed', 'submitted'].includes(String(item.status || '').toLowerCase());
+        const row = document.createElement('div');
+        row.className = 'pmf-checkbox-card';
+        row.style.justifyContent = 'space-between';
+        row.style.alignItems = 'center';
+        row.style.flexWrap = 'wrap';
+        row.innerHTML = `
+          <div style="display: flex; align-items: flex-start; gap: 0.75rem; flex: 1; min-width: 220px;">
+            <input type="checkbox" class="api-checklist-toggle" data-item-id="${escapeHtml(item.id)}" ${isDone ? 'checked' : ''} aria-label="${escapeHtml(item.documentType)}">
+            <div class="checkbox-content">
+              <div class="checkbox-title">${escapeHtml(item.documentType)}</div>
+              <div class="checkbox-desc">Trạng thái: <strong>${escapeHtml(item.status)}</strong>${item.note ? ' • ' + escapeHtml(item.note) : ''}</div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.4rem;">
+            <button type="button" class="btn btn-outline btn-approve-cl-item" data-item-id="${escapeHtml(item.id)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.8rem;">
+              Xác Nhận Đạt
+            </button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('.api-checklist-toggle, .btn-approve-cl-item').forEach(el => {
+        const eventName = el.tagName === 'INPUT' ? 'change' : 'click';
+        el.addEventListener(eventName, async function () {
+          const itemId = this.getAttribute('data-item-id');
+          const nextStatus = (el.tagName === 'INPUT' && !el.checked) ? 'pending' : 'approved';
+          try {
+            const itemRes = await window.pmfApi.requestRaw('/api/v1/registration-checklist-items/' + encodeURIComponent(itemId));
+            await window.pmfApi.requestRaw('/api/v1/registration-checklist-items/' + encodeURIComponent(itemId), {
+              method: 'PATCH',
+              body: { status: nextStatus },
+              ifMatch: itemRes.etag,
+              idempotent: true,
+            });
+            notifySuccess('Đã cập nhật trạng thái hạng mục checklist.', 'Cập Nhật Thành Công');
+            await loadSelectedCase(activeCaseId);
+          } catch (err) {
+            if (el.tagName === 'INPUT') el.checked = !el.checked;
+            notifyError(err, 'Không thể cập nhật hạng mục checklist');
+          }
+        });
+      });
+
+      updateProgress();
+    }
+
+    async function loadSelectedCase(caseId) {
+      activeCaseId = caseId;
+      if (!caseId) {
+        activeCaseData = null;
+        activeCaseEtag = null;
+        apiChecklistItems = [];
+        renderApiChecklist();
+        return;
+      }
+      showBanner('');
+      try {
+        const [caseRes, clRes] = await Promise.all([
+          window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(caseId)),
+          window.pmfApi.getRegistrationChecklist(caseId),
+        ]);
+        activeCaseData = caseRes.data || null;
+        activeCaseEtag = caseRes.etag || null;
+        apiChecklistItems = Array.isArray(clRes?.data) ? clRes.data : [];
+        renderApiChecklist();
+      } catch (err) {
+        notifyError(err, 'Không thể tải checklist hồ sơ');
+      }
+    }
+
+    async function initRegistrationChecklist() {
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          currentSession = await window.pmfApi.ensureSession();
+        } catch (err) {
+          notifyError(err, 'Lỗi phiên làm việc');
+          return;
+        }
+      }
+
+      const apiSection = document.getElementById('api-checklist-section');
+      const staticGrid = document.getElementById('static-checklist-grid');
+      const orderSelect = document.getElementById('select-order-target');
+
+      if (!currentSession) {
+        isAuthenticatedMode = false;
+        if (apiSection) apiSection.style.display = 'none';
+        if (staticGrid) staticGrid.style.display = 'grid';
+        updateProgress();
+        return;
+      }
+
+      isAuthenticatedMode = true;
+      if (apiSection) apiSection.style.display = 'block';
+      if (staticGrid) staticGrid.style.display = 'none';
+
+      try {
+        const casesRes = await window.pmfApi.getRegistrationCases({ pageSize: 100 });
+        apiCases = Array.isArray(casesRes?.data) ? casesRes.data : [];
+
+        if (orderSelect) {
+          orderSelect.innerHTML = '';
+          if (apiCases.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'Chưa có hồ sơ đăng ký nào trên hệ thống';
+            orderSelect.appendChild(opt);
+          } else {
+            apiCases.forEach(c => {
+              const opt = document.createElement('option');
+              opt.value = c.id;
+              opt.textContent = `${c.id.slice(0, 8)} - Đơn ${(c.orderId || '').slice(0, 8)} (${c.status})${c.licensePlate ? ' - ' + c.licensePlate : ''}`;
+              orderSelect.appendChild(opt);
+            });
+          }
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const queryCaseId = params.get('caseId');
+        const initialCaseId = (queryCaseId && apiCases.some(c => c.id === queryCaseId))
+          ? queryCaseId
+          : (apiCases[0] ? apiCases[0].id : null);
+
+        if (initialCaseId && orderSelect) {
+          orderSelect.value = initialCaseId;
+        }
+        await loadSelectedCase(initialCaseId);
+      } catch (err) {
+        notifyError(err, 'Không thể tải danh sách hồ sơ đăng ký');
+      }
+    }
+
+    async function handleCaseUpdate(payload, successMsg) {
+      if (!activeCaseId) {
+        showBanner('Chưa có hồ sơ đăng ký để cập nhật.', 'error');
+        return;
+      }
+      try {
+        const fresh = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(activeCaseId));
+        const res = await window.pmfApi.updateRegistrationCase(activeCaseId, payload, fresh.etag);
+        activeCaseData = res.data;
+        activeCaseEtag = res.etag;
+        showBanner('');
+        notifySuccess(successMsg || 'Đã cập nhật hồ sơ đăng ký thành công!', 'Lưu Hồ Sơ Thành Công');
+        renderApiChecklist();
+      } catch (err) {
+        notifyError(err, 'Không thể cập nhật hồ sơ đăng ký');
+      }
     }
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -373,6 +669,7 @@
       const title = document.getElementById('client-checklist-title');
 
       function setClientType(type) {
+        if (!btnInd || !btnComp || !groupInd || !groupComp) return;
         if (type === 'individual') {
           btnInd.classList.add('active');
           btnComp.classList.remove('active');
@@ -413,24 +710,56 @@
 
       const orderSelect = document.getElementById('select-order-target');
       if (orderSelect) {
-        orderSelect.addEventListener('change', function () {
+        orderSelect.addEventListener('change', async function () {
+          if (isAuthenticatedMode) {
+            await loadSelectedCase(this.value || null);
+            return;
+          }
           const selectedOption = this.options[this.selectedIndex];
-          const type = selectedOption.getAttribute('data-type');
+          const type = selectedOption ? selectedOption.getAttribute('data-type') : null;
           if (type) setClientType(type);
-          if (window.pmfToast) window.pmfToast('Đã tải bộ checklist hồ sơ của đơn: ' + selectedOption.text.split(' - ')[0], 'info');
+          if (typeof window.pmfToast === 'function') {
+            window.pmfToast(escapeHtml('Đã tải bộ checklist hồ sơ của đơn: ' + selectedOption.text.split(' - ')[0]), 'info');
+          }
         });
       }
 
       const saveBtn = document.getElementById('btn-save-checklist');
       if (saveBtn) {
-        saveBtn.addEventListener('click', function () {
-          if (window.pmfToast) {
+        saveBtn.addEventListener('click', async function () {
+          if (isAuthenticatedMode) {
+            const plateVal = (document.getElementById('api-case-plate')?.value || '').trim();
+            const estDateVal = (document.getElementById('api-case-est-date')?.value || '').trim();
+            const noteVal = (document.getElementById('api-case-note')?.value || '').trim();
+            const payload = {};
+            if (plateVal) payload.licensePlate = plateVal;
+            if (estDateVal) payload.estimatedCompletionDate = estDateVal;
+            payload.note = noteVal || 'Đã kiểm tra checklist hồ sơ đăng ký';
+            await handleCaseUpdate(payload, 'Đã lưu thông tin hồ sơ đăng ký lên hệ thống!');
+            return;
+          }
+
+          if (typeof window.pmfToast === 'function') {
             window.pmfToast('Đã lưu thành công trạng thái kiểm tra hồ sơ đăng ký. Dữ liệu đã đồng bộ sang phòng kế toán và tư vấn bán hàng!', 'success', 'Lưu Checklist Thành Công');
           }
         });
       }
 
-      updateProgress();
+      const acceptCaseBtn = document.getElementById('btn-accept-case');
+      if (acceptCaseBtn) {
+        acceptCaseBtn.addEventListener('click', async function () {
+          await handleCaseUpdate({ status: 'accepted', reason: 'Tiếp nhận hồ sơ đăng ký xe' }, 'Đã chuyển trạng thái hồ sơ sang Tiếp nhận.');
+        });
+      }
+
+      const completeCaseBtn = document.getElementById('btn-complete-case');
+      if (completeCaseBtn) {
+        completeCaseBtn.addEventListener('click', async function () {
+          await handleCaseUpdate({ status: 'completed', reason: 'Hoàn tất thủ tục đăng ký biển số & đăng kiểm' }, 'Đã hoàn tất hồ sơ đăng ký xe.');
+        });
+      }
+
+      initRegistrationChecklist();
     });
   })();
 </script>

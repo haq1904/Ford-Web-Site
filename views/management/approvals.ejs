@@ -23,7 +23,15 @@
           Thẩm định và phê duyệt các đề xuất đặc biệt ngoài chính sách: Tranh chấp deal LMS, giữ VIN chưa đủ cọc, giảm giá vượt khung và hủy đơn hoàn cọc.
         </p>
       </div>
+      <div class="pmf-page-actions">
+        <button type="button" class="btn btn-primary" id="btn-create-approval" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Tạo Đề Xuất Ngoại Lệ</span>
+        </button>
+      </div>
     </div>
+
+    <div id="approvals-api-banner" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-error-border); background: var(--pmf-error-bg); color: var(--pmf-error); font-size: 0.875rem; font-weight: 600;"></div>
 
     <!-- 1. LƯỚI CHỈ SỐ KPI DUYỆT NGOẠI LỆ -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
@@ -203,12 +211,131 @@
 <script>
   (function () {
     let approvalsData = [];
+    let currentSession = null;
+    let isAuthenticatedMode = false;
 
-    function loadApprovals() {
-      if (window.mockData) {
-        approvalsData = window.mockData.getApprovals();
+    const TYPE_LABELS = {
+      TRUNG_DEAL_LMS: 'Tranh chấp trùng Deal LMS',
+      GIU_VIN_NGOAI_LE: 'Giữ số VIN chưa đủ cọc',
+      CHIET_KHAU_DAC_BIET: 'Chiết khấu ngoài chính sách',
+      HUY_DON_HOAN_COC: 'Hủy đơn & Hoàn tiền cọc',
+    };
+
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showBanner(message) {
+      const banner = document.getElementById('approvals-api-banner');
+      if (!banner) return;
+      if (!message) {
+        banner.style.display = 'none';
+        banner.textContent = '';
+        return;
       }
-      renderTable();
+      banner.textContent = message;
+      banner.style.display = 'block';
+    }
+
+    function notifyError(err, title) {
+      const msg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
+        ? window.pmfApi.formatApiError(err)
+        : ((err && err.message) || 'Đã xảy ra lỗi.');
+      showBanner(msg);
+      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'error', title || 'Lỗi phê duyệt', 5000);
+      } else {
+        alert(msg);
+      }
+      return msg;
+    }
+
+    function notifySuccess(msg, title) {
+      if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'success', title || 'Thành công', 5000);
+      }
+    }
+
+    function mapStatus(rawStatus) {
+      const st = String(rawStatus || '').toLowerCase();
+      if (st === 'approved' || st === 'da_duyet') return 'DA_DUYET';
+      if (st === 'rejected' || st === 'tu_choi') return 'TU_CHOI';
+      return 'CHO_DUYET';
+    }
+
+    function normalizeApiApproval(row) {
+      const uiStatus = mapStatus(row.status);
+      const refText = row.orderId
+        ? ('Đơn hàng: ' + row.orderId.slice(0, 8))
+        : (row.dealId ? ('Deal: ' + row.dealId.slice(0, 8)) : 'Hồ sơ ngoại lệ');
+      return {
+        id: row.id,
+        isApi: true,
+        type: row.requestType || 'NGOAI_LE',
+        typeLabel: TYPE_LABELS[row.requestType] || row.requestType || 'Ngoại lệ',
+        title: `${TYPE_LABELS[row.requestType] || row.requestType || 'Đề xuất'} (${refText})`,
+        description: row.reason || 'Không có mô tả',
+        requester: row.requestedBy ? row.requestedBy.slice(0, 8) : '—',
+        createdAt: row.createdAt ? new Date(row.createdAt).toLocaleString('vi-VN') : '—',
+        priority: 'Cao',
+        status: uiStatus,
+        rawStatus: row.status,
+        approvedBy: row.decisionBy ? row.decisionBy.slice(0, 8) : null,
+        decisionReason: row.decisionReason || null,
+      };
+    }
+
+    function updateKpis() {
+      const pendingEl = document.getElementById('kpi-approvals-count');
+      if (pendingEl) {
+        const pendingCount = approvalsData.filter(a => a.status === 'CHO_DUYET').length;
+        pendingEl.textContent = `${pendingCount} Việc`;
+      }
+    }
+
+    async function loadApprovals() {
+      showBanner('');
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          currentSession = await window.pmfApi.ensureSession();
+        } catch (err) {
+          isAuthenticatedMode = false;
+          notifyError(err, 'Lỗi phiên làm việc');
+          return;
+        }
+      }
+
+      if (!currentSession) {
+        isAuthenticatedMode = false;
+        if (window.mockData) {
+          approvalsData = window.mockData.getApprovals();
+        }
+        updateKpis();
+        renderTable();
+        return;
+      }
+
+      isAuthenticatedMode = true;
+      try {
+        const res = await window.pmfApi.getApprovalRequests({ pageSize: 100 });
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        approvalsData = rows.map(normalizeApiApproval);
+        updateKpis();
+        renderTable();
+      } catch (err) {
+        approvalsData = [];
+        updateKpis();
+        renderTable();
+        notifyError(err, 'Không thể tải danh sách phê duyệt');
+      }
     }
 
     function renderTable() {
@@ -219,15 +346,15 @@
       const typeFilter = document.getElementById('filter-approval-type').value;
       const statusFilter = document.getElementById('filter-approval-status').value;
 
-      let list = approvalsData.filter(item => {
+      const list = approvalsData.filter(item => {
         if (typeFilter && item.type !== typeFilter) return false;
         if (statusFilter && item.status !== statusFilter) return false;
         if (q) {
-          const match = item.id.toLowerCase().includes(q) ||
-                        item.title.toLowerCase().includes(q) ||
-                        item.description.toLowerCase().includes(q) ||
-                        item.requester.toLowerCase().includes(q) ||
-                        item.typeLabel.toLowerCase().includes(q);
+          const match = String(item.id || '').toLowerCase().includes(q) ||
+                        (item.title || '').toLowerCase().includes(q) ||
+                        (item.description || '').toLowerCase().includes(q) ||
+                        (item.requester || '').toLowerCase().includes(q) ||
+                        (item.typeLabel || '').toLowerCase().includes(q);
           if (!match) return false;
         }
         return true;
@@ -266,10 +393,10 @@
         let actionsHtml = '';
         if (item.status === 'CHO_DUYET') {
           actionsHtml = `
-            <button type="button" class="btn btn-primary btn-approve-action" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
+            <button type="button" class="btn btn-primary btn-approve-action" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Phê Duyệt
             </button>
-            <button type="button" class="btn btn-outline btn-reject-action" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+            <button type="button" class="btn btn-outline btn-reject-action" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
               Bác Bỏ
             </button>
           `;
@@ -279,31 +406,33 @@
           `;
         }
 
+        const displayId = item.isApi ? escapeHtml(String(item.id).slice(0, 8)) : escapeHtml(item.id);
         tr.innerHTML = `
           <td data-label="Mã Đề Xuất" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${item.id}
+            <span title="${escapeHtml(item.id)}">${displayId}</span>
           </td>
           <td data-label="Nhóm Ngoại Lệ">
             <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-size: 0.7rem; font-weight: 700;">
-              ${item.typeLabel}
+              ${escapeHtml(item.typeLabel)}
             </span>
           </td>
           <td data-label="Tiêu Đề & Chi Tiết">
-            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem; margin-bottom: 0.2rem;">${item.title}</div>
-            <div style="font-size: 0.775rem; color: var(--pmf-gray-600); line-height: 1.4;">${item.description}</div>
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem; margin-bottom: 0.2rem;">${escapeHtml(item.title)}</div>
+            <div style="font-size: 0.775rem; color: var(--pmf-gray-600); line-height: 1.4;">${escapeHtml(item.description)}</div>
+            ${item.decisionReason ? `<div style="font-size: 0.725rem; color: var(--pmf-ford-blue); margin-top: 0.2rem;">Phản hồi: ${escapeHtml(item.decisionReason)}</div>` : ''}
           </td>
           <td data-label="Tư Vấn Bán Hàng">
-            <div style="font-weight: 600; font-size: 0.825rem; color: var(--pmf-gray-800);">${item.requester}</div>
+            <div style="font-weight: 600; font-size: 0.825rem; color: var(--pmf-gray-800);">${escapeHtml(item.requester)}</div>
           </td>
           <td data-label="Thời Gian" style="font-size: 0.775rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">
-            ${item.createdAt}
+            ${escapeHtml(item.createdAt)}
           </td>
           <td data-label="Mức Độ">
             ${priorityBadge}
           </td>
           <td data-label="Trạng Thái">
             ${statusBadge}
-            ${item.approvedBy ? `<div style="font-size:0.7rem; color:var(--pmf-gray-500); margin-top:0.15rem;">Bởi: ${item.approvedBy}</div>` : ''}
+            ${item.approvedBy ? `<div style="font-size:0.7rem; color:var(--pmf-gray-500); margin-top:0.15rem;">Bởi: ${escapeHtml(item.approvedBy)}</div>` : ''}
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
@@ -324,13 +453,13 @@
 
           if (window.pmfModal) {
             window.pmfModal({
-              title: `Phê Duyệt Đề Xuất Ngoại Lệ - ${item.id}`,
+              title: `Phê Duyệt Đề Xuất Ngoại Lệ - ${item.isApi ? item.id.slice(0, 8) : item.id}`,
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
                   <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
-                    <div><strong>Ngoại lệ:</strong> ${item.typeLabel}</div>
-                    <div><strong>Tiêu đề:</strong> ${item.title}</div>
-                    <div><strong>Người đề xuất:</strong> ${item.requester}</div>
+                    <div><strong>Ngoại lệ:</strong> ${escapeHtml(item.typeLabel)}</div>
+                    <div><strong>Tiêu đề:</strong> ${escapeHtml(item.title)}</div>
+                    <div><strong>Người đề xuất:</strong> ${escapeHtml(item.requester)}</div>
                   </div>
 
                   <p style="color: var(--pmf-gray-700); margin-bottom: 0.5rem;">Bạn xác nhận đồng ý phê duyệt yêu cầu này của nhân sự.</p>
@@ -344,16 +473,28 @@
                 </div>
               `,
               confirmText: 'Chấp Thuận (Approve)',
-              onConfirm: () => {
+              onConfirm: async () => {
+                const reason = (document.getElementById('modal-approval-note')?.value || '').trim() || 'Đồng ý phê duyệt theo đề xuất.';
+                if (isAuthenticatedMode) {
+                  try {
+                    const fresh = await window.pmfApi.requestRaw('/api/v1/approval-requests/' + encodeURIComponent(item.id));
+                    await window.pmfApi.decideApprovalRequest(item.id, 'approve', { reason }, fresh.etag);
+                    notifySuccess(`Đã phê duyệt chấp thuận đề xuất ${item.id.slice(0, 8)}!`, 'Phê Duyệt Thành Công');
+                    await loadApprovals();
+                  } catch (err) {
+                    notifyError(err, 'Không thể phê duyệt đề xuất');
+                  }
+                  return;
+                }
+
                 item.status = 'DA_DUYET';
                 item.statusLabel = 'Đã chấp thuận';
                 item.approvedBy = 'Giám Đốc Bán Hàng';
                 item.approvedAt = new Date().toLocaleString('vi-VN');
 
+                updateKpis();
                 renderTable();
-                if (window.pmfToast) {
-                  window.pmfToast(`Đã phê duyệt chấp thuận đề xuất ${item.id} (${item.typeLabel}). Hệ thống đã gửi thông báo xác nhận tới Sale ${item.requester}!`, 'success', 'Phê Duyệt Thành Công', 5000);
-                }
+                notifySuccess(`Đã phê duyệt chấp thuận đề xuất ${item.id} (${item.typeLabel}). Hệ thống đã gửi thông báo xác nhận tới Sale ${item.requester}!`, 'Phê Duyệt Thành Công');
               }
             });
           }
@@ -369,11 +510,11 @@
 
           if (window.pmfModal) {
             window.pmfModal({
-              title: `Bác Bỏ Đề Xuất Ngoại Lệ - ${item.id}`,
+              title: `Bác Bỏ Đề Xuất Ngoại Lệ - ${item.isApi ? item.id.slice(0, 8) : item.id}`,
               variant: 'danger',
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
-                  <p>Bạn đang bác bỏ yêu cầu: <strong>${item.title}</strong>.</p>
+                  <p>Bạn đang bác bỏ yêu cầu: <strong>${escapeHtml(item.title)}</strong>.</p>
                   
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
@@ -391,19 +532,38 @@
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Ghi chú phản hồi cho nhân sự:
                     </label>
-                    <textarea class="form-input" style="width: 100%; height: 68px; font-size: 16px; resize: none;" placeholder="Giải thích thêm cho Sale..."></textarea>
+                    <textarea id="modal-reject-note" class="form-input" style="width: 100%; height: 68px; font-size: 16px; resize: none;" placeholder="Giải thích thêm cho Sale..."></textarea>
                   </div>
                 </div>
               `,
               confirmText: 'Bác Bỏ Đề Xuất',
-              onConfirm: () => {
+              onConfirm: async () => {
+                const baseReason = document.getElementById('modal-reject-reason')?.value || 'Từ chối đề xuất';
+                const extraNote = (document.getElementById('modal-reject-note')?.value || '').trim();
+                const fullReason = extraNote ? `${baseReason}: ${extraNote}` : baseReason;
+
+                if (isAuthenticatedMode) {
+                  try {
+                    const fresh = await window.pmfApi.requestRaw('/api/v1/approval-requests/' + encodeURIComponent(item.id));
+                    await window.pmfApi.decideApprovalRequest(item.id, 'reject', { reason: fullReason }, fresh.etag);
+                    if (typeof window.pmfToast === 'function') {
+                      window.pmfToast(escapeHtml(`Đã bác bỏ đề xuất ${item.id.slice(0, 8)}.`), 'warning', 'Đã Bác Bỏ Đề Xuất', 5000);
+                    }
+                    await loadApprovals();
+                  } catch (err) {
+                    notifyError(err, 'Không thể bác bỏ đề xuất');
+                  }
+                  return;
+                }
+
                 item.status = 'TU_CHOI';
                 item.statusLabel = 'Đã bác bỏ';
                 item.approvedBy = 'Giám Đốc Bán Hàng';
 
+                updateKpis();
                 renderTable();
-                if (window.pmfToast) {
-                  window.pmfToast(`Đã bác bỏ đề xuất ${item.id}. Quyết định và lý do đã được thông báo trực tiếp tới ${item.requester}.`, 'warning', 'Đã Bác Bỏ Đề Xuất', 5000);
+                if (typeof window.pmfToast === 'function') {
+                  window.pmfToast(escapeHtml(`Đã bác bỏ đề xuất ${item.id}. Quyết định và lý do đã được thông báo trực tiếp tới ${item.requester}.`), 'warning', 'Đã Bác Bỏ Đề Xuất', 5000);
                 }
               }
             });
@@ -414,6 +574,100 @@
 
     document.addEventListener('DOMContentLoaded', function () {
       loadApprovals();
+
+      const createBtn = document.getElementById('btn-create-approval');
+      if (createBtn) {
+        createBtn.addEventListener('click', async function () {
+          let orders = [];
+          let deals = [];
+          if (isAuthenticatedMode) {
+            const [ordersRes, dealsRes] = await Promise.allSettled([
+              window.pmfApi.getOrders({ pageSize: 50 }),
+              window.pmfApi.getDeals({ pageSize: 50 }),
+            ]);
+            if (ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value?.data)) orders = ordersRes.value.data;
+            if (dealsRes.status === 'fulfilled' && Array.isArray(dealsRes.value?.data)) deals = dealsRes.value.data;
+          }
+
+          const orderOptions = ['<option value="">-- Không gắn đơn hàng --</option>']
+            .concat(orders.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.orderCode)} (${escapeHtml(o.status)})</option>`)).join('');
+          const dealOptions = ['<option value="">-- Không gắn Deal --</option>']
+            .concat(deals.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.id.slice(0, 8))} - ${escapeHtml(d.status || 'deal')}</option>`)).join('');
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: 'Tạo Đề Xuất Phê Duyệt Ngoại Lệ',
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Nhóm ngoại lệ (requestType):</label>
+                    <select id="create-approval-type" class="pmf-filter-select" style="width: 100%;">
+                      <option value="TRUNG_DEAL_LMS">Tranh chấp trùng Deal LMS</option>
+                      <option value="GIU_VIN_NGOAI_LE">Giữ số VIN chưa đủ cọc</option>
+                      <option value="CHIET_KHAU_DAC_BIET">Chiết khấu / Giảm giá ngoài chính sách</option>
+                      <option value="HUY_DON_HOAN_COC">Hủy đơn hàng & Hoàn tiền cọc</option>
+                    </select>
+                  </div>
+                  ${isAuthenticatedMode ? `
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Đơn hàng liên quan (orderId):</label>
+                    <select id="create-approval-order" class="pmf-filter-select" style="width: 100%;">${orderOptions}</select>
+                  </div>
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Hoặc Deal liên quan (dealId):</label>
+                    <select id="create-approval-deal" class="pmf-filter-select" style="width: 100%;">${dealOptions}</select>
+                  </div>
+                  ` : ''}
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Lý do đề xuất ngoại lệ (bắt buộc):</label>
+                    <textarea id="create-approval-reason" class="form-input" style="width: 100%; height: 84px; font-size: 16px; resize: none;" placeholder="Mô tả chi tiết lý do và căn cứ phê duyệt..."></textarea>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Gửi Đề Xuất',
+              onConfirm: async () => {
+                const requestType = document.getElementById('create-approval-type')?.value || 'CHIET_KHAU_DAC_BIET';
+                const reason = (document.getElementById('create-approval-reason')?.value || '').trim();
+                if (!reason) {
+                  notifyError({ code: 'VALIDATION_ERROR', message: 'Vui lòng nhập lý do đề xuất ngoại lệ.' }, 'Thiếu lý do');
+                  return;
+                }
+
+                if (isAuthenticatedMode) {
+                  const orderId = document.getElementById('create-approval-order')?.value || '';
+                  const dealId = document.getElementById('create-approval-deal')?.value || '';
+                  const payload = { requestType, reason };
+                  if (orderId) payload.orderId = orderId;
+                  if (dealId) payload.dealId = dealId;
+                  try {
+                    await window.pmfApi.createApprovalRequest(payload);
+                    notifySuccess('Đã gửi đề xuất phê duyệt ngoại lệ thành công!', 'Gửi Đề Xuất Thành Công');
+                    await loadApprovals();
+                  } catch (err) {
+                    notifyError(err, 'Không thể tạo đề xuất ngoại lệ');
+                  }
+                  return;
+                }
+
+                approvalsData.unshift({
+                  id: 'APR-' + Math.floor(100 + Math.random() * 900),
+                  type: requestType,
+                  typeLabel: TYPE_LABELS[requestType] || requestType,
+                  title: 'Đề xuất mới (' + (TYPE_LABELS[requestType] || requestType) + ')',
+                  description: reason,
+                  requester: 'Nhân viên Sale',
+                  createdAt: new Date().toLocaleString('vi-VN'),
+                  priority: 'Cao',
+                  status: 'CHO_DUYET',
+                });
+                updateKpis();
+                renderTable();
+                notifySuccess('Đã tạo đề xuất ngoại lệ (Chế độ xem thử).', 'Tạo Đề Xuất');
+              }
+            });
+          }
+        });
+      }
 
       const searchInput = document.getElementById('approval-search');
       if (searchInput) searchInput.addEventListener('input', renderTable);
@@ -454,7 +708,7 @@
           if (statusSelect) statusSelect.value = '';
           syncStatusPills('');
           loadApprovals();
-          if (window.pmfToast) window.pmfToast('Đã làm mới trung tâm duyệt ngoại lệ', 'info');
+          if (typeof window.pmfToast === 'function') window.pmfToast('Đã làm mới trung tâm duyệt ngoại lệ', 'info');
         });
       }
     });

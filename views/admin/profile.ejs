@@ -23,7 +23,17 @@
           Thông tin nhận diện tài khoản, các vai trò & quyền hạn hiệu lực, quản lý danh sách thiết bị đang đăng nhập và thiết lập an toàn mật khẩu.
         </p>
       </div>
+      <div class="pmf-page-actions">
+        <a href="/change-password" class="btn btn-outline" style="min-height: 44px; text-decoration: none;">
+          Đổi Mật Khẩu
+        </a>
+        <button type="button" class="btn btn-outline" id="btn-profile-logout" style="min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+          Đăng Xuất Phiên Hiện Tại
+        </button>
+      </div>
     </div>
+
+    <div id="profile-api-banner" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-ford-blue-100); background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.875rem; font-weight: 600;"></div>
 
     <!-- 1. BẢNG THÔNG TIN HỒ SƠ & PHÂN QUYỀN HIỆU LỰC -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
@@ -111,7 +121,7 @@
             </li>
             <li style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
               <span style="color: var(--pmf-gray-500);">Thời hạn phiên làm việc (TTL):</span>
-              <span style="font-weight: 600; color: var(--pmf-ford-blue);">8 Giờ (Tự động gia hạn)</span>
+              <span id="profile-session-expires" style="font-weight: 600; color: var(--pmf-ford-blue); font-variant-numeric: tabular-nums;">8 Giờ (Tự động gia hạn)</span>
             </li>
             <li style="display: flex; justify-content: space-between; padding: 0.4rem 0;">
               <span style="color: var(--pmf-gray-500);">Chính sách đổi mật khẩu:</span>
@@ -208,35 +218,192 @@
 
 <script>
   (function () {
+    let isAuthenticatedMode = false;
+
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function notifyError(err, title) {
+      const msg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
+        ? window.pmfApi.formatApiError(err)
+        : ((err && err.message) || 'Đã xảy ra lỗi.');
+      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'error', title || 'Lỗi tài khoản', 5000);
+      } else {
+        alert(msg);
+      }
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return 'Chưa ghi nhận';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('vi-VN');
+    }
+
+    function formatRemaining(expiresAt) {
+      if (!expiresAt) return 'Chưa xác định';
+      const ms = new Date(expiresAt).getTime() - Date.now();
+      if (!Number.isFinite(ms)) return String(expiresAt);
+      if (ms <= 0) return 'Đã hết hạn';
+      const totalMins = Math.floor(ms / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return `Còn ${hrs} giờ ${mins} phút (${formatDateTime(expiresAt)})`;
+    }
+
     document.addEventListener('DOMContentLoaded', async function () {
       try {
         if (window.authClient) {
           const data = await window.authClient.getMe();
           if (data && data.user) {
+            isAuthenticatedMode = true;
             const u = data.user;
-            document.getElementById('profile-full-name').textContent = u.fullName || u.username;
-            document.getElementById('profile-username').textContent = u.username;
-            if (u.fullName) {
-              const initials = u.fullName.split(' ').map(w => w[0]).slice(-2).join('').toUpperCase();
-              document.getElementById('profile-avatar-char').textContent = initials;
+            const roles = Array.isArray(data.roles) ? data.roles : [];
+            const perms = Array.isArray(data.permissions) ? data.permissions : [];
+
+            const nameEl = document.getElementById('profile-full-name');
+            const userEl = document.getElementById('profile-username');
+            const avatarEl = document.getElementById('profile-avatar-char');
+            const roleBadgesEl = document.getElementById('profile-role-badges');
+            const permsEl = document.getElementById('profile-permissions-container');
+            const expiresEl = document.getElementById('profile-session-expires');
+            const emailInput = document.getElementById('profile-input-email');
+            const phoneInput = document.getElementById('profile-input-phone');
+            const sessionsBody = document.getElementById('sessions-table-body');
+            const banner = document.getElementById('profile-api-banner');
+
+            if (nameEl) nameEl.textContent = u.fullName || u.username;
+            if (userEl) userEl.textContent = u.username;
+            if (avatarEl && (u.fullName || u.username)) {
+              const src = (u.fullName || u.username).trim();
+              const parts = src.split(/\s+/);
+              const initials = parts.length >= 2
+                ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+                : src.slice(0, 2).toUpperCase();
+              avatarEl.textContent = initials;
+            }
+
+            if (roleBadgesEl) {
+              const roleHtml = roles.length
+                ? roles.map(r => `<span class="pmf-badge badge-${escapeHtml(String(r).toLowerCase())}">${escapeHtml(String(r).toUpperCase())}</span>`).join('')
+                : '<span class="pmf-badge">USER</span>';
+              const activeHtml = u.isActive
+                ? '<span class="pmf-badge badge-ok">Đang hoạt động</span>'
+                : '<span class="pmf-badge badge-huy">Đã khóa</span>';
+              roleBadgesEl.innerHTML = roleHtml + ' ' + activeHtml;
+            }
+
+            if (permsEl) {
+              permsEl.innerHTML = perms.length
+                ? perms.map(p => `<span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">${escapeHtml(p)}</span>`).join('')
+                : '<span style="font-size: 0.825rem; color: var(--pmf-gray-500);">Không có quyền đặc biệt nào được gán trực tiếp.</span>';
+            }
+
+            if (emailInput) {
+              emailInput.value = u.email || '';
+              emailInput.placeholder = 'Chưa có email trên phiên /auth/me';
+              emailInput.readOnly = true;
+            }
+            if (phoneInput) {
+              phoneInput.value = u.phone || '';
+              phoneInput.placeholder = 'Chưa có SĐT trên phiên /auth/me';
+              phoneInput.readOnly = true;
+            }
+
+            if (expiresEl) {
+              expiresEl.textContent = data.expiresAt ? formatRemaining(data.expiresAt) : 'Không xác định';
+            }
+
+            if (data.mustChangePassword && banner) {
+              banner.textContent = 'Cảnh báo bảo mật: Tài khoản của bạn được yêu cầu đổi mật khẩu trước khi thao tác các chức năng nghiệp vụ.';
+              banner.style.display = 'block';
+            }
+
+            if (sessionsBody) {
+              const mobileRow = document.getElementById('session-row-mobile');
+              if (mobileRow) mobileRow.style.display = 'none';
+              sessionsBody.innerHTML = `
+                <tr>
+                  <td data-label="Thiết Bị & Trình Duyệt">
+                    <div style="display: flex; align-items: center; gap: 0.65rem;">
+                      <span style="font-size: 1.5rem;">💻</span>
+                      <div>
+                        <div style="font-weight: 700; color: var(--pmf-gray-900);">Phiên Trình Duyệt Hiện Tại (${escapeHtml(u.username)})</div>
+                        <div style="font-size: 0.725rem; color: var(--pmf-ford-blue); font-weight: 600;">Cookie HttpOnly + CSRF Active</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td data-label="Địa Chỉ IP" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">Phiên xác thực máy chủ</td>
+                  <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600); font-variant-numeric: tabular-nums;">${escapeHtml(formatDateTime(u.lastLoginAt))}</td>
+                  <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-success); font-weight: 600; font-variant-numeric: tabular-nums;">${escapeHtml(formatRemaining(data.expiresAt))}</td>
+                  <td data-label="Tình Trạng">
+                    <span class="pmf-badge badge-ok"><span class="pmf-badge-dot"></span>Đang dùng</span>
+                  </td>
+                  <td data-label="Thao Tác" style="text-align: right;">
+                    <button type="button" class="btn btn-outline" id="btn-session-table-logout" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+                      Đăng Xuất
+                    </button>
+                  </td>
+                </tr>
+              `;
+              const tableLogoutBtn = document.getElementById('btn-session-table-logout');
+              if (tableLogoutBtn) {
+                tableLogoutBtn.addEventListener('click', performLogout);
+              }
             }
           }
         }
-      } catch (e) {
-        // Fallback demo
+      } catch (err) {
+        // Fallback demo when 401 unauthenticated
+        isAuthenticatedMode = false;
+        if (err && err.status && err.status !== 401) {
+          notifyError(err, 'Không thể tải hồ sơ cá nhân');
+        }
+      }
+
+      async function performLogout() {
+        try {
+          if (window.authClient) {
+            await window.authClient.logout();
+          }
+          window.location.href = '/login';
+        } catch (err) {
+          notifyError(err, 'Đăng xuất không thành công');
+        }
+      }
+
+      const profileLogoutBtn = document.getElementById('btn-profile-logout');
+      if (profileLogoutBtn) {
+        profileLogoutBtn.addEventListener('click', performLogout);
       }
 
       // Lưu hồ sơ
       const saveBtn = document.getElementById('btn-save-profile');
       if (saveBtn) {
         saveBtn.addEventListener('click', function () {
-          if (window.pmfToast) {
+          if (isAuthenticatedMode) {
+            if (typeof window.pmfToast === 'function') {
+              window.pmfToast('Thông tin tài khoản được quản lý tập trung bởi Quản trị viên (Admin). Bạn có thể sử dụng nút Đổi Mật Khẩu để cập nhật mật khẩu cá nhân.', 'info', 'Thông Tin Tài Khoản');
+            }
+            return;
+          }
+          if (typeof window.pmfToast === 'function') {
             window.pmfToast('Thông tin liên hệ của bạn đã được cập nhật thành công!', 'success', 'Cập Nhật Hồ Sơ');
           }
         });
       }
 
-      // Thu hồi phiên mobile
+      // Thu hồi phiên mobile (chế độ demo)
       const revokeMobileBtn = document.getElementById('btn-revoke-mobile-session');
       if (revokeMobileBtn) {
         revokeMobileBtn.addEventListener('click', function () {
@@ -248,7 +415,7 @@
               onConfirm: () => {
                 const row = document.getElementById('session-row-mobile');
                 if (row) row.style.display = 'none';
-                if (window.pmfToast) {
+                if (typeof window.pmfToast === 'function') {
                   window.pmfToast('Đã thu hồi phiên đăng nhập trên iPhone 15 Pro thành công!', 'info');
                 }
               }
@@ -261,6 +428,19 @@
       const revokeAllBtn = document.getElementById('btn-revoke-other-sessions');
       if (revokeAllBtn) {
         revokeAllBtn.addEventListener('click', function () {
+          if (isAuthenticatedMode) {
+            if (window.pmfModal) {
+              window.pmfModal({
+                title: 'Đăng Xuất Phiên Làm Việc Hiện Tại',
+                variant: 'danger',
+                bodyHtml: '<p>Hệ thống hiện quản lý phiên theo từng cookie xác thực. Bấm xác nhận để đăng xuất phiên làm việc hiện tại và chuyển về trang đăng nhập.</p>',
+                confirmText: 'Đăng Xuất Ngay',
+                onConfirm: performLogout
+              });
+            }
+            return;
+          }
+
           if (window.pmfModal) {
             window.pmfModal({
               title: 'Đăng Xuất Khỏi Tất Cả Thiết Bị Khác',
@@ -270,7 +450,7 @@
               onConfirm: () => {
                 const row = document.getElementById('session-row-mobile');
                 if (row) row.style.display = 'none';
-                if (window.pmfToast) {
+                if (typeof window.pmfToast === 'function') {
                   window.pmfToast('Đã đăng xuất khỏi toàn bộ các thiết bị khác thành công!', 'success');
                 }
               }

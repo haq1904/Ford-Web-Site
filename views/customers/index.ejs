@@ -63,7 +63,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-purple);">36 Công Ty</div>
+        <div class="pmf-kpi-value" id="kpi-company-cust" style="color: var(--pmf-purple);">36 Công Ty</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Có MST</span>
           <span>Khách hàng dự án và mua xe theo lô</span>
@@ -77,7 +77,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-warning);">24 Deal</div>
+        <div class="pmf-kpi-value" id="kpi-deal-cust" style="color: var(--pmf-warning);">24 Deal</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Đang tương tác</span>
           <span>Chờ đặt cọc & hoàn thiện hồ sơ vay</span>
@@ -91,7 +91,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-success);">68 Khách</div>
+        <div class="pmf-kpi-value" id="kpi-won-cust" style="color: var(--pmf-success);">68 Khách</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Closed Won</span>
           <span>Đã nhận bàn giao xe thành công</span>
@@ -196,6 +196,8 @@
     </div>
 
     <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+      <div id="create-cust-error-banner" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.85rem;"></div>
+
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Loại Khách Hàng</label>
         <div style="display: flex; gap: 1.5rem;">
@@ -262,8 +264,12 @@
   (function () {
     'use strict';
 
+    let isAuthenticated = false;
     let customers = [];
     let currentCustomer = null;
+    let currentCustomerEtag = null;
+    let listError = null;
+    let totalCustomersMeta = 0;
 
     const tbody = document.getElementById('customers-tbody');
     const searchInput = document.getElementById('cust-search-input');
@@ -278,10 +284,119 @@
     const STATUS_MAP = {
       'ACTIVE_DEAL': { label: 'Đang có Deal', class: 'badge-dang-giu' },
       'PROSPECT': { label: 'Tiềm Năng', class: 'badge-ok-xe' },
-      'CLOSED_WON': { label: 'Đã Bàn Giao', class: 'badge-ok' }
+      'CLOSED_WON': { label: 'Đã Bàn Giao', class: 'badge-ok' },
+      'CRM_ACTIVE': { label: 'Hồ sơ CRM', class: 'badge-ok-xe' }
     };
 
-    function init() {
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type, title) {
+      const safeMsg = escapeHtml(msg);
+      const safeTitle = title ? escapeHtml(title) : null;
+      if (window.pmfToast && typeof window.pmfToast[type] === 'function') {
+        window.pmfToast[type](safeMsg, safeTitle);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(safeMsg, type || 'info', safeTitle);
+      } else if (type === 'error') {
+        alert(msg);
+      }
+    }
+
+    function mapApiCustomer(c) {
+      const isCompany = String(c.customerType || '').toLowerCase() === 'company';
+      const hasField = key => Object.prototype.hasOwnProperty.call(c, key);
+      return {
+        id: c.id,
+        name: c.legalName || '',
+        type: isCompany ? 'COMPANY' : 'INDIVIDUAL',
+        customerType: c.customerType,
+        phone: hasField('phone') ? (c.phone || '') : null,
+        email: hasField('email') ? (c.email || '') : null,
+        address: hasField('address') ? (c.address || '') : null,
+        idCard: hasField('identityNumber') ? (c.identityNumber || '') : null,
+        taxCode: hasField('taxCode') ? (c.taxCode || '') : null,
+        representativeName: hasField('representativeName') ? (c.representativeName || '') : null,
+        representativeTitle: hasField('representativeTitle') ? (c.representativeTitle || '') : null,
+        assignedSale: c.createdBy || '---',
+        status: 'CRM_ACTIVE',
+        isApi: true
+      };
+    }
+
+    function updateKpis() {
+      if (!isAuthenticated) return;
+      const elTotal = document.getElementById('kpi-total-cust');
+      const elCompany = document.getElementById('kpi-company-cust');
+      const elDeal = document.getElementById('kpi-deal-cust');
+      const elWon = document.getElementById('kpi-won-cust');
+
+      if (listError) {
+        if (elTotal) elTotal.textContent = '---';
+        if (elCompany) elCompany.textContent = '---';
+        if (elDeal) elDeal.textContent = '---';
+        if (elWon) elWon.textContent = '---';
+        return;
+      }
+
+      const totalCount = totalCustomersMeta || customers.length;
+      const companyCount = customers.filter(c => c.type === 'COMPANY').length;
+      const indivCount = customers.filter(c => c.type === 'INDIVIDUAL').length;
+
+      if (elTotal) elTotal.textContent = `${totalCount} Khách`;
+      if (elCompany) elCompany.textContent = `${companyCount} Công Ty`;
+      if (elDeal) elDeal.textContent = `${indivCount} Cá Nhân`;
+      if (elWon) elWon.textContent = `${customers.length} Hiển Thị`;
+    }
+
+    async function loadCustomers() {
+      listError = null;
+      const qVal = (searchInput?.value || '').trim();
+      const typeVal = typeFilter?.value || '';
+      const query = { pageSize: 100 };
+      if (qVal) query.q = qVal;
+      if (typeVal === 'INDIVIDUAL') query.customerType = 'individual';
+      if (typeVal === 'COMPANY') query.customerType = 'company';
+
+      try {
+        const res = await window.pmfApi.getCustomers(query);
+        const rows = res?.data || [];
+        totalCustomersMeta = res?.meta?.total ?? rows.length;
+        customers = rows.map(mapApiCustomer);
+      } catch (err) {
+        customers = [];
+        totalCustomersMeta = 0;
+        listError = err;
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể tải danh sách khách hàng');
+      }
+      updateKpis();
+      renderTable();
+    }
+
+    async function init() {
+      let session = null;
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          session = await window.pmfApi.ensureSession();
+        } catch (err) {
+          showToast(window.pmfApi.formatApiError(err), 'error');
+        }
+      }
+
+      if (session && session.user) {
+        isAuthenticated = true;
+        await loadCustomers();
+        return;
+      }
+
+      isAuthenticated = false;
       if (window.pmfMock && typeof window.pmfMock.getCustomers === 'function') {
         customers = window.pmfMock.getCustomers();
       }
@@ -291,14 +406,26 @@
     function renderTable() {
       if (!tbody) return;
 
+      if (isAuthenticated && listError) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              <div style="font-weight: 700; margin-bottom: 0.35rem;">Không thể tải danh sách khách hàng</div>
+              <div style="font-size: 0.875rem;">${escapeHtml(window.pmfApi.formatApiError(listError))}</div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       const q = (searchInput?.value || '').toLowerCase().trim();
       const typeVal = typeFilter?.value || '';
       const statusVal = statusFilter?.value || '';
 
       const filtered = customers.filter(c => {
         if (q) {
-          const matchName = c.name.toLowerCase().includes(q);
-          const matchPhone = c.phone.includes(q);
+          const matchName = (c.name || '').toLowerCase().includes(q);
+          const matchPhone = (c.phone || '').toLowerCase().includes(q);
           const matchEmail = (c.email || '').toLowerCase().includes(q);
           const matchIdCard = (c.idCard || c.taxCode || '').toLowerCase().includes(q);
           const matchSale = (c.assignedSale || '').toLowerCase().includes(q);
@@ -307,7 +434,7 @@
           }
         }
         if (typeVal && c.type !== typeVal) return false;
-        if (statusVal && c.status !== statusVal) return false;
+        if (!isAuthenticated && statusVal && c.status !== statusVal) return false;
         return true;
       });
 
@@ -325,13 +452,19 @@
       tbody.innerHTML = filtered.map(c => {
         const isCompany = c.type === 'COMPANY';
         const st = STATUS_MAP[c.status] || { label: c.status, class: 'badge-ok' };
+        const idNumDisplay = isCompany
+          ? (c.taxCode === null ? 'Ẩn theo quyền' : (c.taxCode || '---'))
+          : (c.idCard === null ? 'Ẩn theo quyền' : (c.idCard || '---'));
+        const phoneDisplay = c.phone === null ? 'Ẩn theo quyền' : (c.phone || '---');
+        const emailDisplay = c.email === null ? '' : (c.email || '');
+        const addressDisplay = c.address === null ? 'Ẩn theo quyền' : (c.address || (isAuthenticated ? 'Chưa cập nhật' : 'Quận 7, TP.HCM'));
 
         return `
           <tr>
             <td data-label="Tên Khách Hàng">
-              <div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.95rem;">${c.name}</div>
+              <div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.95rem;">${escapeHtml(c.name)}</div>
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">
-                ${isCompany ? `MST: <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${c.taxCode || '---'}</strong>` : `CCCD: <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${c.idCard || '---'}</strong>`}
+                ${isCompany ? 'MST:' : 'CCCD:'} <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(idNumDisplay)}</strong>
               </div>
             </td>
 
@@ -342,34 +475,38 @@
             </td>
 
             <td data-label="Số Điện Thoại">
-              <a href="tel:${c.phone}" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--pmf-ford-blue); text-decoration: none; font-size: 0.98rem;">
-                ${c.phone}
-              </a>
-              ${c.email ? `<div style="font-size: 0.75rem; color: var(--pmf-gray-500); overflow: hidden; text-overflow: ellipsis; max-width: 140px;">${c.email}</div>` : ''}
+              ${c.phone ? `
+                <a href="tel:${escapeHtml(c.phone)}" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--pmf-ford-blue); text-decoration: none; font-size: 0.98rem;">
+                  ${escapeHtml(phoneDisplay)}
+                </a>
+              ` : `
+                <span style="font-family: var(--pmf-font-display); color: var(--pmf-gray-500); font-size: 0.9rem;">${escapeHtml(phoneDisplay)}</span>
+              `}
+              ${emailDisplay ? `<div style="font-size: 0.75rem; color: var(--pmf-gray-500); overflow: hidden; text-overflow: ellipsis; max-width: 140px;">${escapeHtml(emailDisplay)}</div>` : ''}
             </td>
 
             <td data-label="Địa Chỉ">
-              <div style="font-size: 0.85rem; color: var(--pmf-gray-700); line-height: 1.4;">${c.address || 'Quận 7, TP.HCM'}</div>
+              <div style="font-size: 0.85rem; color: var(--pmf-gray-700); line-height: 1.4;">${escapeHtml(addressDisplay)}</div>
             </td>
 
             <td data-label="Sale Phụ Trách">
-              <div style="font-weight: 600; color: var(--pmf-gray-800);">${c.assignedSale || 'Chưa gán'}</div>
+              <div style="font-weight: 600; color: var(--pmf-gray-800);">${escapeHtml(c.assignedSale || 'Chưa gán')}</div>
               <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">Tư vấn bán hàng</div>
             </td>
 
             <td data-label="Trạng Thái" style="text-align: center;">
-              <span class="pmf-badge ${st.class}">
+              <span class="pmf-badge ${escapeHtml(st.class)}">
                 <span class="pmf-badge-dot"></span>
-                ${st.label}
+                ${escapeHtml(st.label)}
               </span>
             </td>
 
             <td data-label="Thao Tác" style="text-align: center;">
               <div style="display: inline-flex; gap: 0.35rem;">
-                <button type="button" class="btn btn-outline btn-view-cust" data-id="${c.id}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
+                <button type="button" class="btn btn-outline btn-view-cust" data-id="${escapeHtml(c.id)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
                   Hồ sơ
                 </button>
-                <a href="/orders/create?customerId=${c.id}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
+                <a href="/orders/create?customerId=${encodeURIComponent(c.id)}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
                   Tạo đơn
                 </a>
               </div>
@@ -386,9 +523,24 @@
       });
     }
 
-    function openDetailModal(id) {
-      const c = customers.find(x => x.id === id);
+    async function openDetailModal(id) {
+      let c = customers.find(x => x.id === id);
       if (!c) return;
+
+      currentCustomerEtag = null;
+      if (isAuthenticated) {
+        try {
+          const res = await window.pmfApi.getCustomer(id);
+          currentCustomerEtag = res.etag || null;
+          if (res.data) {
+            c = mapApiCustomer(res.data);
+          }
+        } catch (err) {
+          showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể mở hồ sơ khách hàng');
+          return;
+        }
+      }
+
       currentCustomer = c;
 
       document.getElementById('cust-modal-name').textContent = c.name;
@@ -396,6 +548,13 @@
 
       const isCompany = c.type === 'COMPANY';
       const body = document.getElementById('cust-modal-body');
+
+      const phoneText = c.phone === null ? 'Ẩn theo quyền' : (c.phone || 'Chưa cập nhật');
+      const idText = isCompany
+        ? (c.taxCode === null ? 'Ẩn theo quyền' : (c.taxCode || 'Đang cập nhật'))
+        : (c.idCard === null ? 'Ẩn theo quyền' : (c.idCard || 'Đang cập nhật'));
+      const emailText = c.email === null ? 'Ẩn theo quyền' : (c.email || 'Chưa cập nhật');
+      const addrText = c.address === null ? 'Ẩn theo quyền' : (c.address || 'Chưa cập nhật');
 
       body.innerHTML = `
         <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 1rem; margin-bottom: 1.25rem;">
@@ -406,38 +565,122 @@
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Số Điện Thoại:</span>
-              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; color: var(--pmf-ford-blue); font-size: 1.05rem;">${c.phone}</strong>
+              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; color: var(--pmf-ford-blue); font-size: 1.05rem;">${escapeHtml(phoneText)}</strong>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">${isCompany ? 'Mã Số Thuế:' : 'Số CCCD Gốc:'}</span>
-              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${c.taxCode || c.idCard || 'Đang cập nhật'}</strong>
+              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(idText)}</strong>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Email Tiếp Nhận:</span>
-              <strong>${c.email || 'Chưa cập nhật'}</strong>
+              <strong>${escapeHtml(emailText)}</strong>
             </div>
             <div style="grid-column: span 2;">
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Địa Chỉ Đăng Ký Biển Số / Hóa Đơn:</span>
-              <strong>${c.address || 'Quận 7, TP. Hồ Chí Minh'}</strong>
+              <strong>${escapeHtml(addrText)}</strong>
             </div>
             <div style="grid-column: span 2;">
-              <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Tư Vấn Bán Hàng Phụ Trách:</span>
-              <strong style="color: var(--pmf-ford-blue);">${c.assignedSale}</strong>
+              <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Tư Vấn Bán Hàng Phụ Trách / Người Tạo:</span>
+              <strong style="color: var(--pmf-ford-blue);">${escapeHtml(c.assignedSale)}</strong>
             </div>
           </div>
         </div>
 
-        <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.5rem 0;">Lịch Sử Hợp Đồng Mua Xe</h4>
-        <div style="border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 0.85rem 1rem; font-size: 0.85rem; background: #ffffff;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <div>
-              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">PMF-DH-260312</strong>
-              <div style="color: var(--pmf-gray-600);">Ford Ranger Wildtrak 2.0L 4x4 (Vàng Luxe)</div>
+        ${isAuthenticated ? `
+          <div style="border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 1rem; background: #fff;">
+            <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.75rem 0;">Chỉnh Sửa Thông Tin Khách Hàng</h4>
+            <div id="edit-cust-error-banner" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.825rem; margin-bottom: 0.75rem;"></div>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-bottom: 0.75rem;">
+              <div style="grid-column: span 2;">
+                <label for="edit-cust-name" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Họ Và Tên / Tên Doanh Nghiệp *</label>
+                <input type="text" id="edit-cust-name" class="pmf-search-input" value="${escapeHtml(c.name)}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+              </div>
+              <div>
+                <label for="edit-cust-phone" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Số Điện Thoại</label>
+                <input type="tel" id="edit-cust-phone" class="pmf-search-input" value="${escapeHtml(c.phone || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+              </div>
+              <div>
+                <label for="edit-cust-idnum" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">${isCompany ? 'Mã Số Thuế' : 'Số CCCD'}</label>
+                <input type="text" id="edit-cust-idnum" class="pmf-search-input" value="${escapeHtml(isCompany ? (c.taxCode || '') : (c.idCard || ''))}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+              </div>
+              <div>
+                <label for="edit-cust-email" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Email</label>
+                <input type="email" id="edit-cust-email" class="pmf-search-input" value="${escapeHtml(c.email || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+              </div>
+              <div>
+                <label for="edit-cust-address" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Địa Chỉ</label>
+                <input type="text" id="edit-cust-address" class="pmf-search-input" value="${escapeHtml(c.address || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+              </div>
             </div>
-            <span class="pmf-badge badge-da-coc">Đã nhận cọc 50tr</span>
+            <button type="button" id="btn-update-customer" class="btn btn-outline" style="min-height: 44px; font-size: 0.85rem;">
+              Lưu Cập Nhật Hồ Sơ
+            </button>
           </div>
-        </div>
+        ` : `
+          <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.5rem 0;">Lịch Sử Hợp Đồng Mua Xe</h4>
+          <div style="border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 0.85rem 1rem; font-size: 0.85rem; background: #ffffff;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">PMF-DH-260312</strong>
+                <div style="color: var(--pmf-gray-600);">Ford Ranger Wildtrak 2.0L 4x4 (Vàng Luxe)</div>
+              </div>
+              <span class="pmf-badge badge-da-coc">Đã nhận cọc 50tr</span>
+            </div>
+          </div>
+        `}
       `;
+
+      const updateBtn = document.getElementById('btn-update-customer');
+      updateBtn?.addEventListener('click', async () => {
+        if (!currentCustomer) return;
+        const errBanner = document.getElementById('edit-cust-error-banner');
+        if (errBanner) errBanner.style.display = 'none';
+
+        const nextName = document.getElementById('edit-cust-name')?.value.trim();
+        const nextPhone = document.getElementById('edit-cust-phone')?.value.trim();
+        const nextIdNum = document.getElementById('edit-cust-idnum')?.value.trim();
+        const nextEmail = document.getElementById('edit-cust-email')?.value.trim();
+        const nextAddress = document.getElementById('edit-cust-address')?.value.trim();
+
+        if (!nextName) {
+          showToast('Họ tên / Tên doanh nghiệp không được để trống.', 'warning');
+          return;
+        }
+
+        const patchBody = {};
+        if (nextName !== currentCustomer.name) patchBody.legalName = nextName;
+        if (nextPhone !== (currentCustomer.phone || '')) patchBody.phone = nextPhone || null;
+        if (nextEmail !== (currentCustomer.email || '')) patchBody.email = nextEmail || null;
+        if (nextAddress !== (currentCustomer.address || '')) patchBody.address = nextAddress || null;
+        if (isCompany) {
+          if (nextIdNum !== (currentCustomer.taxCode || '')) patchBody.taxCode = nextIdNum || null;
+        } else {
+          if (nextIdNum !== (currentCustomer.idCard || '')) patchBody.identityNumber = nextIdNum || null;
+        }
+
+        if (Object.keys(patchBody).length === 0) {
+          showToast('Chưa có thay đổi nào để cập nhật.', 'info');
+          return;
+        }
+
+        updateBtn.disabled = true;
+        try {
+          const updated = await window.pmfApi.updateCustomer(currentCustomer.id, patchBody, currentCustomerEtag);
+          currentCustomerEtag = updated.etag || currentCustomerEtag;
+          showToast('Cập nhật hồ sơ khách hàng thành công!', 'success');
+          closeDetailModal();
+          await loadCustomers();
+        } catch (err) {
+          const msg = window.pmfApi.formatApiError(err);
+          if (errBanner) {
+            errBanner.textContent = msg;
+            errBanner.style.display = 'block';
+          }
+          showToast(msg, 'error', 'Cập nhật thất bại');
+        } finally {
+          updateBtn.disabled = false;
+        }
+      });
 
       detailModal.classList.add('is-open');
       detailModal.setAttribute('aria-hidden', 'false');
@@ -449,18 +692,21 @@
       detailModal.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
       currentCustomer = null;
+      currentCustomerEtag = null;
     }
 
     document.getElementById('btn-close-cust-detail')?.addEventListener('click', closeDetailModal);
     document.getElementById('btn-close-cust-footer')?.addEventListener('click', closeDetailModal);
     document.getElementById('btn-cust-create-order')?.addEventListener('click', () => {
       if (currentCustomer) {
-        window.location.href = `/orders/create?customerId=${currentCustomer.id}`;
+        window.location.href = `/orders/create?customerId=${encodeURIComponent(currentCustomer.id)}`;
       }
     });
 
     // Create Customer Modal
     openCreateBtn?.addEventListener('click', () => {
+      const errBanner = document.getElementById('create-cust-error-banner');
+      if (errBanner) errBanner.style.display = 'none';
       createModal.classList.add('is-open');
       createModal.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
@@ -475,7 +721,7 @@
     document.getElementById('btn-close-create-cust')?.addEventListener('click', closeCreateModal);
     document.getElementById('btn-cancel-create-cust')?.addEventListener('click', closeCreateModal);
 
-    document.getElementById('btn-save-customer')?.addEventListener('click', () => {
+    document.getElementById('btn-save-customer')?.addEventListener('click', async function () {
       const name = document.getElementById('new-cust-name')?.value.trim();
       const phone = document.getElementById('new-cust-phone')?.value.trim();
       const type = document.querySelector('input[name="new-cust-type"]:checked')?.value || 'INDIVIDUAL';
@@ -485,53 +731,100 @@
       const sale = document.getElementById('new-cust-sale')?.value;
 
       if (!name || !phone) {
-        if (window.pmfToast) window.pmfToast('Vui lòng nhập đầy đủ Tên và Số điện thoại khách hàng!', 'warning');
+        showToast('Vui lòng nhập đầy đủ Tên và Số điện thoại khách hàng!', 'warning');
         return;
       }
 
-      // Kiểm tra trùng SĐT trước khi lưu
-      if (window.pmfMock && typeof window.pmfMock.checkDealConflict === 'function') {
-        const check = window.pmfMock.checkDealConflict(phone);
-        if (check.conflict) {
-          if (window.pmfToast) {
-            window.pmfToast(`Số điện thoại ${phone} đã được phụ trách bởi ${check.customer.assignedSale}. Vui lòng kiểm tra lại trên công cụ Chống Trùng Deal!`, 'error', 'Trùng Deal LMS');
+      if (!isAuthenticated) {
+        // Kiểm tra trùng SĐT trước khi lưu (preview)
+        if (window.pmfMock && typeof window.pmfMock.checkDealConflict === 'function') {
+          const check = window.pmfMock.checkDealConflict(phone);
+          if (check.conflict) {
+            showToast(`Số điện thoại ${phone} đã được phụ trách bởi ${check.customer.assignedSale}. Vui lòng kiểm tra lại trên công cụ Chống Trùng Deal!`, 'error', 'Trùng Deal LMS');
+            return;
           }
-          return;
         }
+
+        const newId = `CUST-${String(customers.length + 1).padStart(3, '0')}`;
+        const newCust = {
+          id: newId,
+          name: name,
+          type: type,
+          phone: phone,
+          email: email,
+          idCard: type === 'INDIVIDUAL' ? idcard : '',
+          taxCode: type === 'COMPANY' ? idcard : '',
+          address: address,
+          assignedSale: sale,
+          status: 'PROSPECT'
+        };
+
+        customers.unshift(newCust);
+        closeCreateModal();
+        renderTable();
+        showToast(`Đã thêm thành công khách hàng "${name}" vào hệ thống CRM!`, 'success');
+        return;
       }
 
-      const newId = `CUST-${String(customers.length + 1).padStart(3, '0')}`;
-      const newCust = {
-        id: newId,
-        name: name,
-        type: type,
-        phone: phone,
-        email: email,
-        idCard: type === 'INDIVIDUAL' ? idcard : '',
-        taxCode: type === 'COMPANY' ? idcard : '',
-        address: address,
-        assignedSale: sale,
-        status: 'PROSPECT'
+      const errBanner = document.getElementById('create-cust-error-banner');
+      if (errBanner) errBanner.style.display = 'none';
+
+      const payload = {
+        customerType: type === 'COMPANY' ? 'company' : 'individual',
+        legalName: name
       };
+      if (phone) payload.phone = phone;
+      if (email) payload.email = email;
+      if (address) payload.address = address;
+      if (idcard) {
+        if (type === 'COMPANY') payload.taxCode = idcard;
+        else payload.identityNumber = idcard;
+      }
 
-      customers.unshift(newCust);
-      closeCreateModal();
-      renderTable();
-
-      if (window.pmfToast) {
-        window.pmfToast(`Đã thêm thành công khách hàng "${name}" vào hệ thống CRM!`, 'success');
+      this.disabled = true;
+      try {
+        await window.pmfApi.createCustomer(payload);
+        closeCreateModal();
+        document.getElementById('new-cust-name').value = '';
+        document.getElementById('new-cust-phone').value = '';
+        document.getElementById('new-cust-idcard').value = '';
+        document.getElementById('new-cust-email').value = '';
+        document.getElementById('new-cust-address').value = '';
+        showToast(`Đã thêm thành công khách hàng "${name}" vào hệ thống CRM!`, 'success');
+        await loadCustomers();
+      } catch (err) {
+        const msg = window.pmfApi.formatApiError(err);
+        if (errBanner) {
+          errBanner.textContent = msg;
+          errBanner.style.display = 'block';
+        }
+        showToast(msg, 'error', 'Không thể tạo khách hàng');
+      } finally {
+        this.disabled = false;
       }
     });
 
-    searchInput?.addEventListener('input', renderTable);
-    typeFilter?.addEventListener('change', renderTable);
+    let searchTimer = null;
+    searchInput?.addEventListener('input', () => {
+      if (!isAuthenticated) {
+        renderTable();
+        return;
+      }
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadCustomers, 250);
+    });
+    typeFilter?.addEventListener('change', () => {
+      if (isAuthenticated) loadCustomers();
+      else renderTable();
+    });
     statusFilter?.addEventListener('change', renderTable);
-    resetBtn?.addEventListener('click', () => {
+    resetBtn?.addEventListener('click', async () => {
       if (searchInput) searchInput.value = '';
       if (typeFilter) typeFilter.value = '';
       if (statusFilter) statusFilter.value = '';
-      renderTable();
-      if (window.pmfToast) window.pmfToast('Đã đặt lại bộ lọc khách hàng.', 'info');
+      if (isAuthenticated) await loadCustomers();
+      else renderTable();
+      showToast('Đã đặt lại bộ lọc khách hàng.', 'info');
     });
 
     init();

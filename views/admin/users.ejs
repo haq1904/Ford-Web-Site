@@ -36,6 +36,8 @@
       </div>
     </div>
 
+    <div id="admin-access-denied-banner" style="display: none; margin-bottom: 1.5rem; padding: 1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-error-border); background: var(--pmf-error-bg); color: var(--pmf-error); font-size: 0.9rem; font-weight: 600;"></div>
+
     <!-- 1. LƯỚI CHỈ SỐ KPI NGƯỜI DÙNG -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
@@ -62,7 +64,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-success);">18 Users</div>
+          <div class="pmf-kpi-value" id="kpi-active-users" style="color: var(--pmf-success);">18 Users</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Phiên hợp lệ</span>
@@ -78,7 +80,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-error);">1 User</div>
+          <div class="pmf-kpi-value" id="kpi-locked-users" style="color: var(--pmf-error);">1 User</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Thu hồi quyền</span>
@@ -153,13 +155,27 @@
               <th style="width: 150px;">Vai Trò Hệ Thống</th>
               <th style="width: 140px;">Trạng Thái</th>
               <th style="width: 160px;">Đăng Nhập Cuối</th>
-              <th style="width: 220px; text-align: right;">Thao Tác Bảo Mật</th>
+              <th style="width: 260px; text-align: right;">Thao Tác Bảo Mật</th>
             </tr>
           </thead>
           <tbody id="users-table-body">
             <!-- Render động bằng JS -->
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- 4. DANH MỤC VAI TRÒ & QUYỀN HỆ THỐNG (API) -->
+    <div class="pmf-card" id="admin-roles-permissions-card" style="display: none; padding: 1.25rem; margin-bottom: 2rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem;">
+        <div>
+          <h2 style="font-size: 0.95rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0 0 0.75rem 0;">Danh Mục Vai Trò (Roles)</h2>
+          <div id="admin-roles-list" style="display: flex; flex-wrap: wrap; gap: 0.45rem;"></div>
+        </div>
+        <div>
+          <h2 style="font-size: 0.95rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0 0 0.75rem 0;">Danh Mục Quyền Hạn (Permissions)</h2>
+          <div id="admin-permissions-list" style="display: flex; flex-wrap: wrap; gap: 0.4rem;"></div>
+        </div>
       </div>
     </div>
   </main>
@@ -174,31 +190,220 @@
 <script>
   (function () {
     let usersData = [];
+    let rolesCatalog = [];
+    let permissionsCatalog = [];
+    let currentSession = null;
+    let isAuthenticatedMode = false;
+    let isForbidden = false;
 
-    function loadUsers() {
-      if (window.mockData) {
-        usersData = window.mockData.getUsers();
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showBanner(message) {
+      const banner = document.getElementById('admin-access-denied-banner');
+      if (!banner) return;
+      if (!message) {
+        banner.style.display = 'none';
+        banner.textContent = '';
+        return;
       }
-      renderTable();
+      banner.textContent = message;
+      banner.style.display = 'block';
+    }
+
+    function notifyError(err, title) {
+      const msg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
+        ? window.pmfApi.formatApiError(err)
+        : ((err && err.message) || 'Đã xảy ra lỗi.');
+      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'error', title || 'Lỗi quản trị tài khoản', 5000);
+      } else {
+        alert(msg);
+      }
+      return msg;
+    }
+
+    function notifySuccess(msg, title) {
+      if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'success', title || 'Thành công', 5000);
+      }
+    }
+
+    function updateKpis() {
+      const totalEl = document.getElementById('kpi-total-users');
+      const activeEl = document.getElementById('kpi-active-users');
+      const lockedEl = document.getElementById('kpi-locked-users');
+      if (!isAuthenticatedMode) return;
+
+      const total = usersData.length;
+      const active = usersData.filter(u => u.status === 'ACTIVE').length;
+      const locked = usersData.filter(u => u.status === 'LOCKED').length;
+
+      if (totalEl) totalEl.textContent = `${total} Users`;
+      if (activeEl) activeEl.textContent = `${active} Users`;
+      if (lockedEl) lockedEl.textContent = `${locked} User${locked === 1 ? '' : 's'}`;
+    }
+
+    function renderCatalogSummary() {
+      const card = document.getElementById('admin-roles-permissions-card');
+      const rolesEl = document.getElementById('admin-roles-list');
+      const permsEl = document.getElementById('admin-permissions-list');
+      const roleSelect = document.getElementById('filter-user-role');
+
+      if (!isAuthenticatedMode || isForbidden) {
+        if (card) card.style.display = 'none';
+        return;
+      }
+
+      if (card) card.style.display = 'block';
+      if (rolesEl) {
+        rolesEl.innerHTML = rolesCatalog.length
+          ? rolesCatalog.map(r => `<span class="pmf-badge badge-${escapeHtml(String(r.code || '').toLowerCase())}" title="${escapeHtml(r.description || '')}">${escapeHtml(r.code)} - ${escapeHtml(r.name)}</span>`).join('')
+          : '<span style="color: var(--pmf-gray-500); font-size: 0.8rem;">Không có vai trò</span>';
+      }
+      if (permsEl) {
+        permsEl.innerHTML = permissionsCatalog.length
+          ? permissionsCatalog.map(p => `<span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace; font-size: 0.72rem;" title="${escapeHtml(p.description || '')}">${escapeHtml(p.code)}</span>`).join('')
+          : '<span style="color: var(--pmf-gray-500); font-size: 0.8rem;">Không có quyền hạn</span>';
+      }
+
+      if (roleSelect && rolesCatalog.length > 0) {
+        const currentVal = roleSelect.value;
+        roleSelect.innerHTML = '<option value="">Tất cả vai trò</option>';
+        rolesCatalog.forEach(r => {
+          const opt = document.createElement('option');
+          opt.value = r.code;
+          opt.textContent = `${r.code} - ${r.name}`;
+          roleSelect.appendChild(opt);
+        });
+        roleSelect.value = currentVal;
+      }
+    }
+
+    function normalizeApiUser(u) {
+      const rolesArr = Array.isArray(u.roles) ? u.roles : [];
+      const primaryRole = rolesArr[0] || 'sale';
+      return {
+        id: u.id,
+        isApi: true,
+        username: u.username,
+        fullName: u.fullName || u.username,
+        email: u.email || '—',
+        rawEmail: u.email || '',
+        phone: u.phone || '—',
+        rawPhone: u.phone || '',
+        role: primaryRole,
+        roles: rolesArr,
+        roleLabel: rolesArr.length ? rolesArr.map(r => r.toUpperCase()).join(', ') : 'Chưa gán vai trò',
+        status: u.isActive ? 'ACTIVE' : 'LOCKED',
+        isActive: !!u.isActive,
+        lastLogin: u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('vi-VN') : 'Chưa đăng nhập',
+      };
+    }
+
+    async function loadUsers() {
+      showBanner('');
+      isForbidden = false;
+
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          currentSession = await window.pmfApi.ensureSession();
+        } catch (err) {
+          isAuthenticatedMode = false;
+          notifyError(err, 'Lỗi phiên làm việc');
+          return;
+        }
+      }
+
+      const createBtn = document.getElementById('btn-create-user');
+      if (!currentSession) {
+        isAuthenticatedMode = false;
+        if (createBtn) createBtn.disabled = false;
+        if (window.mockData) {
+          usersData = window.mockData.getUsers();
+        }
+        renderCatalogSummary();
+        renderTable();
+        return;
+      }
+
+      isAuthenticatedMode = true;
+      try {
+        const [usersRes, rolesRes, permsRes] = await Promise.all([
+          window.pmfApi.getUsers({ pageSize: 100 }),
+          window.pmfApi.getRoles(),
+          window.pmfApi.getPermissions(),
+        ]);
+
+        const rows = Array.isArray(usersRes?.data) ? usersRes.data : [];
+        rolesCatalog = Array.isArray(rolesRes?.data) ? rolesRes.data : [];
+        permissionsCatalog = Array.isArray(permsRes?.data) ? permsRes.data : [];
+        usersData = rows.map(normalizeApiUser);
+
+        if (createBtn) createBtn.disabled = false;
+        updateKpis();
+        renderCatalogSummary();
+        renderTable();
+      } catch (err) {
+        usersData = [];
+        rolesCatalog = [];
+        permissionsCatalog = [];
+        if (err && (err.status === 403 || err.code === 'FORBIDDEN')) {
+          isForbidden = true;
+          if (createBtn) createBtn.disabled = true;
+          showBanner('Từ chối truy cập (403 FORBIDDEN): Tài khoản của bạn chưa được cấp quyền "user.manage" để quản trị người dùng.');
+        } else {
+          showBanner(window.pmfApi ? window.pmfApi.formatApiError(err) : (err.message || 'Lỗi tải dữ liệu.'));
+        }
+        updateKpis();
+        renderCatalogSummary();
+        renderTable();
+        notifyError(err, 'Không thể tải danh sách người dùng');
+      }
     }
 
     function renderTable() {
       const tbody = document.getElementById('users-table-body');
       if (!tbody) return;
 
+      if (isAuthenticatedMode && isForbidden) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error); font-weight: 600;">
+              Bạn không có quyền xem hoặc quản trị danh sách người dùng (yêu cầu quyền user.manage).
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       const q = (document.getElementById('user-search').value || '').trim().toLowerCase();
       const roleFilter = document.getElementById('filter-user-role').value;
       const statusFilter = document.getElementById('filter-user-status').value;
 
-      let list = usersData.filter(item => {
-        if (roleFilter && item.role !== roleFilter) return false;
+      const list = usersData.filter(item => {
+        if (roleFilter) {
+          const hasRole = Array.isArray(item.roles)
+            ? item.roles.includes(roleFilter)
+            : item.role === roleFilter;
+          if (!hasRole) return false;
+        }
         if (statusFilter && item.status !== statusFilter) return false;
         if (q) {
-          const match = item.fullName.toLowerCase().includes(q) ||
-                        item.username.toLowerCase().includes(q) ||
-                        item.email.toLowerCase().includes(q) ||
-                        item.phone.includes(q) ||
-                        item.id.toLowerCase().includes(q);
+          const match = (item.fullName || '').toLowerCase().includes(q) ||
+                        (item.username || '').toLowerCase().includes(q) ||
+                        (item.email || '').toLowerCase().includes(q) ||
+                        (item.phone || '').includes(q) ||
+                        String(item.id || '').toLowerCase().includes(q);
           if (!match) return false;
         }
         return true;
@@ -220,43 +425,47 @@
       list.forEach(item => {
         const tr = document.createElement('tr');
 
-        const roleBadge = `<span class="pmf-badge badge-${item.role}">${item.role.toUpperCase()}</span>`;
+        const roleBadgesHtml = Array.isArray(item.roles) && item.roles.length > 0
+          ? item.roles.map(r => `<span class="pmf-badge badge-${escapeHtml(String(r).toLowerCase())}">${escapeHtml(String(r).toUpperCase())}</span>`).join(' ')
+          : `<span class="pmf-badge badge-${escapeHtml(String(item.role || 'sale').toLowerCase())}">${escapeHtml(String(item.role || 'sale').toUpperCase())}</span>`;
 
-        let statusBadge = item.status === 'ACTIVE'
+        const statusBadge = item.status === 'ACTIVE'
           ? '<span class="pmf-badge badge-ok"><span class="pmf-badge-dot"></span>Hoạt động</span>'
           : '<span class="pmf-badge badge-huy"><span class="pmf-badge-dot"></span>Đã khóa</span>';
 
         const lockBtnText = item.status === 'ACTIVE' ? 'Khóa' : 'Mở Khóa';
         const lockBtnColor = item.status === 'ACTIVE' ? 'color: var(--pmf-error); border-color: var(--pmf-error-border);' : 'color: var(--pmf-success); border-color: var(--pmf-success-border);';
+        const displayId = item.isApi ? escapeHtml(String(item.id).slice(0, 8)) : escapeHtml(item.id);
 
         tr.innerHTML = `
           <td data-label="Mã NV / Username" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            <div>${item.id}</div>
-            <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${item.username}</div>
+            <div title="${escapeHtml(item.id)}">${displayId}</div>
+            <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${escapeHtml(item.username)}</div>
           </td>
           <td data-label="Họ Và Tên">
-            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.9rem;">${item.fullName}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.roleLabel}</div>
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.9rem;">${escapeHtml(item.fullName)}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${escapeHtml(item.roleLabel)}</div>
           </td>
           <td data-label="Email & SĐT">
-            <div style="font-size: 0.825rem; color: var(--pmf-gray-800);">${item.email}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${item.phone}</div>
+            <div style="font-size: 0.825rem; color: var(--pmf-gray-800);">${escapeHtml(item.email)}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${escapeHtml(item.phone)}</div>
           </td>
           <td data-label="Vai Trò">
-            ${roleBadge}
+            <div style="display: flex; flex-wrap: wrap; gap: 0.25rem;">${roleBadgesHtml}</div>
           </td>
           <td data-label="Trạng Thái">
             ${statusBadge}
           </td>
           <td data-label="Đăng Nhập Cuối" style="font-size: 0.775rem; color: var(--pmf-gray-600); font-variant-numeric: tabular-nums;">
-            ${item.lastLogin}
+            ${escapeHtml(item.lastLogin)}
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
-              <button type="button" class="btn btn-outline btn-reset-pwd" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
+              ${item.isApi ? `<button type="button" class="btn btn-outline btn-edit-user" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.75rem; font-size: 0.8rem; min-height: 44px;">Sửa / Quyền</button>` : ''}
+              <button type="button" class="btn btn-outline btn-reset-pwd" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
                 Reset Mật Khẩu
               </button>
-              <button type="button" class="btn btn-outline btn-toggle-lock" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; ${lockBtnColor}">
+              <button type="button" class="btn btn-outline btn-toggle-lock" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; ${lockBtnColor}">
                 ${lockBtnText}
               </button>
             </div>
@@ -266,6 +475,80 @@
         tbody.appendChild(tr);
       });
 
+      // Bind Sửa thông tin & Phân quyền (API)
+      document.querySelectorAll('.btn-edit-user').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          const id = this.getAttribute('data-id');
+          try {
+            const detailRes = await window.pmfApi.getUser(id);
+            const u = detailRes.data;
+            const etag = detailRes.etag;
+            const userRoles = Array.isArray(u.roles) ? u.roles : [];
+
+            const rolesCheckboxesHtml = rolesCatalog.map(r => `
+              <label style="display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); cursor: pointer;">
+                <input type="checkbox" class="edit-user-role-cb" value="${escapeHtml(r.id)}" ${userRoles.includes(r.code) ? 'checked' : ''} style="width: 18px; height: 18px; accent-color: var(--pmf-ford-blue);">
+                <span><strong>${escapeHtml(r.code)}</strong> - ${escapeHtml(r.name)}</span>
+              </label>
+            `).join('');
+
+            if (window.pmfModal) {
+              window.pmfModal({
+                title: `Cập Nhật Tài Khoản & Phân Quyền - ${u.username}`,
+                bodyHtml: `
+                  <div style="font-size: 0.875rem;">
+                    <div style="margin-bottom: 0.75rem;">
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Họ và tên:</label>
+                      <input type="text" id="edit-user-fullname" class="form-input" value="${escapeHtml(u.fullName || '')}" style="width: 100%; min-height: 44px; font-size: 16px;">
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.75rem; margin-bottom: 0.75rem;">
+                      <div>
+                        <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Email:</label>
+                        <input type="email" id="edit-user-email" class="form-input" value="${escapeHtml(u.email || '')}" style="width: 100%; min-height: 44px; font-size: 16px;">
+                      </div>
+                      <div>
+                        <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số điện thoại:</label>
+                        <input type="tel" id="edit-user-phone" class="form-input" value="${escapeHtml(u.phone || '')}" style="width: 100%; min-height: 44px; font-size: 16px;">
+                      </div>
+                    </div>
+                    <div>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.4rem;">Vai trò hệ thống:</label>
+                      <div style="display: flex; flex-direction: column; gap: 0.4rem;">${rolesCheckboxesHtml}</div>
+                    </div>
+                  </div>
+                `,
+                confirmText: 'Lưu Thay Đổi',
+                onConfirm: async () => {
+                  const fullName = (document.getElementById('edit-user-fullname')?.value || '').trim();
+                  const email = (document.getElementById('edit-user-email')?.value || '').trim();
+                  const phone = (document.getElementById('edit-user-phone')?.value || '').trim();
+                  const roleIds = Array.from(document.querySelectorAll('.edit-user-role-cb:checked')).map(cb => cb.value);
+
+                  try {
+                    await window.pmfApi.updateUser(
+                      id,
+                      {
+                        fullName,
+                        email: email || null,
+                        phone: phone || null,
+                        roleIds,
+                      },
+                      etag
+                    );
+                    notifySuccess(`Đã cập nhật thông tin & vai trò cho ${u.username}!`, 'Cập Nhật Thành Công');
+                    await loadUsers();
+                  } catch (err) {
+                    notifyError(err, 'Không thể cập nhật tài khoản');
+                  }
+                }
+              });
+            }
+          } catch (err) {
+            notifyError(err, 'Không thể tải chi tiết tài khoản');
+          }
+        });
+      });
+
       // Bind Reset Mật khẩu
       document.querySelectorAll('.btn-reset-pwd').forEach(btn => {
         btn.addEventListener('click', function () {
@@ -273,26 +556,37 @@
           const item = usersData.find(u => u.id === id);
           if (!item) return;
 
-          const tempPwd = 'PMF@' + Math.floor(100000 + Math.random() * 900000);
+          const tempPwd = 'PMF@' + Math.floor(10000000 + Math.random() * 90000000);
 
           if (window.pmfModal) {
             window.pmfModal({
               title: `Đặt Lại Mật Khẩu - ${item.fullName}`,
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
-                  <p>Bạn đang cấp lại mật khẩu tạm thời cho tài khoản <strong>${item.username}</strong> (${item.fullName}).</p>
+                  <p>Bạn đang cấp lại mật khẩu tạm thời cho tài khoản <strong>${escapeHtml(item.username)}</strong> (${escapeHtml(item.fullName)}).</p>
                   <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
-                    <div>Mật khẩu tạm khởi tạo:</div>
-                    <div style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1.25rem; font-weight: 800; color: var(--pmf-ford-blue); letter-spacing: 0.05em; margin: 0.35rem 0;">${tempPwd}</div>
-                    <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Nhân viên bắt buộc phải đổi mật khẩu ở lần đăng nhập kế tiếp.</div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.35rem;">Mật khẩu mới (tối thiểu 12 ký tự):</label>
+                    <input type="text" id="reset-new-password-input" class="form-input" value="${escapeHtml(tempPwd)}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-weight: 800; color: var(--pmf-ford-blue);">
+                    <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.35rem;">Nhân viên bắt buộc phải đổi mật khẩu ở lần đăng nhập kế tiếp.</div>
                   </div>
                 </div>
               `,
               confirmText: 'Xác Nhận Đổi Mật Khẩu',
-              onConfirm: () => {
-                if (window.pmfToast) {
-                  window.pmfToast(`Đã reset mật khẩu cho tài khoản ${item.username}. Thông báo mật khẩu tạm đã gửi tới email ${item.email}!`, 'success', 'Đặt Lại Mật Khẩu Thành Công', 5000);
+              onConfirm: async () => {
+                const newPassword = (document.getElementById('reset-new-password-input')?.value || tempPwd).trim();
+                if (isAuthenticatedMode) {
+                  try {
+                    const detailRes = await window.pmfApi.getUser(item.id);
+                    await window.pmfApi.resetUserPassword(item.id, { newPassword }, detailRes.etag);
+                    notifySuccess(`Đã đặt lại mật khẩu cho tài khoản ${item.username}.`, 'Đặt Lại Mật Khẩu Thành Công');
+                    await loadUsers();
+                  } catch (err) {
+                    notifyError(err, 'Không thể đặt lại mật khẩu');
+                  }
+                  return;
                 }
+
+                notifySuccess(`Đã reset mật khẩu cho tài khoản ${item.username}. Thông báo mật khẩu tạm đã gửi tới email ${item.email}!`, 'Đặt Lại Mật Khẩu Thành Công');
               }
             });
           }
@@ -313,15 +607,27 @@
               title: `${isLocking ? 'Khóa Tài Khoản' : 'Mở Khóa Tài Khoản'} - ${item.fullName}`,
               variant: isLocking ? 'danger' : 'primary',
               bodyHtml: `
-                <p>Bạn có chắc chắn muốn <strong>${isLocking ? 'khóa truy cập' : 'kích hoạt lại'}</strong> tài khoản <strong>${item.username}</strong> (${item.roleLabel})?</p>
+                <p>Bạn có chắc chắn muốn <strong>${isLocking ? 'khóa truy cập' : 'kích hoạt lại'}</strong> tài khoản <strong>${escapeHtml(item.username)}</strong> (${escapeHtml(item.roleLabel)})?</p>
                 ${isLocking ? '<p style="color: var(--pmf-error); font-size: 0.825rem;">Toàn bộ phiên làm việc của nhân viên này trên mọi thiết bị sẽ bị thu hồi ngay lập tức.</p>' : ''}
               `,
               confirmText: isLocking ? 'Khóa Tài Khoản' : 'Mở Khóa',
-              onConfirm: () => {
+              onConfirm: async () => {
+                if (isAuthenticatedMode) {
+                  try {
+                    const detailRes = await window.pmfApi.getUser(item.id);
+                    await window.pmfApi.updateUser(item.id, { isActive: !detailRes.data.isActive }, detailRes.etag);
+                    notifySuccess(`Đã ${isLocking ? 'khóa' : 'mở khóa'} thành công tài khoản ${item.username}!`, 'Cập Nhật Trạng Thái');
+                    await loadUsers();
+                  } catch (err) {
+                    notifyError(err, 'Không thể cập nhật trạng thái tài khoản');
+                  }
+                  return;
+                }
+
                 item.status = isLocking ? 'LOCKED' : 'ACTIVE';
                 renderTable();
-                if (window.pmfToast) {
-                  window.pmfToast(`Đã ${isLocking ? 'khóa' : 'mở khóa'} thành công tài khoản ${item.username}!`, isLocking ? 'warning' : 'success');
+                if (typeof window.pmfToast === 'function') {
+                  window.pmfToast(escapeHtml(`Đã ${isLocking ? 'khóa' : 'mở khóa'} thành công tài khoản ${item.username}!`), isLocking ? 'warning' : 'success');
                 }
               }
             });
@@ -349,7 +655,7 @@
           if (roleSelect) roleSelect.value = '';
           if (statusSelect) statusSelect.value = '';
           loadUsers();
-          if (window.pmfToast) window.pmfToast('Đã làm mới danh sách tài khoản nhân sự', 'info');
+          if (typeof window.pmfToast === 'function') window.pmfToast('Đã làm mới danh sách tài khoản nhân sự', 'info');
         });
       }
 
@@ -357,6 +663,23 @@
       const createBtn = document.getElementById('btn-create-user');
       if (createBtn) {
         createBtn.addEventListener('click', function () {
+          if (isAuthenticatedMode && isForbidden) {
+            notifyError({ code: 'FORBIDDEN', message: 'Bạn không có quyền tạo người dùng mới.' }, 'Từ chối truy cập');
+            return;
+          }
+
+          const roleOptionsHtml = (isAuthenticatedMode && rolesCatalog.length > 0)
+            ? rolesCatalog.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.code.toUpperCase())} - ${escapeHtml(r.name)}</option>`).join('')
+            : `
+              <option value="sale">SALE - Tư Vấn Bán Hàng</option>
+              <option value="ketoan">KETOAN - Kế Toán Thu Quỹ & Ngân Hàng</option>
+              <option value="quanly">QUANLY - Ban Giám Đốc & Trưởng Phòng</option>
+              <option value="dangky">DANGKY - Chuyên Viên Đăng Ký Biển Số & PDI</option>
+              <option value="admin">ADMIN - Quản Trị Hệ Thống</option>
+            `;
+
+          const defaultNewPwd = 'PhuMyFord@2026';
+
           if (window.pmfModal) {
             window.pmfModal({
               title: 'Cấp Tài Khoản Nhân Sự Mới',
@@ -384,14 +707,17 @@
                     </div>
                   </div>
 
+                  ${isAuthenticatedMode ? `
                   <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Phân quyền 1 trong 5 vai trò hệ thống:</label>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Mật khẩu khởi tạo (tối thiểu 12 ký tự):</label>
+                    <input type="text" id="new-password" class="form-input" value="${escapeHtml(defaultNewPwd)}" style="width: 100%; min-height: 44px; font-size: 16px;">
+                  </div>
+                  ` : ''}
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Phân quyền vai trò hệ thống:</label>
                     <select id="new-role" class="pmf-filter-select" style="width: 100%;">
-                      <option value="sale">SALE - Tư Vấn Bán Hàng</option>
-                      <option value="ketoan">KETOAN - Kế Toán Thu Quỹ & Ngân Hàng</option>
-                      <option value="quanly">QUANLY - Ban Giám Đốc & Trưởng Phòng</option>
-                      <option value="dangky">DANGKY - Chuyên Viên Đăng Ký Biển Số & PDI</option>
-                      <option value="admin">ADMIN - Quản Trị Hệ Thống</option>
+                      ${roleOptionsHtml}
                     </select>
                   </div>
 
@@ -404,21 +730,41 @@
                 </div>
               `,
               confirmText: 'Tạo Tài Khoản',
-              onConfirm: () => {
-                const fullName = document.getElementById('new-fullname').value || 'Nhân Viên Mới';
-                const username = document.getElementById('new-username').value || ('user_' + Date.now().toString().slice(-4));
-                const email = document.getElementById('new-email').value || (username + '@phumyford.com.vn');
-                const phone = document.getElementById('new-phone').value || '0901234567';
-                const role = document.getElementById('new-role').value || 'sale';
+              onConfirm: async () => {
+                const fullName = (document.getElementById('new-fullname')?.value || '').trim();
+                const username = (document.getElementById('new-username')?.value || '').trim();
+                const email = (document.getElementById('new-email')?.value || '').trim();
+                const phone = (document.getElementById('new-phone')?.value || '').trim();
+                const roleVal = document.getElementById('new-role')?.value || '';
+
+                if (isAuthenticatedMode) {
+                  const password = (document.getElementById('new-password')?.value || '').trim();
+                  const payload = {
+                    username,
+                    password,
+                    fullName,
+                    roleIds: roleVal ? [roleVal] : [],
+                  };
+                  if (email) payload.email = email;
+                  if (phone) payload.phone = phone;
+                  try {
+                    await window.pmfApi.createUser(payload);
+                    notifySuccess(`Đã tạo thành công tài khoản ${username}!`, 'Tạo Nhân Sự Thành Công');
+                    await loadUsers();
+                  } catch (err) {
+                    notifyError(err, 'Không thể tạo tài khoản');
+                  }
+                  return;
+                }
 
                 const newObj = {
                   id: 'USR-0' + (usersData.length + 1),
-                  username: username,
-                  fullName: fullName,
-                  email: email,
-                  phone: phone,
-                  role: role,
-                  roleLabel: role.toUpperCase(),
+                  username: username || ('user_' + Date.now().toString().slice(-4)),
+                  fullName: fullName || 'Nhân Viên Mới',
+                  email: email || 'user@phumyford.com.vn',
+                  phone: phone || '0901234567',
+                  role: roleVal || 'sale',
+                  roleLabel: (roleVal || 'sale').toUpperCase(),
                   status: 'ACTIVE',
                   lastLogin: 'Chưa đăng nhập',
                   mustChangePassword: true
@@ -426,10 +772,7 @@
 
                 usersData.unshift(newObj);
                 renderTable();
-
-                if (window.pmfToast) {
-                  window.pmfToast(`Đã tạo thành công tài khoản ${username} với vai trò ${role.toUpperCase()}. Email hướng dẫn kích hoạt đã được gửi tới ${email}!`, 'success', 'Tạo Nhân Sự Thành Công', 5000);
-                }
+                notifySuccess(`Đã tạo thành công tài khoản ${newObj.username} với vai trò ${newObj.roleLabel}!`, 'Tạo Nhân Sự Thành Công');
               }
             });
           }

@@ -181,8 +181,126 @@
 <script>
   (function () {
     let receiptsData = [];
+    let isAuthenticated = false;
+    const orderMap = new Map();
+    const customerMap = new Map();
+    const variantMap = new Map();
 
-    function loadReceipts() {
+    function esc(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatMoney(amount) {
+      if (window.pmfApi && typeof window.pmfApi.formatMoney === 'function') {
+        return window.pmfApi.formatMoney(amount);
+      }
+      if (window.mockData && typeof window.mockData.formatCurrency === 'function') {
+        return window.mockData.formatCurrency(Number(amount) || 0);
+      }
+      const num = Number(amount) || 0;
+      return num.toLocaleString('vi-VN') + 'đ';
+    }
+
+    function showToast(msg, type, title, duration) {
+      if (typeof window.pmfToast === 'function') {
+        window.pmfToast(msg, type || 'info', title || null, duration || 4000);
+      } else {
+        alert(msg);
+      }
+    }
+
+    function mapStatusFilterToApi(val) {
+      if (!val) return '';
+      if (val === 'CHO_DUYET') return 'pending';
+      if (val === 'DA_THU') return 'confirmed';
+      if (val === 'TU_CHOI') return 'rejected';
+      return val;
+    }
+
+    function mapTypeFilterToApi(val) {
+      if (!val) return '';
+      if (val === 'COC') return 'deposit';
+      if (val === 'THANH_TOAN_100') return 'customer_equity';
+      return val;
+    }
+
+    function mapApiReceipt(p) {
+      const order = orderMap.get(p.orderId);
+      const cust = order ? customerMap.get(order.customerId) : null;
+      const variant = order ? variantMap.get(order.variantId) : null;
+
+      const typeLabelMap = {
+        deposit: 'Đặt cọc giữ xe',
+        installment: 'Thanh toán đợt',
+        customer_equity: 'Thanh toán đối ứng',
+        bank_disbursement: 'Giải ngân ngân hàng'
+      };
+      const statusMap = {
+        pending: 'CHO_DUYET',
+        confirmed: 'DA_THU',
+        rejected: 'TU_CHOI'
+      };
+
+      return {
+        id: p.id,
+        txCode: 'PR-' + String(p.id || '').slice(0, 8).toUpperCase(),
+        orderId: p.orderId,
+        orderNumber: order ? (order.orderCode || p.orderId) : String(p.orderId || '').slice(0, 8),
+        customerName: cust ? cust.legalName : ('Đơn ' + (order ? order.orderCode : String(p.orderId || '').slice(0, 8))),
+        phone: cust && cust.phone ? cust.phone : '-',
+        vehicle: variant ? variant.name : (order ? 'Xe theo đơn hàng' : '-'),
+        rawAmount: p.amount,
+        amount: Number(p.amount) || 0,
+        paymentType: p.paymentType,
+        type: p.paymentType === 'deposit' ? 'COC' : 'THANH_TOAN_100',
+        typeLabel: typeLabelMap[p.paymentType] || p.paymentType,
+        methodLabel: p.method || 'Chuyển khoản',
+        bank: p.note || 'Tài khoản công ty',
+        account: '-',
+        saleName: p.requestedBy ? ('Sale #' + p.requestedBy.slice(0, 8)) : '-',
+        requestTime: p.paymentDate || (p.createdAt ? new Date(p.createdAt).toLocaleString('vi-VN') : '-'),
+        status: statusMap[p.status] || p.status,
+        rawStatus: p.status,
+        receiptNo: ''
+      };
+    }
+
+    function updateKpis(list) {
+      const pendingEl = document.getElementById('kpi-pending-receipts');
+      const collectedEl = document.getElementById('kpi-today-collected');
+      const pendingItems = list.filter(i => i.status === 'CHO_DUYET' || i.rawStatus === 'pending');
+      const confirmedItems = list.filter(i => i.status === 'DA_THU' || i.rawStatus === 'confirmed');
+      const confirmedSum = confirmedItems.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+      if (pendingEl) pendingEl.textContent = `${pendingItems.length} Phiếu`;
+      if (collectedEl) collectedEl.textContent = formatMoney(confirmedSum);
+    }
+
+    async function loadReceipts() {
+      if (isAuthenticated && window.pmfApi) {
+        const statusVal = mapStatusFilterToApi(document.getElementById('filter-status')?.value || '');
+        const typeVal = mapTypeFilterToApi(document.getElementById('filter-type')?.value || '');
+        try {
+          const res = await window.pmfApi.getPaymentRequests({
+            status: statusVal,
+            paymentType: typeVal,
+            pageSize: 50
+          });
+          const rows = Array.isArray(res.data) ? res.data : [];
+          receiptsData = rows.map(mapApiReceipt);
+          updateKpis(receiptsData);
+          renderTable();
+        } catch (err) {
+          showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được hàng chờ thu tiền');
+        }
+        return;
+      }
+
       if (window.mockData) {
         receiptsData = window.mockData.getReceipts();
       }
@@ -198,15 +316,17 @@
       const statusFilter = document.getElementById('filter-status').value;
 
       let list = receiptsData.filter(item => {
-        if (typeFilter && item.type !== typeFilter) return false;
-        if (statusFilter && item.status !== statusFilter) return false;
+        if (!isAuthenticated) {
+          if (typeFilter && item.type !== typeFilter) return false;
+          if (statusFilter && item.status !== statusFilter) return false;
+        }
         if (q) {
-          const match = item.txCode.toLowerCase().includes(q) ||
-                        item.orderNumber.toLowerCase().includes(q) ||
-                        item.customerName.toLowerCase().includes(q) ||
-                        item.phone.includes(q) ||
-                        item.vehicle.toLowerCase().includes(q) ||
-                        item.saleName.toLowerCase().includes(q);
+          const match = (item.txCode || '').toLowerCase().includes(q) ||
+                        (item.orderNumber || '').toLowerCase().includes(q) ||
+                        (item.customerName || '').toLowerCase().includes(q) ||
+                        (item.phone || '').includes(q) ||
+                        (item.vehicle || '').toLowerCase().includes(q) ||
+                        (item.saleName || '').toLowerCase().includes(q);
           if (!match) return false;
         }
         return true;
@@ -229,31 +349,35 @@
         const tr = document.createElement('tr');
 
         let statusBadge = '<span class="pmf-badge badge-cho-coc">Chờ xác nhận</span>';
-        if (item.status === 'DA_THU') {
+        if (item.status === 'DA_THU' || item.rawStatus === 'confirmed') {
           statusBadge = '<span class="pmf-badge badge-ok">Đã thực thu</span>';
-        } else if (item.status === 'TU_CHOI') {
+        } else if (item.status === 'TU_CHOI' || item.rawStatus === 'rejected') {
           statusBadge = '<span class="pmf-badge badge-huy">Đã từ chối</span>';
         }
 
-        let typeBadge = item.type === 'COC' 
-          ? '<span class="pmf-badge badge-cho-coc" style="font-size:0.68rem;">Cọc xe</span>'
-          : '<span class="pmf-badge badge-ok-xe" style="font-size:0.68rem;">Thu 100%</span>';
+        const typeBadge = item.paymentType
+          ? `<span class="pmf-badge ${item.paymentType === 'deposit' ? 'badge-cho-coc' : 'badge-ok-xe'}" style="font-size:0.68rem;">${esc(item.typeLabel)}</span>`
+          : (item.type === 'COC'
+            ? '<span class="pmf-badge badge-cho-coc" style="font-size:0.68rem;">Cọc xe</span>'
+            : '<span class="pmf-badge badge-ok-xe" style="font-size:0.68rem;">Thu 100%</span>');
 
-        const formattedAmount = window.mockData ? window.mockData.formatCurrency(item.amount) : (item.amount.toLocaleString('vi-VN') + 'đ');
+        const formattedAmount = formatMoney(item.rawAmount !== undefined ? item.rawAmount : item.amount);
+        const isPending = item.status === 'CHO_DUYET' || item.rawStatus === 'pending';
+        const isConfirmed = item.status === 'DA_THU' || item.rawStatus === 'confirmed';
 
         let actionsHtml = '';
-        if (item.status === 'CHO_DUYET') {
+        if (isPending) {
           actionsHtml = `
-            <button type="button" class="btn btn-primary btn-confirm-receipt" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
+            <button type="button" class="btn btn-primary btn-confirm-receipt" data-id="${esc(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Xác Nhận
             </button>
-            <button type="button" class="btn btn-outline btn-reject-receipt" data-id="${item.id}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+            <button type="button" class="btn btn-outline btn-reject-receipt" data-id="${esc(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
               Từ Chối
             </button>
           `;
-        } else if (item.status === 'DA_THU') {
+        } else if (isConfirmed) {
           actionsHtml = `
-            <a href="/print/receipt/${item.id}" target="_blank" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
+            <a href="/print/receipt/${encodeURIComponent(item.orderId || item.id)}" target="_blank" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
               In Phiếu Thu
             </a>
           `;
@@ -263,33 +387,33 @@
 
         tr.innerHTML = `
           <td data-label="Mã Giao Dịch" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${item.txCode}
+            ${esc(item.txCode)}
             <div style="font-family: var(--pmf-font-sans);">${typeBadge}</div>
           </td>
           <td data-label="Mã Đơn Hàng" style="font-weight: 600; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            <a href="/orders/${item.orderId}" style="color: var(--pmf-ford-blue); text-decoration: underline;">${item.orderNumber}</a>
+            <a href="/orders/${encodeURIComponent(item.orderId)}" style="color: var(--pmf-ford-blue); text-decoration: underline;">${esc(item.orderNumber)}</a>
           </td>
           <td data-label="Khách Hàng">
-            <div style="font-weight: 700; color: var(--pmf-gray-900);">${item.customerName}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${item.phone}</div>
+            <div style="font-weight: 700; color: var(--pmf-gray-900);">${esc(item.customerName)}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${esc(item.phone)}</div>
           </td>
           <td data-label="Xe Đặt Mua" style="font-size: 0.825rem; color: var(--pmf-gray-800);">
-            ${item.vehicle}
+            ${esc(item.vehicle)}
           </td>
           <td data-label="Số Tiền Nộp" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${formattedAmount}
+            ${esc(formattedAmount)}
           </td>
           <td data-label="Hình Thức / NH">
-            <div style="font-weight: 600; font-size: 0.8rem;">${item.methodLabel}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">${item.bank}</div>
+            <div style="font-weight: 600; font-size: 0.8rem;">${esc(item.methodLabel)}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">${esc(item.bank)}</div>
           </td>
           <td data-label="Sale Gửi Duyệt">
-            <div style="font-weight: 600; font-size: 0.8rem;">${item.saleName}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-400); font-variant-numeric: tabular-nums;">${item.requestTime}</div>
+            <div style="font-weight: 600; font-size: 0.8rem;">${esc(item.saleName)}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-400); font-variant-numeric: tabular-nums;">${esc(item.requestTime)}</div>
           </td>
           <td data-label="Trạng Thái">
             ${statusBadge}
-            ${item.receiptNo ? `<div style="font-size: 0.725rem; color: var(--pmf-gray-500); margin-top: 0.2rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">Số: ${item.receiptNo}</div>` : ''}
+            ${item.receiptNo ? `<div style="font-size: 0.725rem; color: var(--pmf-gray-500); margin-top: 0.2rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">Số: ${esc(item.receiptNo)}</div>` : ''}
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
@@ -309,6 +433,7 @@
           if (!item) return;
 
           const defaultReceiptNo = 'PT-2026-' + Math.floor(10000 + Math.random() * 90000);
+          const defaultAmountStr = item.rawAmount !== undefined ? String(item.rawAmount) : String(item.amount);
 
           if (window.pmfModal) {
             window.pmfModal({
@@ -316,37 +441,58 @@
               bodyHtml: `
                 <div style="font-size: 0.875rem; line-height: 1.5;">
                   <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
-                    <div><strong>Đơn hàng:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.orderNumber}</span> - ${item.customerName}</div>
-                    <div><strong>Khoản thu:</strong> ${item.typeLabel}</div>
-                    <div><strong>Số tiền thực thu:</strong> <span style="color: var(--pmf-ford-blue); font-weight: 800; font-size: 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${window.mockData.formatCurrency(item.amount)}</span></div>
-                    <div><strong>Ngân hàng nhận:</strong> ${item.bank} (${item.account})</div>
+                    <div><strong>Đơn hàng:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(item.orderNumber)}</span> - ${esc(item.customerName)}</div>
+                    <div><strong>Khoản thu:</strong> ${esc(item.typeLabel)}</div>
+                    <div><strong>Số tiền đề nghị:</strong> <span style="color: var(--pmf-ford-blue); font-weight: 800; font-size: 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(formatMoney(defaultAmountStr))}</span></div>
+                    <div><strong>Hình thức / Ghi chú:</strong> ${esc(item.methodLabel)} - ${esc(item.bank)}</div>
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
-                      Số Phiếu Thu / Số Biên Lai GTGT:
+                      Số tiền thực thu xác nhận (VNĐ):
                     </label>
-                    <input type="text" id="modal-receipt-no" class="form-input" value="${defaultReceiptNo}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+                    <input type="text" id="modal-confirmed-amount" class="form-input" value="${esc(defaultAmountStr)}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
-                      Mã Tham Chiếu Sao Kê Ngân Hàng:
+                      Số Phiếu Thu / Mã Tham Chiếu Ngân Hàng:
                     </label>
-                    <input type="text" id="modal-bank-ref" class="form-input" placeholder="Ví dụ: FT260592984920" value="FT${Date.now().toString().slice(-10)}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+                    <input type="text" id="modal-receipt-no" class="form-input" value="${esc(defaultReceiptNo)}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                   </div>
 
                   <div>
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
-                      Ghi chú kế toán:
+                      Ghi chú kế toán (evidenceNote):
                     </label>
                     <textarea id="modal-receipt-note" class="form-input" style="width: 100%; height: 76px; font-size: 16px; resize: none;" placeholder="Đã kiểm tra biến động số dư tài khoản công ty..."></textarea>
                   </div>
                 </div>
               `,
               confirmText: 'Xác Nhận Thực Thu',
-              onConfirm: () => {
-                const recNo = document.getElementById('modal-receipt-no').value || defaultReceiptNo;
+              onConfirm: async () => {
+                const rawConfirmed = (document.getElementById('modal-confirmed-amount').value || defaultAmountStr).trim();
+                const recNo = (document.getElementById('modal-receipt-no').value || defaultReceiptNo).trim();
+                const noteVal = (document.getElementById('modal-receipt-note').value || '').trim();
+
+                if (isAuthenticated && window.pmfApi) {
+                  try {
+                    const fresh = await window.pmfApi.getPaymentRequest(item.id);
+                    const etag = fresh.etag;
+                    const evidenceNote = [recNo ? `PT: ${recNo}` : '', noteVal].filter(Boolean).join(' - ');
+                    const body = {
+                      confirmedAmount: rawConfirmed,
+                      ...(evidenceNote ? { evidenceNote } : {})
+                    };
+                    await window.pmfApi.confirmPaymentRequest(item.id, body, etag);
+                    showToast(`Đã xác nhận thực thu ${formatMoney(rawConfirmed)} cho đơn ${item.orderNumber}.`, 'success', 'Duyệt Thu Tiền Thành Công', 5000);
+                    await loadReceipts();
+                  } catch (err) {
+                    showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể xác nhận thu tiền', 6000);
+                  }
+                  return;
+                }
+
                 item.status = 'DA_THU';
                 item.statusLabel = 'Đã xác nhận thực thu';
                 item.receiptNo = recNo;
@@ -354,9 +500,7 @@
                 item.accountant = 'Kế Toán Thu Quỹ';
 
                 renderTable();
-                if (window.pmfToast) {
-                  window.pmfToast(`Đã duyệt thực thu thành công số tiền ${window.mockData.formatCurrency(item.amount)} cho đơn ${item.orderNumber}. Phiếu thu ${recNo} đã được ghi sổ.`, 'success', 'Duyệt Thu Tiền Thành Công', 5000);
-                }
+                showToast(`Đã duyệt thực thu thành công số tiền ${formatMoney(item.amount)} cho đơn ${item.orderNumber}. Phiếu thu ${recNo} đã được ghi sổ.`, 'success', 'Duyệt Thu Tiền Thành Công', 5000);
               }
             });
           }
@@ -376,8 +520,8 @@
               variant: 'danger',
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
-                  <p>Bạn đang từ chối xác nhận khoản thu <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${window.mockData.formatCurrency(item.amount)}</strong> của khách <strong>${item.customerName}</strong>.</p>
-                  <p style="color: var(--pmf-gray-600); margin-bottom: 0.75rem;">Vui lòng nhập lý do để thông báo gửi về cho Sale ${item.saleName}:</p>
+                  <p>Bạn đang từ chối xác nhận khoản thu <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(formatMoney(item.rawAmount !== undefined ? item.rawAmount : item.amount))}</strong> của khách <strong>${esc(item.customerName)}</strong>.</p>
+                  <p style="color: var(--pmf-gray-600); margin-bottom: 0.75rem;">Vui lòng nhập lý do để thông báo gửi về cho Sale ${esc(item.saleName)}:</p>
 
                   <select id="modal-reject-reason-select" class="pmf-filter-select" style="width: 100%; margin-bottom: 0.75rem;">
                     <option value="Tài khoản công ty chưa nhận được biến động số dư">Tài khoản công ty chưa nhận được biến động số dư</option>
@@ -391,18 +535,36 @@
                 </div>
               `,
               confirmText: 'Xác Nhận Từ Chối',
-              onConfirm: () => {
+              onConfirm: async () => {
                 const select = document.getElementById('modal-reject-reason-select');
-                const reason = select.value === 'other' ? (document.getElementById('modal-reject-note').value || 'Không đủ điều kiện xác thực') : select.value;
+                const noteText = (document.getElementById('modal-reject-note').value || '').trim();
+                const reason = select.value === 'other'
+                  ? (noteText || 'Không đủ điều kiện xác thực')
+                  : select.value;
+
+                if (isAuthenticated && window.pmfApi) {
+                  try {
+                    const fresh = await window.pmfApi.getPaymentRequest(item.id);
+                    const etag = fresh.etag;
+                    const body = {
+                      reason: reason,
+                      ...(noteText && select.value !== 'other' ? { evidenceNote: noteText } : {})
+                    };
+                    await window.pmfApi.rejectPaymentRequest(item.id, body, etag);
+                    showToast(`Đã từ chối phiếu thu ${item.txCode}: "${reason}"`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
+                    await loadReceipts();
+                  } catch (err) {
+                    showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể từ chối phiếu thu', 6000);
+                  }
+                  return;
+                }
 
                 item.status = 'TU_CHOI';
                 item.statusLabel = 'Đã từ chối';
                 item.rejectReason = reason;
 
                 renderTable();
-                if (window.pmfToast) {
-                  window.pmfToast(`Đã từ chối phiếu thu ${item.txCode}. Thông báo đã được gửi tới Sale ${item.saleName}: "${reason}"`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
-                }
+                showToast(`Đã từ chối phiếu thu ${item.txCode}. Thông báo đã được gửi tới Sale ${item.saleName}: "${reason}"`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
               }
             });
           }
@@ -410,51 +572,87 @@
       });
     }
 
-    // Event listeners
-    document.addEventListener('DOMContentLoaded', function () {
-      loadReceipts();
+    async function loadLookups() {
+      const [ordRes, custRes, varRes] = await Promise.all([
+        window.pmfApi.getOrders({ pageSize: 100 }).catch(() => null),
+        window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null),
+        window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null)
+      ]);
+      if (ordRes && Array.isArray(ordRes.data)) ordRes.data.forEach(o => orderMap.set(o.id, o));
+      if (custRes && Array.isArray(custRes.data)) custRes.data.forEach(c => customerMap.set(c.id, c));
+      if (varRes && Array.isArray(varRes.data)) varRes.data.forEach(v => variantMap.set(v.id, v));
+    }
 
+    document.addEventListener('DOMContentLoaded', async function () {
       const searchInput = document.getElementById('receipt-search');
+      const typeSelect = document.getElementById('filter-type');
+      const statusSelect = document.getElementById('filter-status');
+
+      if (window.pmfApi) {
+        try {
+          const session = await window.pmfApi.ensureSession();
+          if (session) {
+            isAuthenticated = true;
+            if (typeSelect) {
+              [
+                { value: 'installment', label: 'Thanh toán đợt (installment)' },
+                { value: 'bank_disbursement', label: 'Giải ngân NH (bank_disbursement)' }
+              ].forEach(optData => {
+                if (!typeSelect.querySelector(`option[value="${optData.value}"]`)) {
+                  const opt = document.createElement('option');
+                  opt.value = optData.value;
+                  opt.textContent = optData.label;
+                  typeSelect.appendChild(opt);
+                }
+              });
+            }
+            await loadLookups();
+          }
+        } catch (err) {
+          showToast(window.pmfApi.formatApiError(err), 'error');
+        }
+      }
+
+      await loadReceipts();
+
       if (searchInput) {
         searchInput.addEventListener('input', renderTable);
       }
-
-      const typeSelect = document.getElementById('filter-type');
       if (typeSelect) {
-        typeSelect.addEventListener('change', renderTable);
+        typeSelect.addEventListener('change', () => {
+          if (isAuthenticated) loadReceipts();
+          else renderTable();
+        });
       }
-
-      const statusSelect = document.getElementById('filter-status');
       if (statusSelect) {
-        statusSelect.addEventListener('change', renderTable);
+        statusSelect.addEventListener('change', () => {
+          if (isAuthenticated) loadReceipts();
+          else renderTable();
+        });
       }
 
       const refreshBtn = document.getElementById('btn-refresh');
       if (refreshBtn) {
-        refreshBtn.addEventListener('click', function () {
+        refreshBtn.addEventListener('click', async function () {
           if (searchInput) searchInput.value = '';
           if (typeSelect) typeSelect.value = '';
           if (statusSelect) statusSelect.value = '';
-          loadReceipts();
-          if (window.pmfToast) window.pmfToast('Đã làm mới danh sách hàng chờ duyệt cọc', 'info');
+          await loadReceipts();
+          showToast('Đã làm mới danh sách hàng chờ duyệt cọc', 'info');
         });
       }
 
       const exportBtn = document.getElementById('btn-export-excel');
       if (exportBtn) {
         exportBtn.addEventListener('click', function () {
-          if (window.pmfToast) {
-            window.pmfToast('Hệ thống đang kết xuất file Excel Báo cáo thực thu tiền... File sẽ tự động tải về sau 1 giây.', 'success', 'Xuất File Excel');
-          }
+          showToast('Hệ thống đang kết xuất file Excel Báo cáo thực thu tiền...', 'success', 'Xuất File Excel');
         });
       }
 
       const syncBtn = document.getElementById('btn-quick-sync');
       if (syncBtn) {
         syncBtn.addEventListener('click', function () {
-          if (window.pmfToast) {
-            window.pmfToast('Đang kết nối cổng Webhook Vietcombank Corporate Banking để đối soát tự động... Tất cả 4 giao dịch đã khớp lệnh.', 'info', 'Đối Soát Tự Động');
-          }
+          showToast('Đang đối soát sao kê ngân hàng...', 'info', 'Đối Soát Tự Động');
         });
       }
     });

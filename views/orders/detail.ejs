@@ -4,7 +4,7 @@
 <div class="pmf-app-layout">
   <%- include('../partials/sidebar') %>
 
-  <main class="pmf-main-content">
+  <main class="pmf-main-content" id="order-detail-main" data-order-id="<%= typeof orderId !== 'undefined' ? orderId : 'ORD-2026-0312' %>">
     <!-- Breadcrumb & Order Title Header (Chuẩn Ford Việt Nam) -->
     <div class="pmf-page-header">
       <div>
@@ -25,12 +25,12 @@
             Đã nhận cọc (Khóa VIN)
           </span>
         </div>
-        <p class="pmf-page-subtitle" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-          <span>Ngày tạo: <strong>26/02/2026 14:30</strong></span>
+        <p class="pmf-page-subtitle" id="header-order-meta" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <span>Ngày tạo: <strong id="detail-created-at">26/02/2026 14:30</strong></span>
           <span>&bull;</span>
-          <span>Sale phụ trách: <strong>Nguyễn Văn Hùng</strong></span>
+          <span>Sale phụ trách: <strong id="detail-sale-name">Nguyễn Văn Hùng</strong></span>
           <span>&bull;</span>
-          <span>Hợp đồng: <strong>HĐMB-2026/0312-PMF</strong></span>
+          <span>Hợp đồng: <strong id="detail-contract-no">HĐMB-2026/0312-PMF</strong></span>
         </p>
       </div>
 
@@ -150,23 +150,23 @@
           <div class="pmf-detail-info-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem;">
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Họ và tên:</span>
-              <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem;">Nguyễn Thành Long</div>
+              <div id="detail-cust-name" style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem;">Nguyễn Thành Long</div>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Số điện thoại:</span>
-              <div style="font-weight: 700; color: var(--pmf-gray-900);"><a href="tel:0903123456" style="color: inherit; text-decoration: none;">0903 123 456</a></div>
+              <div id="detail-cust-phone" style="font-weight: 700; color: var(--pmf-gray-900);"><a href="tel:0903123456" style="color: inherit; text-decoration: none;">0903 123 456</a></div>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Số CCCD:</span>
-              <div style="font-weight: 600; color: var(--pmf-gray-800);">079088001234 (Cấp: 15/04/2021 tại Cục CS QLHC)</div>
+              <div id="detail-cust-idcard" style="font-weight: 600; color: var(--pmf-gray-800);">079088001234 (Cấp: 15/04/2021 tại Cục CS QLHC)</div>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Địa chỉ email:</span>
-              <div style="color: var(--pmf-gray-800);">thanhlong.nguyen@gmail.com</div>
+              <div id="detail-cust-email" style="color: var(--pmf-gray-800);">thanhlong.nguyen@gmail.com</div>
             </div>
             <div style="grid-column: span 2;">
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Địa chỉ thường trú / Đăng ký xe:</span>
-              <div style="color: var(--pmf-gray-800); font-weight: 500;">124 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP. Hồ Chí Minh</div>
+              <div id="detail-cust-address" style="color: var(--pmf-gray-800); font-weight: 500;">124 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP. Hồ Chí Minh</div>
             </div>
           </div>
         </div>
@@ -182,7 +182,7 @@
               </svg>
               <span>Thông Tin Xe & Số VIN Được Khóa Giữ</span>
             </h2>
-            <span class="pmf-badge badge-dang-giu">
+            <span class="pmf-badge badge-dang-giu" id="detail-vin-badge">
               <span class="pmf-badge-dot"></span>
               Đang giữ deal (Locked)
             </span>
@@ -191,29 +191,29 @@
           <div class="pmf-detail-info-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem;">
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Dòng xe & Phiên bản:</span>
-              <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem;">Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT</div>
+              <div id="detail-vehicle-name" style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem;">Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT</div>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Màu ngoại thất:</span>
-              <div style="font-weight: 600; color: var(--pmf-gray-800);">Vàng Luxe (Nội thất: Da đen chỉ cam)</div>
+              <div id="detail-vehicle-color" style="font-weight: 600; color: var(--pmf-gray-800);">Vàng Luxe (Nội thất: Da đen chỉ cam)</div>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Số khung (VIN):</span>
-              <div style="font-family: monospace; font-size: 0.95rem; font-weight: 700; color: var(--pmf-ford-blue); background: var(--pmf-gray-100); padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-block;">
+              <div id="detail-vehicle-vin" style="font-family: monospace; font-size: 0.95rem; font-weight: 700; color: var(--pmf-ford-blue); background: var(--pmf-gray-100); padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-block;">
                 VNPMF2026WT00189
               </div>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Số máy (Engine No):</span>
-              <div style="font-family: monospace; font-weight: 600; color: var(--pmf-gray-800);">EN-WT26-9882</div>
+              <div id="detail-vehicle-engine" style="font-family: monospace; font-weight: 600; color: var(--pmf-gray-800);">EN-WT26-9882</div>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Vị trí lưu kho bãi:</span>
-              <div style="font-weight: 600; color: var(--pmf-gray-800);">Kho Phú Mỹ Quận 7 - Lô A14</div>
+              <div id="detail-vehicle-location" style="font-weight: 600; color: var(--pmf-gray-800);">Kho Phú Mỹ Quận 7 - Lô A14</div>
             </div>
             <div>
               <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Năm sản xuất / Xuất xứ:</span>
-              <div style="color: var(--pmf-gray-800);">2026 - Lắp ráp CKD Ford Việt Nam (Hải Dương)</div>
+              <div id="detail-vehicle-origin" style="color: var(--pmf-gray-800);">2026 - Lắp ráp CKD Ford Việt Nam (Hải Dương)</div>
             </div>
           </div>
         </div>
@@ -228,7 +228,7 @@
               </svg>
               <span>Tiến Độ Thanh Toán & Dòng Tiền Đơn Hàng</span>
             </h2>
-            <div style="font-size: 0.85rem; font-weight: 700; color: var(--pmf-success);">
+            <div id="detail-paid-summary" style="font-size: 0.85rem; font-weight: 700; color: var(--pmf-success);">
               Đã thu: 50.000.000đ (5.1%)
             </div>
           </div>
@@ -236,19 +236,19 @@
           <div class="pmf-detail-finance-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; background: var(--pmf-ford-blue-50); border: 1px solid #C9D6F2; padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">
             <div>
               <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Tổng giá trị xe:</span>
-              <div style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-gray-900);">979.000.000đ</div>
+              <div id="detail-total-price" style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-gray-900);">979.000.000đ</div>
             </div>
             <div>
               <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Tiền cọc đợt 1 (Đã thu):</span>
-              <div style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-ford-blue);">50.000.000đ</div>
+              <div id="detail-deposit-paid" style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-ford-blue);">50.000.000đ</div>
             </div>
             <div>
               <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Ngân hàng giải ngân:</span>
-              <div style="font-size: 1.15rem; font-weight: 800; color: #047857;">750.000.000đ</div>
+              <div id="detail-loan-amount" style="font-size: 1.15rem; font-weight: 800; color: #047857;">750.000.000đ</div>
             </div>
             <div>
               <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Số dư cần thu đối ứng:</span>
-              <div style="font-size: 1.15rem; font-weight: 800; color: #b91c1c;">179.000.000đ</div>
+              <div id="detail-remaining-amount" style="font-size: 1.15rem; font-weight: 800; color: #b91c1c;">179.000.000đ</div>
             </div>
           </div>
 
@@ -266,7 +266,7 @@
                   <th style="padding: 0.65rem 0.85rem; text-align: right;">Trạng Thái</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody id="detail-payments-tbody">
                 <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
                   <td style="padding: 0.65rem 0.85rem; font-weight: 600; color: var(--pmf-ford-blue);">PMF-BNC-2026/0312</td>
                   <td style="padding: 0.65rem 0.85rem;">Thu tiền cọc mua xe Ranger Wildtrak</td>
@@ -304,7 +304,7 @@
             </svg>
             <span>Gói Phụ Kiện Chính Hãng & Khuyến Mãi Đi Kèm</span>
           </h2>
-          <div class="pmf-detail-info-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; font-size: 0.875rem;">
+          <div class="pmf-detail-info-grid" id="detail-items-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; font-size: 0.875rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem; background: var(--pmf-gray-50); padding: 0.65rem; border-radius: 6px;">
               <span style="color: var(--pmf-success); font-weight: 700;">&#10004;</span>
               <span>Film cách nhiệt 3M Crystalline chính hãng (Bảo hành 10 năm)</span>
@@ -336,7 +336,7 @@
 
           <div style="display: flex; flex-direction: column; gap: 0.65rem;">
             <!-- Soạn & In Hợp đồng -->
-            <a href="/print/contract/ORD-2026-0312" target="_blank" class="btn btn-primary" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="link-print-contract" href="/print/contract/ORD-2026-0312" target="_blank" class="btn btn-primary" style="justify-content: flex-start; text-align: left; min-height: 44px;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem;">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
@@ -345,7 +345,7 @@
             </a>
 
             <!-- In Biên nhận cọc -->
-            <a href="/print/receipt/ORD-2026-0312" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="link-print-receipt" href="/print/receipt/ORD-2026-0312" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: #047857;">
                 <polyline points="6 9 6 2 18 2 18 9"></polyline>
                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
@@ -355,7 +355,7 @@
             </a>
 
             <!-- Yêu cầu Kế toán duyệt thu tiền -->
-            <button type="button" class="btn btn-outline" onclick="triggerRequestDeposit()" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <button type="button" id="btn-request-deposit" class="btn btn-outline" onclick="triggerRequestDeposit()" style="justify-content: flex-start; text-align: left; min-height: 44px;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: #d97706;">
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
@@ -363,8 +363,17 @@
               <span>Gửi Kế Toán Duyệt Thu Tiền</span>
             </button>
 
+            <!-- Yêu cầu giữ VIN / Phân bổ xe -->
+            <button type="button" id="btn-request-allocation" class="btn btn-outline" onclick="triggerRequestAllocation()" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: var(--pmf-ford-blue);">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <span>Yêu Cầu Khóa Giữ Số VIN</span>
+            </button>
+
             <!-- Gửi hồ sơ Đăng ký xe -->
-            <button type="button" class="btn btn-outline" onclick="triggerRegistrationSend()" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <button type="button" id="btn-request-registration" class="btn btn-outline" onclick="triggerRegistrationSend()" style="justify-content: flex-start; text-align: left; min-height: 44px;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: var(--pmf-info);">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
@@ -375,7 +384,7 @@
             </button>
 
             <!-- Tiến hành Bàn giao xe -->
-            <a href="/print/handover/ORD-2026-0312" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="link-print-handover" href="/print/handover/ORD-2026-0312" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: #7c3aed;">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
@@ -391,7 +400,7 @@
             Nhật Ký & Lịch Sử Liên Phòng Ban
           </h2>
 
-          <div class="pmf-timeline" style="display: flex; flex-direction: column; gap: 1rem;">
+          <div class="pmf-timeline" id="detail-timeline" style="display: flex; flex-direction: column; gap: 1rem;">
             <!-- Event 1 -->
             <div style="display: flex; gap: 0.75rem;">
               <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--pmf-success); margin-top: 6px; flex-shrink: 0;"></div>
@@ -544,47 +553,436 @@
 </style>
 
 <script>
-  function triggerRequestDeposit() {
-    if (window.pmfModal) {
-      window.pmfModal.confirm({
-        title: 'Gửi yêu cầu Kế toán duyệt thu tiền cọc',
-        message: 'Hệ thống sẽ gửi thông báo đẩy đến phòng Kế toán để đối soát giao dịch ngân hàng cho đơn hàng PMF-DH-260312.',
-        confirmText: 'Gửi yêu cầu ngay',
-        onConfirm: function () {
-          if (window.pmfToast) {
-            window.pmfToast.success('Đã gửi yêu cầu đối soát thanh toán đến Kế toán viên!');
-          }
-        }
-      });
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  let currentOrder = null;
+  let currentOrderEtag = null;
+  let isLiveUuidOrder = false;
+
+  function getOrderIdFromPage() {
+    const mainEl = document.getElementById('order-detail-main');
+    const attrId = mainEl ? mainEl.getAttribute('data-order-id') : '';
+    if (attrId) return attrId;
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    return parts[parts.length - 1] || 'ORD-2026-0312';
+  }
+
+  function esc(val) {
+    if (val === null || val === undefined) return '';
+    return String(val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(msg, type, title) {
+    if (typeof window.pmfToast === 'function') {
+      window.pmfToast(msg, type || 'info', title || null);
+    } else if (window.pmfToast && typeof window.pmfToast[type || 'info'] === 'function') {
+      window.pmfToast[type || 'info'](msg);
+    } else {
+      alert(msg);
     }
   }
 
-  function triggerRegistrationSend() {
-    if (window.pmfModal) {
-      window.pmfModal.confirm({
-        title: 'Chuyển hồ sơ xe sang Tổ Đăng Ký Biển Số',
-        message: 'Xác nhận xe đã hoàn tất thủ tục tài chính và chuyển hồ sơ gốc sang phòng Đăng Ký để nộp thuế trước bạ?',
-        confirmText: 'Chuyển hồ sơ',
-        onConfirm: function () {
-          if (window.pmfToast) {
-            window.pmfToast.info('Đã chuyển hồ sơ sang Tổ Đăng ký xe Phú Mỹ Ford!');
+  function showModal(opts) {
+    if (typeof window.pmfModal === 'function') {
+      window.pmfModal({
+        title: opts.title,
+        bodyHtml: opts.bodyHtml || opts.body || opts.message,
+        confirmText: opts.confirmText,
+        cancelText: opts.cancelText,
+        variant: opts.variant,
+        onConfirm: opts.onConfirm,
+        onCancel: opts.onCancel
+      });
+    } else if (window.pmfModal && typeof window.pmfModal.confirm === 'function') {
+      window.pmfModal.confirm(opts);
+    } else if (confirm(opts.message || opts.title || 'Xác nhận?')) {
+      if (typeof opts.onConfirm === 'function') opts.onConfirm();
+    }
+  }
+
+  function formatMoney(amount) {
+    const num = Number(amount);
+    if (!num || isNaN(num)) return '0đ';
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
+  }
+
+  function formatDateTime(val) {
+    if (!val) return '-';
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    return d.toLocaleString('vi-VN');
+  }
+
+  function getStatusLabel(status) {
+    const map = {
+      new: 'Mới tạo / Chờ cọc',
+      deposited: 'Đã đặt cọc',
+      allocated: 'Đã khóa VIN',
+      ready_for_handover: 'Sẵn sàng giao PDI',
+      delivered: 'Đã bàn giao',
+      cancelled: 'Đã hủy'
+    };
+    return map[status] || status || 'Đang xử lý';
+  }
+
+  function renderPaymentsTable(payments, salePrice, loanData) {
+    const tbody = document.getElementById('detail-payments-tbody');
+    if (!tbody) return;
+
+    const confirmedTotal = payments
+      .filter(p => p.status === 'confirmed')
+      .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+    const depositPaid = payments
+      .filter(p => p.status === 'confirmed' && p.paymentType === 'deposit')
+      .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+    const loanAmt = loanData && loanData.expectedFinancedAmount ? Number(loanData.expectedFinancedAmount) : 0;
+    const totalNum = Number(salePrice) || 0;
+    const remaining = Math.max(0, totalNum - confirmedTotal - loanAmt);
+    const pct = totalNum > 0 ? ((confirmedTotal / totalNum) * 100).toFixed(1) : '0.0';
+
+    const paidSummaryEl = document.getElementById('detail-paid-summary');
+    const totalEl = document.getElementById('detail-total-price');
+    const depEl = document.getElementById('detail-deposit-paid');
+    const loanEl = document.getElementById('detail-loan-amount');
+    const remEl = document.getElementById('detail-remaining-amount');
+
+    if (paidSummaryEl) paidSummaryEl.textContent = totalNum > 0 ? `Đã thu: ${formatMoney(confirmedTotal)} (${pct}%)` : `Đã thu: ${formatMoney(confirmedTotal)}`;
+    if (totalEl) totalEl.textContent = totalNum > 0 ? formatMoney(totalNum) : 'Theo quyền xem giá';
+    if (depEl) depEl.textContent = formatMoney(depositPaid);
+    if (loanEl) loanEl.textContent = formatMoney(loanAmt);
+    if (remEl) remEl.textContent = totalNum > 0 ? formatMoney(remaining) : '-';
+
+    tbody.innerHTML = '';
+    if (!payments.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="padding: 1rem; text-align: center; color: var(--pmf-gray-500);">Chưa có yêu cầu thanh toán nào cho đơn hàng này.</td></tr>';
+      return;
+    }
+
+    const typeMap = {
+      deposit: 'Đặt cọc giữ xe',
+      installment: 'Thanh toán đợt',
+      customer_equity: 'Đối ứng khách hàng',
+      bank_disbursement: 'Giải ngân ngân hàng'
+    };
+
+    payments.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.style.borderBottom = '1px solid var(--pmf-gray-200)';
+      let badge = '<span class="pmf-badge badge-cho-coc" style="font-size: 0.7rem;">Chờ kế toán duyệt</span>';
+      if (p.status === 'confirmed') badge = '<span class="pmf-badge badge-ok" style="font-size: 0.7rem;">Đã xác nhận thu</span>';
+      else if (p.status === 'rejected') badge = '<span class="pmf-badge badge-huy" style="font-size: 0.7rem;">Đã từ chối</span>';
+
+      tr.innerHTML = `
+        <td style="padding: 0.65rem 0.85rem; font-weight: 600; color: var(--pmf-ford-blue);">${esc(p.id.slice(0, 8).toUpperCase())}</td>
+        <td style="padding: 0.65rem 0.85rem;">${esc(typeMap[p.paymentType] || p.paymentType)}${p.note ? `<div style="font-size:0.75rem;color:var(--pmf-gray-500);">${esc(p.note)}</div>` : ''}</td>
+        <td style="padding: 0.65rem 0.85rem; font-weight: 700;">${esc(formatMoney(p.amount))}</td>
+        <td style="padding: 0.65rem 0.85rem;">${esc(p.method || 'Chuyển khoản')}</td>
+        <td style="padding: 0.65rem 0.85rem;">${esc(p.paymentDate || '-')}</td>
+        <td style="padding: 0.65rem 0.85rem; text-align: right;">${badge}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function loadOrderDetail() {
+    const orderId = getOrderIdFromPage();
+    if (!window.pmfApi) return;
+
+    let session = null;
+    try {
+      session = await window.pmfApi.ensureSession();
+    } catch {
+      session = null;
+    }
+
+    // CRITICAL: preserve demo preview when unauthenticated OR when orderId is 'ORD-2026-0312' (or non-UUID)
+    if (!session || orderId === 'ORD-2026-0312' || !UUID_REGEX.test(orderId)) {
+      return;
+    }
+
+    isLiveUuidOrder = true;
+
+    try {
+      const orderRes = await window.pmfApi.getOrder(orderId);
+      const order = orderRes.data;
+      currentOrder = order;
+      currentOrderEtag = orderRes.etag;
+
+      const [itemsRes, allocRes, docsRes, handoverRes, loanRes, payRes, custRes, varRes, colRes] = await Promise.all([
+        window.pmfApi.getOrderItems(orderId).catch(() => null),
+        window.pmfApi.getOrderAllocations(orderId).catch(() => null),
+        window.pmfApi.getOrderDocuments(orderId).catch(() => null),
+        window.pmfApi.getOrderHandover(orderId).catch(() => null),
+        window.pmfApi.getBankLoan(orderId).catch(() => null),
+        window.pmfApi.getPaymentRequests({ orderId: orderId, pageSize: 50 }).catch(() => null),
+        order.customerId ? window.pmfApi.getCustomer(order.customerId).catch(() => null) : Promise.resolve(null),
+        window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null),
+        window.pmfApi.getColors({ pageSize: 100 }).catch(() => null)
+      ]);
+
+      const orderCode = order.orderCode || order.id;
+      const breadEl = document.getElementById('breadcrumb-order-id');
+      const titleEl = document.getElementById('header-order-title');
+      const badgeEl = document.getElementById('header-order-badge');
+      if (breadEl) breadEl.textContent = orderCode;
+      if (titleEl) titleEl.textContent = `Đơn Hàng: ${orderCode}`;
+      if (badgeEl) badgeEl.innerHTML = `<span class="pmf-badge-dot"></span>${esc(getStatusLabel(order.status))}`;
+
+      const createdEl = document.getElementById('detail-created-at');
+      const saleEl = document.getElementById('detail-sale-name');
+      const contractNoEl = document.getElementById('detail-contract-no');
+      if (createdEl) createdEl.textContent = formatDateTime(order.createdAt);
+      if (saleEl) saleEl.textContent = order.saleId ? order.saleId.slice(0, 8) : '-';
+      if (contractNoEl) {
+        const docs = docsRes && Array.isArray(docsRes.data) ? docsRes.data : [];
+        const contractDoc = docs.find(d => d.documentType === 'contract') || docs[0];
+        contractNoEl.textContent = contractDoc ? (contractDoc.documentNumber || contractDoc.documentType) : orderCode;
+      }
+
+      // Update print links to live orderId
+      const safeId = encodeURIComponent(order.id);
+      const linkContract = document.getElementById('link-print-contract');
+      const linkReceipt = document.getElementById('link-print-receipt');
+      const linkHandover = document.getElementById('link-print-handover');
+      if (linkContract) linkContract.href = `/print/contract/${safeId}`;
+      if (linkReceipt) linkReceipt.href = `/print/receipt/${safeId}`;
+      if (linkHandover) linkHandover.href = `/print/handover/${safeId}`;
+
+      // Customer section
+      const cust = custRes && custRes.data ? custRes.data : null;
+      if (cust) {
+        const cName = document.getElementById('detail-cust-name');
+        const cPhone = document.getElementById('detail-cust-phone');
+        const cId = document.getElementById('detail-cust-idcard');
+        const cEmail = document.getElementById('detail-cust-email');
+        const cAddr = document.getElementById('detail-cust-address');
+        if (cName) cName.textContent = cust.legalName || '-';
+        if (cPhone) {
+          cPhone.innerHTML = cust.phone
+            ? `<a href="tel:${esc(cust.phone)}" style="color: inherit; text-decoration: none;">${esc(cust.phone)}</a>`
+            : '-';
+        }
+        if (cId) cId.textContent = cust.identityNumber || cust.taxCode || '-';
+        if (cEmail) cEmail.textContent = cust.email || '-';
+        if (cAddr) cAddr.textContent = cust.address || '-';
+      }
+
+      // Vehicle & Allocation section
+      const variants = varRes && Array.isArray(varRes.data) ? varRes.data : [];
+      const colors = colRes && Array.isArray(colRes.data) ? colRes.data : [];
+      const variant = variants.find(v => v.id === order.variantId);
+      const color = colors.find(c => c.id === order.colorId);
+      const allocations = allocRes && Array.isArray(allocRes.data) ? allocRes.data : [];
+      const activeAlloc = allocations.find(a => !a.releasedAt) || allocations[0];
+
+      const vNameEl = document.getElementById('detail-vehicle-name');
+      const vColorEl = document.getElementById('detail-vehicle-color');
+      const vVinEl = document.getElementById('detail-vehicle-vin');
+      const vBadgeEl = document.getElementById('detail-vin-badge');
+      const vLocEl = document.getElementById('detail-vehicle-location');
+      if (vNameEl) vNameEl.textContent = variant ? variant.name : (order.variantId || '-');
+      if (vColorEl) vColorEl.textContent = color ? color.name : (order.colorId || '-');
+      if (vVinEl) vVinEl.textContent = activeAlloc ? (activeAlloc.vehicleId || 'Đã phân bổ') : 'Chưa phân bổ VIN';
+      if (vBadgeEl) {
+        vBadgeEl.innerHTML = activeAlloc
+          ? `<span class="pmf-badge-dot"></span>Đã phân bổ (${esc(activeAlloc.status)})`
+          : '<span class="pmf-badge-dot"></span>Chưa giữ VIN';
+      }
+      if (vLocEl) vLocEl.textContent = activeAlloc ? `Allocated: ${formatDateTime(activeAlloc.allocatedAt)}` : 'Chờ yêu cầu giữ xe từ Sale / Kho';
+
+      // Payments & Bank Loan section
+      const payments = payRes && Array.isArray(payRes.data) ? payRes.data : [];
+      const loanData = loanRes && loanRes.data ? loanRes.data : null;
+      renderPaymentsTable(payments, order.salePrice, loanData);
+
+      // Order Items section
+      const items = itemsRes && Array.isArray(itemsRes.data) ? itemsRes.data : [];
+      const itemsGrid = document.getElementById('detail-items-grid');
+      if (itemsGrid) {
+        if (items.length > 0) {
+          itemsGrid.innerHTML = items.map(it => `
+            <div style="display: flex; align-items: center; gap: 0.5rem; background: var(--pmf-gray-50); padding: 0.65rem; border-radius: 6px;">
+              <span style="color: var(--pmf-success); font-weight: 700;">&#10004;</span>
+              <span>${esc(it.description)} (SL: ${esc(it.quantity)}${it.amount ? ' - ' + esc(formatMoney(it.amount)) : ''})</span>
+            </div>
+          `).join('');
+        } else {
+          itemsGrid.innerHTML = `<div style="color: var(--pmf-gray-500); font-size: 0.85rem;">${order.note ? esc(order.note) : 'Chưa có hạng mục phụ kiện phát sinh.'}</div>`;
+        }
+      }
+
+      // Timeline summary (Handover / Loan / Docs)
+      const timelineEl = document.getElementById('detail-timeline');
+      if (timelineEl) {
+        const events = [];
+        if (handoverRes && handoverRes.data) {
+          events.push({ title: `Hồ sơ bàn giao (${handoverRes.data.status})`, desc: handoverRes.data.note || 'Đã khởi tạo hồ sơ bàn giao PDI', time: formatDateTime(handoverRes.data.updatedAt), color: 'var(--pmf-success)' });
+        }
+        if (loanData) {
+          events.push({ title: `Hồ sơ vay ${loanData.bankName || 'Ngân hàng'} (${loanData.status})`, desc: loanData.expectedFinancedAmount ? `Số tiền dự kiến: ${formatMoney(loanData.expectedFinancedAmount)}` : 'Đang theo dõi hồ sơ vay', time: formatDateTime(loanData.updatedAt), color: 'var(--pmf-info)' });
+        }
+        events.push({ title: `Đơn hàng ${orderCode} (${getStatusLabel(order.status)})`, desc: order.note || 'Khởi tạo đơn hàng trên hệ thống', time: formatDateTime(order.createdAt), color: 'var(--pmf-ford-blue)' });
+        timelineEl.innerHTML = events.map(ev => `
+          <div style="display: flex; gap: 0.75rem;">
+            <div style="width: 10px; height: 10px; border-radius: 50%; background: ${ev.color}; margin-top: 6px; flex-shrink: 0;"></div>
+            <div style="flex: 1;">
+              <div style="font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-900);">${esc(ev.title)}</div>
+              <div style="font-size: 0.8rem; color: var(--pmf-gray-600); margin: 2px 0;">${esc(ev.desc)}</div>
+              <div style="font-size: 0.725rem; color: var(--pmf-gray-400);">${esc(ev.time)}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+    } catch (err) {
+      showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được chi tiết đơn hàng');
+    }
+  }
+
+  function triggerRequestDeposit() {
+    if (isLiveUuidOrder && window.pmfApi && currentOrder) {
+      const today = new Date().toISOString().slice(0, 10);
+      showModal({
+        title: `Gửi yêu cầu Kế toán duyệt thu tiền - ${currentOrder.orderCode || currentOrder.id}`,
+        bodyHtml: `
+          <div style="font-size: 0.875rem;">
+            <div style="margin-bottom: 0.75rem;">
+              <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Loại thanh toán:</label>
+              <select id="pay-req-type" class="pmf-filter-select" style="width:100%;">
+                <option value="deposit">Đặt cọc (deposit)</option>
+                <option value="installment">Thanh toán đợt (installment)</option>
+                <option value="customer_equity">Đối ứng khách hàng (customer_equity)</option>
+                <option value="bank_disbursement">Giải ngân ngân hàng (bank_disbursement)</option>
+              </select>
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+              <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Số tiền đề nghị thu (VNĐ):</label>
+              <input type="number" id="pay-req-amount" class="form-input" value="50000000" min="1" style="width:100%;min-height:44px;font-size:16px;">
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+              <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Ngày giao dịch:</label>
+              <input type="date" id="pay-req-date" class="form-input" value="${today}" style="width:100%;min-height:44px;font-size:16px;">
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+              <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Hình thức:</label>
+              <input type="text" id="pay-req-method" class="form-input" value="bank_transfer" maxlength="30" style="width:100%;min-height:44px;font-size:16px;">
+            </div>
+            <div>
+              <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Ghi chú chứng từ:</label>
+              <textarea id="pay-req-note" class="form-input" rows="2" style="width:100%;font-size:16px;" placeholder="VD: Khách chuyển khoản VCB..."></textarea>
+            </div>
+          </div>
+        `,
+        confirmText: 'Gửi yêu cầu ngay',
+        onConfirm: async function () {
+          const paymentType = document.getElementById('pay-req-type').value;
+          const amountVal = Number(document.getElementById('pay-req-amount').value);
+          const paymentDate = document.getElementById('pay-req-date').value;
+          const method = document.getElementById('pay-req-method').value.trim();
+          const note = document.getElementById('pay-req-note').value.trim();
+
+          if (!amountVal || amountVal <= 0) {
+            showToast('Số tiền phải lớn hơn 0.', 'error');
+            return;
+          }
+          const payload = {
+            paymentType: paymentType,
+            amount: amountVal.toFixed(2),
+            ...(paymentDate ? { paymentDate } : {}),
+            ...(method ? { method } : {}),
+            ...(note ? { note } : {})
+          };
+          try {
+            await window.pmfApi.createPaymentRequest(currentOrder.id, payload);
+            showToast('Đã gửi yêu cầu đối soát thanh toán đến Kế toán viên!', 'success');
+            await loadOrderDetail();
+          } catch (err) {
+            showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể gửi yêu cầu thu tiền');
           }
         }
       });
+      return;
     }
+
+    showModal({
+      title: 'Gửi yêu cầu Kế toán duyệt thu tiền cọc',
+      message: 'Hệ thống sẽ gửi thông báo đẩy đến phòng Kế toán để đối soát giao dịch ngân hàng cho đơn hàng PMF-DH-260312.',
+      confirmText: 'Gửi yêu cầu ngay',
+      onConfirm: function () {
+        showToast('Đã gửi yêu cầu đối soát thanh toán đến Kế toán viên!', 'success');
+      }
+    });
+  }
+
+  function triggerRequestAllocation() {
+    if (isLiveUuidOrder && window.pmfApi && currentOrder) {
+      showModal({
+        title: `Yêu cầu khóa giữ số VIN - ${currentOrder.orderCode || currentOrder.id}`,
+        message: 'Gửi yêu cầu phân bổ / giữ số VIN trong kho cho đơn hàng này?',
+        confirmText: 'Gửi yêu cầu giữ VIN',
+        onConfirm: async function () {
+          try {
+            const freshOrder = await window.pmfApi.getOrder(currentOrder.id);
+            const etag = freshOrder.etag || currentOrderEtag;
+            await window.pmfApi.createAllocationRequest(currentOrder.id, {}, etag);
+            showToast('Đã gửi yêu cầu phân bổ giữ VIN thành công!', 'success');
+            await loadOrderDetail();
+          } catch (err) {
+            showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể yêu cầu giữ VIN');
+          }
+        }
+      });
+      return;
+    }
+
+    showModal({
+      title: 'Yêu cầu khóa giữ số VIN',
+      message: 'Đơn hàng mẫu PMF-DH-260312 đã được khóa giữ VIN VNPMF2026WT00189.',
+      confirmText: 'Đóng'
+    });
+  }
+
+  function triggerRegistrationSend() {
+    if (isLiveUuidOrder && window.pmfApi && currentOrder) {
+      showModal({
+        title: 'Chuyển hồ sơ xe sang Tổ Đăng Ký Biển Số',
+        message: 'Khởi tạo hồ sơ đăng ký biển số cho đơn hàng này?',
+        confirmText: 'Chuyển hồ sơ',
+        onConfirm: async function () {
+          try {
+            await window.pmfApi.createRegistrationCase(currentOrder.id, {});
+            showToast('Đã chuyển hồ sơ sang Tổ Đăng ký xe Phú Mỹ Ford!', 'success');
+          } catch (err) {
+            showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể chuyển hồ sơ đăng ký');
+          }
+        }
+      });
+      return;
+    }
+
+    showModal({
+      title: 'Chuyển hồ sơ xe sang Tổ Đăng Ký Biển Số',
+      message: 'Xác nhận xe đã hoàn tất thủ tục tài chính và chuyển hồ sơ gốc sang phòng Đăng Ký để nộp thuế trước bạ?',
+      confirmText: 'Chuyển hồ sơ',
+      onConfirm: function () {
+        showToast('Đã chuyển hồ sơ sang Tổ Đăng ký xe Phú Mỹ Ford!', 'info');
+      }
+    });
   }
 
   function sendQuickNote() {
     const input = document.getElementById('quick-note-input');
     const val = input ? input.value.trim() : '';
     if (!val) {
-      if (window.pmfToast) window.pmfToast.error('Vui lòng nhập nội dung ghi chú.');
+      showToast('Vui lòng nhập nội dung ghi chú.', 'error');
       return;
     }
-
-    if (window.pmfToast) {
-      window.pmfToast.success('Đã lưu ghi chú vào nhật ký đơn hàng!');
-    }
+    showToast('Đã lưu ghi chú vào nhật ký đơn hàng!', 'success');
     input.value = '';
   }
+
+  document.addEventListener('DOMContentLoaded', loadOrderDetail);
 </script>

@@ -110,7 +110,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-success);">22 Xe</div>
+        <div class="pmf-kpi-value" id="stock-kpi-available" style="color: var(--pmf-success);">22 Xe</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Có thể ráp đơn</span>
           <span>Sẵn sàng khóa VIN nhận cọc</span>
@@ -124,7 +124,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-ford-blue);">14 Xe</div>
+        <div class="pmf-kpi-value" id="stock-kpi-ready" style="color: var(--pmf-ford-blue);">14 Xe</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đạt chuẩn PDI</span>
           <span>Bàn giao xe trong ngày</span>
@@ -138,7 +138,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value">18 Xe</div>
+        <div class="pmf-kpi-value" id="stock-kpi-incoming">18 Xe</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Lô ETA Tháng 3</span>
           <span>Nhận cọc chờ xe theo hợp đồng</span>
@@ -152,7 +152,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" style="color: var(--pmf-warning);">16 Xe</div>
+        <div class="pmf-kpi-value" id="stock-kpi-held" style="color: var(--pmf-warning);">16 Xe</div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Tạm giữ 48h</span>
           <span>Đang đợi kế toán duyệt cọc</span>
@@ -242,15 +242,134 @@
     'use strict';
 
     // State
+    let isAuthenticated = false;
     let models = [];
+    let apiModels = [];
+    let apiVariants = [];
+    let apiColors = [];
+    let stockItems = [];
     let vehicles = [];
     let selectedModelId = 'ranger-wildtrak';
     let selectedColorFilter = '';
+    let stockError = null;
 
-    // Mock stock data distribution generator
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type, title) {
+      const safeMsg = escapeHtml(msg);
+      const safeTitle = title ? escapeHtml(title) : null;
+      if (window.pmfToast && typeof window.pmfToast[type] === 'function') {
+        window.pmfToast[type](safeMsg, safeTitle);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(safeMsg, type || 'info', safeTitle);
+      } else if (type === 'error') {
+        alert(msg);
+      }
+    }
+
+    function formatStockCount(val, prefix) {
+      if (val === null || val === undefined) return 'Chưa cấu hình';
+      return `${prefix || ''}${val} Xe`;
+    }
+
+    function buildApiModels() {
+      // Group variants as selectable cards (with fallback to models if no variants)
+      if (apiVariants.length > 0) {
+        return apiVariants.map(vr => {
+          const parentModel = apiModels.find(m => m.id === vr.modelId);
+          const matchingRows = stockItems.filter(it => it.variantId === vr.id);
+          const colorIds = [...new Set(matchingRows.map(r => r.colorId))];
+          const colorObjs = colorIds.map(cid => {
+            const c = apiColors.find(x => x.id === cid);
+            return { id: cid, name: c ? c.name : cid };
+          });
+          return {
+            id: vr.id,
+            variantId: vr.id,
+            modelId: vr.modelId,
+            code: vr.modelCode || (parentModel ? parentModel.code : ''),
+            name: parentModel ? `${parentModel.name} — ${vr.name}` : vr.name,
+            category: parentModel ? parentModel.name : 'Ford VN',
+            listPrice: vr.wsPrice !== undefined ? vr.wsPrice : null,
+            colors: colorObjs.map(c => c.name),
+            colorObjs: colorObjs,
+            isApi: true
+          };
+        });
+      }
+      return apiModels.map(m => ({
+        id: m.id,
+        modelId: m.id,
+        code: m.code,
+        name: m.name,
+        category: m.code,
+        listPrice: null,
+        colors: apiColors.map(c => c.name),
+        colorObjs: apiColors.map(c => ({ id: c.id, name: c.name })),
+        isApi: true
+      }));
+    }
+
+    function updateApiKpis() {
+      const elAvail = document.getElementById('stock-kpi-available');
+      const elReady = document.getElementById('stock-kpi-ready');
+      const elIncom = document.getElementById('stock-kpi-incoming');
+      const elHeld = document.getElementById('stock-kpi-held');
+
+      if (stockError) {
+        if (elAvail) elAvail.textContent = 'Lỗi tải dữ liệu';
+        if (elReady) elReady.textContent = '---';
+        if (elIncom) elIncom.textContent = '---';
+        if (elHeld) elHeld.textContent = '---';
+        return;
+      }
+
+      const sumOrNull = key => {
+        const nums = stockItems.map(i => i[key]).filter(v => typeof v === 'number');
+        return nums.length > 0 ? nums.reduce((a, b) => a + b, 0) : null;
+      };
+
+      const totalAvail = sumOrNull('available');
+      const totalIncoming = sumOrNull('incoming');
+      const totalHeld = sumOrNull('held');
+
+      if (elAvail) elAvail.textContent = formatStockCount(totalAvail);
+      if (elReady) elReady.textContent = formatStockCount(totalAvail);
+      if (elIncom) elIncom.textContent = formatStockCount(totalIncoming);
+      if (elHeld) elHeld.textContent = formatStockCount(totalHeld);
+    }
+
+    // Mock or API stock matrix generator
     function generateStockMatrix(modelId) {
       const model = models.find(m => m.id === modelId) || models[0];
       if (!model) return [];
+
+      if (isAuthenticated) {
+        const rows = stockItems.filter(it => it.variantId === model.id || (!model.variantId && it.modelId === model.id));
+        return rows.map(r => {
+          const color = apiColors.find(c => c.id === r.colorId);
+          return {
+            modelId: r.modelId,
+            variantId: r.variantId,
+            colorId: r.colorId,
+            modelName: model.name,
+            color: color ? color.name : r.colorId,
+            inStock: r.available,
+            incoming: r.incoming,
+            reserved: r.held,
+            available: r.available,
+            isApi: true
+          };
+        });
+      }
 
       const modelVehicles = vehicles.filter(v => v.modelId === modelId);
 
@@ -274,7 +393,51 @@
     }
 
     // 1. Khởi tạo
-    function init() {
+    async function init() {
+      let session = null;
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          session = await window.pmfApi.ensureSession();
+        } catch (err) {
+          showToast(window.pmfApi.formatApiError(err), 'error');
+        }
+      }
+
+      if (session && session.user) {
+        isAuthenticated = true;
+        stockError = null;
+        const [modelsRes, variantsRes, colorsRes, stockRes] = await Promise.allSettled([
+          window.pmfApi.getVehicleModels({ pageSize: 100 }),
+          window.pmfApi.getVehicleVariants({ pageSize: 100 }),
+          window.pmfApi.getColors({ pageSize: 100 }),
+          window.pmfApi.getStock()
+        ]);
+
+        if (modelsRes.status === 'fulfilled') apiModels = modelsRes.value?.data || [];
+        if (variantsRes.status === 'fulfilled') apiVariants = variantsRes.value?.data || [];
+        if (colorsRes.status === 'fulfilled') apiColors = colorsRes.value?.data || [];
+
+        if (stockRes.status === 'fulfilled') {
+          stockItems = stockRes.value?.data?.items || [];
+        } else {
+          stockItems = [];
+          stockError = stockRes.reason;
+          showToast(window.pmfApi.formatApiError(stockRes.reason), 'error', 'Không thể tải dữ liệu Stock');
+        }
+
+        models = buildApiModels();
+        selectedModelId = models[0]?.id || '';
+        updateApiKpis();
+        renderModelSelector();
+        if (selectedModelId) {
+          await selectModel(selectedModelId);
+        } else {
+          renderEmptyState();
+        }
+        return;
+      }
+
+      isAuthenticated = false;
       if (window.pmfMock) {
         models = window.pmfMock.getModels() || [];
         vehicles = window.pmfMock.getVehicles() || [];
@@ -284,39 +447,94 @@
       selectModel(selectedModelId);
     }
 
+    function renderEmptyState() {
+      const titleEl = document.getElementById('selected-model-title');
+      const catEl = document.getElementById('selected-model-category');
+      const tbody = document.getElementById('stock-matrix-body');
+      const readyListEl = document.getElementById('ready-vin-list');
+      const badgeCount = document.getElementById('badge-ready-count');
+
+      if (titleEl) titleEl.textContent = stockError ? 'Không thể tải cấu hình xe' : 'Chưa có dòng xe khả dụng';
+      if (catEl) catEl.textContent = stockError ? window.pmfApi.formatApiError(stockError) : 'Vui lòng cấu hình danh mục xe và màu sắc.';
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2rem; color: var(--pmf-gray-500);">
+              ${escapeHtml(stockError ? window.pmfApi.formatApiError(stockError) : 'Chưa có dữ liệu tồn kho từ hệ thống.')}
+            </td>
+          </tr>
+        `;
+      }
+      if (badgeCount) badgeCount.textContent = 'Chưa cấu hình';
+      if (readyListEl) {
+        readyListEl.innerHTML = `
+          <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); font-size: 0.875rem;">
+            Chưa có cấu hình dòng xe hoặc số VIN khả dụng.
+          </div>
+        `;
+      }
+    }
+
     // 2. Render Cards chọn Dòng xe
     function renderModelSelector() {
       const container = document.getElementById('model-selector-grid');
       if (!container) return;
 
+      if (models.length === 0) {
+        container.innerHTML = `
+          <div style="grid-column: 1 / -1; padding: 1.5rem; text-align: center; background: var(--pmf-surface); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; color: var(--pmf-gray-500);">
+            ${escapeHtml(stockError ? window.pmfApi.formatApiError(stockError) : 'Không có dữ liệu dòng xe.')}
+          </div>
+        `;
+        return;
+      }
+
       container.innerHTML = models.map(m => {
         const isSelected = m.id === selectedModelId;
-        const modelVehicles = vehicles.filter(v => v.modelId === m.id);
-        const inStockCount = modelVehicles.filter(v => v.status === 'OK' || v.status === 'OK_XE').length;
+
+        let badgeHtml = '';
+        let priceHtml = '';
+
+        if (isAuthenticated) {
+          const rows = stockItems.filter(it => it.variantId === m.id || (!m.variantId && it.modelId === m.id));
+          const availNums = rows.map(r => r.available).filter(v => typeof v === 'number');
+          if (availNums.length === 0) {
+            badgeHtml = `<span class="pmf-badge pmf-num-display badge-cho-coc" style="font-size: 0.72rem;">Chưa cấu hình</span>`;
+          } else {
+            const sumAvail = availNums.reduce((a, b) => a + b, 0);
+            badgeHtml = `<span class="pmf-badge pmf-num-display ${sumAvail > 0 ? 'badge-ok' : 'badge-cho-coc'}" style="font-size: 0.72rem;">${sumAvail > 0 ? `${sumAvail} Sẵn Kho` : 'Đặt Hàng'}</span>`;
+          }
+          priceHtml = m.listPrice !== null && m.listPrice !== undefined
+            ? window.pmfApi.formatMoney(m.listPrice)
+            : 'Ẩn theo quyền';
+        } else {
+          const modelVehicles = vehicles.filter(v => v.modelId === m.id);
+          const inStockCount = modelVehicles.filter(v => v.status === 'OK' || v.status === 'OK_XE').length;
+          badgeHtml = `<span class="pmf-badge pmf-num-display ${inStockCount > 0 ? 'badge-ok' : 'badge-cho-coc'}" style="font-size: 0.72rem;">${inStockCount > 0 ? `${inStockCount} Sẵn Kho` : 'Đặt Hàng'}</span>`;
+          priceHtml = window.pmfMock ? window.pmfMock.formatCurrencyShort(m.listPrice) : String(m.listPrice);
+        }
 
         return `
           <div 
             class="pmf-model-card model-select-card ${isSelected ? 'is-selected' : ''}" 
-            data-model-id="${m.id}"
+            data-model-id="${escapeHtml(m.id)}"
             role="button"
             tabindex="0"
           >
             <div>
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.6rem;">
                 <span class="pmf-badge badge-sale" style="font-size: 0.7rem; text-transform: uppercase;">
-                  ${m.category}
+                  ${escapeHtml(m.category)}
                 </span>
-                <span class="pmf-badge pmf-num-display ${inStockCount > 0 ? 'badge-ok' : 'badge-cho-coc'}" style="font-size: 0.72rem;">
-                  ${inStockCount > 0 ? `${inStockCount} Sẵn Kho` : 'Đặt Hàng'}
-                </span>
+                ${badgeHtml}
               </div>
 
               <div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.98rem; line-height: 1.35; margin-bottom: 0.45rem;">
-                ${m.name}
+                ${escapeHtml(m.name)}
               </div>
 
               <div class="pmf-num-display" style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">
-                ${window.pmfMock ? window.pmfMock.formatCurrencyShort(m.listPrice) : m.listPrice}
+                ${escapeHtml(priceHtml)}
               </div>
 
               <div style="font-size: 0.78rem; color: var(--pmf-gray-500); display: flex; align-items: center; gap: 0.25rem;">
@@ -349,7 +567,7 @@
     }
 
     // 3. Chọn dòng xe và cập nhật giao diện
-    function selectModel(modelId) {
+    async function selectModel(modelId) {
       selectedModelId = modelId;
       selectedColorFilter = '';
 
@@ -358,14 +576,21 @@
 
       // Update header
       document.getElementById('selected-model-title').textContent = model.name;
-      const priceText = window.pmfMock ? window.pmfMock.formatCurrency(model.listPrice) : `${model.listPrice} đ`;
+      let priceText = 'Ẩn theo quyền';
+      if (isAuthenticated) {
+        priceText = model.listPrice !== null && model.listPrice !== undefined
+          ? window.pmfApi.formatMoney(model.listPrice)
+          : 'Ẩn theo quyền';
+      } else {
+        priceText = window.pmfMock ? window.pmfMock.formatCurrency(model.listPrice) : `${model.listPrice} đ`;
+      }
       document.getElementById('selected-model-category').textContent = `Phân khúc: ${model.category} | Mã đặt xe: ${model.code} | Giá niêm yết: ${priceText}`;
 
       // Update color filter dropdown
       const colorSelect = document.getElementById('stock-color-filter');
       if (colorSelect) {
         colorSelect.innerHTML = `<option value="">Tất cả (${model.colors.length} màu)</option>` + 
-          model.colors.map(c => `<option value="${c}">${c}</option>`).join('');
+          model.colors.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
         colorSelect.onchange = function () {
           selectedColorFilter = this.value;
           renderMatrix();
@@ -384,7 +609,7 @@
       });
 
       renderMatrix();
-      renderReadyVins();
+      await renderReadyVins(model);
     }
 
     // 4. Render Ma trận Stock
@@ -394,40 +619,70 @@
 
       let matrix = generateStockMatrix(selectedModelId);
       if (selectedColorFilter) {
-        matrix = matrix.filter(row => row.color.includes(selectedColorFilter));
+        matrix = matrix.filter(row => (row.color || '').includes(selectedColorFilter));
+      }
+
+      if (matrix.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2rem; color: var(--pmf-gray-500);">
+              Chưa có cấu hình màu sắc khả dụng cho dòng xe này.
+            </td>
+          </tr>
+        `;
+        return;
       }
 
       tbody.innerHTML = matrix.map(row => {
+        const availText = formatStockCount(row.available);
+        const inStockText = formatStockCount(row.inStock);
+        const incomingText = formatStockCount(row.incoming, '+');
+        const heldText = formatStockCount(row.reserved);
+
+        const inStockClass = row.inStock === null || row.inStock === undefined
+          ? 'badge-cho-coc'
+          : (row.inStock > 0 ? 'badge-ok' : 'badge-da-giao');
+        const heldClass = row.reserved === null || row.reserved === undefined
+          ? 'badge-cho-coc'
+          : (row.reserved > 0 ? 'badge-dang-giu' : 'badge-da-giao');
+        const availColor = row.available === null || row.available === undefined
+          ? 'var(--pmf-gray-600)'
+          : (row.available > 0 ? 'var(--pmf-success)' : 'var(--pmf-error)');
+
+        const orderHrefParam = isAuthenticated
+          ? `variantId=${encodeURIComponent(row.variantId || '')}&colorId=${encodeURIComponent(row.colorId || '')}`
+          : `variantId=${encodeURIComponent(row.modelId)}&color=${encodeURIComponent(row.color)}`;
+
         return `
           <tr>
             <td data-label="Màu Sắc Ngoại Thất">
               <div style="display: flex; align-items: center; gap: 0.5rem;">
                 <span class="pmf-badge-dot" style="width: 12px; height: 12px; border-radius: 50%; background: ${getColorHex(row.color)};"></span>
-                <strong>${row.color}</strong>
+                <strong>${escapeHtml(row.color)}</strong>
               </div>
             </td>
 
             <td data-label="Sẵn Giao Ngay" style="text-align: center;">
-              <span class="pmf-badge pmf-num-display ${row.inStock > 0 ? 'badge-ok' : 'badge-da-giao'}" style="font-weight: 700; font-size: 0.875rem;">
-                ${row.inStock} Xe
+              <span class="pmf-badge pmf-num-display ${inStockClass}" style="font-weight: 700; font-size: 0.875rem;">
+                ${escapeHtml(inStockText)}
               </span>
             </td>
 
             <td data-label="Dự Kiến Về" style="text-align: center;">
-              <span class="pmf-badge pmf-num-display badge-ok-xe" style="font-weight: 700; font-size: 0.875rem;">
-                +${row.incoming} Xe
+              <span class="pmf-badge pmf-num-display ${row.incoming === null || row.incoming === undefined ? 'badge-cho-coc' : 'badge-ok-xe'}" style="font-weight: 700; font-size: 0.875rem;">
+                ${escapeHtml(incomingText)}
               </span>
             </td>
 
             <td data-label="Đã Giữ Cọc" style="text-align: center;">
-              <span class="pmf-badge pmf-num-display ${row.reserved > 0 ? 'badge-dang-giu' : 'badge-da-giao'}" style="font-weight: 700; font-size: 0.875rem;">
-                ${row.reserved} Xe
+              <span class="pmf-badge pmf-num-display ${heldClass}" style="font-weight: 700; font-size: 0.875rem;">
+                ${escapeHtml(heldText)}
               </span>
             </td>
 
             <td data-label="Khả Dụng Bán" style="text-align: center;">
-              <strong class="pmf-num-display" style="color: ${row.available > 0 ? 'var(--pmf-success)' : 'var(--pmf-error)'}; font-size: 1.1rem;">
-                ${row.available} Xe
+              <strong class="pmf-num-display" style="color: ${availColor}; font-size: ${row.available === null || row.available === undefined ? '0.9rem' : '1.1rem'};">
+                ${escapeHtml(availText)}
               </strong>
             </td>
 
@@ -435,8 +690,7 @@
               <button 
                 type="button" 
                 class="btn btn-primary btn-order-config" 
-                data-model-id="${row.modelId}" 
-                data-color="${encodeURIComponent(row.color)}"
+                data-href-param="${escapeHtml(orderHrefParam)}"
                 style="min-height: 44px; padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 9999px; width: 100%;"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
@@ -450,18 +704,77 @@
       // Click to create order
       tbody.querySelectorAll('.btn-order-config').forEach(btn => {
         btn.addEventListener('click', function () {
-          const mId = this.getAttribute('data-model-id');
-          const col = decodeURIComponent(this.getAttribute('data-color'));
-          window.location.href = `/orders/create?variantId=${mId}&color=${encodeURIComponent(col)}`;
+          const hrefParam = this.getAttribute('data-href-param') || '';
+          window.location.href = `/orders/create?${hrefParam}`;
         });
       });
     }
 
     // 5. Render danh sách VIN sẵn sàng giao cho Model được chọn
-    function renderReadyVins() {
+    async function renderReadyVins(model) {
       const container = document.getElementById('ready-vin-list');
       const badgeCount = document.getElementById('badge-ready-count');
       if (!container) return;
+
+      if (isAuthenticated) {
+        if (!model || !model.variantId) {
+          if (badgeCount) badgeCount.textContent = 'Chưa cấu hình';
+          container.innerHTML = `
+            <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); font-size: 0.875rem;">
+              Chưa có cấu hình phiên bản xe để tra cứu VIN chi tiết.
+            </div>
+          `;
+          return;
+        }
+
+        try {
+          const res = await window.pmfApi.getVehicles({ variantId: model.variantId, pageSize: 50 });
+          const allVariantVehicles = res?.data || [];
+          const readyList = allVariantVehicles.filter(v => ['available', 'OK', 'OK_XE', 'ready'].includes(v.availabilityStatus));
+          if (badgeCount) badgeCount.textContent = `${readyList.length} VIN khả dụng`;
+
+          if (readyList.length === 0) {
+            container.innerHTML = `
+              <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); font-size: 0.875rem;">
+                Chưa có số VIN nào ở trạng thái sẵn sàng giao cho cấu hình này.
+              </div>
+            `;
+            return;
+          }
+
+          container.innerHTML = readyList.map(v => {
+            const colorObj = apiColors.find(c => c.id === v.colorId);
+            const colorName = colorObj ? colorObj.name : v.colorId;
+            return `
+              <div class="pmf-ready-vin-item">
+                <div>
+                  <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                    <span class="pmf-num-display" style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 1rem; letter-spacing: 0.02em;">${escapeHtml(v.vin || '(Chưa có VIN)')}</span>
+                    <span class="pmf-badge badge-ok">${escapeHtml(v.availabilityStatus)}</span>
+                  </div>
+                  <div style="font-size: 0.825rem; color: var(--pmf-gray-600); margin-top: 0.3rem;">
+                    Màu: <strong>${escapeHtml(colorName)}</strong> | Vị trí: <strong>${escapeHtml(v.location || 'Chưa cập nhật')}</strong> | Số máy: <span class="pmf-num-display" style="font-weight: 600;">${escapeHtml(v.engineNumber || '---')}</span>
+                  </div>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem;">
+                  <a href="/orders/create?variantId=${encodeURIComponent(v.variantId)}&colorId=${encodeURIComponent(v.colorId)}" class="btn btn-primary" style="min-height: 44px; padding: 0.45rem 1.2rem; font-size: 0.85rem; border-radius: 9999px;">
+                    Tạo Đơn Cấu Hình Này &rarr;
+                  </a>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } catch (err) {
+          if (badgeCount) badgeCount.textContent = err && err.status === 403 ? 'Giới hạn quyền' : 'Lỗi tải VIN';
+          container.innerHTML = `
+            <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-600); font-size: 0.875rem;">
+              ${escapeHtml(window.pmfApi.formatApiError(err))}
+            </div>
+          `;
+        }
+        return;
+      }
 
       const readyList = vehicles.filter(v => v.modelId === selectedModelId && (v.status === 'OK' || v.status === 'OK_XE'));
       if (badgeCount) badgeCount.textContent = `${readyList.length} VIN sẵn giao`;
@@ -480,16 +793,16 @@
           <div class="pmf-ready-vin-item">
             <div>
               <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-                <span class="pmf-num-display" style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 1rem; letter-spacing: 0.02em;">${v.vin}</span>
-                <span class="pmf-badge badge-ok">${v.statusLabel || 'OK XE'}</span>
+                <span class="pmf-num-display" style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 1rem; letter-spacing: 0.02em;">${escapeHtml(v.vin)}</span>
+                <span class="pmf-badge badge-ok">${escapeHtml(v.statusLabel || 'OK XE')}</span>
               </div>
               <div style="font-size: 0.825rem; color: var(--pmf-gray-600); margin-top: 0.3rem;">
-                Màu: <strong>${v.color}</strong> | Vị trí: <strong>${v.location || 'Kho Quận 7'}</strong> | Số máy: <span class="pmf-num-display" style="font-weight: 600;">${v.engineNo || 'EN-WT26-9881'}</span>
+                Màu: <strong>${escapeHtml(v.color)}</strong> | Vị trí: <strong>${escapeHtml(v.location || 'Kho Quận 7')}</strong> | Số máy: <span class="pmf-num-display" style="font-weight: 600;">${escapeHtml(v.engineNo || 'EN-WT26-9881')}</span>
               </div>
             </div>
 
             <div style="display: flex; gap: 0.5rem;">
-              <a href="/orders/create?vin=${v.vin}&model=${v.modelId}" class="btn btn-primary" style="min-height: 44px; padding: 0.45rem 1.2rem; font-size: 0.85rem; border-radius: 9999px;">
+              <a href="/orders/create?vin=${encodeURIComponent(v.vin)}&model=${encodeURIComponent(v.modelId)}" class="btn btn-primary" style="min-height: 44px; padding: 0.45rem 1.2rem; font-size: 0.85rem; border-radius: 9999px;">
                 Khóa VIN Tạo Đơn &rarr;
               </a>
             </div>
@@ -499,13 +812,13 @@
     }
 
     function getColorHex(color) {
-      if (/trắng/i.test(color)) return '#f8fafc; border: 1px solid #94a3b8';
-      if (/đen/i.test(color)) return '#0f172a';
-      if (/vàng/i.test(color)) return '#eab308';
-      if (/đỏ/i.test(color)) return '#dc2626';
-      if (/xanh/i.test(color)) return '#2563eb';
-      if (/bạc|xám/i.test(color)) return '#94a3b8';
-      if (/nâu/i.test(color)) return '#78350f';
+      if (/trắng|white/i.test(color)) return '#f8fafc; border: 1px solid #94a3b8';
+      if (/đen|black/i.test(color)) return '#0f172a';
+      if (/vàng|luxe|gold|yellow/i.test(color)) return '#eab308';
+      if (/đỏ|ruby|red/i.test(color)) return '#dc2626';
+      if (/xanh|blue/i.test(color)) return '#2563eb';
+      if (/bạc|xám|silver|grey|gray/i.test(color)) return '#94a3b8';
+      if (/nâu|brown/i.test(color)) return '#78350f';
       return '#64748b';
     }
 

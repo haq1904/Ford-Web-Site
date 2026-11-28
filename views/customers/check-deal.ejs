@@ -197,8 +197,7 @@
   (function () {
     'use strict';
 
-    // State
-    let recentChecks = [
+    const MOCK_RECENT_CHECKS = [
       {
         id: 'CHK-01',
         time: '14:32 - Hôm nay',
@@ -228,16 +227,58 @@
       }
     ];
 
+    let isAuthenticated = false;
+    let recentChecks = [];
     let currentConflictData = null;
 
     // Elements
     const form = document.getElementById('check-deal-form');
     const phoneInput = document.getElementById('check-phone-input');
+    const submitBtn = document.getElementById('btn-submit-check');
     const resultContainer = document.getElementById('check-result-container');
     const historyTbody = document.getElementById('history-check-tbody');
     const disputeModal = document.getElementById('modal-dispute');
 
-    function init() {
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type, title) {
+      const safeMsg = escapeHtml(msg);
+      const safeTitle = title ? escapeHtml(title) : null;
+      if (window.pmfToast && typeof window.pmfToast[type] === 'function') {
+        window.pmfToast[type](safeMsg, safeTitle);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(safeMsg, type || 'info', safeTitle);
+      } else if (type === 'error') {
+        alert(msg);
+      }
+    }
+
+    async function init() {
+      let session = null;
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          session = await window.pmfApi.ensureSession();
+        } catch (err) {
+          showToast(window.pmfApi.formatApiError(err), 'error');
+        }
+      }
+
+      if (session && session.user) {
+        isAuthenticated = true;
+        recentChecks = [];
+      } else {
+        isAuthenticated = false;
+        recentChecks = MOCK_RECENT_CHECKS.slice();
+      }
+
       renderHistory();
       setupSampleButtons();
     }
@@ -255,39 +296,228 @@
     }
 
     // Thực hiện kiểm tra
-    function performCheck(phone) {
+    async function performCheck(phone) {
       const cleanPhone = (phone || '').replace(/\D/g, '');
       if (!cleanPhone || cleanPhone.length < 9) {
-        if (window.pmfToast) {
-          window.pmfToast('Vui lòng nhập số điện thoại hợp lệ (từ 10 số)!', 'warning');
-        }
+        showToast('Vui lòng nhập số điện thoại hợp lệ (từ 10 số)!', 'warning');
         return;
       }
 
-      let res = null;
-      if (window.pmfMock && typeof window.pmfMock.checkDealConflict === 'function') {
-        res = window.pmfMock.checkDealConflict(cleanPhone);
-      } else {
-        res = { conflict: false, message: 'Số điện thoại hợp lệ.' };
+      if (!isAuthenticated) {
+        let res = null;
+        if (window.pmfMock && typeof window.pmfMock.checkDealConflict === 'function') {
+          res = window.pmfMock.checkDealConflict(cleanPhone);
+        } else {
+          res = { conflict: false, message: 'Số điện thoại hợp lệ.' };
+        }
+
+        displayMockResult(cleanPhone, res);
+
+        recentChecks.unshift({
+          id: `CHK-${Date.now().toString().slice(-4)}`,
+          time: 'Vừa xong',
+          phone: cleanPhone,
+          name: res.customer ? res.customer.name : 'Khách hàng mới',
+          status: res.conflict ? 'CONFLICT' : 'CLEAR',
+          statusLabel: res.conflict ? 'Trùng Deal' : 'An Toàn / Hợp Lệ',
+          assignedSale: res.customer ? res.customer.assignedSale : 'Chưa có'
+        });
+        renderHistory();
+        return;
       }
 
-      displayResult(cleanPhone, res);
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const [custSettled, dealSettled] = await Promise.allSettled([
+          window.pmfApi.checkCustomerDuplicate({ phone: cleanPhone }),
+          window.pmfApi.checkDealDuplicate(cleanPhone)
+        ]);
 
-      // Thêm vào lịch sử kiểm tra
-      recentChecks.unshift({
-        id: `CHK-${Date.now().toString().slice(-4)}`,
-        time: 'Vừa xong',
-        phone: cleanPhone,
-        name: res.customer ? res.customer.name : 'Khách hàng mới',
-        status: res.conflict ? 'CONFLICT' : 'CLEAR',
-        statusLabel: res.conflict ? 'Trùng Deal' : 'An Toàn / Hợp Lệ',
-        assignedSale: res.customer ? res.customer.assignedSale : 'Chưa có'
-      });
-      renderHistory();
+        const custData = custSettled.status === 'fulfilled' ? (custSettled.value?.data || null) : null;
+        const custErr = custSettled.status === 'rejected' ? custSettled.reason : null;
+        const dealData = dealSettled.status === 'fulfilled' ? (dealSettled.value?.data || null) : null;
+        const dealErr = dealSettled.status === 'rejected' ? dealSettled.reason : null;
+
+        if (dealErr) {
+          showToast(window.pmfApi.formatApiError(dealErr), 'error', dealErr.code || 'Lỗi kiểm tra Deal');
+        }
+        if (custErr) {
+          showToast(window.pmfApi.formatApiError(custErr), 'error', custErr.code || 'Lỗi kiểm tra Khách hàng');
+        }
+
+        displayApiResult(cleanPhone, { custData, custErr, dealData, dealErr });
+
+        const hasError = Boolean(dealErr || custErr);
+        const hasDup = Boolean(custData?.hasPossibleDuplicate || dealData?.hasPossibleDuplicate);
+
+        let historyStatus = 'CLEAR';
+        let historyLabel = 'An Toàn / Hợp Lệ';
+        if (hasDup) {
+          historyStatus = 'CONFLICT';
+          historyLabel = 'Phát hiện trùng';
+        } else if (hasError) {
+          historyStatus = 'ERROR';
+          historyLabel = dealErr?.code === 'BUSINESS_RULE_UNCONFIGURED' ? 'Chưa cấu hình (422)' : 'Lỗi kiểm tra';
+        }
+
+        const matchSummary = custData?.matchTypes?.length
+          ? `Khớp: ${custData.matchTypes.join(', ')}`
+          : (dealErr ? (dealErr.code || 'Lỗi API') : 'Không trùng');
+
+        recentChecks.unshift({
+          id: `CHK-${Date.now().toString().slice(-4)}`,
+          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+          phone: cleanPhone,
+          name: matchSummary,
+          status: historyStatus,
+          statusLabel: historyLabel,
+          assignedSale: dealData ? `Deal khớp: ${dealData.matchCount ?? 0}` : (dealErr ? window.pmfApi.formatApiError(dealErr) : '---')
+        });
+        renderHistory();
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     }
 
-    // Hiển thị kết quả kiểm tra
-    function displayResult(phone, res) {
+    function displayApiResult(phone, { custData, custErr, dealData, dealErr }) {
+      if (!resultContainer) return;
+      resultContainer.style.display = 'block';
+
+      const custDup = Boolean(custData?.hasPossibleDuplicate);
+      const dealDup = Boolean(dealData?.hasPossibleDuplicate);
+      const hasConflict = custDup || dealDup;
+      const hasError = Boolean(custErr || dealErr);
+
+      const matchTypesList = Array.isArray(custData?.matchTypes) ? custData.matchTypes : [];
+      const matchTypesText = matchTypesList.length > 0 ? matchTypesList.join(', ') : 'Không có';
+
+      const custBlockHtml = custErr ? `
+        <div style="color: var(--pmf-error);">
+          <strong>Kiểm tra Khách hàng CRM:</strong> Lỗi (${escapeHtml(custErr.code || custErr.status)}): ${escapeHtml(window.pmfApi.formatApiError(custErr))}
+        </div>
+      ` : `
+        <div>
+          <strong>Kiểm tra Khách hàng CRM:</strong>
+          <span>hasPossibleDuplicate = <strong>${custDup ? 'true (CÓ TRÙNG)' : 'false (Không trùng)'}</strong></span> |
+          <span>matchTypes: <strong>${escapeHtml(matchTypesText)}</strong></span> |
+          <span>canOpenCustomer: <strong>${custData?.canOpenCustomer ? 'true' : 'false'}</strong></span>
+          ${custData?.customerId ? ` | <a href="/customers" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">Mở hồ sơ (${escapeHtml(custData.customerId)})</a>` : ''}
+        </div>
+      `;
+
+      const dealBlockHtml = dealErr ? `
+        <div style="color: var(--pmf-error);">
+          <strong>Kiểm tra Deal LMS:</strong> Lỗi <code>${escapeHtml(dealErr.code || String(dealErr.status || 'ERROR'))}</code> — ${escapeHtml(window.pmfApi.formatApiError(dealErr))}
+        </div>
+      ` : `
+        <div>
+          <strong>Kiểm tra Deal LMS:</strong>
+          <span>hasPossibleDuplicate = <strong>${dealDup ? 'true (TRÙNG DEAL)' : 'false (Không trùng)'}</strong></span> |
+          <span>matchCount: <strong>${escapeHtml(String(dealData?.matchCount ?? 0))}</strong></span> |
+          <span>canOpenExisting: <strong>${dealData?.canOpenExisting ? 'true' : 'false'}</strong></span>
+        </div>
+      `;
+
+      if (hasConflict) {
+        currentConflictData = { phone, custData, dealData };
+        resultContainer.innerHTML = `
+          <div style="background: var(--pmf-error-bg); border: 2px solid var(--pmf-error-border); border-radius: var(--radius-lg); padding: 1.5rem; color: #7f1d1d;">
+            <div style="display: flex; align-items: flex-start; gap: 1rem;">
+              <div style="width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--pmf-error); color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              </div>
+              <div style="flex: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-error); margin: 0;">
+                    CẢNH BÁO: PHÁT HIỆN TRÙNG LẶP TRÊN HỆ THỐNG!
+                  </h3>
+                  <span class="pmf-badge badge-huy" style="font-weight: 700;">CÓ TRÙNG LẶP</span>
+                </div>
+                <p style="font-size: 0.95rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
+                  Số điện thoại <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(phone)}</strong> có dấu hiệu trùng lặp dữ liệu khách hàng hoặc deal đang hoạt động.
+                </p>
+                <div style="background: #ffffff; border: 1px solid var(--pmf-error-border); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800); display: flex; flex-direction: column; gap: 0.45rem;">
+                  ${custBlockHtml}
+                  ${dealBlockHtml}
+                </div>
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                  <button type="button" id="btn-open-dispute-modal" class="btn btn-outline" style="border-color: var(--pmf-error); color: var(--pmf-error); min-height: 44px;">
+                    <span>Gửi Yêu Cầu Quản Lý Giải Quyết Tranh Chấp</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('btn-open-dispute-modal')?.addEventListener('click', openDisputeModal);
+        return;
+      }
+
+      if (hasError) {
+        currentConflictData = null;
+        resultContainer.innerHTML = `
+          <div style="background: var(--pmf-warning-bg); border: 2px solid var(--pmf-warning); border-radius: var(--radius-lg); padding: 1.5rem; color: #78350f;">
+            <div style="display: flex; align-items: flex-start; gap: 1rem;">
+              <div style="width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--pmf-warning); color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              </div>
+              <div style="flex: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <h3 style="font-size: 1.1rem; font-weight: 800; color: #92400e; margin: 0;">
+                    KHÔNG THỂ XÁC NHẬN AN TOÀN DEAL (${escapeHtml(dealErr?.code || custErr?.code || 'API_ERROR')})
+                  </h3>
+                  <span class="pmf-badge badge-dang-giu" style="font-weight: 700;">CHƯA ĐỦ CĂN CỨ</span>
+                </div>
+                <p style="font-size: 0.92rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
+                  Hệ thống không thể khẳng định số điện thoại <strong style="font-family: var(--pmf-font-display);">${escapeHtml(phone)}</strong> hợp lệ (CLEAR) vì kiểm tra từ máy chủ chưa hoàn tất hoặc quy tắc nghiệp vụ chưa được cấu hình.
+                </p>
+                <div style="background: #ffffff; border: 1px solid var(--pmf-warning); border-radius: 10px; padding: 0.85rem 1rem; font-size: 0.85rem; color: var(--pmf-gray-800); display: flex; flex-direction: column; gap: 0.45rem;">
+                  ${custBlockHtml}
+                  ${dealBlockHtml}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Cả hai kiểm tra đều thành công và đều không trùng
+      currentConflictData = null;
+      resultContainer.innerHTML = `
+        <div style="background: var(--pmf-success-bg); border: 2px solid var(--pmf-success-border); border-radius: 12px; padding: 1.5rem; color: #065f46;">
+          <div style="display: flex; align-items: flex-start; gap: 1rem;">
+            <div style="width: 44px; height: 44px; border-radius: 10px; background: var(--pmf-success); color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-success); margin: 0;">
+                  KHÁCH HÀNG HỢP LỆ / CHƯA PHÁT HIỆN TRÙNG LẶP!
+                </h3>
+                <span class="pmf-badge badge-ok" style="font-weight: 700;">AN TOÀN TIẾP CẬN</span>
+              </div>
+              <p style="font-size: 0.95rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
+                Số điện thoại <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(phone)}</strong> không trùng trong CRM và Deal LMS.
+              </p>
+              <div style="background: #ffffff; border: 1px solid var(--pmf-success-border); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800); display: flex; flex-direction: column; gap: 0.45rem;">
+                ${custBlockHtml}
+                ${dealBlockHtml}
+              </div>
+              <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                <a href="/orders/create?phone=${encodeURIComponent(phone)}" class="btn btn-primary" style="min-height: 44px; background: var(--pmf-success); border-color: var(--pmf-success);">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span>+ Tạo Đơn Hàng Mới Cho Khách Này</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Hiển thị kết quả kiểm tra (mock preview khi chưa đăng nhập)
+    function displayMockResult(phone, res) {
       if (!resultContainer) return;
       resultContainer.style.display = 'block';
 
@@ -310,15 +540,15 @@
                 </div>
 
                 <p style="font-size: 0.95rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
-                  Số điện thoại <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${phone}</strong> (${cust.name}) đã được gắn phụ trách bởi tư vấn bán hàng: <strong>${cust.assignedSale}</strong>.
+                  Số điện thoại <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(phone)}</strong> (${escapeHtml(cust.name)}) đã được gắn phụ trách bởi tư vấn bán hàng: <strong>${escapeHtml(cust.assignedSale)}</strong>.
                 </p>
 
                 <div style="background: #ffffff; border: 1px solid var(--pmf-error-border); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800);">
                   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem;">
-                    <div>Họ tên khách: <strong>${cust.name}</strong></div>
+                    <div>Họ tên khách: <strong>${escapeHtml(cust.name)}</strong></div>
                     <div>Loại khách: <strong>${cust.type === 'COMPANY' ? 'Doanh Nghiệp' : 'Cá Nhân'}</strong></div>
-                    <div>Sale phụ trách: <strong style="color: var(--pmf-ford-blue);">${cust.assignedSale}</strong></div>
-                    <div>Trạng thái: <strong>${cust.status}</strong></div>
+                    <div>Sale phụ trách: <strong style="color: var(--pmf-ford-blue);">${escapeHtml(cust.assignedSale)}</strong></div>
+                    <div>Trạng thái: <strong>${escapeHtml(cust.status)}</strong></div>
                   </div>
                 </div>
 
@@ -356,7 +586,7 @@
                 </div>
 
                 <p style="font-size: 0.95rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
-                  Số điện thoại <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${phone}</strong> hoàn toàn mới trên hệ thống Phú Mỹ Ford. Bạn được quyền ghi nhận khách hàng này và bắt đầu lập hợp đồng bán xe.
+                  Số điện thoại <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(phone)}</strong> hoàn toàn mới trên hệ thống Phú Mỹ Ford. Bạn được quyền ghi nhận khách hàng này và bắt đầu lập hợp đồng bán xe.
                 </p>
 
                 <div style="background: #ffffff; border: 1px solid var(--pmf-success-border); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800);">
@@ -365,7 +595,7 @@
                 </div>
 
                 <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                  <a href="/orders/create?phone=${phone}" class="btn btn-primary" style="min-height: 44px; background: var(--pmf-success); border-color: var(--pmf-success);">
+                  <a href="/orders/create?phone=${encodeURIComponent(phone)}" class="btn btn-primary" style="min-height: 44px; background: var(--pmf-success); border-color: var(--pmf-success);">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     <span>+ Tạo Đơn Hàng Mới Cho Khách Này</span>
                   </a>
@@ -381,43 +611,59 @@
     function renderHistory() {
       if (!historyTbody) return;
 
+      if (recentChecks.length === 0) {
+        historyTbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2rem; color: var(--pmf-gray-500);">
+              Chưa có lượt kiểm tra nào trong phiên làm việc này. Nhập số điện thoại ở trên để kiểm tra.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       historyTbody.innerHTML = recentChecks.map(item => {
         const isConflict = item.status === 'CONFLICT';
+        const isError = item.status === 'ERROR';
+        const badgeClass = isConflict ? 'badge-huy' : (isError ? 'badge-dang-giu' : 'badge-ok');
+        const actorColor = isConflict || isError ? 'var(--pmf-error)' : 'var(--pmf-gray-600)';
         return `
           <tr>
             <td data-label="Thời Gian">
-              <span style="font-size: 0.85rem; color: var(--pmf-gray-600);">${item.time}</span>
+              <span style="font-size: 0.85rem; color: var(--pmf-gray-600);">${escapeHtml(item.time)}</span>
             </td>
 
             <td data-label="Số Điện Thoại">
-              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; color: var(--pmf-ford-blue); font-size: 1rem;">${item.phone}</strong>
+              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; color: var(--pmf-ford-blue); font-size: 1rem;">${escapeHtml(item.phone)}</strong>
             </td>
 
             <td data-label="Thông Tin Đối Chiếu">
-              <div style="font-weight: 600; color: var(--pmf-gray-900);">${item.name}</div>
+              <div style="font-weight: 600; color: var(--pmf-gray-900);">${escapeHtml(item.name)}</div>
             </td>
 
             <td data-label="Kết Quả" style="text-align: center;">
-              <span class="pmf-badge ${isConflict ? 'badge-huy' : 'badge-ok'}">
+              <span class="pmf-badge ${badgeClass}">
                 <span class="pmf-badge-dot"></span>
-                ${item.statusLabel}
+                ${escapeHtml(item.statusLabel)}
               </span>
             </td>
 
             <td data-label="Người Phụ Trách">
-              <span style="font-weight: 500; color: ${isConflict ? 'var(--pmf-error)' : 'var(--pmf-gray-600)'};">${item.assignedSale}</span>
+              <span style="font-weight: 500; color: ${actorColor};">${escapeHtml(item.assignedSale)}</span>
             </td>
 
             <td data-label="Hành Động" style="text-align: center;">
               ${isConflict ? `
-                <button type="button" class="btn btn-outline btn-re-dispute" data-phone="${item.phone}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem; border-color: var(--pmf-error); color: var(--pmf-error);">
+                <button type="button" class="btn btn-outline btn-re-dispute" data-phone="${escapeHtml(item.phone)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem; border-color: var(--pmf-error); color: var(--pmf-error);">
                   Tranh chấp
                 </button>
+              ` : (isError ? `
+                <span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Chưa thể tạo đơn</span>
               ` : `
-                <a href="/orders/create?phone=${item.phone}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
+                <a href="/orders/create?phone=${encodeURIComponent(item.phone)}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
                   Tạo đơn
                 </a>
-              `}
+              `)}
             </td>
           </tr>
         `;
@@ -436,6 +682,8 @@
     function openDisputeModal() {
       if (currentConflictData && currentConflictData.customer) {
         document.getElementById('dispute-phone').value = `${currentConflictData.customer.phone} - Khách: ${currentConflictData.customer.name}`;
+      } else if (currentConflictData && currentConflictData.phone) {
+        document.getElementById('dispute-phone').value = currentConflictData.phone;
       }
       disputeModal.classList.add('is-open');
       disputeModal.setAttribute('aria-hidden', 'false');
@@ -452,18 +700,20 @@
     document.getElementById('btn-cancel-dispute')?.addEventListener('click', closeDisputeModal);
 
     document.getElementById('btn-submit-dispute')?.addEventListener('click', () => {
-      const reason = document.getElementById('dispute-reason')?.value;
       const notes = document.getElementById('dispute-notes')?.value.trim();
 
       if (!notes) {
-        if (window.pmfToast) window.pmfToast('Vui lòng nhập nội dung giải trình chi tiết!', 'warning');
+        showToast('Vui lòng nhập nội dung giải trình chi tiết!', 'warning');
+        return;
+      }
+
+      if (isAuthenticated) {
+        showToast('Quy trình gửi khiếu nại tranh chấp trực tuyến yêu cầu ID giao dịch (Deal) liên quan hoặc cấu hình quy tắc phê duyệt ngoại lệ (BUSINESS_RULE_UNCONFIGURED). Vui lòng liên hệ Trưởng Phòng Kinh Doanh.', 'error', 'Chưa cấu hình quy tắc');
         return;
       }
 
       closeDisputeModal();
-      if (window.pmfToast) {
-        window.pmfToast('Yêu cầu khiếu nại đã được gửi đến Giám Đốc Bán Hàng xem xét xử lý theo quy chế LMS!', 'success', 'Gửi Khiếu Nại Thành Công');
-      }
+      showToast('Yêu cầu khiếu nại đã được gửi đến Giám Đốc Bán Hàng xem xét xử lý theo quy chế LMS!', 'success', 'Gửi Khiếu Nại Thành Công');
     });
 
     // Form submit

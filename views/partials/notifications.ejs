@@ -48,6 +48,113 @@
 
     let currentRole = 'sale';
 
+    function escapeHtml(value) {
+      if (value === null || value === undefined) return '';
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeRole(role) {
+      const r = String(role || 'sale').trim().toLowerCase();
+      if (r === 'accountant') return 'ketoan';
+      if (r === 'manager') return 'quanly';
+      if (r === 'registration') return 'dangky';
+      return r || 'sale';
+    }
+
+    function showToast(msg, type, duration) {
+      if (type === 'error' && window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(msg, type || 'info', null, duration === undefined ? 3500 : duration);
+      } else if (type === 'error') {
+        alert(msg);
+      }
+    }
+
+    function showApiError(err) {
+      const msg = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
+        ? window.pmfApi.formatApiError(err)
+        : (err && err.message ? err.message : 'Đã xảy ra lỗi.');
+      showToast(msg, 'error');
+      return msg;
+    }
+
+    function syncUnreadBadges(unreadCount) {
+      const count = Number(unreadCount || 0);
+      if (unreadCountBadge) {
+        unreadCountBadge.textContent = count + ' chưa đọc';
+        unreadCountBadge.className = count === 0 ? 'pmf-badge badge-da-giao' : 'pmf-badge badge-cho-coc';
+      }
+
+      if (typeof window.pmfUpdateHeaderUnreadBadge === 'function') {
+        window.pmfUpdateHeaderUnreadBadge(count);
+      } else {
+        const headerBadge = document.getElementById('pmf-header-unread-badge');
+        if (headerBadge) {
+          if (count > 0) {
+            headerBadge.textContent = count > 99 ? '99+' : String(count);
+            headerBadge.style.display = 'flex';
+          } else {
+            headerBadge.style.display = 'none';
+          }
+        }
+      }
+
+      if (typeof window.pmfUpdateSidebarUnreadCount === 'function') {
+        window.pmfUpdateSidebarUnreadCount(count);
+      } else {
+        const sidebarBadge = document.getElementById('pmf-sidebar-noti-count');
+        if (sidebarBadge) {
+          if (count > 0) {
+            sidebarBadge.textContent = count > 99 ? '99+' : String(count);
+            sidebarBadge.style.display = 'inline-block';
+          } else {
+            sidebarBadge.style.display = 'none';
+          }
+        }
+      }
+    }
+
+    function formatTimeText(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString('vi-VN');
+    }
+
+    function getEventStyle(eventType) {
+      const t = String(eventType || '').toLowerCase();
+      if (t.includes('reject') || t.includes('cancel') || t.includes('error') || t.includes('fail')) {
+        return { iconBg: 'var(--pmf-error-bg)', iconColor: 'var(--pmf-error)' };
+      }
+      if (t.includes('warn') || t.includes('overdue') || t.includes('sla') || t.includes('pending')) {
+        return { iconBg: 'var(--pmf-warning-bg)', iconColor: 'var(--pmf-warning)' };
+      }
+      if (t.includes('approve') || t.includes('confirm') || t.includes('complete') || t.includes('success')) {
+        return { iconBg: 'var(--pmf-success-bg)', iconColor: 'var(--pmf-success)' };
+      }
+      return { iconBg: 'var(--pmf-ford-blue-50)', iconColor: 'var(--pmf-ford-blue)' };
+    }
+
+    function renderEmptyState() {
+      if (!container) return;
+      container.innerHTML = `
+        <div style="text-align: center; padding: 3rem 1rem; color: var(--pmf-gray-500);">
+          <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto 0.75rem; color: var(--pmf-gray-400);">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <p style="font-weight: 600; margin-bottom: 0.25rem;">Không có thông báo mới</p>
+          <p style="font-size: 0.8rem;">Bạn đã xem toàn bộ thông tin quan trọng của phân hệ.</p>
+        </div>
+      `;
+    }
+
     // Mở / Đóng Notification Drawer
     window.pmfOpenNotifications = function () {
       backdrop.classList.add('is-open');
@@ -78,48 +185,119 @@
 
     if (closeBtn) closeBtn.addEventListener('click', window.pmfCloseNotifications);
 
-    // Render danh sách thông báo
-    window.pmfRenderNotifications = function (role) {
-      currentRole = (role || currentRole || 'sale').toLowerCase();
+    // Render danh sách thông báo (Real API khi đã đăng nhập, mockData fallback khi chưa đăng nhập)
+    window.pmfRenderNotifications = async function (role) {
+      currentRole = normalizeRole(role || currentRole || 'sale');
+
+      let session = null;
+      try {
+        session = window.pmfApi && typeof window.pmfApi.ensureSession === 'function'
+          ? await window.pmfApi.ensureSession()
+          : null;
+      } catch (sessionErr) {
+        showApiError(sessionErr);
+        return;
+      }
+
+      if (session && session.user) {
+        try {
+          const [listRes, countRes] = await Promise.all([
+            window.pmfApi.getNotifications(),
+            window.pmfApi.getUnreadNotificationCount()
+          ]);
+          const notis = Array.isArray(listRes && listRes.data) ? listRes.data : [];
+          const unreadCount = Number(
+            countRes && countRes.data && countRes.data.count !== undefined
+              ? countRes.data.count
+              : notis.filter(n => !n.readAt).length
+          );
+
+          syncUnreadBadges(unreadCount);
+
+          if (!container) return;
+          container.innerHTML = '';
+
+          if (notis.length === 0) {
+            renderEmptyState();
+            return;
+          }
+
+          notis.forEach(noti => {
+            const isUnread = !noti.readAt;
+            const item = document.createElement('div');
+            item.className = 'pmf-noti-item' + (isUnread ? ' unread' : '');
+
+            const style = getEventStyle(noti.eventType);
+            const titleHtml = escapeHtml(noti.title || 'Thông báo hệ thống');
+            const bodyHtml = escapeHtml(noti.body || '');
+            const eventTypeHtml = escapeHtml(noti.eventType || 'system');
+            const createdAtHtml = escapeHtml(formatTimeText(noti.createdAt));
+            const readAtHtml = noti.readAt
+              ? 'Đã đọc: ' + escapeHtml(formatTimeText(noti.readAt))
+              : 'Chưa đọc';
+
+            item.innerHTML = `
+              <div class="pmf-noti-icon" style="background: ${style.iconBg}; color: ${style.iconColor};">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+              </div>
+              <div class="pmf-noti-content">
+                <div class="pmf-noti-title">${titleHtml}</div>
+                ${bodyHtml ? `<div class="pmf-noti-desc">${bodyHtml}</div>` : ''}
+                <div class="pmf-noti-time" style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.25rem;">
+                  <span class="pmf-badge" style="background: #e2e8f0; color: #334155; font-size: 0.65rem;">${eventTypeHtml}</span>
+                  ${createdAtHtml ? `<span>${createdAtHtml}</span>` : ''}
+                  <span class="pmf-noti-read-status" style="color: ${isUnread ? 'var(--pmf-ford-blue)' : 'var(--pmf-gray-400)'}; font-weight: ${isUnread ? '600' : '400'};">${readAtHtml}</span>
+                </div>
+              </div>
+            `;
+
+            item.addEventListener('click', async function () {
+              if (noti.readAt) return;
+              try {
+                const updated = await window.pmfApi.markNotificationRead(noti.id);
+                noti.readAt = (updated && updated.data && updated.data.readAt) || new Date().toISOString();
+                item.classList.remove('unread');
+                const statusEl = item.querySelector('.pmf-noti-read-status');
+                if (statusEl) {
+                  statusEl.textContent = 'Đã đọc: ' + formatTimeText(noti.readAt);
+                  statusEl.style.color = 'var(--pmf-gray-400)';
+                  statusEl.style.fontWeight = '400';
+                }
+                const freshCountRes = await window.pmfApi.getUnreadNotificationCount();
+                syncUnreadBadges(freshCountRes && freshCountRes.data ? freshCountRes.data.count : 0);
+                showToast('Đã đọc thông báo: ' + (noti.title || ''), 'info', 2000);
+              } catch (err) {
+                showApiError(err);
+              }
+            });
+
+            container.appendChild(item);
+          });
+        } catch (err) {
+          const errMsg = showApiError(err);
+          if (container) {
+            container.innerHTML = `<div style="padding: 1.5rem; color: var(--pmf-error); font-size: 0.875rem;">${escapeHtml(errMsg)}</div>`;
+          }
+        }
+        return;
+      }
+
+      // Fallback mockData khi chưa đăng nhập (401)
       if (!window.mockData) return;
 
       const notis = window.mockData.getNotifications(currentRole);
       const unreadCount = notis.filter(n => n.unread).length;
 
-      if (unreadCountBadge) {
-        unreadCountBadge.textContent = unreadCount + ' chưa đọc';
-        if (unreadCount === 0) {
-          unreadCountBadge.className = 'pmf-badge badge-da-giao';
-        } else {
-          unreadCountBadge.className = 'pmf-badge badge-cho-coc';
-        }
-      }
-
-      // Cập nhật badge trên header
-      const headerBadge = document.getElementById('pmf-header-unread-badge');
-      if (headerBadge) {
-        if (unreadCount > 0) {
-          headerBadge.textContent = unreadCount;
-          headerBadge.style.display = 'flex';
-        } else {
-          headerBadge.style.display = 'none';
-        }
-      }
+      syncUnreadBadges(unreadCount);
 
       if (!container) return;
       container.innerHTML = '';
 
       if (notis.length === 0) {
-        container.innerHTML = `
-          <div style="text-align: center; padding: 3rem 1rem; color: var(--pmf-gray-500);">
-            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto 0.75rem; color: var(--pmf-gray-400);">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-            </svg>
-            <p style="font-weight: 600; margin-bottom: 0.25rem;">Không có thông báo mới</p>
-            <p style="font-size: 0.8rem;">Bạn đã xem toàn bộ thông tin quan trọng của phân hệ.</p>
-          </div>
-        `;
+        renderEmptyState();
         return;
       }
 
@@ -141,18 +319,18 @@
             </svg>
           </div>
           <div class="pmf-noti-content">
-            <div class="pmf-noti-title">${noti.title}</div>
-            <div class="pmf-noti-desc">${noti.desc}</div>
-            <div class="pmf-noti-time">${noti.time}</div>
+            <div class="pmf-noti-title">${escapeHtml(noti.title)}</div>
+            <div class="pmf-noti-desc">${escapeHtml(noti.desc)}</div>
+            <div class="pmf-noti-time">${escapeHtml(noti.time)}</div>
           </div>
         `;
 
         item.addEventListener('click', function () {
           item.classList.remove('unread');
           noti.unread = false;
-          if (window.pmfToast) {
-            window.pmfToast('Đã đọc thông báo: ' + noti.title, 'info', 2000);
-          }
+          const remaining = notis.filter(n => n.unread).length;
+          syncUnreadBadges(remaining);
+          showToast('Đã đọc thông báo: ' + noti.title, 'info', 2000);
         });
 
         container.appendChild(item);
@@ -161,13 +339,35 @@
 
     // Đánh dấu đã đọc tất cả
     if (markAllBtn) {
-      markAllBtn.addEventListener('click', function () {
+      markAllBtn.addEventListener('click', async function () {
+        let session = null;
+        try {
+          session = window.pmfApi && typeof window.pmfApi.ensureSession === 'function'
+            ? await window.pmfApi.ensureSession()
+            : null;
+        } catch (err) {
+          showApiError(err);
+          return;
+        }
+
+        if (session && session.user) {
+          markAllBtn.disabled = true;
+          try {
+            await window.pmfApi.markAllNotificationsRead();
+            await window.pmfRenderNotifications(currentRole);
+            showToast('Đã đánh dấu đọc toàn bộ thông báo', 'success');
+          } catch (err) {
+            showApiError(err);
+          } finally {
+            markAllBtn.disabled = false;
+          }
+          return;
+        }
+
         if (window.mockData) {
           window.mockData.markAllNotificationsRead(currentRole);
-          window.pmfRenderNotifications(currentRole);
-          if (window.pmfToast) {
-            window.pmfToast('Đã đánh dấu đọc toàn bộ thông báo', 'success');
-          }
+          await window.pmfRenderNotifications(currentRole);
+          showToast('Đã đánh dấu đọc toàn bộ thông báo', 'success');
         }
       });
     }
@@ -175,16 +375,16 @@
     // Tự động nạp thông báo ban đầu
     document.addEventListener('DOMContentLoaded', async function () {
       try {
-        if (window.authClient) {
-          const data = await window.authClient.getMe();
-          if (data && data.roles && data.roles[0]) {
-            currentRole = data.roles[0].toLowerCase();
-          }
+        const session = window.pmfApi && typeof window.pmfApi.ensureSession === 'function'
+          ? await window.pmfApi.ensureSession()
+          : null;
+        if (session && session.roles && session.roles[0]) {
+          currentRole = normalizeRole(session.roles[0]);
         }
       } catch (e) {
         currentRole = 'sale';
       }
-      window.pmfRenderNotifications(currentRole);
+      await window.pmfRenderNotifications(currentRole);
     });
   })();
 </script>

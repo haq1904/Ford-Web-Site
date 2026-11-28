@@ -545,6 +545,52 @@
 
 <script>
   let currentStep = 1;
+  let isAuthenticated = false;
+  let apiCustomers = [];
+  let apiModels = [];
+  let apiVariants = [];
+  let apiColors = [];
+  let apiVariantColors = [];
+  let apiStock = [];
+  let selectedCustomerId = null;
+
+  function esc(val) {
+    if (val === null || val === undefined) return '';
+    return String(val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(msg, type, title) {
+    if (typeof window.pmfToast === 'function') {
+      window.pmfToast(msg, type || 'info', title || null);
+    } else if (window.pmfToast && typeof window.pmfToast[type || 'info'] === 'function') {
+      window.pmfToast[type || 'info'](msg);
+    } else {
+      alert(msg);
+    }
+  }
+
+  function showModal(opts) {
+    if (typeof window.pmfModal === 'function') {
+      window.pmfModal({
+        title: opts.title,
+        bodyHtml: opts.bodyHtml || opts.body || opts.message,
+        confirmText: opts.confirmText,
+        cancelText: opts.cancelText,
+        variant: opts.variant,
+        onConfirm: opts.onConfirm,
+        onCancel: opts.onCancel
+      });
+    } else if (window.pmfModal && typeof window.pmfModal.confirm === 'function') {
+      window.pmfModal.confirm(opts);
+    } else if (confirm(opts.message || opts.title || 'Xác nhận?')) {
+      if (typeof opts.onConfirm === 'function') opts.onConfirm();
+    }
+  }
 
   const CATALOG = {
     'ranger-wildtrak': {
@@ -600,8 +646,9 @@
   };
 
   function formatMoney(amount) {
-    if (!amount || isNaN(amount)) return '0đ';
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+    const num = Number(amount);
+    if (!num || isNaN(num)) return '0đ';
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
   }
 
   function handleCustTypeChange(type) {
@@ -622,10 +669,41 @@
   function toggleCustomerSource(val) {
     const block = document.getElementById('existing-customer-block');
     if (block) block.style.display = (val === 'EXISTING') ? 'block' : 'none';
+    if (val === 'NEW') {
+      selectedCustomerId = null;
+      const sel = document.getElementById('existing-customer-select');
+      if (sel) sel.value = '';
+    }
   }
 
   function selectCrmCustomer(id) {
-    if (!id || !CRM_CUSTOMERS[id]) return;
+    if (!id) {
+      selectedCustomerId = null;
+      return;
+    }
+
+    if (isAuthenticated) {
+      const c = apiCustomers.find(item => item.id === id);
+      if (!c) return;
+      selectedCustomerId = c.id;
+      document.getElementById('cust-name').value = c.legalName || '';
+      document.getElementById('cust-phone').value = c.phone || '';
+      document.getElementById('cust-idcard').value = (c.customerType === 'company' ? c.taxCode : c.identityNumber) || c.identityNumber || c.taxCode || '';
+      document.getElementById('cust-email').value = c.email || '';
+      document.getElementById('cust-address').value = c.address || '';
+      if (c.customerType === 'company') {
+        document.querySelector('input[name="cust-type"][value="COMPANY"]').checked = true;
+        handleCustTypeChange('COMPANY');
+        document.getElementById('cust-representative').value = c.representativeName || '';
+      } else {
+        document.querySelector('input[name="cust-type"][value="INDIVIDUAL"]').checked = true;
+        handleCustTypeChange('INDIVIDUAL');
+      }
+      if (c.phone) checkLmsDuplicate(c.phone);
+      return;
+    }
+
+    if (!CRM_CUSTOMERS[id]) return;
     const c = CRM_CUSTOMERS[id];
     document.getElementById('cust-name').value = c.name;
     document.getElementById('cust-phone').value = c.phone;
@@ -643,7 +721,7 @@
     checkLmsDuplicate(c.phone);
   }
 
-  function checkLmsDuplicate(phone) {
+  async function checkLmsDuplicate(phone) {
     const feedback = document.getElementById('lms-check-feedback');
     if (!feedback) return;
     if (!phone || phone.trim().length < 8) {
@@ -652,6 +730,26 @@
     }
     const cleanPhone = phone.trim();
     feedback.style.display = 'block';
+
+    if (isAuthenticated && window.pmfApi) {
+      feedback.innerHTML = '<span style="color: var(--pmf-gray-600);">Đang kiểm tra trùng lặp LMS...</span>';
+      try {
+        const res = await window.pmfApi.checkCustomerDuplicate({ phone: cleanPhone });
+        const result = res && res.data ? res.data : {};
+        if (result.hasPossibleDuplicate) {
+          const types = Array.isArray(result.matchTypes) ? result.matchTypes.join(', ') : 'phone';
+          const openMsg = result.canOpenCustomer && result.customerId
+            ? ` (Hồ sơ #${esc(result.customerId.slice(0, 8))} thuộc quyền quản lý của bạn)`
+            : ' (Thuộc hồ sơ khác - vui lòng kiểm tra quy trình chuyển nhượng)';
+          feedback.innerHTML = `<span style="color: #b45309; font-weight: 600;">&#9888; Phát hiện trùng SĐT trên hệ thống (${esc(types)})${openMsg}.</span>`;
+        } else {
+          feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng mới: Số điện thoại chưa tồn tại trong hệ thống LMS Phú Mỹ Ford. Hợp lệ 100%.</span>';
+        }
+      } catch (err) {
+        feedback.innerHTML = `<span style="color: #b91c1c; font-weight: 600;">&#9888; ${esc(window.pmfApi.formatApiError(err))}</span>`;
+      }
+      return;
+    }
 
     if (cleanPhone === '0903123456') {
       feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng hợp lệ: Đã có trên LMS của bạn (Nguyễn Văn Hùng). Được phép tạo đơn.</span>';
@@ -671,6 +769,34 @@
     colorSelect.innerHTML = '<option value="">-- Chọn màu ngoại thất --</option>';
     vinSelect.innerHTML = '<option value="">-- Chọn số VIN kho hoặc xe chờ --</option>';
 
+    if (isAuthenticated) {
+      const variant = apiVariants.find(v => v.id === modelId);
+      if (!variant) {
+        listPriceEl.textContent = '0đ';
+        return;
+      }
+      const price = Number(variant.wsPrice) || 0;
+      listPriceEl.textContent = price > 0 ? formatMoney(price) : 'Liên hệ / Nhập giá thỏa thuận';
+      if (price > 0) salePriceInput.value = price;
+      calculateFinancials();
+
+      const allowedPairs = apiVariantColors.filter(vc => vc.variantId === variant.id && vc.isActive !== false);
+      const allowedColorIds = new Set(allowedPairs.map(vc => vc.colorId));
+      const colorList = allowedColorIds.size > 0
+        ? apiColors.filter(c => allowedColorIds.has(c.id))
+        : apiColors;
+
+      colorList.forEach(col => {
+        const opt = document.createElement('option');
+        opt.value = col.id;
+        opt.textContent = col.name + (col.code ? ` (${col.code})` : '');
+        colorSelect.appendChild(opt);
+      });
+
+      onColorSelected();
+      return;
+    }
+
     if (!modelId || !CATALOG[modelId]) {
       listPriceEl.textContent = '0đ';
       return;
@@ -681,7 +807,6 @@
     salePriceInput.value = item.price;
     calculateFinancials();
 
-    // Populate colors
     item.colors.forEach(col => {
       const opt = document.createElement('option');
       opt.value = col;
@@ -689,7 +814,6 @@
       colorSelect.appendChild(opt);
     });
 
-    // Populate VINs
     item.vins.forEach(v => {
       const opt = document.createElement('option');
       opt.value = v.vin;
@@ -701,7 +825,28 @@
   }
 
   function onColorSelected() {
-    // Keep in sync
+    if (!isAuthenticated) return;
+    const variantId = document.getElementById('vehicle-model-select').value;
+    const colorId = document.getElementById('vehicle-color-select').value;
+    const vinSelect = document.getElementById('vehicle-vin-select');
+    const stockBadge = document.getElementById('badge-stock-status');
+    if (!vinSelect) return;
+
+    vinSelect.innerHTML = '<option value="">-- Tạo đơn trước, gửi yêu cầu giữ VIN ở bước chi tiết --</option>';
+    const matches = apiStock.filter(s => (!variantId || s.variantId === variantId) && (!colorId || s.colorId === colorId));
+    if (matches.length > 0 && stockBadge) {
+      stockBadge.textContent = `Có ${matches.length} mục tồn kho`;
+    } else if (stockBadge) {
+      stockBadge.textContent = 'Đặt xe / Giữ VIN sau khi tạo đơn';
+    }
+    matches.forEach(s => {
+      if (s.vin) {
+        const opt = document.createElement('option');
+        opt.value = s.vin;
+        opt.textContent = `${s.vin} (${s.availabilityStatus || s.sourceStatus || 'Sẵn sàng'})`;
+        vinSelect.appendChild(opt);
+      }
+    });
   }
 
   function onVinSelected(vin) {
@@ -710,7 +855,24 @@
     const desc = document.getElementById('vin-info-desc');
     const modelId = document.getElementById('vehicle-model-select').value;
 
-    if (!vin || !modelId || !CATALOG[modelId]) {
+    if (!vin || !modelId) {
+      if (box) box.style.display = 'none';
+      return;
+    }
+
+    if (isAuthenticated) {
+      const sItem = apiStock.find(s => s.vin === vin);
+      if (sItem) {
+        box.style.display = 'block';
+        title.textContent = `Số VIN: ${sItem.vin}`;
+        desc.textContent = `Vị trí: ${sItem.location || 'Kho Phú Mỹ Ford'} • Tình trạng: ${sItem.availabilityStatus || sItem.sourceStatus || 'OK'}`;
+      } else {
+        box.style.display = 'none';
+      }
+      return;
+    }
+
+    if (!CATALOG[modelId]) {
       if (box) box.style.display = 'none';
       return;
     }
@@ -757,7 +919,6 @@
   function goToStep(step) {
     if (step < 1 || step > 4) return;
 
-    // Validate step before advancing
     if (step > currentStep) {
       if (currentStep === 1) {
         const name = document.getElementById('cust-name').value.trim();
@@ -765,21 +926,21 @@
         const idCard = document.getElementById('cust-idcard').value.trim();
         const addr = document.getElementById('cust-address').value.trim();
         if (!name || !phone || !idCard || !addr) {
-          if (window.pmfToast) window.pmfToast.error('Vui lòng điền đủ Họ tên, SĐT, CCCD/MST và Địa chỉ khách hàng.');
+          showToast('Vui lòng điền đủ Họ tên, SĐT, CCCD/MST và Địa chỉ khách hàng.', 'error');
           return;
         }
       } else if (currentStep === 2) {
         const model = document.getElementById('vehicle-model-select').value;
         const color = document.getElementById('vehicle-color-select').value;
         if (!model || !color) {
-          if (window.pmfToast) window.pmfToast.error('Vui lòng chọn Dòng xe và Màu ngoại thất.');
+          showToast('Vui lòng chọn Dòng xe và Màu ngoại thất.', 'error');
           return;
         }
       } else if (currentStep === 3) {
         const salePrice = Number(document.getElementById('order-sale-price').value);
         const deposit = Number(document.getElementById('order-deposit-amount').value);
         if (!salePrice || deposit <= 0) {
-          if (window.pmfToast) window.pmfToast.error('Vui lòng nhập giá bán thỏa thuận và số tiền cọc đề nghị.');
+          showToast('Vui lòng nhập giá bán thỏa thuận và số tiền cọc đề nghị.', 'error');
           return;
         }
       }
@@ -787,13 +948,11 @@
 
     currentStep = step;
 
-    // Toggle panes
     for (let i = 1; i <= 4; i++) {
       const pane = document.getElementById(`wizard-step-${i}`);
       if (pane) pane.style.display = (i === currentStep) ? 'block' : 'none';
     }
 
-    // Toggle stepper indicators
     document.querySelectorAll('.pmf-step-item').forEach(item => {
       const s = Number(item.getAttribute('data-step'));
       item.classList.remove('active', 'completed');
@@ -801,14 +960,12 @@
       else if (s < currentStep) item.classList.add('completed');
     });
 
-    // Update lines
     const lines = document.querySelectorAll('.pmf-step-line');
     lines.forEach((line, idx) => {
       if (idx < currentStep - 1) line.classList.add('active');
       else line.classList.remove('active');
     });
 
-    // Button controls
     const btnPrev = document.getElementById('wizard-btn-prev');
     const btnNext = document.getElementById('wizard-btn-next');
     const btnSubmit = document.getElementById('wizard-btn-submit');
@@ -817,7 +974,6 @@
     if (btnNext) btnNext.style.display = (currentStep === 4) ? 'none' : 'inline-flex';
     if (btnSubmit) btnSubmit.style.display = (currentStep === 4) ? 'inline-flex' : 'none';
 
-    // Populate summary if step 4
     if (currentStep === 4) {
       populateSummary();
     }
@@ -832,8 +988,9 @@
     document.getElementById('sum-cust-address').textContent = document.getElementById('cust-address').value;
 
     const modelSelect = document.getElementById('vehicle-model-select');
+    const colorSelect = document.getElementById('vehicle-color-select');
     document.getElementById('sum-vehicle-name').textContent = modelSelect.options[modelSelect.selectedIndex]?.text || '';
-    document.getElementById('sum-vehicle-color').textContent = document.getElementById('vehicle-color-select').value;
+    document.getElementById('sum-vehicle-color').textContent = colorSelect.options[colorSelect.selectedIndex]?.text || colorSelect.value;
     document.getElementById('sum-vehicle-vin').textContent = document.getElementById('vehicle-vin-select').value || 'Chờ gán số VIN';
 
     const salePrice = Number(document.getElementById('order-sale-price').value) || 0;
@@ -845,33 +1002,172 @@
     document.getElementById('sum-payment-method').textContent = isLoan ? `Vay ${document.getElementById('loan-bank-name').value}` : 'Tiền mặt / Ủy nhiệm chi';
   }
 
-  function submitNewOrder() {
-    if (window.pmfModal) {
-      window.pmfModal.confirm({
-        title: 'Xác nhận tạo đơn hàng mới',
-        message: 'Bạn có chắc chắn muốn khởi tạo đơn hàng này và gửi phiếu cọc cho Kế toán duyệt?',
-        confirmText: 'Tạo đơn ngay',
-        onConfirm: function () {
-          if (window.pmfToast) {
-            window.pmfToast.success('Tạo đơn hàng PMF-DH-260316 thành công! Đã chuyển yêu cầu duyệt cọc sang Kế toán.');
-          }
-          setTimeout(() => {
-            window.location.href = '/orders/ORD-2026-0312';
-          }, 1000);
+  async function executeRealOrderCreation() {
+    const submitBtn = document.getElementById('wizard-btn-submit');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const sourceRadio = document.querySelector('input[name="customer-source"]:checked');
+      const isExisting = sourceRadio && sourceRadio.value === 'EXISTING' && selectedCustomerId;
+      let customerId = isExisting ? selectedCustomerId : null;
+
+      if (!customerId) {
+        const custType = document.querySelector('input[name="cust-type"]:checked')?.value === 'COMPANY' ? 'company' : 'individual';
+        const legalName = document.getElementById('cust-name').value.trim();
+        const phone = document.getElementById('cust-phone').value.trim();
+        const idCard = document.getElementById('cust-idcard').value.trim();
+        const email = document.getElementById('cust-email').value.trim();
+        const address = document.getElementById('cust-address').value.trim();
+        const rep = document.getElementById('cust-representative')?.value.trim();
+
+        const custPayload = {
+          customerType: custType,
+          legalName: legalName,
+          phone: phone,
+          address: address
+        };
+        if (email) custPayload.email = email;
+        if (custType === 'company') {
+          if (idCard) custPayload.taxCode = idCard;
+          if (rep) custPayload.representativeName = rep;
+        } else {
+          if (idCard) custPayload.identityNumber = idCard;
         }
-      });
-    } else {
-      alert('Tạo đơn hàng thành công!');
-      window.location.href = '/orders';
+
+        const custRes = await window.pmfApi.createCustomer(custPayload);
+        customerId = custRes.data.id;
+      }
+
+      const variantId = document.getElementById('vehicle-model-select').value;
+      const colorId = document.getElementById('vehicle-color-select').value;
+      const salePriceNum = Number(document.getElementById('order-sale-price').value) || 0;
+      const depositNum = Number(document.getElementById('order-deposit-amount').value) || 0;
+      const isLoan = document.querySelector('input[name="payment-type"]:checked')?.value === 'VAY_NGAN_HANG';
+      const selectedAccessories = Array.from(document.querySelectorAll('input[name="accessories"]:checked')).map(el => el.value);
+      const bankNote = isLoan ? `Ngân hàng: ${document.getElementById('loan-bank-name').value}, dự kiến vay ${document.getElementById('loan-amount').value || 0}` : '';
+      const noteParts = [
+        depositNum > 0 ? `Cọc đề nghị: ${formatMoney(depositNum)}` : '',
+        bankNote,
+        selectedAccessories.length ? `Phụ kiện: ${selectedAccessories.join(', ')}` : ''
+      ].filter(Boolean);
+
+      const orderPayload = {
+        customerId: customerId,
+        purchaseType: isLoan ? 'bank_loan' : 'cash',
+        variantId: variantId,
+        colorId: colorId,
+        salePrice: salePriceNum.toFixed(2),
+        ...(noteParts.length ? { note: noteParts.join(' | ') } : {})
+      };
+
+      const orderRes = await window.pmfApi.createOrder(orderPayload);
+      const created = orderRes.data;
+      showToast(`Tạo đơn hàng ${created.orderCode || created.id} thành công!`, 'success');
+      setTimeout(() => {
+        window.location.href = `/orders/${encodeURIComponent(created.id)}`;
+      }, 600);
+    } catch (err) {
+      if (submitBtn) submitBtn.disabled = false;
+      showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể tạo đơn hàng');
     }
   }
 
-  // Pre-select first vehicle on load for ease of testing
-  document.addEventListener('DOMContentLoaded', function () {
+  function submitNewOrder() {
+    if (isAuthenticated && window.pmfApi) {
+      showModal({
+        title: 'Xác nhận tạo đơn hàng mới',
+        message: 'Bạn có chắc chắn muốn khởi tạo đơn hàng này trên hệ thống Phú Mỹ Ford?',
+        confirmText: 'Tạo đơn ngay',
+        onConfirm: function () {
+          executeRealOrderCreation();
+        }
+      });
+      return;
+    }
+
+    showModal({
+      title: 'Xác nhận tạo đơn hàng mới',
+      message: 'Bạn có chắc chắn muốn khởi tạo đơn hàng này và gửi phiếu cọc cho Kế toán duyệt?',
+      confirmText: 'Tạo đơn ngay',
+      onConfirm: function () {
+        showToast('Tạo đơn hàng PMF-DH-260316 thành công! Đã chuyển yêu cầu duyệt cọc sang Kế toán.', 'success');
+        setTimeout(() => {
+          window.location.href = '/orders/ORD-2026-0312';
+        }, 1000);
+      }
+    });
+  }
+
+  async function initAuthenticatedCreate() {
+    const [custRes, modRes, varRes, colRes, vcRes, stockRes] = await Promise.all([
+      window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null),
+      window.pmfApi.getVehicleModels({ pageSize: 100, isActive: 'true' }).catch(() => null),
+      window.pmfApi.getVehicleVariants({ pageSize: 100, isActive: 'true' }).catch(() => null),
+      window.pmfApi.getColors({ pageSize: 100, isActive: 'true' }).catch(() => null),
+      window.pmfApi.getVariantColors({ pageSize: 100, isActive: 'true' }).catch(() => null),
+      window.pmfApi.getStock({ pageSize: 100 }).catch(() => null)
+    ]);
+
+    apiCustomers = custRes && Array.isArray(custRes.data) ? custRes.data : [];
+    apiModels = modRes && Array.isArray(modRes.data) ? modRes.data : [];
+    apiVariants = varRes && Array.isArray(varRes.data) ? varRes.data : [];
+    apiColors = colRes && Array.isArray(colRes.data) ? colRes.data : [];
+    apiVariantColors = vcRes && Array.isArray(vcRes.data) ? vcRes.data : [];
+    apiStock = stockRes && Array.isArray(stockRes.data) ? stockRes.data : [];
+
+    // Populate CRM customer dropdown
+    const custSelect = document.getElementById('existing-customer-select');
+    if (custSelect) {
+      custSelect.innerHTML = '<option value="">-- Chọn hồ sơ khách hàng từ CRM --</option>';
+      apiCustomers.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        const typeLabel = c.customerType === 'company' ? 'Doanh nghiệp' : 'Cá nhân';
+        opt.textContent = `${c.legalName || 'Khách hàng'} - ${c.phone || 'Chưa có SĐT'} (${typeLabel})`;
+        custSelect.appendChild(opt);
+      });
+    }
+
+    // Populate vehicle variant dropdown
+    const modelNameById = new Map(apiModels.map(m => [m.id, m.name]));
+    const modelSelect = document.getElementById('vehicle-model-select');
+    if (modelSelect) {
+      modelSelect.innerHTML = '<option value="">-- Chọn dòng xe / phiên bản muốn đặt --</option>';
+      apiVariants.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        const mName = modelNameById.get(v.modelId);
+        const priceLabel = v.wsPrice ? ` (${formatMoney(v.wsPrice)})` : '';
+        opt.textContent = (mName ? `${mName} - ` : '') + `${v.name}${priceLabel}`;
+        if (v.wsPrice) opt.setAttribute('data-price', v.wsPrice);
+        modelSelect.appendChild(opt);
+      });
+      if (modelSelect.options.length > 1) {
+        modelSelect.selectedIndex = 1;
+        onModelSelected(modelSelect.value);
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', async function () {
     const sel = document.getElementById('vehicle-model-select');
     if (sel && sel.options.length > 1) {
       sel.selectedIndex = 1;
       onModelSelected(sel.value);
+    }
+
+    if (!window.pmfApi) return;
+    try {
+      const session = await window.pmfApi.ensureSession();
+      if (!session) return;
+      isAuthenticated = true;
+      if (session.user) {
+        const saleEl = document.getElementById('sum-sale-name');
+        if (saleEl) saleEl.textContent = session.user.fullName || session.user.username;
+      }
+      await initAuthenticatedCreate();
+    } catch (err) {
+      showToast(window.pmfApi.formatApiError(err), 'error');
     }
   });
 </script>

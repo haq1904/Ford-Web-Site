@@ -1,3 +1,5 @@
+const { createHmac } = require('node:crypto');
+
 function loadConfig(env = process.env) {
   const port = Number(env.PORT || 3000);
   const ttl = Number(env.SESSION_TTL_SECONDS || 28800);
@@ -9,12 +11,46 @@ function loadConfig(env = process.env) {
   }
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required');
   if (!env.CSRF_SECRET || Buffer.byteLength(env.CSRF_SECRET, 'utf8') < 32) throw new Error('CSRF_SECRET must be at least 32 bytes');
+  if (env.IDEMPOTENCY_SECRET !== undefined && env.IDEMPOTENCY_SECRET !== '' && Buffer.byteLength(env.IDEMPOTENCY_SECRET, 'utf8') < 32) {
+    throw new Error('IDEMPOTENCY_SECRET must be at least 32 bytes');
+  }
+  const idempotencySecret = env.IDEMPOTENCY_SECRET
+    ? env.IDEMPOTENCY_SECRET
+    : createHmac('sha256', env.CSRF_SECRET).update('pmf:idempotency:v1').digest('hex');
+
   const origins = (env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
   if (!origins.length || origins.some(origin => { try { return new URL(origin).origin !== origin; } catch { return true; } })) {
     throw new Error('ALLOWED_ORIGINS must contain exact origins');
   }
   const secure = env.COOKIE_SECURE !== 'false';
   if (!secure && env.NODE_ENV === 'production') throw new Error('Secure cookies are required in production');
-  return { port, databaseUrl: env.DATABASE_URL, csrfSecret: env.CSRF_SECRET, origins, secure, ttl, limit, windowSeconds };
+
+  const maxBytes = Number(env.FILE_MAX_BYTES || 10 * 1024 * 1024);
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 20 * 1024 * 1024) {
+    throw new Error('FILE_MAX_BYTES must be between 1 and 20971520');
+  }
+  const bucket = env.SUPABASE_PRIVATE_BUCKET || 'private-files';
+  if (!/^[a-z0-9][a-z0-9._-]{0,99}$/.test(bucket)) {
+    throw new Error('SUPABASE_PRIVATE_BUCKET is invalid');
+  }
+
+  return {
+    port,
+    databaseUrl: env.DATABASE_URL,
+    csrfSecret: env.CSRF_SECRET,
+    idempotencySecret,
+    origins,
+    secure,
+    ttl,
+    limit,
+    windowSeconds,
+    storage: {
+      url: env.SUPABASE_URL || '',
+      key: env.SUPABASE_SERVICE_ROLE_KEY || '',
+      bucket,
+      maxBytes,
+      allowedTypes: ['application/pdf', 'image/png', 'image/jpeg'],
+    },
+  };
 }
 module.exports = { loadConfig };

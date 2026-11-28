@@ -35,21 +35,26 @@
       </div>
     </div>
 
+    <div id="reports-api-banner" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-error-border); background: var(--pmf-error-bg); color: var(--pmf-error); font-size: 0.875rem; font-weight: 600;"></div>
+
     <!-- 1. BỘ LỌC THỜI GIAN & PHÒNG KINH DOANH -->
     <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; flex: 1;">
           <span style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-700);">Kỳ báo cáo:</span>
           <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;" id="period-pill-tabs">
-            <button type="button" class="pmf-period-pill active" data-period="current_month">Tháng 2/2026</button>
+            <button type="button" class="pmf-period-pill active" data-period="current_month">Tháng Hiện Tại</button>
             <button type="button" class="pmf-period-pill" data-period="q1_2026">Quý 1/2026</button>
             <button type="button" class="pmf-period-pill" data-period="year_2026">Cả Năm 2026</button>
           </div>
           <select id="select-time-period" class="pmf-filter-select" style="min-width: 170px;" aria-label="Kỳ báo cáo">
-            <option value="current_month" selected>Tháng 2/2026 (Hiện tại)</option>
+            <option value="current_month" selected>Tháng Hiện Tại</option>
             <option value="q1_2026">Quý 1/2026</option>
             <option value="year_2026">Cả Năm 2026</option>
           </select>
+
+          <input type="date" id="report-date-from" class="form-input" aria-label="Từ ngày" style="min-height: 44px; font-size: 16px;">
+          <input type="date" id="report-date-to" class="form-input" aria-label="Đến ngày" style="min-height: 44px; font-size: 16px;">
 
           <select id="select-team" class="pmf-filter-select" style="min-width: 170px;" aria-label="Phòng kinh doanh">
             <option value="all">Toàn bộ Đại lý Phú Mỹ Ford</option>
@@ -60,7 +65,7 @@
 
         <div style="display: flex; align-items: center; gap: 0.4rem; background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); color: var(--pmf-ford-blue); padding: 0.4rem 0.85rem; border-radius: var(--radius-full); font-size: 0.8rem; font-weight: 600;">
           <span class="user-status-dot" style="background: var(--pmf-success);"></span>
-          <span>Dữ liệu thời gian thực (Cập nhật 5 phút trước)</span>
+          <span id="reports-realtime-label">Dữ liệu thời gian thực (Cập nhật 5 phút trước)</span>
         </div>
       </div>
     </div>
@@ -75,7 +80,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-ford-blue);">68.5 Tỷ</div>
+          <div class="pmf-kpi-value" id="kpi-sales-revenue" style="color: var(--pmf-ford-blue);">68.5 Tỷ</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">+18.4%</span>
@@ -91,7 +96,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-success);">68 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-sales-vehicles" style="color: var(--pmf-success);">68 Xe</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">112% KPI</span>
@@ -102,12 +107,12 @@
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tỷ Lệ Chốt Deal LMS</span>
+            <span class="pmf-kpi-title" id="kpi-sales-third-title">Tỷ Lệ Chốt Deal LMS</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-purple-bg); color: var(--pmf-purple);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-purple);">34.8%</div>
+          <div class="pmf-kpi-value" id="kpi-sales-orders" style="color: var(--pmf-purple);">34.8%</div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">+4.2%</span>
@@ -123,11 +128,11 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">286.5 Tr</div>
+          <div class="pmf-kpi-value" id="kpi-sales-commission" style="color: var(--pmf-warning); font-size: 1.35rem;">286.5 Tr</div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Tạm tính T2</span>
-          <span>Chi trả ngày 05/03</span>
+          <span class="pmf-kpi-trend up">Tạm tính</span>
+          <span id="kpi-sales-commission-sub">Chi trả ngày 05/03</span>
         </div>
       </div>
     </div>
@@ -214,13 +219,152 @@
 <script>
   (function () {
     let reportData = null;
+    let currentSession = null;
+    let isAuthenticatedMode = false;
 
-    function loadReport() {
-      if (window.mockData) {
-        reportData = window.mockData.getSalesReport();
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showBanner(message) {
+      const banner = document.getElementById('reports-api-banner');
+      if (!banner) return;
+      if (!message) {
+        banner.style.display = 'none';
+        banner.textContent = '';
+        return;
       }
-      renderModelBars();
-      renderLeaderboard();
+      banner.textContent = message;
+      banner.style.display = 'block';
+    }
+
+    function notifyError(err, title) {
+      const msg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
+        ? window.pmfApi.formatApiError(err)
+        : ((err && err.message) || 'Đã xảy ra lỗi.');
+      showBanner(msg);
+      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(escapeHtml(msg), 'error', title || 'Lỗi báo cáo', 5000);
+      } else {
+        alert(msg);
+      }
+      return msg;
+    }
+
+    function getPeriodDates(periodKey) {
+      const now = new Date();
+      if (periodKey === 'q1_2026') {
+        return { from: '2026-01-01', to: '2026-03-31' };
+      }
+      if (periodKey === 'year_2026') {
+        return { from: '2026-01-01', to: '2026-12-31' };
+      }
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const from = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+      const lastDay = new Date(year, month + 1, 0).getDate();
+      const to = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      return { from, to };
+    }
+
+    function getActiveRange() {
+      const fromInput = document.getElementById('report-date-from');
+      const toInput = document.getElementById('report-date-to');
+      return {
+        from: fromInput && fromInput.value ? fromInput.value : undefined,
+        to: toInput && toInput.value ? toInput.value : undefined,
+      };
+    }
+
+    function formatMoneySafe(val) {
+      if (window.pmfApi && typeof window.pmfApi.formatMoney === 'function') {
+        return window.pmfApi.formatMoney(val);
+      }
+      if (window.mockData && typeof window.mockData.formatCurrency === 'function') {
+        return window.mockData.formatCurrency(val);
+      }
+      return String(val || 0) + ' ₫';
+    }
+
+    async function loadReport() {
+      showBanner('');
+      if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
+        try {
+          currentSession = await window.pmfApi.ensureSession();
+        } catch (err) {
+          isAuthenticatedMode = false;
+          notifyError(err, 'Lỗi phiên làm việc');
+          return;
+        }
+      }
+
+      if (!currentSession) {
+        isAuthenticatedMode = false;
+        if (window.mockData) {
+          reportData = window.mockData.getSalesReport();
+        }
+        renderModelBars();
+        renderLeaderboard();
+        return;
+      }
+
+      isAuthenticatedMode = true;
+      const range = getActiveRange();
+      try {
+        const res = await window.pmfApi.getSalesReport(range);
+        reportData = res && res.data ? res.data : { rows: [] };
+
+        const labelEl = document.getElementById('reports-realtime-label');
+        if (labelEl && reportData.generatedAt) {
+          labelEl.textContent = 'Cập nhật lúc ' + new Date(reportData.generatedAt).toLocaleTimeString('vi-VN');
+        }
+
+        renderApiKpis();
+        renderModelBars();
+        renderLeaderboard();
+      } catch (err) {
+        reportData = { rows: [] };
+        renderApiKpis();
+        renderModelBars();
+        renderLeaderboard();
+        notifyError(err, 'Không thể tải báo cáo doanh số');
+      }
+    }
+
+    function renderApiKpis() {
+      if (!isAuthenticatedMode || !reportData) return;
+      const rows = Array.isArray(reportData.rows) ? reportData.rows : [];
+      const totalRevenue = rows.reduce((acc, r) => acc + Number(r.salesAmount || 0), 0);
+      const totalDelivered = rows.reduce((acc, r) => acc + Number(r.completedVehicles || 0), 0);
+      const totalOrders = rows.reduce((acc, r) => acc + Number(r.orderCount || 0), 0);
+      const hasUnconfiguredCommission = rows.length === 0 || rows.some(r => r.commissionAmount === null || r.commissionAmount === undefined);
+      const totalCommission = rows.reduce((acc, r) => acc + Number(r.commissionAmount || 0), 0);
+
+      const revEl = document.getElementById('kpi-sales-revenue');
+      const vehEl = document.getElementById('kpi-sales-vehicles');
+      const ordTitleEl = document.getElementById('kpi-sales-third-title');
+      const ordEl = document.getElementById('kpi-sales-orders');
+      const commEl = document.getElementById('kpi-sales-commission');
+      const commSubEl = document.getElementById('kpi-sales-commission-sub');
+
+      if (revEl) revEl.textContent = formatMoneySafe(String(totalRevenue));
+      if (vehEl) vehEl.textContent = `${totalDelivered} Xe`;
+      if (ordTitleEl) ordTitleEl.textContent = 'Tổng Số Đơn Hàng';
+      if (ordEl) ordEl.textContent = `${totalOrders} HĐ`;
+      if (commEl) {
+        commEl.textContent = hasUnconfiguredCommission ? 'Chưa cấu hình công thức' : formatMoneySafe(String(totalCommission));
+      }
+      if (commSubEl) {
+        commSubEl.textContent = hasUnconfiguredCommission ? 'commissionAmount = null' : 'Theo công thức đã phê duyệt';
+      }
     }
 
     function renderModelBars() {
@@ -229,15 +373,44 @@
 
       container.innerHTML = '';
 
-      reportData.byModel.forEach(item => {
+      if (isAuthenticatedMode) {
+        const rows = Array.isArray(reportData.rows) ? reportData.rows : [];
+        if (rows.length === 0) {
+          container.innerHTML = '<div style="color: var(--pmf-gray-500); font-size: 0.875rem;">Không có dữ liệu doanh số trong khoảng thời gian đã chọn.</div>';
+          return;
+        }
+        const totalRev = rows.reduce((acc, r) => acc + Number(r.salesAmount || 0), 0);
+        rows.forEach(item => {
+          const revNum = Number(item.salesAmount || 0);
+          const pct = totalRev > 0 ? Math.round((revNum / totalRev) * 100) : 0;
+          const isMe = currentSession?.user?.id && item.saleId === currentSession.user.id;
+          const saleLabel = isMe
+            ? `${currentSession.user.fullName || currentSession.user.username} (${item.saleId.slice(0, 8)})`
+            : `Sale ID: ${item.saleId}`;
+          const row = document.createElement('div');
+          row.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.35rem; font-size: 0.85rem;">
+              <span style="font-weight: 700; color: var(--pmf-gray-900);">${escapeHtml(saleLabel)}</span>
+              <span style="font-weight: 800; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(item.completedVehicles)} xe giao / ${escapeHtml(item.orderCount)} HĐ (${pct}%) &bull; ${escapeHtml(formatMoneySafe(item.salesAmount))}</span>
+            </div>
+            <div style="width: 100%; height: 12px; background: var(--pmf-gray-200); border-radius: var(--radius-full); overflow: hidden;">
+              <div style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, var(--pmf-ford-blue) 0%, var(--pmf-ford-blue-light) 55%, var(--pmf-ford-electric) 100%); border-radius: var(--radius-full); transition: width 0.4s ease;"></div>
+            </div>
+          `;
+          container.appendChild(row);
+        });
+        return;
+      }
+
+      (reportData.byModel || []).forEach(item => {
         const row = document.createElement('div');
         row.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.35rem; font-size: 0.85rem;">
-            <span style="font-weight: 700; color: var(--pmf-gray-900);">${item.model}</span>
-            <span style="font-weight: 800; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.count} xe (${item.percent}%) &bull; ${window.mockData.formatCurrency(item.revenue)}</span>
+            <span style="font-weight: 700; color: var(--pmf-gray-900);">${escapeHtml(item.model)}</span>
+            <span style="font-weight: 800; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(item.count)} xe (${escapeHtml(item.percent)}%) &bull; ${escapeHtml(formatMoneySafe(item.revenue))}</span>
           </div>
           <div style="width: 100%; height: 12px; background: var(--pmf-gray-200); border-radius: var(--radius-full); overflow: hidden;">
-            <div style="width: ${item.percent}%; height: 100%; background: linear-gradient(90deg, var(--pmf-ford-blue) 0%, var(--pmf-ford-blue-light) 55%, var(--pmf-ford-electric) 100%); border-radius: var(--radius-full); transition: width 0.4s ease;"></div>
+            <div style="width: ${Number(item.percent) || 0}%; height: 100%; background: linear-gradient(90deg, var(--pmf-ford-blue) 0%, var(--pmf-ford-blue-light) 55%, var(--pmf-ford-electric) 100%); border-radius: var(--radius-full); transition: width 0.4s ease;"></div>
           </div>
         `;
         container.appendChild(row);
@@ -250,36 +423,89 @@
 
       tbody.innerHTML = '';
 
-      reportData.leaderboard.forEach(item => {
-        const tr = document.createElement('tr');
+      if (isAuthenticatedMode) {
+        const rows = Array.isArray(reportData.rows) ? [...reportData.rows] : [];
+        rows.sort((a, b) => Number(b.salesAmount || 0) - Number(a.salesAmount || 0));
 
-        let rankClass = '';
-        if (item.rank === 1) rankClass = 'style="background: #fefce8; font-weight: 800;"';
-        else if (item.rank === 2) rankClass = 'style="background: #f8fafc;"';
+        if (rows.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" style="text-align: center; padding: 2rem; color: var(--pmf-gray-500);">
+                Chưa có số liệu bán hàng trong kỳ báo cáo này.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        rows.forEach((item, idx) => {
+          const tr = document.createElement('tr');
+          const isMe = currentSession?.user?.id && item.saleId === currentSession.user.id;
+          const displayName = isMe
+            ? (currentSession.user.fullName || currentSession.user.username)
+            : ('Tư vấn bán hàng #' + (idx + 1));
+
+          const commissionHtml = (item.commissionAmount === null || item.commissionAmount === undefined)
+            ? '<span class="pmf-badge badge-cho-coc" style="font-size: 0.75rem;">Chưa cấu hình công thức</span>'
+            : escapeHtml(formatMoneySafe(item.commissionAmount));
+
+          tr.innerHTML = `
+            <td data-label="Thứ Hạng" style="font-weight: 800; font-size: 0.95rem;">
+              #${idx + 1}
+            </td>
+            <td data-label="Tư Vấn Bán Hàng">
+              <div style="font-weight: 700; color: var(--pmf-gray-900);">${escapeHtml(displayName)}</div>
+              <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(item.saleId)}</div>
+            </td>
+            <td data-label="HĐ Đã Ký" style="text-align: center; font-weight: 700; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+              ${escapeHtml(item.orderCount)} HĐ
+            </td>
+            <td data-label="Xe Đã Giao" style="text-align: center; font-weight: 800; color: var(--pmf-success); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+              ${escapeHtml(item.completedVehicles)} Xe
+            </td>
+            <td data-label="Doanh Thu" style="text-align: right; font-weight: 700; color: var(--pmf-gray-900); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+              ${escapeHtml(formatMoneySafe(item.salesAmount))}
+            </td>
+            <td data-label="Hoa Hồng" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 0.9rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+              ${commissionHtml}
+            </td>
+            <td data-label="% KPI" style="text-align: center;">
+              <span class="pmf-badge badge-ok" style="font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+                —
+              </span>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+        return;
+      }
+
+      (reportData.leaderboard || []).forEach(item => {
+        const tr = document.createElement('tr');
 
         tr.innerHTML = `
           <td data-label="Thứ Hạng" style="font-weight: 800; font-size: 0.95rem;">
-            ${item.badge}
+            ${escapeHtml(item.badge)}
           </td>
           <td data-label="Tư Vấn Bán Hàng">
-            <div style="font-weight: 700; color: var(--pmf-gray-900);">${item.name}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.code}</div>
+            <div style="font-weight: 700; color: var(--pmf-gray-900);">${escapeHtml(item.name)}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(item.code)}</div>
           </td>
           <td data-label="HĐ Đã Ký" style="text-align: center; font-weight: 700; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${item.signed} HĐ
+            ${escapeHtml(item.signed)} HĐ
           </td>
           <td data-label="Xe Đã Giao" style="text-align: center; font-weight: 800; color: var(--pmf-success); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${item.delivered} Xe
+            ${escapeHtml(item.delivered)} Xe
           </td>
           <td data-label="Doanh Thu" style="text-align: right; font-weight: 700; color: var(--pmf-gray-900); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${window.mockData.formatCurrency(item.revenue)}
+            ${escapeHtml(formatMoneySafe(item.revenue))}
           </td>
           <td data-label="Hoa Hồng" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${window.mockData.formatCurrency(item.commission)}
+            ${escapeHtml(formatMoneySafe(item.commission))}
           </td>
           <td data-label="% KPI" style="text-align: center;">
             <span class="pmf-badge ${item.kpiPercent >= 100 ? 'badge-ok' : 'badge-cho-coc'}" style="font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-              ${item.kpiPercent}%
+              ${escapeHtml(item.kpiPercent)}%
             </span>
           </td>
         `;
@@ -289,10 +515,16 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-      loadReport();
-
+      const fromInput = document.getElementById('report-date-from');
+      const toInput = document.getElementById('report-date-to');
       const timeSelect = document.getElementById('select-time-period');
       const periodPills = document.querySelectorAll('#period-pill-tabs .pmf-period-pill');
+
+      const initDates = getPeriodDates(timeSelect ? timeSelect.value : 'current_month');
+      if (fromInput) fromInput.value = initDates.from;
+      if (toInput) toInput.value = initDates.to;
+
+      loadReport();
 
       function syncPeriodPills(val) {
         periodPills.forEach(p => {
@@ -314,21 +546,56 @@
       if (timeSelect) {
         timeSelect.addEventListener('change', function () {
           syncPeriodPills(this.value);
-          if (window.pmfToast) window.pmfToast('Đã cập nhật số liệu báo cáo cho: ' + this.options[this.selectedIndex].text, 'info');
+          const d = getPeriodDates(this.value);
+          if (fromInput) fromInput.value = d.from;
+          if (toInput) toInput.value = d.to;
+          if (isAuthenticatedMode) {
+            loadReport();
+          } else if (typeof window.pmfToast === 'function') {
+            window.pmfToast(escapeHtml('Đã cập nhật số liệu báo cáo cho: ' + this.options[this.selectedIndex].text), 'info');
+          }
         });
       }
+
+      if (fromInput) fromInput.addEventListener('change', () => { if (isAuthenticatedMode) loadReport(); });
+      if (toInput) toInput.addEventListener('change', () => { if (isAuthenticatedMode) loadReport(); });
 
       const teamSelect = document.getElementById('select-team');
       if (teamSelect) {
         teamSelect.addEventListener('change', function () {
-          if (window.pmfToast) window.pmfToast('Đã lọc báo cáo theo: ' + this.options[this.selectedIndex].text, 'info');
+          if (typeof window.pmfToast === 'function') {
+            window.pmfToast(escapeHtml('Đã lọc báo cáo theo: ' + this.options[this.selectedIndex].text), 'info');
+          }
         });
       }
 
       const exportBtn = document.getElementById('btn-export-sales');
       if (exportBtn) {
-        exportBtn.addEventListener('click', function () {
-          if (window.pmfToast) {
+        exportBtn.addEventListener('click', async function () {
+          if (isAuthenticatedMode) {
+            try {
+              const range = getActiveRange();
+              const res = await window.pmfApi.exportReport('sales', range);
+              if (res && res.data instanceof Blob) {
+                const url = URL.createObjectURL(res.data);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'sales-report.xlsx';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                if (typeof window.pmfToast === 'function') {
+                  window.pmfToast('Đã xuất báo cáo doanh số Excel thành công!', 'success', 'Xuất File Excel');
+                }
+              }
+            } catch (err) {
+              notifyError(err, 'Không thể xuất báo cáo Excel');
+            }
+            return;
+          }
+
+          if (typeof window.pmfToast === 'function') {
             window.pmfToast('Đang kết xuất báo cáo doanh số toàn đại lý và chi tiết hoa hồng nhân sự... File Excel sẽ tải xuống tự động.', 'success', 'Xuất File Excel');
           }
         });

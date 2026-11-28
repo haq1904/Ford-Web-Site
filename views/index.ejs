@@ -16,6 +16,14 @@
       </div>
     </div>
 
+    <!-- Banner nhắc đăng nhập khi đang ở chế độ xem trước (chưa xác thực) -->
+    <div id="guest-login-banner" class="alert" style="display: none; margin-bottom: 1.25rem; background: var(--pmf-ford-blue-50); border: 1px solid #C9D6F2; color: var(--pmf-ford-blue);">
+      <div>
+        <strong>Chế độ xem trước (Demo):</strong> Bạn chưa đăng nhập — dữ liệu hiển thị bên dưới là dữ liệu mẫu.
+        <a href="/login" style="font-weight: 700; color: inherit; text-decoration: underline; margin-left: 0.5rem;">Đăng nhập hệ thống &rarr;</a>
+      </div>
+    </div>
+
     <!-- 1. HERO HEADER & VAI TRÒ CHUYỂN ĐỔI NHANH -->
     <div class="pmf-ford-hero" style="margin-bottom: 1.5rem;">
       <div class="pmf-ford-hero-inner">
@@ -304,6 +312,45 @@
   (function () {
     let activeRole = 'sale';
     let currentUser = null;
+    let activeSession = null;
+    let dashboardData = null;
+    let searchDebounceTimer = null;
+
+    function escapeHtml(value) {
+      if (value === null || value === undefined) return '';
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeRole(role) {
+      const r = String(role || 'sale').trim().toLowerCase();
+      if (r === 'accountant') return 'ketoan';
+      if (r === 'manager') return 'quanly';
+      if (r === 'registration') return 'dangky';
+      return r || 'sale';
+    }
+
+    function showToast(msg, type, title, duration) {
+      if (type === 'error' && window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(msg, type || 'info', title || null, duration === undefined ? 3500 : duration);
+      } else if (type === 'error') {
+        alert(msg);
+      }
+    }
+
+    function showApiError(err) {
+      const msg = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
+        ? window.pmfApi.formatApiError(err)
+        : (err && err.message ? err.message : 'Đã xảy ra lỗi.');
+      showToast(msg, 'error');
+      return msg;
+    }
 
     // Các icon cho KPI
     const KPI_ICONS = {
@@ -322,12 +369,24 @@
       wrench: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>`
     };
 
-    // 1. Render KPI Grid
-    function renderKpis(role) {
-      const container = document.getElementById('kpi-grid-container');
-      if (!container || !window.mockData) return;
+    const TASK_META = {
+      pending_allocations: { badge: 'Phân bổ VIN', priority: 'Cao', route: '/orders' },
+      pending_payments: { badge: 'Duyệt thu tiền', priority: 'Cao', route: '/finance/receipts' },
+      pending_approvals: { badge: 'Duyệt ngoại lệ', priority: 'Khẩn cấp', route: '/approvals' },
+      assigned_registrations: { badge: 'Hồ sơ đăng ký', priority: 'Trung bình', route: '/registration' },
+      draft_handovers: { badge: 'Bàn giao xe', priority: 'Trung bình', route: '/handover' }
+    };
 
-      const kpis = window.mockData.getKpiStats(role);
+    const SEARCH_TYPE_META = {
+      order: { label: 'Đơn hàng', routePrefix: '/orders/' },
+      customer: { label: 'Khách hàng', route: '/customers' },
+      vehicle: { label: 'Xe / VIN', route: '/vehicles' },
+      model: { label: 'Dòng xe', route: '/stock' }
+    };
+
+    function renderKpiCardsList(kpis) {
+      const container = document.getElementById('kpi-grid-container');
+      if (!container) return;
       container.innerHTML = '';
 
       kpis.forEach(item => {
@@ -337,29 +396,108 @@
         const iconSvg = KPI_ICONS[item.icon] || KPI_ICONS.car;
         let trendHtml = '';
         if (item.trend) {
-          trendHtml = `<span class="pmf-kpi-trend ${item.trendType}">${item.trend}</span>`;
+          trendHtml = `<span class="pmf-kpi-trend ${escapeHtml(item.trendType || '')}">${escapeHtml(item.trend)}</span>`;
         }
 
         card.innerHTML = `
           <div>
             <div class="pmf-kpi-header">
-              <span class="pmf-kpi-title">${item.title}</span>
+              <span class="pmf-kpi-title">${escapeHtml(item.title)}</span>
               <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
                 ${iconSvg}
               </div>
             </div>
-            <div class="pmf-kpi-value">${item.value}</div>
+            <div class="pmf-kpi-value">${escapeHtml(item.value)}</div>
           </div>
           <div class="pmf-kpi-footer">
             ${trendHtml}
-            <span>${item.sub}</span>
+            <span>${escapeHtml(item.sub)}</span>
           </div>
         `;
         container.appendChild(card);
       });
     }
 
-    // 2. Render Priority Action Queue
+    // 1a. Render KPI Grid từ mockData (chế độ chưa đăng nhập)
+    function renderKpis(role) {
+      if (!window.mockData) return;
+      renderKpiCardsList(window.mockData.getKpiStats(role));
+    }
+
+    // 1b. Render KPI Grid từ API /api/v1/dashboard
+    function renderDashboardKpis(dash) {
+      const cards = [];
+      if (dash && dash.stock) {
+        const availableText = (dash.stock.available === null || dash.stock.available === undefined)
+          ? 'Chưa cấu hình'
+          : String(dash.stock.available);
+        const heldText = (dash.stock.held === null || dash.stock.held === undefined)
+          ? 'Chưa cấu hình'
+          : String(dash.stock.held);
+        const incomingText = (dash.stock.incoming === null || dash.stock.incoming === undefined)
+          ? 'Chưa cấu hình'
+          : String(dash.stock.incoming);
+
+        cards.push({
+          title: 'Xe Sẵn Sàng (Available)',
+          value: availableText,
+          sub: `Đang giữ: ${heldText} · Đang về: ${incomingText}`,
+          icon: 'car'
+        });
+
+        cards.push({
+          title: 'Xe Đã Bàn Giao (Delivered)',
+          value: String(dash.stock.delivered ?? 0),
+          sub: dash.stock.asOf ? `Cập nhật: ${new Date(dash.stock.asOf).toLocaleString('vi-VN')}` : 'Số liệu hệ thống',
+          icon: 'check-circle'
+        });
+      }
+
+      if (dash && Array.isArray(dash.ordersByStatus)) {
+        const totalOrders = dash.ordersByStatus.reduce((sum, item) => sum + Number(item.count || 0), 0);
+        const breakdown = dash.ordersByStatus.slice(0, 3).map(item => `${item.status}: ${item.count}`).join(' · ');
+        cards.push({
+          title: 'Đơn Hàng Theo Trạng Thái',
+          value: String(totalOrders),
+          sub: breakdown || 'Chưa có đơn hàng trong phạm vi',
+          icon: 'file-text'
+        });
+      }
+
+      if (dash && dash.pendingPayments) {
+        const moneyText = (window.pmfApi && typeof window.pmfApi.formatMoney === 'function')
+          ? window.pmfApi.formatMoney(dash.pendingPayments.totalAmount)
+          : String(dash.pendingPayments.totalAmount || '0');
+        cards.push({
+          title: 'Thu Tiền / Cọc Chờ Duyệt',
+          value: String(dash.pendingPayments.count ?? 0),
+          sub: `Tổng giá trị: ${moneyText}`,
+          icon: 'receipt'
+        });
+      }
+
+      if (dash && dash.overdueRegistrations) {
+        cards.push({
+          title: 'Hồ Sơ Đăng Ký Quá Hạn',
+          value: String(dash.overdueRegistrations.count ?? 0),
+          sub: 'Quá hạn ngày hoàn thành dự kiến',
+          icon: 'clock'
+        });
+      }
+
+      if (dash && Array.isArray(dash.myTasks) && cards.length < 4) {
+        cards.push({
+          title: 'Công Việc Cần Xử Lý',
+          value: String(dash.myTasks.length),
+          sub: 'Tổng tác vụ ưu tiên được giao',
+          icon: 'shield-alert'
+        });
+      }
+
+      renderKpiCardsList(cards);
+    }
+
+    // 2a. Render Priority Action Queue từ mockData (chế độ chưa đăng nhập)
     function renderPriorityQueue(role) {
       const container = document.getElementById('priority-queue-list');
       const countEl = document.getElementById('priority-queue-count');
@@ -385,12 +523,12 @@
         row.innerHTML = `
           <div style="flex: 1; min-width: 240px;">
             <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-              <span class="pmf-badge ${badgeClass}" style="font-size: 0.675rem;">${item.priority}</span>
-              <span class="pmf-badge" style="background: #e2e8f0; color: #334155; font-size: 0.675rem;">${item.badge}</span>
-              <span style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.deadline}</span>
+              <span class="pmf-badge ${badgeClass}" style="font-size: 0.675rem;">${escapeHtml(item.priority)}</span>
+              <span class="pmf-badge" style="background: #e2e8f0; color: #334155; font-size: 0.675rem;">${escapeHtml(item.badge)}</span>
+              <span style="font-size: 0.75rem; color: var(--pmf-gray-500);">${escapeHtml(item.deadline)}</span>
             </div>
             <div style="font-size: 0.875rem; font-weight: 600; color: var(--pmf-gray-900); line-height: 1.4;">
-              ${item.title}
+              ${escapeHtml(item.title)}
             </div>
           </div>
           <div>
@@ -405,10 +543,10 @@
           if (window.pmfModal) {
             window.pmfModal({
               title: 'Xử Lý Công Việc Ưu Tiên',
-              bodyHtml: `<p>Bạn đang chọn xử lý công việc: <strong>${item.title}</strong>.</p><p style="margin-top:0.5rem; font-size:0.85rem; color:var(--pmf-gray-500);">Hệ thống sẽ chuyển hướng bạn tới biểu mẫu phê duyệt hoặc tiến trình nghiệp vụ tương ứng.</p>`,
+              bodyHtml: `<p>Bạn đang chọn xử lý công việc: <strong>${escapeHtml(item.title)}</strong>.</p><p style="margin-top:0.5rem; font-size:0.85rem; color:var(--pmf-gray-500);">Hệ thống sẽ chuyển hướng bạn tới biểu mẫu phê duyệt hoặc tiến trình nghiệp vụ tương ứng.</p>`,
               confirmText: 'Bắt đầu xử lý',
               onConfirm: () => {
-                if (window.pmfToast) window.pmfToast('Đã mở phân hệ xử lý: ' + item.badge, 'success');
+                showToast('Đã mở phân hệ xử lý: ' + item.badge, 'success');
               }
             });
           }
@@ -418,20 +556,92 @@
       });
     }
 
-    // 3. Render Activities Table (.pmf-table-card)
+    // 2b. Render myTasks từ API /api/v1/dashboard vào #priority-queue-list
+    function renderDashboardTasks(tasks) {
+      const container = document.getElementById('priority-queue-list');
+      const countEl = document.getElementById('priority-queue-count');
+      if (!container) return;
+
+      const list = Array.isArray(tasks) ? tasks : [];
+      if (countEl) countEl.textContent = `${list.length} việc`;
+      container.innerHTML = '';
+
+      if (list.length === 0) {
+        container.innerHTML = `<div style="color: var(--pmf-gray-500); font-size: 0.85rem; padding: 0.5rem 0;">Không có công việc ưu tiên cần giải quyết ngay.</div>`;
+        return;
+      }
+
+      list.forEach(task => {
+        const meta = TASK_META[task.type] || { badge: task.type || 'Nghiệp vụ', priority: 'Cao', route: '/' };
+        const row = document.createElement('div');
+        row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-radius: var(--radius-md); background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); gap: 1rem; flex-wrap: wrap;';
+
+        const badgeClass = meta.priority === 'Khẩn cấp'
+          ? 'badge-huy'
+          : (meta.priority === 'Cao' ? 'badge-dang-giu' : 'badge-cho-coc');
+
+        row.innerHTML = `
+          <div style="flex: 1; min-width: 240px;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+              <span class="pmf-badge ${badgeClass}" style="font-size: 0.675rem;">${escapeHtml(meta.priority)}</span>
+              <span class="pmf-badge" style="background: #e2e8f0; color: #334155; font-size: 0.675rem;">${escapeHtml(meta.badge)}</span>
+              <span style="font-size: 0.75rem; color: var(--pmf-gray-500);">Trạng thái: ${escapeHtml(task.status || 'pending')}</span>
+            </div>
+            <div style="font-size: 0.875rem; font-weight: 600; color: var(--pmf-gray-900); line-height: 1.4;">
+              ${escapeHtml(task.title || task.id)}
+            </div>
+          </div>
+          <div>
+            <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.8rem; min-height: 38px;">
+              Xử Lý Ngay
+            </button>
+          </div>
+        `;
+
+        const actionBtn = row.querySelector('button');
+        actionBtn.addEventListener('click', function () {
+          window.location.href = meta.route;
+        });
+
+        container.appendChild(row);
+      });
+    }
+
+    function mapStatusBadgeClass(statusText) {
+      const s = String(statusText || '').toLowerCase();
+      if (['completed', 'delivered', 'confirmed', 'ok', 'active', 'approved'].includes(s)) return 'badge-ok';
+      if (['cancelled', 'rejected', 'inactive', 'overdue'].includes(s)) return 'badge-huy';
+      if (['pending', 'draft', 'reserved', 'waiting'].includes(s)) return 'badge-cho-coc';
+      return 'badge-dang-giu';
+    }
+
+    function matchesStatusFilter(statusText, filterValue) {
+      if (!filterValue) return true;
+      const s = String(statusText || '').toLowerCase();
+      if (filterValue === 'ok') return ['completed', 'delivered', 'confirmed', 'ok', 'active', 'approved', 'hợp lệ'].some(k => s.includes(k));
+      if (filterValue === 'pending') return ['pending', 'draft', 'reserved', 'waiting', 'chờ'].some(k => s.includes(k));
+      if (filterValue === 'urgent') return ['cancelled', 'rejected', 'overdue', 'khẩn'].some(k => s.includes(k));
+      return true;
+    }
+
+    // 3a. Render Activities Table từ mockData (chế độ chưa đăng nhập)
     function renderActivitiesTable(role, searchQuery = '') {
       const tbody = document.getElementById('activities-table-body');
+      const statusFilter = document.getElementById('table-filter-status')?.value || '';
       if (!tbody || !window.mockData) return;
 
       let list = window.mockData.getRecentActivities(role);
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
-        list = list.filter(item => 
-          item.user.toLowerCase().includes(q) || 
-          item.action.toLowerCase().includes(q) || 
+        list = list.filter(item =>
+          item.user.toLowerCase().includes(q) ||
+          item.action.toLowerCase().includes(q) ||
           item.target.toLowerCase().includes(q) ||
           item.status.toLowerCase().includes(q)
         );
+      }
+      if (statusFilter) {
+        list = list.filter(item => matchesStatusFilter(item.status, statusFilter));
       }
 
       tbody.innerHTML = '';
@@ -449,12 +659,12 @@
       list.forEach(item => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td data-label="Thời Gian" style="font-weight: 600; color: var(--pmf-gray-600);">${item.time}</td>
-          <td data-label="Nhân Sự" style="font-weight: 600; color: var(--pmf-gray-900);">${item.user}</td>
-          <td data-label="Nghiệp Vụ">${item.action}</td>
-          <td data-label="Chi Tiết">${item.target}</td>
+          <td data-label="Thời Gian" style="font-weight: 600; color: var(--pmf-gray-600);">${escapeHtml(item.time)}</td>
+          <td data-label="Nhân Sự" style="font-weight: 600; color: var(--pmf-gray-900);">${escapeHtml(item.user)}</td>
+          <td data-label="Nghiệp Vụ">${escapeHtml(item.action)}</td>
+          <td data-label="Chi Tiết">${escapeHtml(item.target)}</td>
           <td data-label="Trạng Thái">
-            <span class="pmf-badge ${item.statusClass}">${item.status}</span>
+            <span class="pmf-badge ${escapeHtml(item.statusClass)}">${escapeHtml(item.status)}</span>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 34px;">
@@ -465,18 +675,144 @@
 
         const btn = tr.querySelector('.btn-table-action');
         btn.addEventListener('click', function () {
-          if (window.pmfToast) {
-            window.pmfToast(`Đang xem chi tiết hoạt động của ${item.user}`, 'info');
-          }
+          showToast(`Đang xem chi tiết hoạt động của ${item.user}`, 'info');
         });
 
         tbody.appendChild(tr);
       });
     }
 
-    // 4. Cập nhật Dashboard theo vai trò
-    function applyRole(role) {
-      activeRole = role.toLowerCase();
+    // 3b. Render myTasks mặc định vào bảng khi đã đăng nhập & chưa nhập từ khóa tìm kiếm
+    function renderAuthenticatedDefaultTable(tasks) {
+      const tbody = document.getElementById('activities-table-body');
+      const statusFilter = document.getElementById('table-filter-status')?.value || '';
+      if (!tbody) return;
+
+      const rows = (Array.isArray(tasks) ? tasks : []).filter(t => matchesStatusFilter(t.status, statusFilter));
+      tbody.innerHTML = '';
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Nhập từ khóa vào ô tìm kiếm phía trên để tra cứu Đơn hàng, Khách hàng, Số VIN hoặc Dòng xe.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      rows.forEach(task => {
+        const meta = TASK_META[task.type] || { badge: task.type || 'Nghiệp vụ', route: '/' };
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td data-label="Thời Gian" style="font-weight: 600; color: var(--pmf-gray-600);">Hiện tại</td>
+          <td data-label="Nhân Sự" style="font-weight: 600; color: var(--pmf-gray-900);">${escapeHtml(currentUser ? (currentUser.fullName || currentUser.username) : 'Hệ thống')}</td>
+          <td data-label="Nghiệp Vụ">${escapeHtml(meta.badge)}</td>
+          <td data-label="Chi Tiết">${escapeHtml(task.title || task.id)}</td>
+          <td data-label="Trạng Thái">
+            <span class="pmf-badge ${mapStatusBadgeClass(task.status)}">${escapeHtml(task.status || 'pending')}</span>
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 34px;">
+              Xem
+            </button>
+          </td>
+        `;
+
+        const btn = tr.querySelector('.btn-table-action');
+        btn.addEventListener('click', function () {
+          window.location.href = meta.route;
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 3c. Render kết quả tìm kiếm từ API /api/v1/search vào #activities-table
+    function renderSearchResultsTable(items) {
+      const tbody = document.getElementById('activities-table-body');
+      const statusFilter = document.getElementById('table-filter-status')?.value || '';
+      if (!tbody) return;
+
+      const filtered = (Array.isArray(items) ? items : []).filter(item => matchesStatusFilter(item.status, statusFilter));
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Không tìm thấy kết quả nào phù hợp.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      filtered.forEach(item => {
+        const meta = SEARCH_TYPE_META[item.type] || { label: item.type || 'Hồ sơ', route: '/' };
+        const statusText = item.status || 'active';
+        const targetHref = meta.routePrefix
+          ? meta.routePrefix + encodeURIComponent(item.id)
+          : (meta.route || '/');
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td data-label="Thời Gian" style="font-weight: 600; color: var(--pmf-gray-600);">Tìm kiếm</td>
+          <td data-label="Nhân Sự" style="font-weight: 600; color: var(--pmf-gray-900);">${escapeHtml(meta.label)}</td>
+          <td data-label="Nghiệp Vụ">${escapeHtml(item.type)}</td>
+          <td data-label="Chi Tiết">${escapeHtml(item.label || item.id)}</td>
+          <td data-label="Trạng Thái">
+            <span class="pmf-badge ${mapStatusBadgeClass(statusText)}">${escapeHtml(statusText)}</span>
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 34px;">
+              Xem
+            </button>
+          </td>
+        `;
+
+        const btn = tr.querySelector('.btn-table-action');
+        btn.addEventListener('click', function () {
+          window.location.href = targetHref;
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function performAuthenticatedSearch(query) {
+      const q = String(query || '').trim();
+      if (!q) {
+        renderAuthenticatedDefaultTable(dashboardData ? dashboardData.myTasks : []);
+        return;
+      }
+      try {
+        const res = await window.pmfApi.search({ q });
+        renderSearchResultsTable(res && res.data ? res.data : []);
+      } catch (err) {
+        showApiError(err);
+      }
+    }
+
+    async function loadAuthenticatedDashboard() {
+      try {
+        const res = await window.pmfApi.getDashboard();
+        dashboardData = res ? res.data : null;
+        renderDashboardKpis(dashboardData || {});
+        renderDashboardTasks(dashboardData ? dashboardData.myTasks : []);
+        const q = document.getElementById('table-search-input')?.value.trim() || '';
+        if (q) {
+          await performAuthenticatedSearch(q);
+        } else {
+          renderAuthenticatedDefaultTable(dashboardData ? dashboardData.myTasks : []);
+        }
+      } catch (err) {
+        showApiError(err);
+      }
+    }
+
+    // 4. Cập nhật Dashboard theo vai trò (giữ role switcher demo, bảo toàn dữ liệu thật khi đã đăng nhập)
+    function applyRole(role, options = {}) {
+      activeRole = normalizeRole(role);
 
       // Cập nhật tab active
       document.querySelectorAll('#role-switcher-container .btn-role-tab').forEach(btn => {
@@ -492,18 +828,19 @@
         window.pmfSetSidebarRole(activeRole);
       }
 
-      // Render lại KPI, Action Queue, Activities
-      renderKpis(activeRole);
-      renderPriorityQueue(activeRole);
-      renderActivitiesTable(activeRole);
+      if (!activeSession) {
+        // Chưa đăng nhập: dùng mockData preview
+        renderKpis(activeRole);
+        renderPriorityQueue(activeRole);
+        renderActivitiesTable(activeRole);
 
-      // Cập nhật thông báo
-      if (typeof window.pmfRenderNotifications === 'function') {
-        window.pmfRenderNotifications(activeRole);
+        if (typeof window.pmfRenderNotifications === 'function') {
+          window.pmfRenderNotifications(activeRole);
+        }
       }
 
-      if (window.pmfToast) {
-        window.pmfToast(`Đã chuyển không gian làm việc sang vai trò: ${activeRole.toUpperCase()}`, 'info', null, 2500);
+      if (!options.silent) {
+        showToast(`Đã chuyển không gian làm việc sang vai trò: ${activeRole.toUpperCase()}`, 'info', null, 2500);
       }
     }
 
@@ -519,16 +856,40 @@
     const searchInput = document.getElementById('table-search-input');
     if (searchInput) {
       searchInput.addEventListener('input', function () {
-        renderActivitiesTable(activeRole, this.value.trim());
+        const q = this.value.trim();
+        if (activeSession) {
+          if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+          searchDebounceTimer = setTimeout(() => {
+            performAuthenticatedSearch(q);
+          }, 250);
+        } else {
+          renderActivitiesTable(activeRole, q);
+        }
+      });
+    }
+
+    const filterSelect = document.getElementById('table-filter-status');
+    if (filterSelect) {
+      filterSelect.addEventListener('change', function () {
+        const q = searchInput ? searchInput.value.trim() : '';
+        if (activeSession) {
+          performAuthenticatedSearch(q);
+        } else {
+          renderActivitiesTable(activeRole, q);
+        }
       });
     }
 
     const refreshBtn = document.getElementById('btn-refresh-activities');
     if (refreshBtn) {
-      refreshBtn.addEventListener('click', function () {
+      refreshBtn.addEventListener('click', async function () {
         if (searchInput) searchInput.value = '';
-        renderActivitiesTable(activeRole);
-        if (window.pmfToast) window.pmfToast('Đã làm mới danh sách hoạt động', 'success');
+        if (activeSession) {
+          await loadAuthenticatedDashboard();
+        } else {
+          renderActivitiesTable(activeRole);
+        }
+        showToast('Đã làm mới dữ liệu bảng điều khiển', 'success');
       });
     }
 
@@ -575,15 +936,30 @@
               <div id="modal-deal-result" style="display: none; padding: 0.75rem; border-radius: var(--radius-md); font-size: 0.85rem;"></div>
             `,
             confirmText: 'Kiểm Tra Ngay',
-            onConfirm: () => {
+            onConfirm: async () => {
               const input = document.getElementById('modal-check-phone');
               const phone = input ? input.value.trim() : '';
-              if (phone && window.mockData) {
+              if (!phone) return;
+              if (activeSession && window.pmfApi) {
+                try {
+                  const res = await window.pmfApi.checkDealDuplicate(phone);
+                  const d = res && res.data ? res.data : {};
+                  if (d.hasConflict || d.conflict) {
+                    showToast(d.message || 'Phát hiện trùng Deal khách hàng trên hệ thống!', 'warning', 'Trùng Deal Khách Hàng', 5000);
+                  } else {
+                    showToast(d.message || 'Số điện thoại hợp lệ, chưa phát hiện trùng Deal.', 'success', 'Deal Hợp Lệ');
+                  }
+                } catch (err) {
+                  showApiError(err);
+                }
+                return;
+              }
+              if (window.mockData) {
                 const res = window.mockData.checkDealConflict(phone);
                 if (res.conflict) {
-                  window.pmfToast(`Cảnh báo: ${res.message}`, 'warning', 'Trùng Deal Khách Hàng', 5000);
+                  showToast(`Cảnh báo: ${res.message}`, 'warning', 'Trùng Deal Khách Hàng', 5000);
                 } else {
-                  window.pmfToast(res.message, 'success', 'Deal Hợp Lệ');
+                  showToast(res.message, 'success', 'Deal Hợp Lệ');
                 }
               }
             }
@@ -596,15 +972,14 @@
     if (btnQuickDeposit) {
       btnQuickDeposit.addEventListener('click', function () {
         if (window.pmfModal) {
+          const pendingCountText = activeSession && dashboardData && dashboardData.pendingPayments
+            ? `${dashboardData.pendingPayments.count ?? 0} phiếu thu tiền cọc`
+            : '4 phiếu thu tiền cọc (dữ liệu mẫu)';
           window.pmfModal({
             title: 'Duyệt Cọc & Xác Nhận Thu Tiền Nhanh',
             bodyHtml: `
-              <p>Có <strong>4 phiếu thu tiền cọc</strong> đang chờ bộ phận Kế toán kiểm tra chứng từ ngân hàng.</p>
-              <div style="background: var(--pmf-gray-50); padding: 0.75rem; border-radius: var(--radius-md); margin-top: 0.5rem; font-size: 0.85rem;">
-                <div><strong>Đơn gần nhất:</strong> PMF-DH-260312 (50.000.000đ)</div>
-                <div><strong>Khách hàng:</strong> Nguyễn Thành Long (Xe Ranger Wildtrak)</div>
-                <div><strong>Ngân hàng nhận:</strong> Vietcombank CN Nam Sài Gòn</div>
-              </div>
+              <p>Hiện có <strong>${escapeHtml(pendingCountText)}</strong> đang chờ bộ phận Kế toán kiểm tra chứng từ.</p>
+              <p style="font-size: 0.85rem; color: var(--pmf-gray-600); margin-top: 0.5rem;">Chuyển đến màn hình Duyệt Cọc & Thu Tiền để xử lý chi tiết.</p>
             `,
             confirmText: 'Chuyển Đến Duyệt Cọc',
             onConfirm: () => {
@@ -618,6 +993,33 @@
     const btnStockLookup = document.getElementById('qa-btn-stock-lookup');
     if (btnStockLookup) {
       btnStockLookup.addEventListener('click', function () {
+        if (activeSession && dashboardData && dashboardData.stock && window.pmfModal) {
+          const st = dashboardData.stock;
+          const availText = (st.available === null || st.available === undefined) ? 'Chưa cấu hình' : `${st.available} Xe`;
+          const heldText = (st.held === null || st.held === undefined) ? 'Chưa cấu hình' : `${st.held} Xe`;
+          window.pmfModal({
+            title: 'Tóm Tắt Tồn Kho Xe Khả Dụng',
+            bodyHtml: `
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                <div style="background: var(--pmf-success-bg); padding: 0.75rem; border-radius: var(--radius-md); text-align: center;">
+                  <div style="font-size: 1.25rem; font-weight: 800; color: var(--pmf-success);">${escapeHtml(availText)}</div>
+                  <div style="font-size: 0.75rem; font-weight: 600; color: var(--pmf-success);">Sẵn sàng (Available)</div>
+                </div>
+                <div style="background: var(--pmf-warning-bg); padding: 0.75rem; border-radius: var(--radius-md); text-align: center;">
+                  <div style="font-size: 1.25rem; font-weight: 800; color: var(--pmf-warning);">${escapeHtml(heldText)}</div>
+                  <div style="font-size: 0.75rem; font-weight: 600; color: var(--pmf-warning);">Đang giữ (Held)</div>
+                </div>
+              </div>
+              <p style="font-size: 0.85rem; color: var(--pmf-gray-600);">Số xe đã giao: <strong>${escapeHtml(String(st.delivered ?? 0))} xe</strong>.</p>
+            `,
+            confirmText: 'Mở Bảng Stock Chi Tiết',
+            onConfirm: () => {
+              window.location.href = '/stock';
+            }
+          });
+          return;
+        }
+
         if (window.mockData) {
           const stock = window.mockData.getStockSummary();
           if (window.pmfModal) {
@@ -664,64 +1066,76 @@
 
     // Khởi tạo trang khi tải xong
     document.addEventListener('DOMContentLoaded', async function () {
+      const guestBanner = document.getElementById('guest-login-banner');
+
       try {
-        if (window.authClient) {
-          const data = await window.authClient.getMe();
-          if (data && data.user) {
-            currentUser = data.user;
-            document.getElementById('hero-user-name').textContent = currentUser.fullName || currentUser.username;
-            document.getElementById('meta-username').textContent = currentUser.username;
-            document.getElementById('meta-fullname').textContent = currentUser.fullName || 'Chưa cập nhật';
-            document.getElementById('meta-user-id').textContent = currentUser.id;
+        const session = window.pmfApi && typeof window.pmfApi.ensureSession === 'function'
+          ? await window.pmfApi.ensureSession()
+          : null;
 
-            const expires = data.expiresAt ? new Date(data.expiresAt).toLocaleString('vi-VN') : '8 giờ kể từ lúc tạo';
-            document.getElementById('meta-session-expires').textContent = expires;
+        if (session && session.user) {
+          activeSession = session;
+          currentUser = session.user;
+          if (guestBanner) guestBanner.style.display = 'none';
 
-            if (data.csrfToken) {
-              document.getElementById('meta-csrf-preview').textContent = data.csrfToken.slice(0, 16) + '...';
-            }
+          document.getElementById('hero-user-name').textContent = currentUser.fullName || currentUser.username;
+          document.getElementById('meta-username').textContent = currentUser.username;
+          document.getElementById('meta-fullname').textContent = currentUser.fullName || 'Chưa cập nhật';
+          document.getElementById('meta-user-id').textContent = currentUser.id;
 
-            if (data.mustChangePassword) {
-              const banner = document.getElementById('must-change-pwd-banner');
-              if (banner) banner.style.display = 'flex';
-            }
+          const expires = session.expiresAt ? new Date(session.expiresAt).toLocaleString('vi-VN') : '8 giờ kể từ lúc tạo';
+          document.getElementById('meta-session-expires').textContent = expires;
 
-            // Render Roles
-            const rolesContainer = document.getElementById('roles-container');
-            if (rolesContainer) {
-              rolesContainer.innerHTML = '';
-              (data.roles || []).forEach(r => {
-                const b = document.createElement('span');
-                b.className = 'pmf-badge badge-' + r.toLowerCase();
-                b.textContent = r.toUpperCase();
-                rolesContainer.appendChild(b);
-              });
-            }
-
-            // Render Perms
-            const permsContainer = document.getElementById('perms-container');
-            if (permsContainer) {
-              permsContainer.innerHTML = '';
-              (data.permissions || []).forEach(p => {
-                const b = document.createElement('span');
-                b.className = 'pmf-badge';
-                b.style.cssText = 'background: #e2e8f0; color: #334155; font-size: 0.65rem;';
-                b.textContent = p;
-                permsContainer.appendChild(b);
-              });
-            }
-
-            const initialRole = (data.roles && data.roles[0]) ? data.roles[0].toLowerCase() : 'sale';
-            applyRole(initialRole);
-            return;
+          if (session.csrfToken) {
+            document.getElementById('meta-csrf-preview').textContent = session.csrfToken.slice(0, 16) + '...';
           }
+
+          if (session.mustChangePassword) {
+            const banner = document.getElementById('must-change-pwd-banner');
+            if (banner) banner.style.display = 'flex';
+          }
+
+          // Render Roles
+          const rolesContainer = document.getElementById('roles-container');
+          if (rolesContainer) {
+            rolesContainer.innerHTML = '';
+            (session.roles || []).forEach(r => {
+              const norm = normalizeRole(r);
+              const b = document.createElement('span');
+              b.className = 'pmf-badge badge-' + norm;
+              b.textContent = norm.toUpperCase();
+              rolesContainer.appendChild(b);
+            });
+          }
+
+          // Render Perms
+          const permsContainer = document.getElementById('perms-container');
+          if (permsContainer) {
+            permsContainer.innerHTML = '';
+            (session.permissions || []).forEach(p => {
+              const b = document.createElement('span');
+              b.className = 'pmf-badge';
+              b.style.cssText = 'background: #e2e8f0; color: #334155; font-size: 0.65rem;';
+              b.textContent = p;
+              permsContainer.appendChild(b);
+            });
+          }
+
+          const rawRole = (session.roles && session.roles[0]) ? session.roles[0] : 'sale';
+          const initialRole = normalizeRole(rawRole);
+          applyRole(initialRole, { silent: true });
+          await loadAuthenticatedDashboard();
+          return;
         }
       } catch (err) {
-        // Fallback demo mode
+        showApiError(err);
       }
 
+      // Chế độ xem trước khi chưa đăng nhập (401)
+      activeSession = null;
+      if (guestBanner) guestBanner.style.display = 'flex';
       document.getElementById('hero-user-name').textContent = 'Chuyên viên Phú Mỹ Ford';
-      applyRole('sale');
+      applyRole('sale', { silent: true });
     });
   })();
 </script>

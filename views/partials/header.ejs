@@ -126,6 +126,41 @@
 
 <script>
   (function () {
+    function normalizeRole(role) {
+      const r = String(role || 'sale').trim().toLowerCase();
+      if (r === 'accountant') return 'ketoan';
+      if (r === 'manager') return 'quanly';
+      if (r === 'registration') return 'dangky';
+      return r || 'sale';
+    }
+
+    function showHeaderError(err) {
+      const msg = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
+        ? window.pmfApi.formatApiError(err)
+        : (err && err.message ? err.message : 'Đã xảy ra lỗi.');
+      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
+        window.pmfToast.error(msg);
+      } else if (typeof window.pmfToast === 'function') {
+        window.pmfToast(msg, 'error');
+      } else {
+        console.error(msg);
+      }
+    }
+
+    function updateHeaderUnreadBadge(unread) {
+      const badge = document.getElementById('pmf-header-unread-badge');
+      if (!badge) return;
+      const count = Number(unread || 0);
+      if (count > 0) {
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.style.display = 'flex';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+
+    window.pmfUpdateHeaderUnreadBadge = updateHeaderUnreadBadge;
+
     // Tự động kiểm tra phiên làm việc và hiển thị user pill
     document.addEventListener('DOMContentLoaded', async function () {
       // Toggle sidebar handler
@@ -148,50 +183,42 @@
         });
       }
 
-      // Cập nhật số thông báo chưa đọc từ mockData
-      function refreshUnreadBadge(role) {
-        if (window.mockData && typeof window.mockData.getUnreadNotificationCount === 'function') {
-          const unread = window.mockData.getUnreadNotificationCount(role || 'sale');
-          const badge = document.getElementById('pmf-header-unread-badge');
-          if (badge) {
-            if (unread > 0) {
-              badge.textContent = unread > 99 ? '99+' : unread;
-              badge.style.display = 'flex';
-            } else {
-              badge.style.display = 'none';
-            }
-          }
-        }
-      }
-
       try {
-        if (window.authClient) {
-          const data = await window.authClient.getMe();
-          if (data && data.user) {
-            const userInfo = document.getElementById('nav-user-info');
-            const userName = document.getElementById('nav-user-name');
-            const roleBadge = document.getElementById('nav-user-role-badge');
-            const changePwdBtn = document.getElementById('nav-change-pwd-btn');
-            const logoutBtn = document.getElementById('nav-logout-btn');
+        const session = window.pmfApi && typeof window.pmfApi.ensureSession === 'function'
+          ? await window.pmfApi.ensureSession()
+          : null;
 
-            if (userInfo) userInfo.style.display = 'inline-flex';
-            if (userName) userName.textContent = data.user.fullName || data.user.username;
+        if (session && session.user) {
+          const userInfo = document.getElementById('nav-user-info');
+          const userName = document.getElementById('nav-user-name');
+          const roleBadge = document.getElementById('nav-user-role-badge');
+          const changePwdBtn = document.getElementById('nav-change-pwd-btn');
+          const logoutBtn = document.getElementById('nav-logout-btn');
 
-            const primaryRole = (data.roles && data.roles[0]) ? data.roles[0].toLowerCase() : 'sale';
-            if (roleBadge) {
-              roleBadge.textContent = primaryRole.toUpperCase();
-              roleBadge.className = 'pmf-badge badge-' + primaryRole;
-              roleBadge.style.display = 'inline-flex';
-            }
-            if (changePwdBtn) changePwdBtn.style.display = 'inline-flex';
-            if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+          if (userInfo) userInfo.style.display = 'inline-flex';
+          if (userName) userName.textContent = session.user.fullName || session.user.username;
 
-            refreshUnreadBadge(primaryRole);
+          const rawRole = (session.roles && session.roles[0]) ? session.roles[0] : 'sale';
+          const primaryRole = normalizeRole(rawRole);
+          if (roleBadge) {
+            roleBadge.textContent = primaryRole.toUpperCase();
+            roleBadge.className = 'pmf-badge badge-' + primaryRole;
+            roleBadge.style.display = 'inline-flex';
           }
+          if (changePwdBtn) changePwdBtn.style.display = 'inline-flex';
+          if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+
+          try {
+            const countRes = await window.pmfApi.getUnreadNotificationCount();
+            updateHeaderUnreadBadge(countRes && countRes.data ? countRes.data.count : 0);
+          } catch (countErr) {
+            showHeaderError(countErr);
+          }
+        } else if (window.mockData && typeof window.mockData.getUnreadNotificationCount === 'function') {
+          updateHeaderUnreadBadge(window.mockData.getUnreadNotificationCount('sale'));
         }
       } catch (err) {
-        // Chưa đăng nhập hoặc guest
-        refreshUnreadBadge('sale');
+        showHeaderError(err);
       }
 
       // Logout handler
@@ -205,7 +232,7 @@
               }
               window.location.href = '/login';
             } catch (e) {
-              alert('Lỗi đăng xuất: ' + e.message);
+              showHeaderError(e);
             }
           }
         });
