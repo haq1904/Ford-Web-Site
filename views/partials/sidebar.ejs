@@ -1,3 +1,8 @@
+<%
+  const _ssrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, role: null, roles: [], displayName: null };
+  const _initialRole = _ssrAuth.authenticated && _ssrAuth.role ? _ssrAuth.role : null;
+  const _isSectionVisible = (sectionRole) => Boolean(_initialRole && (_initialRole === 'admin' || _initialRole === sectionRole));
+%>
 <!-- SIDEBAR OVERLAY BACKDROP CHO MOBILE -->
 <div class="pmf-sidebar-backdrop" id="pmf-sidebar-backdrop"></div>
 
@@ -18,14 +23,6 @@
     </button>
   </div>
 
-  <!-- Role Indicator Tag -->
-  <div style="padding: 0 0.5rem 0.75rem 0.5rem;">
-    <div style="display: flex; align-items: center; justify-content: space-between; background: var(--pmf-gray-100); padding: 0.45rem 0.75rem; border-radius: var(--radius-md); font-size: 0.8rem;">
-      <span style="color: var(--pmf-gray-500); font-weight: 500;">Vai trò hiện tại:</span>
-      <span id="pmf-sidebar-role-tag" class="pmf-badge badge-sale" style="font-size: 0.7rem; text-transform: uppercase;">SALE</span>
-    </div>
-  </div>
-
   <!-- NHÓM MENU: TỔNG QUAN DÙNG CHUNG (Tất cả vai trò) -->
   <div class="pmf-nav-group">
     <div class="pmf-nav-title">TỔNG QUAN</div>
@@ -40,7 +37,7 @@
               <rect x="3" y="14" width="7" height="7"></rect>
             </svg>
           </span>
-          <span class="pmf-nav-label">Bàn làm việc (Dashboard)</span>
+          <span class="pmf-nav-label">Bàn Làm Việc</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -51,16 +48,16 @@
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Thông báo hệ thống</span>
+          <span class="pmf-nav-label">Thông Báo Hệ Thống</span>
           <span class="pmf-nav-count" id="pmf-sidebar-noti-count" style="display: none;">0</span>
         </a>
       </li>
     </ul>
   </div>
 
-  <!-- NHÓM MENU: PHÂN HỆ SALE (Tư Vấn Bán Hàng) -->
-  <div class="pmf-nav-group pmf-role-section" data-role="sale">
-    <div class="pmf-nav-title">NGHIỆP VỤ BÁN HÀNG (SALE)</div>
+  <!-- NHÓM MENU: PHÂN HỆ BÁN HÀNG -->
+  <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('sale') ? ' is-visible' : '' %>" data-role="sale">
+    <div class="pmf-nav-title">NGHIỆP VỤ BÁN HÀNG</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
         <a href="/stock" class="pmf-nav-link" data-route="/stock">
@@ -71,8 +68,7 @@
               <path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Kho Xe & Stock Bán Hàng</span>
-          <span class="pmf-nav-count">14</span>
+          <span class="pmf-nav-label">Kho Xe & Tồn Kho Bán Hàng</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -85,7 +81,7 @@
               <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Khách Hàng & Hồ Sơ CRM</span>
+          <span class="pmf-nav-label">Khách Hàng & Hồ Sơ Chăm Sóc</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -97,7 +93,7 @@
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Kiểm Tra Chống Trùng Deal</span>
+          <span class="pmf-nav-label">Kiểm Tra Chống Trùng Giao Dịch</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -111,7 +107,6 @@
             </svg>
           </span>
           <span class="pmf-nav-label">Quản Lý Đơn Hàng</span>
-          <span class="pmf-nav-count">5</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -129,7 +124,7 @@
   </div>
 
   <!-- NHÓM MENU: PHÂN HỆ KẾ TOÁN (Tài Chính & Kế Toán) -->
-  <div class="pmf-nav-group pmf-role-section" data-role="ketoan">
+  <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('ketoan') ? ' is-visible' : '' %>" data-role="ketoan">
     <div class="pmf-nav-title">KẾ TOÁN & TÀI CHÍNH</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
@@ -141,7 +136,6 @@
             </svg>
           </span>
           <span class="pmf-nav-label">Duyệt Cọc & Thu Tiền</span>
-          <span class="pmf-nav-count" style="background: #fef3c7; color: #b45309;">4</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -172,7 +166,7 @@
               <polyline points="10 9 9 9 8 9"></polyline>
             </svg>
           </span>
-          <span class="pmf-nav-label">Hóa Đơn Điện Tử VAT</span>
+          <span class="pmf-nav-label">Hóa Đơn Điện Tử GTGT</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -190,7 +184,7 @@
   </div>
 
   <!-- NHÓM MENU: PHÂN HỆ QUẢN LÝ (Ban Giám Đốc & Trưởng Phòng) -->
-  <div class="pmf-nav-group pmf-role-section" data-role="quanly">
+  <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('quanly') ? ' is-visible' : '' %>" data-role="quanly">
     <div class="pmf-nav-title">BAN GIÁM ĐỐC & QUẢN LÝ</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
@@ -213,7 +207,6 @@
             </svg>
           </span>
           <span class="pmf-nav-label">Trung Tâm Duyệt Ngoại Lệ</span>
-          <span class="pmf-nav-count" style="background: #fee2e2; color: #b91c1c;">3</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -240,9 +233,9 @@
     </ul>
   </div>
 
-  <!-- NHÓM MENU: PHÂN HỆ ADMIN (Quản Trị Hệ Thống & Xe) -->
-  <div class="pmf-nav-group pmf-role-section" data-role="admin">
-    <div class="pmf-nav-title">QUẢN TRỊ VIÊN (ADMIN)</div>
+  <!-- NHÓM MENU: PHÂN HỆ QUẢN TRỊ HỆ THỐNG -->
+  <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('admin') ? ' is-visible' : '' %>" data-role="admin">
+    <div class="pmf-nav-title">QUẢN TRỊ HỆ THỐNG</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
         <a href="/vehicles" class="pmf-nav-link" data-route="/vehicles">
@@ -251,7 +244,7 @@
               <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Quản Lý Xe & Danh Mục VIN</span>
+          <span class="pmf-nav-label">Quản Lý Xe & Danh Mục Số Khung</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -263,7 +256,7 @@
               <path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Tra Cứu Stock Toàn Diện</span>
+          <span class="pmf-nav-label">Tra Cứu Tồn Kho Toàn Diện</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -276,7 +269,7 @@
               <circle cx="18" cy="18" r="2"></circle>
             </svg>
           </span>
-          <span class="pmf-nav-label">Đề Nghị Đặt Xe Ford VN</span>
+          <span class="pmf-nav-label">Đề Nghị Đặt Xe Từ Nhà Máy</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -289,14 +282,14 @@
               <line x1="22" y1="11" x2="16" y2="11"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Quản Trị Người Dùng & Quyền</span>
+          <span class="pmf-nav-label">Quản Trị Người Dùng & Phân Quyền</span>
         </a>
       </li>
     </ul>
   </div>
 
-  <!-- NHÓM MENU: PHÂN HỆ ĐĂNG KÝ & BÀN GIAO (PDI / Vận Hành) -->
-  <div class="pmf-nav-group pmf-role-section" data-role="dangky">
+  <!-- NHÓM MENU: PHÂN HỆ ĐĂNG KÝ & BÀN GIAO (Kiểm Tra Kỹ Thuật / Vận Hành) -->
+  <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('dangky') ? ' is-visible' : '' %>" data-role="dangky">
     <div class="pmf-nav-title">ĐĂNG KÝ XE & BÀN GIAO</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
@@ -310,7 +303,6 @@
             </svg>
           </span>
           <span class="pmf-nav-label">Tiến Độ Hồ Sơ Đăng Ký Biển Số</span>
-          <span class="pmf-nav-count">7</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -321,22 +313,10 @@
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
           </span>
-          <span class="pmf-nav-label">Kiểm Tra PDI & Bàn Giao Xe</span>
-          <span class="pmf-nav-count">4</span>
+          <span class="pmf-nav-label">Kiểm Tra Kỹ Thuật & Bàn Giao Xe</span>
         </a>
       </li>
     </ul>
-  </div>
-
-  <!-- SIDEBAR FOOTER: USER CARD NHANH -->
-  <div class="pmf-sidebar-footer">
-    <div class="pmf-sidebar-user">
-      <div class="pmf-sidebar-avatar" id="pmf-sidebar-avatar">F</div>
-      <div class="pmf-sidebar-user-meta">
-        <div class="pmf-sidebar-user-name" id="pmf-sidebar-user-name">Đang tải...</div>
-        <div class="pmf-sidebar-user-role" id="pmf-sidebar-user-role">Hệ thống</div>
-      </div>
-    </div>
   </div>
 </aside>
 
@@ -347,10 +327,6 @@
     const closeBtn = document.getElementById('pmf-sidebar-close-btn');
     const notiLink = document.getElementById('pmf-sidebar-noti-link');
     const roleSections = document.querySelectorAll('.pmf-role-section');
-    const roleTag = document.getElementById('pmf-sidebar-role-tag');
-    const avatar = document.getElementById('pmf-sidebar-avatar');
-    const userName = document.getElementById('pmf-sidebar-user-name');
-    const userRole = document.getElementById('pmf-sidebar-user-role');
 
     // Mở / Đóng Sidebar
     window.pmfOpenSidebar = function () {
@@ -399,6 +375,7 @@
         }
       });
     }
+    highlightActiveLink();
 
     let hasRealSession = false;
 
@@ -439,25 +416,13 @@
     window.pmfSetSidebarRole = function (role) {
       const r = normalizeRole(role);
 
-      // Cập nhật thẻ vai trò
-      if (roleTag) {
-        roleTag.textContent = r.toUpperCase();
-        roleTag.className = 'pmf-badge badge-' + r;
-      }
-
-      if (userRole) {
-        userRole.textContent = 'Vai trò: ' + r.toUpperCase();
-      }
-
       // Ẩn/Hiện các nhóm nghiệp vụ
       roleSections.forEach(section => {
         const sectionRole = section.getAttribute('data-role');
         // Nếu là admin hoặc vai trò trùng khớp thì hiện
-        if (r === 'admin' || sectionRole === r) {
-          section.style.display = 'block';
-        } else {
-          section.style.display = 'none';
-        }
+        const shouldShow = r === 'admin' || sectionRole === r;
+        section.classList.toggle('is-visible', shouldShow);
+        section.style.display = shouldShow ? 'block' : 'none';
       });
 
       // Cập nhật số thông báo chưa đọc (chỉ fallback mockData khi chưa đăng nhập)
@@ -478,10 +443,6 @@
 
         if (session && session.user) {
           hasRealSession = true;
-          const displayName = session.user.fullName || session.user.username;
-          if (userName) userName.textContent = displayName;
-          if (avatar) avatar.textContent = displayName.charAt(0).toUpperCase();
-
           const rawRole = (session.roles && session.roles[0]) ? session.roles[0] : 'sale';
           const primaryRole = normalizeRole(rawRole);
           window.pmfSetSidebarRole(primaryRole);
@@ -500,7 +461,6 @@
 
       hasRealSession = false;
       window.pmfSetSidebarRole('sale');
-      if (userName) userName.textContent = 'Demo User';
     });
   })();
 </script>

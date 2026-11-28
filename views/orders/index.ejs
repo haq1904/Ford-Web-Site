@@ -55,10 +55,10 @@
               </svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-total-orders">5 <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span></div>
+          <div class="pmf-kpi-value" id="kpi-total-orders"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span class="pmf-kpi-trend up">&uarr; +12%</span>
-            <span>Tổng giá trị: <strong>6.47 Tỷ</strong></span>
+            <span class="pmf-kpi-trend up">Theo hệ thống</span>
+            <span>Tổng hợp từ danh sách đơn</span>
           </div>
         </div>
 
@@ -73,9 +73,9 @@
               </svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-pending-deposit" style="color: #c2410c;">1 <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span></div>
+          <div class="pmf-kpi-value" id="kpi-pending-deposit" style="color: #c2410c;"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span>Tiền cọc chờ xác nhận: <strong>30.000.000đ</strong></span>
+            <span>Đơn hàng đang chờ xác nhận cọc</span>
           </div>
         </div>
 
@@ -93,9 +93,9 @@
               </svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-processing" style="color: var(--pmf-info);">2 <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span></div>
+          <div class="pmf-kpi-value" id="kpi-processing" style="color: var(--pmf-info);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span>Vietcombank & Techcombank</span>
+            <span>Hồ sơ vay & hợp đồng tín dụng</span>
           </div>
         </div>
 
@@ -112,10 +112,10 @@
               </svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-ready-delivery" style="color: var(--pmf-success);">1 <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span></div>
+          <div class="pmf-kpi-value" id="kpi-ready-delivery" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span class="pmf-kpi-trend up">Giao 02/03</span>
-            <span>Xe Everest Titanium+</span>
+            <span class="pmf-kpi-trend up">Đủ điều kiện</span>
+            <span>Sẵn sàng giao xe cho khách</span>
           </div>
         </div>
       </div>
@@ -188,7 +188,14 @@
           </tr>
         </thead>
         <tbody id="orders-tbody">
-          <!-- Rendered by JavaScript -->
+          <tr class="pmf-loading-row">
+            <td colspan="7">
+              <div class="pmf-loading-state">
+                <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                <span>Đang tải danh sách đơn hàng...</span>
+              </div>
+            </td>
+          </tr>
         </tbody>
       </table>
 
@@ -326,8 +333,8 @@
     ];
 
     let isAuthenticated = false;
-    let currentOrders = DEFAULT_ORDERS.slice();
-    let totalOrdersCount = DEFAULT_ORDERS.length;
+    let currentOrders = [];
+    let totalOrdersCount = 0;
     const customerMap = new Map();
     const variantMap = new Map();
     const colorMap = new Map();
@@ -581,6 +588,10 @@
         updateKpis(currentOrders, totalOrdersCount);
         applyClientPaymentFilter();
       } catch (err) {
+        currentOrders = [];
+        totalOrdersCount = 0;
+        updateKpis([], 0);
+        renderOrders([]);
         showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được danh sách đơn hàng');
       }
     }
@@ -648,9 +659,6 @@
     const resetBtn = document.getElementById('btn-reset-filters');
     if (resetBtn) resetBtn.addEventListener('click', window.resetFilters);
 
-    // Initial preview render
-    renderOrders(DEFAULT_ORDERS);
-
     // Modal thao tác in nhanh chứng từ
     function openOrderActionModal(orderId) {
       const order = currentOrders.find(o => o.id === orderId) || currentOrders[0];
@@ -703,10 +711,22 @@
     }
 
     document.addEventListener('DOMContentLoaded', async function () {
-      if (!window.pmfApi) return;
+      if (!window.pmfApi) {
+        currentOrders = DEFAULT_ORDERS.slice();
+        totalOrdersCount = DEFAULT_ORDERS.length;
+        updateKpis(currentOrders, totalOrdersCount);
+        renderOrders(currentOrders);
+        return;
+      }
       try {
         const session = await window.pmfApi.ensureSession();
-        if (!session) return; // Unauthenticated -> keep demo preview
+        if (!session) {
+          currentOrders = DEFAULT_ORDERS.slice();
+          totalOrdersCount = DEFAULT_ORDERS.length;
+          updateKpis(currentOrders, totalOrdersCount);
+          renderOrders(currentOrders);
+          return;
+        }
         isAuthenticated = true;
         if (statusFilter) {
           const apiStatuses = [
@@ -728,6 +748,10 @@
         await loadLookupMaps();
         await fetchApiOrders();
       } catch (err) {
+        currentOrders = [];
+        totalOrdersCount = 0;
+        updateKpis([], 0);
+        renderOrders([]);
         showToast(window.pmfApi.formatApiError(err), 'error');
       }
     });

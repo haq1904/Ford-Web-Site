@@ -63,7 +63,7 @@
             </svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="kpi-total-vehicles">52 Xe</div>
+        <div class="pmf-kpi-value" id="kpi-total-vehicles"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
@@ -84,7 +84,7 @@
             </svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="kpi-ready-vehicles" style="color: var(--pmf-success);">22 Xe</div>
+        <div class="pmf-kpi-value" id="kpi-ready-vehicles" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đạt PDI</span>
           <span>Có thể xuất hóa đơn & bàn giao ngay</span>
@@ -104,7 +104,7 @@
             </svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="kpi-incoming-vehicles">14 Xe</div>
+        <div class="pmf-kpi-value" id="kpi-incoming-vehicles"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Hải Dương & Cảng</span>
           <span>Dự kiến cập kho tuần này</span>
@@ -122,7 +122,7 @@
             </svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="kpi-reserved-vehicles" style="color: var(--pmf-warning);">16 Xe</div>
+        <div class="pmf-kpi-value" id="kpi-reserved-vehicles" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Khóa VIN</span>
           <span>Chờ bảo lãnh vay hoặc giải ngân</span>
@@ -209,7 +209,14 @@
           </tr>
         </thead>
         <tbody id="vin-table-body">
-          <!-- Render động từ mockData.getVehicles() -->
+          <tr class="pmf-loading-row">
+            <td colspan="7">
+              <div class="pmf-loading-state">
+                <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                <span>Đang tải danh sách số VIN trong kho...</span>
+              </div>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>

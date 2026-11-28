@@ -1,0 +1,173 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const { createApp } = require('../src/app');
+
+function digest(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function makeMockStore(sessionsByToken) {
+  const byHash = new Map();
+  for (const [token, info] of Object.entries(sessionsByToken)) {
+    byHash.set(digest(token), info);
+  }
+
+  return {
+    async getSession(tokenHash) {
+      const entry = byHash.get(tokenHash);
+      if (!entry) return null;
+      return {
+        id: entry.id,
+        username: entry.username,
+        full_name: entry.fullName,
+        is_active: true,
+        must_change_password: false,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        last_login_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+    },
+    async getRolesAndPermissions(userId) {
+      for (const entry of byHash.values()) {
+        if (entry.id === userId) {
+          return { roles: entry.roles, permissions: [] };
+        }
+      }
+      return { roles: [], permissions: [] };
+    },
+  };
+}
+
+function getSectionVisibility(html, role) {
+  const re = new RegExp(`<div\\s+class="([^"]*\\bpmf-role-section\\b[^"]*)"\\s+data-role="${role}"`);
+  const match = re.exec(html);
+  assert.ok(match, `Missing .pmf-role-section for data-role="${role}"`);
+  return match[1].split(/\s+/).includes('is-visible');
+}
+
+test('Sidebar SSR Role Rendering prevents FOUC across all 5 roles, guest, and expired cookies', async () => {
+  const TOKENS = {
+    sale: 'a'.repeat(43),
+    accountant: 'b'.repeat(43),
+    manager: 'c'.repeat(43),
+    registration: 'd'.repeat(43),
+    admin: 'e'.repeat(43),
+    expired: 'z'.repeat(43),
+  };
+
+  const store = makeMockStore({
+    [TOKENS.sale]: { id: 'u-sale', username: 'sale1', fullName: 'Nguyễn Văn Sale', roles: ['sale'] },
+    [TOKENS.accountant]: { id: 'u-kt', username: 'kt1', fullName: 'Trần Thị Kế Toán', roles: ['accountant'] },
+    [TOKENS.manager]: { id: 'u-ql', username: 'ql1', fullName: 'Lê Văn Quản Lý', roles: ['manager'] },
+    [TOKENS.registration]: { id: 'u-dk', username: 'dk1', fullName: 'Phạm Đăng Ký', roles: ['registration'] },
+    [TOKENS.admin]: { id: 'u-adm', username: 'adm1', fullName: 'Quản Trị Viên', roles: ['admin'] },
+  });
+
+  const config = {
+    secure: false,
+    origins: ['http://127.0.0.1'],
+    csrfSecret: 'test-csrf-secret-for-ssr-sidebar',
+    ttl: 3600,
+    limit: 100,
+    windowSeconds: 60,
+  };
+
+  const app = createApp({ config, store });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const allRoles = ['sale', 'ketoan', 'quanly', 'admin', 'dangky'];
+
+  try {
+    // 1. CSS hides .pmf-role-section by default, reveals .is-visible, and wraps sidebar tab labels
+    const cssRes = await fetch(`${baseUrl}/css/components.css`);
+    assert.equal(cssRes.status, 200);
+    const cssText = await cssRes.text();
+    assert.match(cssText, /\.pmf-role-section\s*\{[^}]*display:\s*none\s*;/);
+    assert.match(cssText, /\.pmf-role-section\.is-visible\s*\{[^}]*display:\s*block\s*;/);
+    assert.match(cssText, /\.pmf-nav-link\s+\.pmf-nav-label\s*\{[^}]*white-space:\s*normal\s*;/);
+
+    // 2. Unauthenticated request: no role section is visible initially
+    const guestRes = await fetch(`${baseUrl}/customers`);
+    assert.equal(guestRes.status, 200);
+    const guestHtml = await guestRes.text();
+    for (const r of allRoles) {
+      assert.equal(getSectionVisibility(guestHtml, r), false, `Guest should not see role section "${r}" initially`);
+    }
+
+    // 3. Non-admin roles: only matching role section is visible, admin is NOT visible
+    const nonAdminCases = [
+      { token: TOKENS.sale, expectedRole: 'sale', expectedName: 'Nguyễn Văn Sale' },
+      { token: TOKENS.accountant, expectedRole: 'ketoan', expectedName: 'Trần Thị Kế Toán' },
+      { token: TOKENS.manager, expectedRole: 'quanly', expectedName: 'Lê Văn Quản Lý' },
+      { token: TOKENS.registration, expectedRole: 'dangky', expectedName: 'Phạm Đăng Ký' },
+    ];
+
+    for (const tc of nonAdminCases) {
+      const res = await fetch(`${baseUrl}/customers`, {
+        headers: { Cookie: `pmf_session=${tc.token}` },
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('cache-control'), 'private, no-store');
+      const html = await res.text();
+
+      for (const r of allRoles) {
+        assert.equal(
+          getSectionVisibility(html, r),
+          r === tc.expectedRole,
+          `Role "${tc.expectedRole}" should only show "${tc.expectedRole}", got mismatch on "${r}"`
+        );
+      }
+
+      assert.equal(html.includes('Vai trò hiện tại:'), false, 'Sidebar must not show redundant top role box');
+      assert.equal(html.includes('id="pmf-sidebar-role-tag"'), false, 'Sidebar must not include #pmf-sidebar-role-tag');
+      assert.equal(html.includes('class="pmf-sidebar-footer"'), false, 'Sidebar must not include bottom role card');
+
+      const sidebarMatch = /<aside class="pmf-sidebar"[\s\S]*?<\/aside>/.exec(html);
+      assert.ok(sidebarMatch, 'Missing <aside class="pmf-sidebar">');
+      const visibleLabels = [...sidebarMatch[0].matchAll(/class="(?:pmf-nav-label|pmf-nav-title)"[^>]*>([^<]+)</g)]
+        .map(m => m[1])
+        .join(' | ');
+      assert.ok(visibleLabels.length > 0, 'Sidebar visible labels missing');
+      for (const eng of ['Dashboard', 'Stock', 'CRM', 'Deal', 'VAT', 'VIN', 'PDI', '(SALE)', '(ADMIN)']) {
+        assert.equal(visibleLabels.includes(eng), false, `Sidebar must be pure Vietnamese without "${eng}"`);
+      }
+
+      assert.match(
+        html,
+        new RegExp(`id="nav-user-role-badge"[^>]*class="pmf-badge badge-${tc.expectedRole}"[^>]*>${tc.expectedRole.toUpperCase()}<`)
+      );
+      assert.match(html, new RegExp(`id="nav-user-name">${tc.expectedName}<`));
+      assert.match(html, /id="nav-user-menu"[^>]*style="display:\s*inline-flex;"/);
+      assert.match(html, /id="nav-user-info"[^>]*aria-controls="pmf-user-dropdown"/);
+      assert.match(html, /id="pmf-user-dropdown"[\s\S]*id="nav-change-pwd-btn"[\s\S]*id="nav-logout-btn"/);
+    }
+
+    // 4. Admin role: all 5 role sections are visible and badge shows ADMIN in header
+    const adminRes = await fetch(`${baseUrl}/customers`, {
+      headers: { Cookie: `pmf_session=${TOKENS.admin}` },
+    });
+    assert.equal(adminRes.status, 200);
+    assert.equal(adminRes.headers.get('cache-control'), 'private, no-store');
+    const adminHtml = await adminRes.text();
+    for (const r of allRoles) {
+      assert.equal(getSectionVisibility(adminHtml, r), true, `Admin should see role section "${r}"`);
+    }
+    assert.match(adminHtml, /id="nav-user-role-badge"[^>]*class="pmf-badge badge-admin"[^>]*>ADMIN</);
+
+    // 5. Unknown/expired 43-char session cookie degrades gracefully with no sections visible
+    const expiredRes = await fetch(`${baseUrl}/customers`, {
+      headers: { Cookie: `pmf_session=${TOKENS.expired}` },
+    });
+    assert.equal(expiredRes.status, 200);
+    const expiredHtml = await expiredRes.text();
+    for (const r of allRoles) {
+      assert.equal(getSectionVisibility(expiredHtml, r), false, `Expired session should not show "${r}"`);
+    }
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});

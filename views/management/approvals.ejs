@@ -43,26 +43,26 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-approvals-count" style="color: var(--pmf-error);">3 Việc</div>
+          <div class="pmf-kpi-value" id="kpi-approvals-count" style="color: var(--pmf-error);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Ưu tiên cao</span>
-          <span>1 Trùng deal, 1 Giữ VIN, 1 Giá</span>
+          <span>Đề xuất đang chờ ban giám đốc duyệt</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đã phê duyệt trong tháng</span>
+            <span class="pmf-kpi-title">Đã phê duyệt</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-success);">28 Đề Xuất</div>
+          <div class="pmf-kpi-value" id="kpi-approvals-approved" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+14%</span>
+          <span class="pmf-kpi-trend up">Chấp thuận</span>
           <span>Hỗ trợ Sale chốt deal</span>
         </div>
       </div>
@@ -75,10 +75,10 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">7.1%</div>
+          <div class="pmf-kpi-value" id="kpi-approvals-rejected"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">2 Hồ sơ</span>
+          <span class="pmf-kpi-trend neutral">Kiểm soát rủi ro</span>
           <span>Bảo vệ biên lợi nhuận</span>
         </div>
       </div>
@@ -86,16 +86,16 @@
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Chiết khấu bình quân</span>
+            <span class="pmf-kpi-title">Tổng đề xuất ngoại lệ</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">18.5 Tr</div>
+          <div class="pmf-kpi-value" id="kpi-approvals-total"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Trong khung an toàn</span>
-          <span>Không âm biên đại lý</span>
+          <span class="pmf-kpi-trend neutral">Toàn hệ thống</span>
+          <span>Theo dõi phê duyệt</span>
         </div>
       </div>
     </div>
@@ -162,7 +162,14 @@
             </tr>
           </thead>
           <tbody id="approvals-table-body">
-            <!-- Render động bằng JS -->
+            <tr class="pmf-loading-row">
+              <td colspan="8">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải danh sách yêu cầu ngoại lệ...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -295,10 +302,20 @@
 
     function updateKpis() {
       const pendingEl = document.getElementById('kpi-approvals-count');
-      if (pendingEl) {
-        const pendingCount = approvalsData.filter(a => a.status === 'CHO_DUYET').length;
-        pendingEl.textContent = `${pendingCount} Việc`;
-      }
+      const approvedEl = document.getElementById('kpi-approvals-approved');
+      const rejectedEl = document.getElementById('kpi-approvals-rejected');
+      const totalEl = document.getElementById('kpi-approvals-total');
+
+      const pendingCount = approvalsData.filter(a => a.status === 'CHO_DUYET').length;
+      const approvedCount = approvalsData.filter(a => a.status === 'DA_DUYET').length;
+      const rejectedCount = approvalsData.filter(a => a.status === 'TU_CHOI').length;
+      const totalCount = approvalsData.length;
+      const rejectRate = totalCount > 0 ? ((rejectedCount / totalCount) * 100).toFixed(1) + '%' : '0%';
+
+      if (pendingEl) pendingEl.textContent = `${pendingCount} Việc`;
+      if (approvedEl) approvedEl.textContent = `${approvedCount} Đề Xuất`;
+      if (rejectedEl) rejectedEl.textContent = rejectRate;
+      if (totalEl) totalEl.textContent = `${totalCount} Hồ Sơ`;
     }
 
     async function loadApprovals() {
@@ -308,6 +325,9 @@
           currentSession = await window.pmfApi.ensureSession();
         } catch (err) {
           isAuthenticatedMode = false;
+          approvalsData = [];
+          updateKpis();
+          renderTable();
           notifyError(err, 'Lỗi phiên làm việc');
           return;
         }

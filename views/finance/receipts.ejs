@@ -53,59 +53,92 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-pending-receipts" style="color: var(--pmf-warning);">4 Phiếu</div>
+          <div class="pmf-kpi-value" id="kpi-pending-receipts" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Khẩn cấp</span>
-          <span>Tổng tiền: <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700;">230.000.000đ</span></span>
+          <span>Phiếu thu đang chờ kế toán xác nhận</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đã thực thu trong ngày</span>
+            <span class="pmf-kpi-title">Đã thực thu xác nhận</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-today-collected" style="color: var(--pmf-success);">2.247 Tỷ</div>
+          <div class="pmf-kpi-value" id="kpi-today-collected" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+15%</span>
-          <span>2 Giao dịch hoàn tất</span>
+          <span class="pmf-kpi-trend up">Thực thu</span>
+          <span>Tổng tiền các phiếu đã xác nhận</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Thanh toán sắp đến hạn</span>
+            <span class="pmf-kpi-title">Tổng phiếu đề nghị thu</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-info);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">6 Đợt</div>
+          <div class="pmf-kpi-value" id="kpi-total-receipts"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Trong 48h</span>
-          <span>Dự kiến: <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700;">5.4 Tỷ VNĐ</span></span>
+          <span class="pmf-kpi-trend neutral">Toàn bộ danh sách</span>
+          <span>Theo bộ lọc hiện tại</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tỷ lệ duyệt đúng hạn</span>
+            <span class="pmf-kpi-title">Tỷ lệ đã xác nhận</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">98.5%</div>
+          <div class="pmf-kpi-value" id="kpi-confirmed-rate"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Chuẩn SLA</span>
-          <span>TB &lt; 15 phút / phiếu</span>
+          <span>Đối soát cọc & chuyển khoản</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1b. BIỂU ĐỒ DÒNG TIỀN & PHÂN LOẠI GIAO DỊCH -->
+    <div class="pmf-charts-grid">
+      <div class="pmf-chart-card">
+        <div class="pmf-chart-header">
+          <div>
+            <h2 class="pmf-chart-title">So Sánh Dòng Tiền Thực Thu &amp; Chờ Duyệt</h2>
+            <div class="pmf-chart-sub">Đối chiếu tổng tiền đã xác nhận với các khoản chờ duyệt</div>
+          </div>
+        </div>
+        <div class="pmf-chart-body" id="chart-receipts-flow">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pmf-chart-card">
+        <div class="pmf-chart-header">
+          <div>
+            <h2 class="pmf-chart-title">Tỷ Trọng Theo Loại Giao Dịch Thu</h2>
+            <div class="pmf-chart-sub">Cơ cấu phiếu đặt cọc, thanh toán đợt và giải ngân</div>
+          </div>
+        </div>
+        <div class="pmf-chart-body" id="chart-receipts-types">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
         </div>
       </div>
     </div>
@@ -164,7 +197,14 @@
             </tr>
           </thead>
           <tbody id="receipts-table-body">
-            <!-- Render động bằng JS -->
+            <tr class="pmf-loading-row">
+              <td colspan="9">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải hàng chờ duyệt cọc & thu tiền...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -274,11 +314,85 @@
     function updateKpis(list) {
       const pendingEl = document.getElementById('kpi-pending-receipts');
       const collectedEl = document.getElementById('kpi-today-collected');
+      const totalEl = document.getElementById('kpi-total-receipts');
+      const rateEl = document.getElementById('kpi-confirmed-rate');
       const pendingItems = list.filter(i => i.status === 'CHO_DUYET' || i.rawStatus === 'pending');
       const confirmedItems = list.filter(i => i.status === 'DA_THU' || i.rawStatus === 'confirmed');
       const confirmedSum = confirmedItems.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
       if (pendingEl) pendingEl.textContent = `${pendingItems.length} Phiếu`;
       if (collectedEl) collectedEl.textContent = formatMoney(confirmedSum);
+      if (totalEl) totalEl.textContent = `${list.length} Phiếu`;
+      if (rateEl) rateEl.textContent = list.length > 0 ? `${Math.round((confirmedItems.length / list.length) * 100)}%` : '0%';
+      renderReceiptsCharts(list);
+    }
+
+    function renderReceiptsCharts(list) {
+      if (!window.pmfCharts) return;
+      const flowEl = document.getElementById('chart-receipts-flow');
+      const typesEl = document.getElementById('chart-receipts-types');
+      const rows = Array.isArray(list) ? list : [];
+
+      if (flowEl) {
+        const pendingRows = rows.filter(i => i.status === 'CHO_DUYET' || i.rawStatus === 'pending');
+        const confirmedRows = rows.filter(i => i.status === 'DA_THU' || i.rawStatus === 'confirmed');
+        const rejectedRows = rows.filter(i => i.status === 'TU_CHOI' || i.rawStatus === 'rejected');
+        const sumAmt = arr => arr.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+        const confirmedAmt = sumAmt(confirmedRows);
+        const pendingAmt = sumAmt(pendingRows);
+        const rejectedAmt = sumAmt(rejectedRows);
+
+        window.pmfCharts.renderBarChart(flowEl, {
+          items: rows.length > 0 ? [
+            {
+              label: 'Đã xác nhận thu',
+              value: confirmedAmt,
+              displayValue: formatMoney(confirmedAmt),
+              secondaryText: `${confirmedRows.length} phiếu đã duyệt`,
+              color: '#059669'
+            },
+            {
+              label: 'Chờ kế toán duyệt',
+              value: pendingAmt,
+              displayValue: formatMoney(pendingAmt),
+              secondaryText: `${pendingRows.length} phiếu đang chờ`,
+              color: '#D97706'
+            },
+            ...(rejectedRows.length > 0 ? [{
+              label: 'Đã từ chối',
+              value: rejectedAmt,
+              displayValue: formatMoney(rejectedAmt),
+              secondaryText: `${rejectedRows.length} phiếu bị từ chối`,
+              color: '#DC2626'
+            }] : [])
+          ] : [],
+          emptyText: 'Chưa có giao dịch thu tiền.'
+        });
+      }
+
+      if (typesEl) {
+        const groups = new Map();
+        rows.forEach(item => {
+          const pType = String(item.paymentType || item.type || '').toLowerCase();
+          let label = 'Thanh toán đợt';
+          if (pType === 'deposit' || pType === 'coc') label = 'Đặt cọc giữ xe';
+          else if (pType === 'bank_disbursement') label = 'Giải ngân ngân hàng';
+          else if (pType === 'customer_equity') label = 'Thanh toán đối ứng';
+          groups.set(label, (groups.get(label) || 0) + 1);
+        });
+        const palette = ['#003478', '#1D5FBF', '#059669', '#D97706'];
+        const segments = [...groups.entries()].map(([label, count], idx) => ({
+          label,
+          value: count,
+          color: palette[idx % palette.length]
+        }));
+        window.pmfCharts.renderDonut(typesEl, {
+          centerValue: rows.length,
+          centerLabel: 'Phiếu thu',
+          segments,
+          emptyText: 'Chưa có dữ liệu loại giao dịch.'
+        });
+      }
     }
 
     async function loadReceipts() {
@@ -296,6 +410,9 @@
           updateKpis(receiptsData);
           renderTable();
         } catch (err) {
+          receiptsData = [];
+          updateKpis(receiptsData);
+          renderTable();
           showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được hàng chờ thu tiền');
         }
         return;
@@ -304,6 +421,7 @@
       if (window.mockData) {
         receiptsData = window.mockData.getReceipts();
       }
+      updateKpis(receiptsData);
       renderTable();
     }
 

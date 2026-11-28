@@ -45,11 +45,11 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-handover-soon" style="color: var(--pmf-warning);">3 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-handover-soon" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Phòng Giao Xe VIP</span>
-          <span>Đã xếp lịch giờ đẹp</span>
+          <span class="pmf-kpi-trend up">Hàng chờ PDI</span>
+          <span>Đang chuẩn bị bàn giao</span>
         </div>
       </div>
 
@@ -61,43 +61,59 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-handover-pdi" style="color: var(--pmf-success);">8 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-handover-pdi" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">50/50 Tiêu chuẩn</span>
-          <span>Kỹ thuật viên ký duyệt</span>
+          <span class="pmf-kpi-trend up">Đủ điều kiện</span>
+          <span>Kỹ thuật viên & Sale ký duyệt</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đã bàn giao trong tuần</span>
+            <span class="pmf-kpi-title">Đã bàn giao hoàn tất</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-handover-done">12 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-handover-done"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+25%</span>
-          <span>100% Khách hài lòng</span>
+          <span class="pmf-kpi-trend up">Hoàn tất</span>
+          <span>Đã ký biên bản giao xe</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Điểm CSAT Bàn Giao</span>
+            <span class="pmf-kpi-title">Tổng hồ sơ bàn giao</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">4.95 / 5★</div>
+          <div class="pmf-kpi-value" id="kpi-handover-total"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Top 1 Đại lý</span>
-          <span>Toàn quốc Ford VN</span>
+          <span class="pmf-kpi-trend up">Theo dõi SLA</span>
+          <span>Toàn bộ đơn hàng</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1b. BIỂU ĐỒ PHỄU TIẾN ĐỘ BÀN GIAO XE -->
+    <div class="pmf-chart-card" style="margin-bottom: 1.5rem;">
+      <div class="pmf-chart-header">
+        <div>
+          <h2 class="pmf-chart-title">Phễu Tiến Độ Bàn Giao Xe</h2>
+          <div class="pmf-chart-sub">Theo dõi luồng xử lý từ lúc lên đơn tới khi bàn giao hoàn tất</div>
+        </div>
+      </div>
+      <div class="pmf-chart-body" id="chart-handover-funnel">
+        <div class="pmf-loading-inline">
+          <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+          <span>Đang tải...</span>
         </div>
       </div>
     </div>
@@ -148,7 +164,14 @@
             </tr>
           </thead>
           <tbody id="handover-table-body">
-            <!-- Render động bằng JS -->
+            <tr class="pmf-loading-row">
+              <td colspan="7">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải hàng chờ bàn giao xe...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -223,7 +246,7 @@
       const soonEl = document.getElementById('kpi-handover-soon');
       const pdiEl = document.getElementById('kpi-handover-pdi');
       const doneEl = document.getElementById('kpi-handover-done');
-      if (!isAuthenticatedMode) return;
+      const totalEl = document.getElementById('kpi-handover-total');
 
       const pendingCount = handoverData.filter(h => h.status !== 'DA_GIAO_XE').length;
       const readyCount = handoverData.filter(h => h.readiness && h.readiness.ready === true).length;
@@ -232,6 +255,23 @@
       if (soonEl) soonEl.textContent = `${pendingCount} Xe`;
       if (pdiEl) pdiEl.textContent = `${readyCount} Xe`;
       if (doneEl) doneEl.textContent = `${doneCount} Xe`;
+      if (totalEl) totalEl.textContent = `${handoverData.length} Hồ sơ`;
+
+      const funnelEl = document.getElementById('chart-handover-funnel');
+      if (funnelEl && window.pmfCharts) {
+        const notStartedCnt = handoverData.filter(h => h.status === 'CHUA_TAO').length;
+        const checkingCnt = handoverData.filter(h => h.status === 'CHO_PDI').length;
+        const readyStageCnt = handoverData.filter(h => h.status === 'SAN_SANG_GIAO').length;
+        window.pmfCharts.renderFunnel(funnelEl, {
+          steps: handoverData.length > 0 ? [
+            { label: 'Chưa khởi tạo hồ sơ bàn giao', count: notStartedCnt, color: '#64748B' },
+            { label: 'Đang kiểm tra kỹ thuật', count: checkingCnt, color: '#D97706' },
+            { label: 'Sẵn sàng bàn giao khách hàng', count: readyStageCnt, color: '#1D5FBF' },
+            { label: 'Đã bàn giao hoàn tất', count: doneCount, color: '#059669' }
+          ] : [],
+          emptyText: 'Chưa có hồ sơ bàn giao xe nào.'
+        });
+      }
     }
 
     async function enrichHandover(handover, order, etag) {
@@ -280,6 +320,9 @@
           currentSession = await window.pmfApi.ensureSession();
         } catch (err) {
           isAuthenticatedMode = false;
+          handoverData = [];
+          updateKpis();
+          renderTable();
           notifyError(err, 'Lỗi phiên làm việc');
           return;
         }
@@ -290,6 +333,7 @@
         if (window.mockData) {
           handoverData = window.mockData.getHandovers();
         }
+        updateKpis();
         renderTable();
         return;
       }

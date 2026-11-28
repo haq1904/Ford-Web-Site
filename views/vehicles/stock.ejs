@@ -110,7 +110,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="stock-kpi-available" style="color: var(--pmf-success);">22 Xe</div>
+        <div class="pmf-kpi-value" id="stock-kpi-available" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Có thể ráp đơn</span>
           <span>Sẵn sàng khóa VIN nhận cọc</span>
@@ -124,7 +124,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="stock-kpi-ready" style="color: var(--pmf-ford-blue);">14 Xe</div>
+        <div class="pmf-kpi-value" id="stock-kpi-ready" style="color: var(--pmf-ford-blue);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đạt chuẩn PDI</span>
           <span>Bàn giao xe trong ngày</span>
@@ -138,9 +138,9 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="stock-kpi-incoming">18 Xe</div>
+        <div class="pmf-kpi-value" id="stock-kpi-incoming"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Lô ETA Tháng 3</span>
+          <span class="pmf-kpi-trend neutral">Xe đang về</span>
           <span>Nhận cọc chờ xe theo hợp đồng</span>
         </div>
       </div>
@@ -152,10 +152,26 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="stock-kpi-held" style="color: var(--pmf-warning);">16 Xe</div>
+        <div class="pmf-kpi-value" id="stock-kpi-held" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Tạm giữ 48h</span>
           <span>Đang đợi kế toán duyệt cọc</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1b. SƠ ĐỒ CƠ CẤU TỒN KHO THEO DÒNG XE -->
+    <div class="pmf-chart-card" style="margin-bottom: 1.5rem;">
+      <div class="pmf-chart-header">
+        <div>
+          <h2 class="pmf-chart-title">Cơ Cấu Tồn Kho Theo Dòng Xe</h2>
+          <div class="pmf-chart-sub">So sánh nhanh lượng xe sẵn giao, đang giữ cọc và dự kiến về kho</div>
+        </div>
+      </div>
+      <div class="pmf-chart-body" id="chart-stock-by-model">
+        <div class="pmf-loading-inline">
+          <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+          <span>Đang tải...</span>
         </div>
       </div>
     </div>
@@ -170,7 +186,10 @@
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;" id="model-selector-grid">
-        <!-- Render động từ mockData.getModels() -->
+        <div class="pmf-loading-inline" style="grid-column: 1 / -1; padding: 0.5rem 0;">
+          <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+          <span>Đang tải danh mục dòng xe...</span>
+        </div>
       </div>
     </div>
 
@@ -179,9 +198,9 @@
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200); padding-bottom: 0.95rem; margin-bottom: 1.1rem;">
         <div>
           <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;" id="selected-model-title">
-            Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT
+            Đang tải cấu hình dòng xe...
           </h3>
-          <span style="font-size: 0.85rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="selected-model-category">Phân khúc: Bán tải cao cấp | Giá niêm yết: 979.000.000 đ</span>
+          <span style="font-size: 0.85rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="selected-model-category">Đang tải thông tin tồn kho từ hệ thống...</span>
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
           <span style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-600);">Lọc nhanh màu:</span>
@@ -205,7 +224,14 @@
             </tr>
           </thead>
           <tbody id="stock-matrix-body">
-            <!-- Render động ma trận tồn kho -->
+            <tr class="pmf-loading-row">
+              <td colspan="6">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải ma trận tồn kho...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -222,7 +248,7 @@
             Các xe đã hoàn tất kiểm tra kỹ thuật PDI, có sẵn tại kho Phú Mỹ Ford, có thể ký hợp đồng và hẹn ngày bàn giao xe trong 24h.
           </p>
         </div>
-        <span class="pmf-badge badge-ok pmf-num-display" id="badge-ready-count">2 VIN có sẵn</span>
+        <span class="pmf-badge badge-ok pmf-num-display" id="badge-ready-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></span>
       </div>
 
       <div id="ready-vin-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
@@ -347,6 +373,51 @@
       if (elHeld) elHeld.textContent = formatStockCount(totalHeld);
     }
 
+    function renderStockChart() {
+      const chartEl = document.getElementById('chart-stock-by-model');
+      if (!chartEl || !window.pmfCharts) return;
+
+      const series = [
+        { key: 'available', label: 'Sẵn giao', color: '#059669' },
+        { key: 'held', label: 'Đang giữ cọc', color: '#D97706' },
+        { key: 'incoming', label: 'Đang về', color: '#1D5FBF' }
+      ];
+
+      let rows = [];
+      if (isAuthenticated) {
+        rows = models.map(m => {
+          const matched = stockItems.filter(it => it.variantId === m.id || (!m.variantId && it.modelId === m.id));
+          const sumBucket = key => {
+            const nums = matched.map(r => r[key]).filter(v => typeof v === 'number');
+            return nums.length > 0 ? nums.reduce((a, b) => a + b, 0) : null;
+          };
+          const available = sumBucket('available');
+          const held = sumBucket('held');
+          const incoming = sumBucket('incoming');
+          return {
+            label: m.name,
+            values: { available, held, incoming }
+          };
+        });
+      } else {
+        rows = models.map(m => {
+          const list = vehicles.filter(v => v.modelId === m.id);
+          const available = list.filter(v => v.status === 'OK' || v.status === 'OK_XE').length;
+          const held = list.filter(v => v.status === 'DANG_GIU' || v.status === 'CHO_GIAO').length;
+          return {
+            label: m.name,
+            values: { available, held, incoming: 0 }
+          };
+        });
+      }
+
+      window.pmfCharts.renderStackedBars(chartEl, {
+        series,
+        rows,
+        emptyText: 'Chưa có dữ liệu tồn kho theo dòng xe.'
+      });
+    }
+
     // Mock or API stock matrix generator
     function generateStockMatrix(modelId) {
       const model = models.find(m => m.id === modelId) || models[0];
@@ -428,6 +499,7 @@
         models = buildApiModels();
         selectedModelId = models[0]?.id || '';
         updateApiKpis();
+        renderStockChart();
         renderModelSelector();
         if (selectedModelId) {
           await selectModel(selectedModelId);
@@ -443,6 +515,18 @@
         vehicles = window.pmfMock.getVehicles() || [];
       }
 
+      const elAvail = document.getElementById('stock-kpi-available');
+      const elReady = document.getElementById('stock-kpi-ready');
+      const elIncom = document.getElementById('stock-kpi-incoming');
+      const elHeld = document.getElementById('stock-kpi-held');
+      const readyCount = vehicles.filter(v => v.status === 'OK' || v.status === 'OK_XE').length;
+      const heldCount = vehicles.filter(v => v.status === 'DANG_GIU' || v.status === 'CHO_GIAO').length;
+      if (elAvail) elAvail.textContent = formatStockCount(readyCount);
+      if (elReady) elReady.textContent = formatStockCount(readyCount);
+      if (elIncom) elIncom.textContent = formatStockCount(vehicles.length);
+      if (elHeld) elHeld.textContent = formatStockCount(heldCount);
+
+      renderStockChart();
       renderModelSelector();
       selectModel(selectedModelId);
     }

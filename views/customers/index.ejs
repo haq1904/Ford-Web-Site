@@ -49,9 +49,9 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="kpi-total-cust">128 Khách</div>
+        <div class="pmf-kpi-value" id="kpi-total-cust"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+18 mới</span>
+          <span class="pmf-kpi-trend up">CRM</span>
           <span>Được quản lý trên hệ thống LMS Phú Mỹ Ford</span>
         </div>
       </div>
@@ -63,7 +63,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="kpi-company-cust" style="color: var(--pmf-purple);">36 Công Ty</div>
+        <div class="pmf-kpi-value" id="kpi-company-cust" style="color: var(--pmf-purple);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Có MST</span>
           <span>Khách hàng dự án và mua xe theo lô</span>
@@ -72,26 +72,26 @@
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Khách Đang Có Deal Mở</span>
+          <span class="pmf-kpi-title">Khách Hàng Cá Nhân</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="kpi-deal-cust" style="color: var(--pmf-warning);">24 Deal</div>
+        <div class="pmf-kpi-value" id="kpi-deal-cust" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Đang tương tác</span>
-          <span>Chờ đặt cọc & hoàn thiện hồ sơ vay</span>
+          <span class="pmf-kpi-trend neutral">Hồ sơ cá nhân</span>
+          <span>Khách hàng mua xe tiêu dùng</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Đã Hoàn Tất Mua Xe</span>
+          <span class="pmf-kpi-title">Đang Hiển Thị</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="kpi-won-cust" style="color: var(--pmf-success);">68 Khách</div>
+        <div class="pmf-kpi-value" id="kpi-won-cust" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Closed Won</span>
           <span>Đã nhận bàn giao xe thành công</span>
@@ -152,7 +152,14 @@
           </tr>
         </thead>
         <tbody id="customers-tbody">
-          <!-- Render động từ mockData.getCustomers() -->
+          <tr class="pmf-loading-row">
+            <td colspan="7">
+              <div class="pmf-loading-state">
+                <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                <span>Đang tải danh sách khách hàng...</span>
+              </div>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -332,7 +339,6 @@
     }
 
     function updateKpis() {
-      if (!isAuthenticated) return;
       const elTotal = document.getElementById('kpi-total-cust');
       const elCompany = document.getElementById('kpi-company-cust');
       const elDeal = document.getElementById('kpi-deal-cust');
@@ -400,6 +406,7 @@
       if (window.pmfMock && typeof window.pmfMock.getCustomers === 'function') {
         customers = window.pmfMock.getCustomers();
       }
+      updateKpis();
       renderTable();
     }
 

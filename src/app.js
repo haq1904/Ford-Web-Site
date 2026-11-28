@@ -1,12 +1,23 @@
 const express = require('express');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createAuthRouter } = require('./modules/auth/router');
+const { createAuthRouter, createAuthMiddleware } = require('./modules/auth/router');
+const { createAuthService } = require('./modules/auth/service');
 const { createApiRouter } = require('./api');
 const { ApiError } = require('./shared/errors');
 
+function normalizeSidebarRole(role) {
+  const r = String(role || 'sale').trim().toLowerCase();
+  if (r === 'accountant') return 'ketoan';
+  if (r === 'manager') return 'quanly';
+  if (r === 'registration') return 'dangky';
+  return r || 'sale';
+}
+
 function createApp({ config, store, db, apiRouter }) {
   const app = express();
+  const ssrAuthService = store ? createAuthService({ store, config }) : null;
+  const ssrAuthMw = ssrAuthService ? createAuthMiddleware({ service: ssrAuthService, config }) : null;
   app.disable('x-powered-by');
   if (config.secure) app.set('trust proxy', 1);
 
@@ -34,6 +45,41 @@ function createApp({ config, store, db, apiRouter }) {
   });
 
   app.use(express.json({ limit: '32kb' }));
+
+  app.use(async (req, res, next) => {
+    res.locals.ssrAuth = {
+      authenticated: false,
+      role: null,
+      roles: [],
+      displayName: null,
+    };
+
+    if (req.method !== 'GET' || req.path.startsWith('/api') || !ssrAuthMw) {
+      return next();
+    }
+
+    const token = ssrAuthMw.readToken(req);
+    if (!token) {
+      return next();
+    }
+
+    res.set('Cache-Control', 'private, no-store');
+    try {
+      const auth = await ssrAuthService.authenticate(token);
+      const authz = await store.getRolesAndPermissions(auth.user.id);
+      const normalizedRoles = (authz.roles || []).map(normalizeSidebarRole);
+      const primaryRole = normalizedRoles[0] || 'sale';
+      res.locals.ssrAuth = {
+        authenticated: true,
+        role: primaryRole,
+        roles: normalizedRoles,
+        displayName: auth.user.full_name || auth.user.username,
+      };
+    } catch (_err) {
+      // Ignore invalid or expired session cookies on page routes
+    }
+    return next();
+  });
 
   // Page routes (Frontend - Phú Mỹ Ford 20+ Pages & Print Views)
   app.get('/', (_req, res) => res.render('index', { title: 'Bàn Làm Việc - Phú Mỹ Ford' }));

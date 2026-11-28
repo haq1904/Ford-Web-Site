@@ -29,15 +29,16 @@
       <div class="pmf-ford-hero-inner">
         <div class="pmf-ford-hero-copy">
           <h1 class="pmf-ford-hero-title" id="hero-greeting">
-            Chào mừng, <span id="hero-user-name">Đang tải...</span>
+            Chào mừng, <span id="hero-user-name"><%= (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.authenticated && ssrAuth.displayName) ? ssrAuth.displayName : 'Đang tải...' %></span>
           </h1>
           <p class="pmf-ford-hero-sub">
             Cổng vận hành đại lý Phú Mỹ Ford. Theo dõi kho xe, quản lý hợp đồng, kiểm tra trùng deal và điều phối liên phòng ban.
           </p>
         </div>
 
-        <!-- Role Switcher Pills (Chuyển đổi tức thì 5 vai trò để demo/kiểm thử) -->
-        <div class="pmf-role-switcher-box">
+        <% if (!(typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.authenticated)) { %>
+        <!-- Role Switcher Pills (Chuyển đổi tức thì 5 vai trò khi chưa đăng nhập) -->
+        <div class="pmf-role-switcher-box" id="pmf-role-switcher-box">
           <div class="pmf-role-switcher-label">
             Chế độ xem theo vai trò
           </div>
@@ -49,6 +50,7 @@
             <button type="button" class="btn-role-tab" data-switch-role="dangky">Đăng ký</button>
           </div>
         </div>
+        <% } %>
       </div>
     </div>
 
@@ -58,7 +60,83 @@
         CHỈ SỐ HOẠT ĐỘNG CHỦ CHỐT (KPIs)
       </h2>
       <div class="pmf-kpi-grid" id="kpi-grid-container">
-        <!-- Được render động từ mockData.getKpiStats(role) -->
+        <%
+          const _dashRole = (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.authenticated && ssrAuth.role) ? ssrAuth.role : 'sale';
+          const _kpiDefs = _dashRole === 'ketoan'
+            ? [
+                { title: 'Đơn Hàng Theo Trạng Thái', sub: 'Số liệu hệ thống' },
+                { title: 'Thu Tiền / Cọc Chờ Duyệt', sub: 'Chờ kế toán xác nhận' },
+                { title: 'Công Việc Cần Xử Lý', sub: 'Tổng tác vụ ưu tiên được giao' },
+              ]
+            : _dashRole === 'dangky'
+            ? [
+                { title: 'Đơn Hàng Theo Trạng Thái', sub: 'Số liệu hệ thống' },
+                { title: 'Hồ Sơ Đăng Ký Quá Hạn', sub: 'Quá hạn ngày hoàn thành dự kiến' },
+                { title: 'Công Việc Cần Xử Lý', sub: 'Tổng tác vụ ưu tiên được giao' },
+              ]
+            : _dashRole === 'sale'
+            ? [
+                { title: 'Xe Sẵn Sàng (Available)', sub: 'Đang giữ & đang về kho' },
+                { title: 'Xe Đã Bàn Giao (Delivered)', sub: 'Số liệu hệ thống' },
+                { title: 'Đơn Hàng Theo Trạng Thái', sub: 'Trong phạm vi phụ trách' },
+                { title: 'Công Việc Cần Xử Lý', sub: 'Tổng tác vụ ưu tiên được giao' },
+              ]
+            : [
+                { title: 'Xe Sẵn Sàng (Available)', sub: 'Đang giữ & đang về kho' },
+                { title: 'Xe Đã Bàn Giao (Delivered)', sub: 'Số liệu hệ thống' },
+                { title: 'Đơn Hàng Theo Trạng Thái', sub: 'Toàn hệ thống' },
+                { title: 'Thu Tiền / Cọc Chờ Duyệt', sub: 'Chờ kế toán xác nhận' },
+              ];
+        %>
+        <% _kpiDefs.forEach(function (k) { %>
+        <div class="pmf-kpi-card">
+          <div>
+            <div class="pmf-kpi-header">
+              <span class="pmf-kpi-title"><%= k.title %></span>
+              <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              </div>
+            </div>
+            <div class="pmf-kpi-value"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
+          </div>
+          <div class="pmf-kpi-footer">
+            <span><%= k.sub %></span>
+          </div>
+        </div>
+        <% }); %>
+      </div>
+    </section>
+
+    <!-- 2b. SƠ ĐỒ TRỰC QUAN (Biểu đồ Đơn hàng & Tồn kho / Tác vụ) -->
+    <section aria-label="Biểu đồ trực quan" class="pmf-charts-grid" id="dashboard-charts-grid">
+      <div class="pmf-chart-card">
+        <div class="pmf-chart-header">
+          <div>
+            <h2 class="pmf-chart-title">Tỷ Trọng Đơn Hàng Theo Trạng Thái</h2>
+            <div class="pmf-chart-sub">Phân bổ đơn hàng theo từng bước xử lý</div>
+          </div>
+        </div>
+        <div class="pmf-chart-body" id="chart-dashboard-orders">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pmf-chart-card">
+        <div class="pmf-chart-header">
+          <div>
+            <h2 class="pmf-chart-title" id="chart-dashboard-stock-title">Cơ Cấu Tồn Kho Xe</h2>
+            <div class="pmf-chart-sub" id="chart-dashboard-stock-sub">Theo dõi xe sẵn giao, giữ cọc và đang về</div>
+          </div>
+        </div>
+        <div class="pmf-chart-body" id="chart-dashboard-stock">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -109,13 +187,16 @@
           <h2 class="card-title" style="font-size: 1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">
             Hàng Chờ Cần Xử Lý Ưu Tiên
           </h2>
-          <span class="pmf-badge badge-huy" id="priority-queue-count">3 việc</span>
+          <span class="pmf-badge badge-huy" id="priority-queue-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></span>
         </div>
         <span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Tự động cảnh báo theo SLA</span>
       </div>
       <div class="card-body" style="padding: 1rem 1.25rem;">
         <div id="priority-queue-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
-          <!-- Render động từ mockData.getPriorityQueue(role) -->
+          <div class="pmf-loading-inline" style="padding: 0.35rem 0;">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
         </div>
       </div>
     </div>
@@ -173,86 +254,16 @@
             </tr>
           </thead>
           <tbody id="activities-table-body">
-            <!-- Render động bằng JavaScript -->
+            <tr class="pmf-loading-row">
+              <td colspan="6">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải hoạt động gần nhất...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
-      </div>
-    </div>
-
-    <!-- 6. THÔNG TIN PHIÊN & TIÊU CHUẨN AN NINH (Collapsible Card) -->
-    <div class="pmf-card" style="margin-bottom: 2rem;">
-      <div class="card-header" style="cursor: pointer; padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center;" id="toggle-security-card">
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <h2 class="card-title" style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">
-            Thông Tin Phiên Làm Việc & An Ninh (API Contract v1)
-          </h2>
-          <span class="pmf-badge badge-ok">Bảo mật</span>
-        </div>
-        <span style="font-size: 0.8rem; color: var(--pmf-ford-blue); font-weight: 600;" id="security-card-toggle-text">Thu gọn ▲</span>
-      </div>
-      <div class="card-body" id="security-card-body" style="padding: 1.25rem;">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
-          <!-- Tài khoản & Session -->
-          <div style="background: var(--pmf-gray-50); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-gray-200);">
-            <div style="font-weight: 700; color: var(--pmf-gray-800); font-size: 0.85rem; margin-bottom: 0.65rem;">
-              Tài khoản hiện tại
-            </div>
-            <ul class="quick-meta-list" style="list-style: none; padding: 0; margin: 0; font-size: 0.825rem;">
-              <li style="display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
-                <span style="color: var(--pmf-gray-500);">Username:</span>
-                <span style="font-weight: 600;" id="meta-username">-</span>
-              </li>
-              <li style="display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
-                <span style="color: var(--pmf-gray-500);">Họ và tên:</span>
-                <span style="font-weight: 600;" id="meta-fullname">-</span>
-              </li>
-              <li style="display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
-                <span style="color: var(--pmf-gray-500);">User ID:</span>
-                <span style="font-family: monospace; font-size: 0.75rem;" id="meta-user-id">-</span>
-              </li>
-              <li style="display: flex; justify-content: space-between; padding: 0.35rem 0;">
-                <span style="color: var(--pmf-gray-500);">Hạn phiên (TTL):</span>
-                <span style="color: var(--pmf-ford-blue); font-weight: 600;" id="meta-session-expires">-</span>
-              </li>
-            </ul>
-          </div>
-
-          <!-- Vai trò & Permissions -->
-          <div style="background: var(--pmf-gray-50); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-gray-200);">
-            <div style="font-weight: 700; color: var(--pmf-gray-800); font-size: 0.85rem; margin-bottom: 0.65rem;">
-              Vai trò & Quyền hạn hệ thống
-            </div>
-            <div style="margin-bottom: 0.75rem;">
-              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-bottom: 0.25rem;">Vai trò:</div>
-              <div id="roles-container" style="display: flex; gap: 0.35rem; flex-wrap: wrap;"></div>
-            </div>
-            <div>
-              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-bottom: 0.25rem;">Quyền hạn thực thi:</div>
-              <div id="perms-container" style="display: flex; gap: 0.25rem; flex-wrap: wrap; max-height: 80px; overflow-y: auto;"></div>
-            </div>
-          </div>
-
-          <!-- Tiêu chuẩn CSRF & Cookie -->
-          <div style="background: var(--pmf-gray-50); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-gray-200);">
-            <div style="font-weight: 700; color: var(--pmf-gray-800); font-size: 0.85rem; margin-bottom: 0.65rem;">
-              Tiêu chuẩn an toàn API
-            </div>
-            <ul style="list-style: none; padding: 0; margin: 0; font-size: 0.825rem;">
-              <li style="display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
-                <span style="color: var(--pmf-gray-500);">Cookie Phiên:</span>
-                <span style="color: var(--pmf-success); font-weight: 600;">HttpOnly, SameSite=Lax</span>
-              </li>
-              <li style="display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
-                <span style="color: var(--pmf-gray-500);">CSRF Protection:</span>
-                <span style="color: var(--pmf-ford-blue); font-weight: 600;">HMAC SHA-256</span>
-              </li>
-              <li style="display: flex; justify-content: space-between; padding: 0.35rem 0;">
-                <span style="color: var(--pmf-gray-500);">CSRF Preview:</span>
-                <span style="font-family: monospace; font-size: 0.75rem;" id="meta-csrf-preview">-</span>
-              </li>
-            </ul>
-          </div>
-        </div>
       </div>
     </div>
   </main>
@@ -793,11 +804,122 @@
       }
     }
 
+    const ORDER_STATUS_META = {
+      new: { label: 'Mới tạo', color: '#003478' },
+      deposited: { label: 'Đã đặt cọc', color: '#D97706' },
+      allocated: { label: 'Đã khóa xe', color: '#1D5FBF' },
+      delivered: { label: 'Đã bàn giao', color: '#059669' },
+      cancelled: { label: 'Đã hủy', color: '#DC2626' }
+    };
+    const CHART_PALETTE = ['#003478', '#1D5FBF', '#D97706', '#059669', '#7C3AED', '#DC2626'];
+
+    function renderDashboardCharts(dash) {
+      if (!window.pmfCharts) return;
+      const ordersEl = document.getElementById('chart-dashboard-orders');
+      const stockEl = document.getElementById('chart-dashboard-stock');
+      const stockTitleEl = document.getElementById('chart-dashboard-stock-title');
+      const stockSubEl = document.getElementById('chart-dashboard-stock-sub');
+
+      if (ordersEl) {
+        const orderRows = Array.isArray(dash && dash.ordersByStatus) ? dash.ordersByStatus : [];
+        const totalOrders = orderRows.reduce((s, r) => s + Number(r.count || 0), 0);
+        const segments = orderRows.map((row, idx) => {
+          const key = String(row.status || '').toLowerCase();
+          const meta = ORDER_STATUS_META[key] || {
+            label: row.status || 'Khác',
+            color: CHART_PALETTE[idx % CHART_PALETTE.length]
+          };
+          return {
+            label: meta.label,
+            value: Number(row.count || 0),
+            color: meta.color
+          };
+        });
+
+        window.pmfCharts.renderDonut(ordersEl, {
+          segments,
+          centerValue: totalOrders,
+          centerLabel: 'Đơn hàng',
+          emptyText: 'Chưa có đơn hàng trong phạm vi hiện tại.'
+        });
+      }
+
+      if (stockEl) {
+        if (dash && dash.stock) {
+          if (stockTitleEl) stockTitleEl.textContent = 'Cơ Cấu Tồn Kho Xe';
+          if (stockSubEl) stockSubEl.textContent = 'Phân bổ xe sẵn giao, giữ cọc, đang về và đã giao';
+          const s = dash.stock;
+          const totalNum = [s.available, s.held, s.incoming, s.delivered]
+            .filter(v => typeof v === 'number')
+            .reduce((a, b) => a + b, 0);
+          window.pmfCharts.renderStackedBars(stockEl, {
+            series: [
+              { key: 'available', label: 'Sẵn giao', color: '#059669' },
+              { key: 'held', label: 'Đang giữ', color: '#D97706' },
+              { key: 'incoming', label: 'Đang về', color: '#1D5FBF' },
+              { key: 'delivered', label: 'Đã bàn giao', color: '#003478' }
+            ],
+            rows: [
+              {
+                label: 'Tổng quan tồn kho đại lý',
+                values: {
+                  available: typeof s.available === 'number' ? s.available : null,
+                  held: typeof s.held === 'number' ? s.held : null,
+                  incoming: typeof s.incoming === 'number' ? s.incoming : null,
+                  delivered: typeof s.delivered === 'number' ? s.delivered : null
+                },
+                subText: `${totalNum} xe`
+              }
+            ],
+            emptyText: 'Chưa có dữ liệu tồn kho.'
+          });
+        } else {
+          if (stockTitleEl) stockTitleEl.textContent = 'Phân Bổ Tác Vụ & Hồ Sơ';
+          if (stockSubEl) stockSubEl.textContent = 'Khối lượng công việc ưu tiên theo nghiệp vụ';
+          const items = [];
+          if (dash && dash.pendingPayments) {
+            items.push({
+              label: 'Thu tiền / Cọc chờ duyệt',
+              value: Number(dash.pendingPayments.count || 0),
+              displayValue: `${Number(dash.pendingPayments.count || 0)} phiếu`,
+              color: '#D97706'
+            });
+          }
+          if (dash && dash.overdueRegistrations) {
+            items.push({
+              label: 'Hồ sơ đăng ký quá hạn',
+              value: Number(dash.overdueRegistrations.count || 0),
+              displayValue: `${Number(dash.overdueRegistrations.count || 0)} hồ sơ`,
+              color: '#DC2626'
+            });
+          }
+          const taskCounts = {};
+          (Array.isArray(dash && dash.myTasks) ? dash.myTasks : []).forEach(t => {
+            const label = (TASK_META[t.type] && TASK_META[t.type].badge) || t.type || 'Công việc khác';
+            taskCounts[label] = (taskCounts[label] || 0) + 1;
+          });
+          Object.entries(taskCounts).forEach(([label, count], idx) => {
+            items.push({
+              label,
+              value: count,
+              displayValue: `${count} việc`,
+              color: CHART_PALETTE[idx % CHART_PALETTE.length]
+            });
+          });
+          window.pmfCharts.renderBarChart(stockEl, {
+            items,
+            emptyText: 'Chưa có công việc tồn đọng cần xử lý.'
+          });
+        }
+      }
+    }
+
     async function loadAuthenticatedDashboard() {
       try {
         const res = await window.pmfApi.getDashboard();
         dashboardData = res ? res.data : null;
         renderDashboardKpis(dashboardData || {});
+        renderDashboardCharts(dashboardData || {});
         renderDashboardTasks(dashboardData ? dashboardData.myTasks : []);
         const q = document.getElementById('table-search-input')?.value.trim() || '';
         if (q) {
@@ -806,6 +928,7 @@
           renderAuthenticatedDefaultTable(dashboardData ? dashboardData.myTasks : []);
         }
       } catch (err) {
+        renderDashboardCharts({});
         showApiError(err);
       }
     }
@@ -831,6 +954,7 @@
       if (!activeSession) {
         // Chưa đăng nhập: dùng mockData preview
         renderKpis(activeRole);
+        renderDashboardCharts({ ordersByStatus: [], myTasks: [] });
         renderPriorityQueue(activeRole);
         renderActivitiesTable(activeRole);
 
@@ -1048,22 +1172,6 @@
       });
     }
 
-    // Toggle Security Card
-    const toggleSecurityBtn = document.getElementById('toggle-security-card');
-    const securityBody = document.getElementById('security-card-body');
-    const toggleText = document.getElementById('security-card-toggle-text');
-    if (toggleSecurityBtn && securityBody) {
-      toggleSecurityBtn.addEventListener('click', function () {
-        if (securityBody.style.display === 'none') {
-          securityBody.style.display = 'block';
-          toggleText.textContent = 'Thu gọn ▲';
-        } else {
-          securityBody.style.display = 'none';
-          toggleText.textContent = 'Mở rộng ▼';
-        }
-      });
-    }
-
     // Khởi tạo trang khi tải xong
     document.addEventListener('DOMContentLoaded', async function () {
       const guestBanner = document.getElementById('guest-login-banner');
@@ -1078,47 +1186,14 @@
           currentUser = session.user;
           if (guestBanner) guestBanner.style.display = 'none';
 
+          const switcherBox = document.getElementById('pmf-role-switcher-box');
+          if (switcherBox) switcherBox.remove();
+
           document.getElementById('hero-user-name').textContent = currentUser.fullName || currentUser.username;
-          document.getElementById('meta-username').textContent = currentUser.username;
-          document.getElementById('meta-fullname').textContent = currentUser.fullName || 'Chưa cập nhật';
-          document.getElementById('meta-user-id').textContent = currentUser.id;
-
-          const expires = session.expiresAt ? new Date(session.expiresAt).toLocaleString('vi-VN') : '8 giờ kể từ lúc tạo';
-          document.getElementById('meta-session-expires').textContent = expires;
-
-          if (session.csrfToken) {
-            document.getElementById('meta-csrf-preview').textContent = session.csrfToken.slice(0, 16) + '...';
-          }
 
           if (session.mustChangePassword) {
             const banner = document.getElementById('must-change-pwd-banner');
             if (banner) banner.style.display = 'flex';
-          }
-
-          // Render Roles
-          const rolesContainer = document.getElementById('roles-container');
-          if (rolesContainer) {
-            rolesContainer.innerHTML = '';
-            (session.roles || []).forEach(r => {
-              const norm = normalizeRole(r);
-              const b = document.createElement('span');
-              b.className = 'pmf-badge badge-' + norm;
-              b.textContent = norm.toUpperCase();
-              rolesContainer.appendChild(b);
-            });
-          }
-
-          // Render Perms
-          const permsContainer = document.getElementById('perms-container');
-          if (permsContainer) {
-            permsContainer.innerHTML = '';
-            (session.permissions || []).forEach(p => {
-              const b = document.createElement('span');
-              b.className = 'pmf-badge';
-              b.style.cssText = 'background: #e2e8f0; color: #334155; font-size: 0.65rem;';
-              b.textContent = p;
-              permsContainer.appendChild(b);
-            });
           }
 
           const rawRole = (session.roles && session.roles[0]) ? session.roles[0] : 'sale';

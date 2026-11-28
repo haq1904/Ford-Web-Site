@@ -50,7 +50,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"></path><path d="M18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4"></path><circle cx="8" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="ford-kpi-total-batches">6 Đợt</div>
+        <div class="pmf-kpi-value" id="ford-kpi-total-batches"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đạt kế hoạch</span>
           <span>Phân bổ theo chỉ tiêu quý 1 & 2</span>
@@ -64,7 +64,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="ford-kpi-total-qty" style="color: var(--pmf-warning);">28 Xe</div>
+        <div class="pmf-kpi-value" id="ford-kpi-total-qty" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Hải Dương & Nhập Thái</span>
           <span>Dự kiến cập kho trong tháng 3</span>
@@ -78,10 +78,10 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="ford-kpi-total-value" style="color: var(--pmf-success);">34.5 Tỷ</div>
+        <div class="pmf-kpi-value" id="ford-kpi-total-value" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+15%</span>
-          <span>Đã bảo lãnh thanh toán qua VCB</span>
+          <span class="pmf-kpi-trend up">Wholesale</span>
+          <span>Giá trị các đợt đặt xe</span>
         </div>
       </div>
 
@@ -92,10 +92,10 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
           </div>
         </div>
-        <div class="pmf-kpi-value" id="ford-kpi-exported" style="color: var(--pmf-ford-blue);">78%</div>
+        <div class="pmf-kpi-value" id="ford-kpi-exported" style="color: var(--pmf-ford-blue);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">An toàn</span>
-          <span>Còn trống 15.5 Tỷ để đặt thêm lô mới</span>
+          <span class="pmf-kpi-trend up">Trạng thái xuất</span>
+          <span>Theo dõi xuất Excel Dealer Payment</span>
         </div>
       </div>
     </div>
@@ -154,7 +154,14 @@
           </tr>
         </thead>
         <tbody id="ford-orders-tbody">
-          <!-- Render động -->
+          <tr class="pmf-loading-row">
+            <td colspan="6">
+              <div class="pmf-loading-state">
+                <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                <span>Đang tải danh sách đợt đặt xe...</span>
+              </div>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -402,7 +409,6 @@
     }
 
     function updateKpis() {
-      if (!isAuthenticated) return;
       const elBatches = document.getElementById('ford-kpi-total-batches');
       const elQty = document.getElementById('ford-kpi-total-qty');
       const elVal = document.getElementById('ford-kpi-total-value');
@@ -421,10 +427,13 @@
       const hasVisibleTotal = batches.some(b => b.total !== undefined && b.total !== null);
       const totalMoney = batches.reduce((acc, b) => acc + (Number(b.total) || 0), 0);
       const exportedCount = batches.filter(b => Boolean(b.exportedAt)).length;
+      const fmtMoney = (window.pmfApi && typeof window.pmfApi.formatMoney === 'function')
+        ? window.pmfApi.formatMoney
+        : (v => String(v));
 
       if (elBatches) elBatches.textContent = `${totalBatches} Đợt`;
       if (elQty) elQty.textContent = `${totalQty} Xe`;
-      if (elVal) elVal.textContent = hasVisibleTotal ? window.pmfApi.formatMoney(String(totalMoney)) : 'Ẩn theo quyền';
+      if (elVal) elVal.textContent = hasVisibleTotal ? fmtMoney(String(totalMoney)) : 'Ẩn theo quyền';
       if (elExp) elExp.textContent = `${exportedCount}/${totalBatches} Đã xuất`;
     }
 
@@ -902,6 +911,7 @@
 
       isAuthenticated = false;
       batches = MOCK_FORD_BATCHES.slice();
+      updateKpis();
       renderTable();
     }
 

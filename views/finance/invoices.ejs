@@ -45,10 +45,10 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">2 Đơn</div>
+          <div class="pmf-kpi-value" id="kpi-invoices-pending-count" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Đủ 100% tiền</span>
+          <span class="pmf-kpi-trend up">Chờ phát hành</span>
           <span>Sẵn sàng ký số điện tử</span>
         </div>
       </div>
@@ -61,10 +61,10 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">2.363 Tỷ</div>
+          <div class="pmf-kpi-value" id="kpi-invoices-pending-amount"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">VAT 10%: 214.8 Tr</span>
+          <span class="pmf-kpi-trend neutral">VAT 10%</span>
           <span>Theo HĐ mua bán</span>
         </div>
       </div>
@@ -72,32 +72,32 @@
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">HĐĐT đã phát hành tháng này</span>
+            <span class="pmf-kpi-title">HĐĐT đã phát hành</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-success);">42 HĐ</div>
+          <div class="pmf-kpi-value" id="kpi-invoices-issued-count" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+18%</span>
-          <span>Tổng GT: 54.8 Tỷ VNĐ</span>
+          <span class="pmf-kpi-trend up">Hoàn tất</span>
+          <span>Hóa đơn điện tử đã xuất</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Thời gian xử lý trung bình</span>
+            <span class="pmf-kpi-title">Tổng đề nghị hóa đơn</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">&lt; 2 Giờ</div>
+          <div class="pmf-kpi-value" id="kpi-invoices-total-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đạt chuẩn ISO</span>
-          <span>Kể từ lúc tiền nổi</span>
+          <span>Theo dõi xuất hóa đơn VAT</span>
         </div>
       </div>
     </div>
@@ -155,7 +155,14 @@
             </tr>
           </thead>
           <tbody id="invoices-table-body">
-            <!-- Render động bằng JS -->
+            <tr class="pmf-loading-row">
+              <td colspan="9">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải danh sách đề nghị xuất hóa đơn VAT...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -243,6 +250,25 @@
       };
     }
 
+    function updateInvoiceKpis(list) {
+      const pendingCntEl = document.getElementById('kpi-invoices-pending-count');
+      const pendingAmtEl = document.getElementById('kpi-invoices-pending-amount');
+      const issuedCntEl = document.getElementById('kpi-invoices-issued-count');
+      const totalCntEl = document.getElementById('kpi-invoices-total-count');
+
+      const isIssued = s => ['completed', 'issued', 'DA_XUAT'].includes(String(s || ''));
+      const isPending = s => !isIssued(s) && String(s || '') !== 'rejected';
+
+      const pendingItems = list.filter(i => isPending(i.status));
+      const issuedItems = list.filter(i => isIssued(i.status));
+      const pendingSum = pendingItems.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
+
+      if (pendingCntEl) pendingCntEl.textContent = `${pendingItems.length} Đơn`;
+      if (pendingAmtEl) pendingAmtEl.textContent = formatMoney(pendingSum);
+      if (issuedCntEl) issuedCntEl.textContent = `${issuedItems.length} HĐ`;
+      if (totalCntEl) totalCntEl.textContent = `${list.length} Đề nghị`;
+    }
+
     async function loadInvoices() {
       if (isAuthenticated && window.pmfApi) {
         const statusVal = mapStatusFilterToApi(document.getElementById('filter-invoice-status')?.value || '');
@@ -259,8 +285,12 @@
 
           const rows = Array.isArray(reqRes.data) ? reqRes.data : [];
           invoicesData = rows.map(mapApiInvoiceRequest);
+          updateInvoiceKpis(invoicesData);
           renderInvoicesTable();
         } catch (err) {
+          invoicesData = [];
+          updateInvoiceKpis(invoicesData);
+          renderInvoicesTable();
           showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được đề nghị xuất hóa đơn');
         }
         return;
@@ -269,6 +299,7 @@
       if (window.mockData) {
         invoicesData = window.mockData.getInvoices();
       }
+      updateInvoiceKpis(invoicesData);
       renderInvoicesTable();
     }
 

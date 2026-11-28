@@ -80,11 +80,11 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-sales-revenue" style="color: var(--pmf-ford-blue);">68.5 Tỷ</div>
+          <div class="pmf-kpi-value" id="kpi-sales-revenue" style="color: var(--pmf-ford-blue);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+18.4%</span>
-          <span>So với tháng trước</span>
+          <span class="pmf-kpi-trend up">Doanh số</span>
+          <span>Tổng hợp theo kỳ lọc</span>
         </div>
       </div>
 
@@ -96,27 +96,27 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-sales-vehicles" style="color: var(--pmf-success);">68 Xe</div>
+          <div class="pmf-kpi-value" id="kpi-sales-vehicles" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">112% KPI</span>
-          <span>Chỉ tiêu tháng: 60 xe</span>
+          <span class="pmf-kpi-trend up">Hoàn tất</span>
+          <span>Xe đã bàn giao khách hàng</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title" id="kpi-sales-third-title">Tỷ Lệ Chốt Deal LMS</span>
+            <span class="pmf-kpi-title" id="kpi-sales-third-title">Tổng Số Đơn Hàng</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-purple-bg); color: var(--pmf-purple);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-sales-orders" style="color: var(--pmf-purple);">34.8%</div>
+          <div class="pmf-kpi-value" id="kpi-sales-orders" style="color: var(--pmf-purple);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+4.2%</span>
-          <span>Lead chuyển đổi hợp đồng</span>
+          <span class="pmf-kpi-trend up">Hợp đồng</span>
+          <span>Theo phạm vi phân quyền</span>
         </div>
       </div>
 
@@ -128,11 +128,44 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-sales-commission" style="color: var(--pmf-warning); font-size: 1.35rem;">286.5 Tr</div>
+          <div class="pmf-kpi-value" id="kpi-sales-commission" style="color: var(--pmf-warning); font-size: 1.35rem;"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Tạm tính</span>
-          <span id="kpi-sales-commission-sub">Chi trả ngày 05/03</span>
+          <span class="pmf-kpi-trend neutral">Hoa hồng</span>
+          <span id="kpi-sales-commission-sub">Đang tải cấu hình...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2b. BIỂU ĐỒ DOANH THU & TỶ TRỌNG BÁN HÀNG -->
+    <div class="pmf-charts-grid">
+      <div class="pmf-chart-card">
+        <div class="pmf-chart-header">
+          <div>
+            <h2 class="pmf-chart-title">Doanh Thu Theo Tư Vấn Bán Hàng</h2>
+            <div class="pmf-chart-sub">So sánh doanh thu và số lượng xe giao theo nhân sự</div>
+          </div>
+        </div>
+        <div class="pmf-chart-body" id="chart-sales-by-rep">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pmf-chart-card">
+        <div class="pmf-chart-header">
+          <div>
+            <h2 class="pmf-chart-title" id="chart-sales-mix-title">Tỷ Trọng Xe Đã Giao &amp; Đơn Đang Xử Lý</h2>
+            <div class="pmf-chart-sub">Tỷ lệ hoàn tất giao xe trên tổng hợp đồng trong kỳ</div>
+          </div>
+        </div>
+        <div class="pmf-chart-body" id="chart-sales-mix">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
         </div>
       </div>
     </div>
@@ -143,7 +176,10 @@
         CƠ CẤU DOANH SỐ THEO DÒNG XE (MODEL DISTRIBUTION)
       </h2>
       <div id="model-distribution-container" style="display: flex; flex-direction: column; gap: 1rem;">
-        <!-- Render động bằng JS -->
+        <div class="pmf-loading-inline">
+          <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+          <span>Đang tải...</span>
+        </div>
       </div>
     </div>
 
@@ -170,7 +206,14 @@
             </tr>
           </thead>
           <tbody id="leaderboard-table-body">
-            <!-- Render động bằng JS -->
+            <tr class="pmf-loading-row">
+              <td colspan="7">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải bảng xếp hạng doanh số...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -301,6 +344,11 @@
           currentSession = await window.pmfApi.ensureSession();
         } catch (err) {
           isAuthenticatedMode = false;
+          reportData = { rows: [] };
+          renderGuestOrErrorKpis();
+          renderSalesCharts();
+          renderModelBars();
+          renderLeaderboard();
           notifyError(err, 'Lỗi phiên làm việc');
           return;
         }
@@ -310,7 +358,11 @@
         isAuthenticatedMode = false;
         if (window.mockData) {
           reportData = window.mockData.getSalesReport();
+        } else {
+          reportData = { rows: [], byModel: [], leaderboard: [] };
         }
+        renderGuestOrErrorKpis();
+        renderSalesCharts();
         renderModelBars();
         renderLeaderboard();
         return;
@@ -328,14 +380,118 @@
         }
 
         renderApiKpis();
+        renderSalesCharts();
         renderModelBars();
         renderLeaderboard();
       } catch (err) {
         reportData = { rows: [] };
         renderApiKpis();
+        renderSalesCharts();
         renderModelBars();
         renderLeaderboard();
         notifyError(err, 'Không thể tải báo cáo doanh số');
+      }
+    }
+
+    function renderSalesCharts() {
+      if (!window.pmfCharts) return;
+      const repEl = document.getElementById('chart-sales-by-rep');
+      const mixEl = document.getElementById('chart-sales-mix');
+      const mixTitleEl = document.getElementById('chart-sales-mix-title');
+      const palette = ['#003478', '#1D5FBF', '#059669', '#D97706', '#7C3AED'];
+
+      if (isAuthenticatedMode) {
+        const rows = Array.isArray(reportData && reportData.rows) ? reportData.rows : [];
+        if (repEl) {
+          const items = rows.map((r, idx) => {
+            const isMe = currentSession && currentSession.user && r.saleId === currentSession.user.id;
+            const label = isMe
+              ? `${currentSession.user.fullName || currentSession.user.username}`
+              : `Tư vấn #${String(r.saleId || '').slice(0, 8)}`;
+            const amount = Number(r.salesAmount || 0);
+            return {
+              label,
+              value: amount,
+              displayValue: formatMoneySafe(String(amount)),
+              secondaryText: `${r.completedVehicles || 0} xe giao · ${r.orderCount || 0} hợp đồng`,
+              color: palette[idx % palette.length]
+            };
+          });
+          window.pmfCharts.renderBarChart(repEl, {
+            items,
+            emptyText: 'Chưa có dữ liệu doanh thu trong khoảng thời gian đã chọn.'
+          });
+        }
+        if (mixEl) {
+          if (mixTitleEl) mixTitleEl.textContent = 'Tỷ Trọng Xe Đã Giao & Đơn Đang Xử Lý';
+          const delivered = rows.reduce((s, r) => s + Number(r.completedVehicles || 0), 0);
+          const orders = rows.reduce((s, r) => s + Number(r.orderCount || 0), 0);
+          const processing = Math.max(0, orders - delivered);
+          window.pmfCharts.renderDonut(mixEl, {
+            centerValue: orders,
+            centerLabel: 'Hợp đồng',
+            segments: orders > 0 ? [
+              { label: 'Xe đã bàn giao', value: delivered, color: '#059669' },
+              { label: 'Đơn đang xử lý', value: processing, color: '#D97706' }
+            ] : [],
+            emptyText: 'Chưa có đơn hàng trong kỳ báo cáo.'
+          });
+        }
+        return;
+      }
+
+      if (repEl) {
+        const lb = Array.isArray(reportData && reportData.leaderboard) ? reportData.leaderboard : [];
+        window.pmfCharts.renderBarChart(repEl, {
+          items: lb.map((r, idx) => ({
+            label: r.name,
+            value: Number(r.revenue || 0),
+            displayValue: formatMoneySafe(r.revenue),
+            secondaryText: `${r.vehicles || 0} xe giao · ${r.contracts || 0} hợp đồng`,
+            color: palette[idx % palette.length]
+          })),
+          emptyText: 'Chưa có dữ liệu doanh thu.'
+        });
+      }
+      if (mixEl) {
+        if (mixTitleEl) mixTitleEl.textContent = 'Tỷ Trọng Doanh Số Theo Dòng Xe';
+        const byModel = Array.isArray(reportData && reportData.byModel) ? reportData.byModel : [];
+        const totalVeh = byModel.reduce((s, m) => s + Number(m.count || 0), 0);
+        window.pmfCharts.renderDonut(mixEl, {
+          centerValue: totalVeh,
+          centerLabel: 'Xe bán ra',
+          segments: byModel.map((m, idx) => ({
+            label: m.model,
+            value: Number(m.count || 0),
+            color: palette[idx % palette.length]
+          })),
+          emptyText: 'Chưa có dữ liệu dòng xe.'
+        });
+      }
+    }
+
+    function renderGuestOrErrorKpis() {
+      const revEl = document.getElementById('kpi-sales-revenue');
+      const vehEl = document.getElementById('kpi-sales-vehicles');
+      const ordTitleEl = document.getElementById('kpi-sales-third-title');
+      const ordEl = document.getElementById('kpi-sales-orders');
+      const commEl = document.getElementById('kpi-sales-commission');
+      const commSubEl = document.getElementById('kpi-sales-commission-sub');
+
+      const summary = reportData && reportData.summary ? reportData.summary : null;
+      if (summary) {
+        if (revEl) revEl.textContent = formatMoneySafe(String(summary.totalRevenue || 0));
+        if (vehEl) vehEl.textContent = `${summary.totalVehicles || 0} Xe`;
+        if (ordTitleEl) ordTitleEl.textContent = 'Tổng Số Đơn Hàng';
+        if (ordEl) ordEl.textContent = `${summary.totalOrders || 0} HĐ`;
+        if (commEl) commEl.textContent = formatMoneySafe(String(summary.totalCommission || 0));
+        if (commSubEl) commSubEl.textContent = 'Dữ liệu xem trước';
+      } else {
+        if (revEl) revEl.textContent = '---';
+        if (vehEl) vehEl.textContent = '---';
+        if (ordEl) ordEl.textContent = '---';
+        if (commEl) commEl.textContent = '---';
+        if (commSubEl) commSubEl.textContent = 'Không tải được dữ liệu';
       }
     }
 

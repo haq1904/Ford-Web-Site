@@ -48,7 +48,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-total-users">45 Users</div>
+          <div class="pmf-kpi-value" id="kpi-total-users"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">5 Vai trò</span>
@@ -64,7 +64,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-active-users" style="color: var(--pmf-success);">18 Users</div>
+          <div class="pmf-kpi-value" id="kpi-active-users" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Phiên hợp lệ</span>
@@ -80,7 +80,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" id="kpi-locked-users" style="color: var(--pmf-error);">1 User</div>
+          <div class="pmf-kpi-value" id="kpi-locked-users" style="color: var(--pmf-error);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Thu hồi quyền</span>
@@ -159,7 +159,14 @@
             </tr>
           </thead>
           <tbody id="users-table-body">
-            <!-- Render động bằng JS -->
+            <tr class="pmf-loading-row">
+              <td colspan="7">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải danh sách tài khoản hệ thống...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -242,7 +249,13 @@
       const totalEl = document.getElementById('kpi-total-users');
       const activeEl = document.getElementById('kpi-active-users');
       const lockedEl = document.getElementById('kpi-locked-users');
-      if (!isAuthenticatedMode) return;
+
+      if (isForbidden) {
+        if (totalEl) totalEl.textContent = '---';
+        if (activeEl) activeEl.textContent = '---';
+        if (lockedEl) lockedEl.textContent = '---';
+        return;
+      }
 
       const total = usersData.length;
       const active = usersData.filter(u => u.status === 'ACTIVE').length;
@@ -319,6 +332,10 @@
           currentSession = await window.pmfApi.ensureSession();
         } catch (err) {
           isAuthenticatedMode = false;
+          usersData = [];
+          updateKpis();
+          renderCatalogSummary();
+          renderTable();
           notifyError(err, 'Lỗi phiên làm việc');
           return;
         }
@@ -331,6 +348,7 @@
         if (window.mockData) {
           usersData = window.mockData.getUsers();
         }
+        updateKpis();
         renderCatalogSummary();
         renderTable();
         return;

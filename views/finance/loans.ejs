@@ -52,11 +52,11 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6l7-3 7 3"></path><path d="M4 10v11"></path><path d="M20 10v11"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">5.8 Tỷ</div>
+          <div class="pmf-kpi-value" id="kpi-loans-pending-amount" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">6 Bộ hồ sơ</span>
-          <span>Chờ nộp đăng ký / giải ngân</span>
+          <span class="pmf-kpi-trend neutral">Chờ giải ngân</span>
+          <span>Theo dõi hồ sơ vay ngân hàng</span>
         </div>
       </div>
 
@@ -68,7 +68,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">8 Bộ</div>
+          <div class="pmf-kpi-value" id="kpi-loans-approved-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đủ điều kiện bấm biển</span>
@@ -84,27 +84,60 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value" style="color: var(--pmf-success);">14.2 Tỷ</div>
+          <div class="pmf-kpi-value" id="kpi-loans-disbursed-amount" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">+22%</span>
-          <span>16 Xe đã nhận tiền</span>
+          <span class="pmf-kpi-trend up">Giải ngân</span>
+          <span>Tổng tiền ngân hàng đã giải ngân</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tốc độ thẩm định bình quân</span>
+            <span class="pmf-kpi-title">Tổng hồ sơ vay NH</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">3.2 Ngày</div>
+          <div class="pmf-kpi-value" id="kpi-loans-total-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Nhanh hơn 1.5 ngày</span>
-          <span>Top: VCB, Techcombank</span>
+          <span class="pmf-kpi-trend up">Đơn trả góp</span>
+          <span>Toàn hệ thống</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1b. BIỂU ĐỒ HÌNH THỨC MUA XE & TIẾN ĐỘ VAY NGÂN HÀNG -->
+    <div class="pmf-charts-grid">
+      <div class="pmf-chart-card">
+        <div class="pmf-chart-header">
+          <div>
+            <h2 class="pmf-chart-title">Tỷ Trọng Hình Thức Mua Xe</h2>
+            <div class="pmf-chart-sub">Phân bổ đơn vay ngân hàng và thanh toán tiền mặt</div>
+          </div>
+        </div>
+        <div class="pmf-chart-body" id="chart-loans-purchase-mix">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pmf-chart-card">
+        <div class="pmf-chart-header">
+          <div>
+            <h2 class="pmf-chart-title">Tiến Độ Hồ Sơ Vay Ngân Hàng</h2>
+            <div class="pmf-chart-sub">Theo dõi hồ sơ theo từng trạng thái xử lý</div>
+          </div>
+        </div>
+        <div class="pmf-chart-body" id="chart-loans-status">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải...</span>
+          </div>
         </div>
       </div>
     </div>
@@ -164,7 +197,14 @@
             </tr>
           </thead>
           <tbody id="loans-table-body">
-            <!-- Render động bằng JS -->
+            <tr class="pmf-loading-row">
+              <td colspan="8">
+                <div class="pmf-loading-state">
+                  <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                  <span>Đang tải danh sách hồ sơ vay ngân hàng...</span>
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -182,6 +222,7 @@
   (function () {
     let loansData = [];
     let isAuthenticated = false;
+    let allOrdersMix = { cash: 0, bankLoan: 0 };
     const customerMap = new Map();
     const variantMap = new Map();
 
@@ -248,6 +289,76 @@
       };
     }
 
+    function updateLoanKpis(list) {
+      const pendingAmtEl = document.getElementById('kpi-loans-pending-amount');
+      const approvedCntEl = document.getElementById('kpi-loans-approved-count');
+      const disbursedAmtEl = document.getElementById('kpi-loans-disbursed-amount');
+      const totalCntEl = document.getElementById('kpi-loans-total-count');
+
+      const isDisbursed = s => ['disbursed', 'completed', 'DA_GIAI_NGAN'].includes(String(s || ''));
+      const isApproved = s => ['approved', 'disbursed', 'completed', 'CO_TBCT', 'DA_GIAI_NGAN'].includes(String(s || ''));
+
+      const pendingSum = list.filter(i => !isDisbursed(i.status)).reduce((s, i) => s + (Number(i.loanAmount) || 0), 0);
+      const disbursedSum = list.filter(i => isDisbursed(i.status)).reduce((s, i) => s + (Number(i.loanAmount) || 0), 0);
+      const approvedCnt = list.filter(i => isApproved(i.status) || Boolean(i.tbctNo)).length;
+
+      if (pendingAmtEl) pendingAmtEl.textContent = formatMoney(pendingSum);
+      if (approvedCntEl) approvedCntEl.textContent = `${approvedCnt} Bộ`;
+      if (disbursedAmtEl) disbursedAmtEl.textContent = formatMoney(disbursedSum);
+      if (totalCntEl) totalCntEl.textContent = `${list.length} Hồ sơ`;
+
+      renderLoansCharts(list);
+    }
+
+    function renderLoansCharts(list) {
+      if (!window.pmfCharts) return;
+      const mixEl = document.getElementById('chart-loans-purchase-mix');
+      const statusEl = document.getElementById('chart-loans-status');
+
+      if (mixEl) {
+        const bankCount = isAuthenticated ? allOrdersMix.bankLoan : list.length;
+        const cashCount = isAuthenticated ? allOrdersMix.cash : 0;
+        const totalOrd = bankCount + cashCount;
+        window.pmfCharts.renderDonut(mixEl, {
+          centerValue: totalOrd,
+          centerLabel: 'Đơn hàng',
+          segments: totalOrd > 0 ? [
+            { label: 'Vay ngân hàng', value: bankCount, color: '#003478' },
+            { label: 'Thanh toán tiền mặt', value: cashCount, color: '#059669' }
+          ] : [],
+          emptyText: 'Chưa có đơn hàng để thống kê hình thức thanh toán.'
+        });
+      }
+
+      if (statusEl) {
+        const isDisbursed = s => ['disbursed', 'completed', 'DA_GIAI_NGAN'].includes(String(s || ''));
+        const isApproved = s => ['approved', 'CO_TBCT'].includes(String(s || ''));
+        const isRejected = s => ['rejected', 'TU_CHOI'].includes(String(s || ''));
+
+        let pendingCnt = 0;
+        let approvedCnt = 0;
+        let disbursedCnt = 0;
+        let rejectedCnt = 0;
+
+        list.forEach(item => {
+          if (isDisbursed(item.status)) disbursedCnt += 1;
+          else if (isApproved(item.status)) approvedCnt += 1;
+          else if (isRejected(item.status)) rejectedCnt += 1;
+          else pendingCnt += 1;
+        });
+
+        window.pmfCharts.renderBarChart(statusEl, {
+          items: list.length > 0 ? [
+            { label: 'Chờ thẩm định ngân hàng', value: pendingCnt, displayValue: `${pendingCnt} hồ sơ`, color: '#D97706' },
+            { label: 'Đã có thông báo cho vay', value: approvedCnt, displayValue: `${approvedCnt} hồ sơ`, color: '#1D5FBF' },
+            { label: 'Đã giải ngân về đại lý', value: disbursedCnt, displayValue: `${disbursedCnt} hồ sơ`, color: '#059669' },
+            ...(rejectedCnt > 0 ? [{ label: 'Từ chối / Bổ sung', value: rejectedCnt, displayValue: `${rejectedCnt} hồ sơ`, color: '#DC2626' }] : [])
+          ] : [],
+          emptyText: 'Chưa có hồ sơ vay ngân hàng.'
+        });
+      }
+    }
+
     async function loadLoans() {
       if (isAuthenticated && window.pmfApi) {
         try {
@@ -261,6 +372,10 @@
 
           const orders = Array.isArray(ordersRes.data) ? ordersRes.data : [];
           const bankLoanOrders = orders.filter(o => o.purchaseType === 'bank_loan');
+          allOrdersMix = {
+            bankLoan: bankLoanOrders.length,
+            cash: orders.length - bankLoanOrders.length
+          };
 
           const rows = await Promise.all(
             bankLoanOrders.map(async order => {
@@ -269,8 +384,12 @@
             })
           );
           loansData = rows;
+          updateLoanKpis(loansData);
           renderLoansTable();
         } catch (err) {
+          loansData = [];
+          updateLoanKpis(loansData);
+          renderLoansTable();
           showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được danh sách hồ sơ vay');
         }
         return;
@@ -279,6 +398,7 @@
       if (window.mockData) {
         loansData = window.mockData.getLoans();
       }
+      updateLoanKpis(loansData);
       renderLoansTable();
     }
 

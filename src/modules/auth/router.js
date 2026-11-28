@@ -30,7 +30,7 @@ function createAuthMiddleware({ service, config }) {
       next();
     } catch (error) { next(error); }
   }
-  return { cookieName, cookieOptions, verifyOrigin, authenticate, verifyCsrf };
+  return { cookieName, cookieOptions, readToken, verifyOrigin, authenticate, verifyCsrf };
 }
 function createAuthRouter({ store, config }) {
   const router = express.Router();
