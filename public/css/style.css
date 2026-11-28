@@ -31,6 +31,7 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -39,8 +40,10 @@ body {
   background-color: var(--pmf-gray-50);
   line-height: 1.5;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* Header & Brand */
@@ -241,7 +244,14 @@ body {
   color: var(--pmf-gray-500);
   cursor: pointer;
   padding: 0.25rem;
-  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.toggle-password-btn:hover {
+  color: var(--pmf-gray-900);
 }
 
 .field-error {
@@ -459,4 +469,374 @@ body {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+
+/* --- Ford Dark Portal & Vehicle Background (Official Aesthetic) --- */
+.ford-login-body {
+  background-color: #0b0f14;
+  background-image: 
+    linear-gradient(180deg, rgba(11, 15, 20, 0.78) 0%, rgba(11, 15, 20, 0.90) 100%),
+    url('/images/ford-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  color: #f1f5f9;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.ford-login-header {
+  padding: 2.75rem 1rem 1rem;
+  text-align: center;
+}
+
+.ford-script-logo {
+  height: 52px;
+  width: auto;
+  filter: drop-shadow(0 4px 16px rgba(0, 44, 108, 0.5));
+  transition: transform 0.25s ease;
+}
+
+.ford-script-logo:hover {
+  transform: scale(1.03);
+}
+
+.ford-card-dark {
+  width: 100%;
+  max-width: 440px;
+  margin: 0.5rem auto 2.5rem;
+  background: rgba(20, 24, 30, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  padding: 2.5rem 2.25rem;
+}
+
+.ford-title {
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  margin-bottom: 1.5rem;
+  text-transform: uppercase;
+}
+
+.ford-passkey-btn {
+  width: 100%;
+  padding: 0.75rem 1.25rem;
+  background: #002c6c;
+  color: #ffffff;
+  border: 1px solid #0045a5;
+  border-radius: 9999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  transition: all 0.2s ease;
+}
+
+.ford-passkey-btn:hover {
+  background: #0045a5;
+  box-shadow: 0 0 16px rgba(0, 69, 165, 0.6);
+}
+
+.ford-divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 1.5rem 0;
+  color: #64748b;
+  font-size: 0.825rem;
+}
+
+.ford-divider::before,
+.ford-divider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ford-divider::before {
+  margin-right: 0.85rem;
+}
+
+.ford-divider::after {
+  margin-left: 0.85rem;
+}
+
+.ford-input-group {
+  margin-bottom: 1.25rem;
+}
+
+.ford-input-label {
+  display: block;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin-bottom: 0.45rem;
+  font-weight: 500;
+}
+
+.ford-phone-wrapper {
+  display: flex;
+  align-items: stretch;
+  background: #0f1318;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ford-phone-wrapper:focus-within {
+  border-color: #0066cc;
+  box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.25);
+}
+
+.ford-flag-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.85rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 1.1rem;
+}
+
+.ford-phone-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  padding: 0.75rem 0.85rem;
+  color: #ffffff;
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.ford-phone-input::placeholder {
+  color: #64748b;
+}
+
+.ford-pwd-wrapper {
+  position: relative;
+  background: #0f1318;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ford-pwd-wrapper:focus-within {
+  border-color: #0066cc;
+  box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.25);
+}
+
+.ford-pwd-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0.75rem 2.5rem 0.75rem 0.85rem;
+  color: #ffffff;
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.ford-pwd-input::placeholder {
+  color: #64748b;
+}
+
+.ford-pwd-toggle {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.ford-pwd-toggle:hover {
+  color: #ffffff;
+}
+
+.ford-forgot-link {
+  display: block;
+  text-align: right;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  text-decoration: none;
+  margin-top: 0.5rem;
+  transition: color 0.15s ease;
+}
+
+.ford-forgot-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.ford-submit-pill-btn {
+  width: 100%;
+  padding: 0.8rem 1.25rem;
+  background: #1b2027;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 1.5rem;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.ford-submit-pill-btn:hover:not(:disabled) {
+  background: #252c36;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.ford-submit-pill-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.ford-submit-pill-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ford-create-account {
+  text-align: center;
+  font-size: 0.85rem;
+  color: #94a3b8;
+  margin-top: 1.5rem;
+}
+
+.ford-create-account a {
+  color: #ffffff;
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+.ford-demo-dark {
+  margin-top: 1.75rem;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.ford-demo-chip {
+  display: inline-block;
+  padding: 0.25rem 0.55rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  color: #cbd5e1;
+  font-family: monospace;
+  margin: 0.2rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ford-demo-chip:hover {
+  background: #002c6c;
+  border-color: #0066cc;
+  color: #ffffff;
+}
+
+.alert-dark-error {
+  background: rgba(220, 38, 38, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.alert-dark-warning {
+  background: rgba(217, 119, 6, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fde68a;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+
+/* --- Quy chuẩn UX/UI Mobile Native & Responsive --- */
+@media (max-width: 640px) {
+  /* Chống iOS tự động phóng to (auto-zoom) khi focus */
+  .form-input,
+  .ford-phone-input,
+  .ford-pwd-input {
+    font-size: 16px !important;
+  }
+
+  /* Đảm bảo vùng chạm tối thiểu 44px theo Apple HIG / Material */
+  .btn,
+  .ford-submit-pill-btn,
+  .ford-passkey-btn {
+    min-height: 44px;
+    font-size: 0.95rem;
+  }
+
+  .ford-pwd-toggle,
+  .toggle-password-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ford-card-dark {
+    padding: 1.75rem 1.25rem;
+    margin: 0.5rem 1rem 2rem;
+    border-radius: 14px;
+  }
+
+  .ford-title {
+    font-size: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .pmf-main {
+    padding: 1.25rem 1rem;
+  }
+
+  /* Dashboard card padding on mobile */
+  .card-header,
+  .card-body {
+    padding: 1rem 1.15rem;
+  }
+
+  /* Demo chips wrap nicely with large touch area */
+  .ford-demo-chip {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.85rem;
+    margin: 0.25rem;
+  }
+}
+
+/* Loại bỏ sticky hover trên thiết bị cảm ứng */
+@media (hover: none) and (pointer: coarse) {
+  .btn:hover,
+  .ford-submit-pill-btn:hover,
+  .ford-passkey-btn:hover,
+  .ford-demo-chip:hover {
+    box-shadow: none;
+  }
 }

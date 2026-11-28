@@ -1,0 +1,437 @@
+Từ điển dữ liệu website Phú Mỹ Ford
+Danh mục entity và trường dữ liệu đề xuất cho bản demo sử dụng PostgreSQL trên Supabase.
+Tài liệu hỗ trợ thiết kế backend và trao đổi nghiệp vụ. Tên bảng, kiểu dữ liệu, trạng thái và ràng buộc dưới đây là phương án thiết kế; các quy tắc chưa được doanh nghiệp xác nhận cần được duyệt trước khi vận hành thực tế.
+Quy ước đọc tài liệu
+PK: khóa chính; FK: khóa ngoại; BB: bắt buộc; K: không bắt buộc. Kiểu uuid, text, boolean, integer, date, timestamptz, numeric(18,2) và jsonb là kiểu PostgreSQL. Tiền dùng numeric, không dùng số thực; thời gian dùng timestamptz.
+Quy ước áp dụng cho mọi bảng bên dưới: id uuid PK, BB; created_at timestamptz BB. Trừ các bảng nhật ký bất biến được chỉ rõ, bảng có thêm updated_at timestamptz BB. Các trường chung này không lặp trong bảng chi tiết. Tên trạng thái là mã đề xuất, cần kiểm tra chuyển trạng thái ở backend.
+Ký hiệu FK chỉ quan hệ đề xuất. Tệp thật lưu trong bucket riêng tư của Supabase Storage; cơ sở dữ liệu chỉ lưu metadata và khóa tệp. Mật khẩu tài khoản chỉ lưu giá trị hash. Các quyền phải kiểm tra tại server và theo từng bản ghi.
+1. Tài khoản và phân quyền
+users
+Tài khoản và trạng thái truy cập.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+username | varchar(100) | BB | Tên đăng nhập, duy nhất
+password_hash | text | BB | Mật khẩu đã băm; không lưu mật khẩu gốc
+full_name | varchar(200) | BB | Họ tên người dùng
+phone | varchar(30) | K | Số điện thoại
+email | varchar(255) | K | Email nếu có
+is_active | boolean | BB | Cho phép đăng nhập; khóa thay vì xóa lịch sử
+last_login_at | timestamptz | K | Lần đăng nhập gần nhất
+
+roles
+Danh mục vai trò nghiệp vụ.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+code | varchar(50) | BB | Mã vai trò duy nhất: admin, sale, accountant, manager, registration
+name | varchar(100) | BB | Tên vai trò
+description | text | K | Phạm vi vai trò
+
+user_roles
+Vai trò được cấp cho từng tài khoản.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+user_id | uuid | BB | FK users.id
+role_id | uuid | BB | FK roles.id
+assigned_by | uuid | K | FK users.id; người cấp
+assigned_at | timestamptz | BB | Thời điểm cấp; duy nhất cặp user_id, role_id
+
+permissions
+Danh mục quyền chi tiết.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+code | varchar(100) | BB | Mã quyền duy nhất, ví dụ payments.confirm
+name | varchar(150) | BB | Tên quyền
+description | text | K | Phạm vi sử dụng
+
+role_permissions
+Các quyền thuộc vai trò.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+role_id | uuid | BB | FK roles.id
+permission_id | uuid | BB | FK permissions.id; duy nhất cặp role_id, permission_id
+
+2. Danh mục xe và Stock
+vehicle_models
+Danh mục dòng xe.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+code | varchar(50) | BB | Mã dòng xe duy nhất
+name | varchar(150) | BB | Tên dòng xe
+is_active | boolean | BB | Còn sử dụng
+
+vehicle_variants
+Phiên bản/model code.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+model_id | uuid | BB | FK vehicle_models.id
+model_code | varchar(80) | BB | Mã cấu hình duy nhất
+name | varchar(200) | BB | Tên phiên bản
+description | text | K | Mô tả
+ws_price | numeric(18,2) | K | Giá bán sỉ; hạn chế quyền xem
+is_active | boolean | BB | Còn sử dụng
+
+colors
+Màu xe chuẩn.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+code | varchar(50) | BB | Mã màu duy nhất
+name | varchar(100) | BB | Tên màu
+is_active | boolean | BB | Còn sử dụng
+
+variant_colors
+Màu có thể chọn theo phiên bản.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+variant_id | uuid | BB | FK vehicle_variants.id
+color_id | uuid | BB | FK colors.id; duy nhất cặp variant_id, color_id
+is_active | boolean | BB | Còn áp dụng
+
+vehicles
+Xe cụ thể; VIN có thể để trống khi chưa được cấp.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+variant_id | uuid | BB | FK vehicle_variants.id
+color_id | uuid | BB | FK colors.id; cấu hình phải hợp lệ
+vin | varchar(100) | K | VIN duy nhất khi có; không sinh VIN giả
+engine_number | varchar(100) | K | Số máy
+model_year | integer | K | Năm xe
+source_status | varchar(50) | K | Trạng thái nguồn chưa quy đổi
+availability_status | varchar(50) | BB | Trạng thái khả dụng theo quy tắc được duyệt
+estimated_arrival_date | date | K | Ngày về dự kiến
+actual_arrival_date | date | K | Ngày về thực tế
+location | text | K | Vị trí xe
+note | text | K | Ghi chú nghiệp vụ
+
+vehicle_batches
+Đề xuất: số lượng theo cấu hình khi chưa có VIN.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+variant_id | uuid | BB | FK vehicle_variants.id
+color_id | uuid | BB | FK colors.id
+quantity_remaining | integer | BB | Số lượng chưa chuyển thành xe cụ thể; không âm
+source_status | varchar(50) | K | Trạng thái nguồn; chưa tự suy diễn
+estimated_arrival_date | date | K | Ngày dự kiến về
+note | text | K | Nguồn và điều kiện lô; cần xác minh
+
+vehicle_status_history
+Lịch sử thay đổi xe; bảng bất biến.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+vehicle_id | uuid | BB | FK vehicles.id
+old_status | varchar(50) | K | Trạng thái trước
+new_status | varchar(50) | BB | Trạng thái sau
+changed_by | uuid | BB | FK users.id
+reason | text | K | Lý do thay đổi
+changed_at | timestamptz | BB | Thời điểm thay đổi
+
+3. Khách hàng và giao dịch
+customers
+Khách cá nhân hoặc công ty.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+customer_type | varchar(20) | BB | individual hoặc company
+legal_name | varchar(255) | BB | Tên cá nhân hoặc tên pháp lý công ty
+phone | varchar(30) | K | Điện thoại; phục vụ cảnh báo trùng, không khóa cứng
+email | varchar(255) | K | Để trống khi khách chưa cung cấp
+address | text | K | Địa chỉ; dữ liệu nhạy cảm
+identity_number | varchar(50) | K | CCCD đối với cá nhân
+tax_code | varchar(50) | K | MST đối với công ty
+representative_name | varchar(200) | K | Người đại diện công ty
+representative_title | varchar(150) | K | Chức vụ người đại diện
+created_by | uuid | BB | FK users.id
+
+stored_files
+Metadata tệp lưu riêng tư trong Storage.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+bucket | varchar(100) | BB | Tên bucket riêng tư
+object_key | text | BB | Khóa file duy nhất trong bucket
+original_name | text | BB | Tên file gốc
+mime_type | varchar(150) | K | Loại file
+size_bytes | bigint | BB | Dung lượng byte
+uploaded_by | uuid | BB | FK users.id
+access_scope | varchar(50) | BB | Phạm vi kiểm soát quyền truy cập
+
+customer_documents
+Liên kết giấy tờ với khách.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+customer_id | uuid | BB | FK customers.id
+file_id | uuid | BB | FK stored_files.id
+document_type | varchar(50) | BB | CCCD, GPKD hoặc loại khác
+note | text | K | Ghi chú hoặc tình trạng kiểm tra
+
+deals
+Giao dịch/lead phục vụ chống trùng.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+customer_id | uuid | K | FK customers.id nếu đã tạo khách
+contact_phone | varchar(30) | BB | Số điện thoại tại thời điểm tạo giao dịch
+assigned_sale_id | uuid | BB | FK users.id; Sale đang phụ trách
+status | varchar(50) | BB | Mới, đang làm, trùng, chuyển giao, đóng
+interested_variant_id | uuid | K | FK vehicle_variants.id
+closed_reason | text | K | Lý do đóng nếu có
+created_by | uuid | BB | FK users.id
+
+deal_histories
+Lịch sử xử lý giao dịch; bảng bất biến.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+deal_id | uuid | BB | FK deals.id
+action | varchar(50) | BB | Tạo, đổi trạng thái, chuyển người phụ trách
+old_value | jsonb | K | Giá trị trước; hạn chế dữ liệu nhạy cảm
+new_value | jsonb | K | Giá trị sau
+reason | text | K | Lý do
+actor_id | uuid | BB | FK users.id
+occurred_at | timestamptz | BB | Thời gian thao tác
+
+4. Đơn hàng và phân bổ xe
+sales_orders
+Đơn bán xe và trạng thái tổng quan.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_code | varchar(50) | BB | Mã đơn duy nhất
+customer_id | uuid | BB | FK customers.id
+deal_id | uuid | K | FK deals.id
+sale_id | uuid | BB | FK users.id; Sale đứng tên
+purchase_type | varchar(20) | BB | cash hoặc bank_loan; cash là không vay
+variant_id | uuid | BB | FK vehicle_variants.id
+color_id | uuid | BB | FK colors.id; chọn từ danh mục hợp lệ
+sale_price | numeric(18,2) | BB | Giá bán xe tại thời điểm tạo
+status | varchar(50) | BB | Mới, xử lý, chờ xe, chờ giao, hoàn tất, hủy
+estimated_delivery_date | date | K | Ngày dự kiến, không mặc định là cam kết
+note | text | K | Ghi chú
+
+order_items
+Các khoản tiền và quà tặng trong đơn.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id
+item_type | varchar(50) | BB | Phụ kiện, quà, phí đăng ký, bảo hiểm hoặc điều chỉnh
+description | text | BB | Nội dung khoản
+quantity | numeric(12,2) | BB | Số lượng; lớn hơn 0
+unit_price | numeric(18,2) | BB | Đơn giá; điều chỉnh âm cần quy tắc duyệt
+amount | numeric(18,2) | BB | Thành tiền hoặc giá trị được kiểm tra
+note | text | K | Ghi chú
+
+allocation_requests
+Sale đề nghị Admin phân bổ xe.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id
+requested_by | uuid | BB | FK users.id
+status | varchar(50) | BB | Chờ duyệt, đã duyệt, từ chối, hủy
+requested_at | timestamptz | BB | Thời điểm đề nghị
+reviewed_by | uuid | K | FK users.id; Admin xử lý
+reviewed_at | timestamptz | K | Thời điểm xử lý
+reason | text | K | Lý do từ chối hoặc xử lý
+
+vehicle_allocations
+Lịch sử giữ/giải phóng VIN cho đơn.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+request_id | uuid | K | FK allocation_requests.id
+order_id | uuid | BB | FK sales_orders.id
+vehicle_id | uuid | BB | FK vehicles.id; xe có VIN khi phân bổ VIN
+status | varchar(50) | BB | Đang giữ, giải phóng hoặc thay thế
+allocated_by | uuid | BB | FK users.id
+allocated_at | timestamptz | BB | Thời điểm giữ
+released_at | timestamptz | K | Thời điểm giải phóng
+release_reason | text | K | Lý do giải phóng/đổi xe
+
+5. Thanh toán, vay và hóa đơn
+payment_requests
+Sale gửi yêu cầu đối chiếu khoản tiền.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id
+payment_type | varchar(50) | BB | Cọc, thanh toán tiếp, đối ứng hoặc giải ngân
+amount | numeric(18,2) | BB | Số tiền dương
+payment_date | date | K | Ngày khách/ngân hàng thanh toán
+method | varchar(30) | K | Tiền mặt hoặc chuyển khoản
+evidence_file_id | uuid | K | FK stored_files.id
+requested_by | uuid | BB | FK users.id
+status | varchar(40) | BB | Chờ, xác nhận, từ chối/bổ sung
+note | text | K | Ghi chú
+
+payment_confirmations
+Lịch sử kế toán xác nhận hoặc từ chối; bất biến.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+payment_request_id | uuid | BB | FK payment_requests.id
+decision | varchar(20) | BB | confirmed hoặc rejected
+confirmed_amount | numeric(18,2) | K | Số tiền thực nhận khi xác nhận
+actor_id | uuid | BB | FK users.id; kế toán có quyền
+reason | text | K | Bắt buộc khi từ chối
+evidence_note | text | K | Thông tin đối chiếu
+decided_at | timestamptz | BB | Thời điểm quyết định
+
+payment_adjustments
+Đề xuất: hoàn/hủy hoặc điều chỉnh tiền có dấu vết.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+payment_request_id | uuid | BB | FK payment_requests.id
+amount | numeric(18,2) | BB | Số tiền điều chỉnh theo quy ước được duyệt
+adjustment_type | varchar(40) | BB | Hoàn cọc, hủy cọc hoặc sửa sai
+reason | text | BB | Lý do
+approved_by | uuid | K | FK users.id; theo phân quyền
+accountant_id | uuid | K | FK users.id; xác nhận xử lý
+status | varchar(40) | BB | Trạng thái xử lý
+
+bank_loans
+Hồ sơ tài trợ ngân hàng của đơn.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id; duy nhất theo phương án một hồ sơ
+bank_name | varchar(200) | K | Tên ngân hàng
+status | varchar(50) | BB | Chưa nộp, đang xét, có thông báo, chờ/đã giải ngân
+approval_notice_file_id | uuid | K | FK stored_files.id
+approval_notice_date | date | K | Ngày thông báo cho vay
+expected_financed_amount | numeric(18,2) | K | Dự kiến tài trợ; không phải thực thu
+note | text | K | Ghi chú
+
+invoice_requests
+Yêu cầu xuất hóa đơn.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id
+requested_by | uuid | BB | FK users.id
+status | varchar(40) | BB | Chờ xử lý, cần bổ sung, hoàn tất, từ chối
+requested_at | timestamptz | BB | Thời điểm yêu cầu
+processed_by | uuid | K | FK users.id; người xử lý
+note | text | K | Thông tin hoặc lý do
+
+invoices
+Thông tin hóa đơn phát hành ngoài hệ thống.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id
+request_id | uuid | K | FK invoice_requests.id
+invoice_number | varchar(100) | K | Số hóa đơn thực tế
+issued_date | date | K | Ngày phát hành
+status | varchar(40) | BB | Trạng thái theo xác nhận kế toán
+file_id | uuid | K | FK stored_files.id
+confirmed_by | uuid | K | FK users.id; kế toán xác nhận
+
+6. Chứng từ, đăng ký và bàn giao
+documents
+Hồ sơ chứng từ liên kết đơn.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id
+document_type | varchar(50) | BB | Hợp đồng, biên nhận, bàn giao hoặc chứng từ khác
+document_number | varchar(100) | K | Số chứng từ
+status | varchar(50) | BB | Chưa tạo, nháp, chờ duyệt/ký, đã ký hoặc điều chỉnh
+created_by | uuid | BB | FK users.id
+
+document_versions
+Phiên bản nội dung và bản ký.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+document_id | uuid | BB | FK documents.id
+version_number | integer | BB | Số phiên bản; duy nhất theo document_id
+template_code | varchar(100) | K | Mã mẫu hợp đồng/biên bản
+data_snapshot | jsonb | K | Bản chụp dữ liệu tại thời điểm tạo
+file_id | uuid | K | FK stored_files.id
+is_signed | boolean | BB | Bản đã ký không bị ghi đè
+signed_at | timestamptz | K | Thời gian ký nếu biết
+created_by | uuid | BB | FK users.id
+
+registration_cases
+Theo dõi hồ sơ đăng ký xe.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id; duy nhất trong phương án 1 hồ sơ
+assigned_to | uuid | K | FK users.id; người xử lý
+status | varchar(50) | BB | Chờ, thiếu, tiếp nhận, đăng ký, chờ kết quả, hoàn tất, xử lý lại
+estimated_completion_date | date | K | Dự kiến hoàn tất
+license_plate | varchar(30) | K | Biển số khi có
+result_file_id | uuid | K | FK stored_files.id; giấy hẹn/kết quả chính
+note | text | K | Ghi chú
+
+registration_checklist_items
+Giấy tờ và kết quả kiểm tra hồ sơ.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+case_id | uuid | BB | FK registration_cases.id
+document_type | varchar(100) | BB | Loại giấy tờ theo checklist
+status | varchar(40) | BB | Thiếu, đã nộp, cần bổ sung, hợp lệ
+file_id | uuid | K | FK stored_files.id
+reviewed_by | uuid | K | FK users.id
+note | text | K | Yêu cầu bổ sung hoặc ghi chú
+
+handovers
+Theo dõi điều kiện và kết quả giao xe.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+order_id | uuid | BB | FK sales_orders.id; duy nhất cho lần bàn giao chính
+vehicle_id | uuid | K | FK vehicles.id; xe được bàn giao
+sale_id | uuid | BB | FK users.id; người trực tiếp giao
+status | varchar(40) | BB | Chưa chuẩn bị, sẵn sàng, đã giao, hoàn tất xác nhận
+handover_at | timestamptz | K | Thời gian giao thực tế
+signed_document_id | uuid | K | FK documents.id; biên bản đã ký
+note | text | K | Ghi chú
+
+handover_checklist_items
+Các mục kiểm tra và xác nhận khi bàn giao.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+handover_id | uuid | BB | FK handovers.id
+item_code | varchar(100) | BB | Mã mục trong mẫu bàn giao
+description | text | BB | Nội dung kiểm tra/hướng dẫn/lựa chọn
+result | varchar(40) | K | Để trống khi chưa xác nhận; không tự đánh dấu
+confirmed_by | uuid | K | FK users.id nếu nhân viên xác nhận
+note | text | K | Thông tin thực tế
+
+7. Phê duyệt, thông báo và nhật ký
+approval_requests
+Yêu cầu phê duyệt ngoại lệ.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+request_type | varchar(50) | BB | Tranh chấp, chuyển Sale, đổi VIN hoặc ngoại lệ cọc
+order_id | uuid | K | FK sales_orders.id khi liên quan đơn
+deal_id | uuid | K | FK deals.id khi liên quan giao dịch
+requested_by | uuid | BB | FK users.id
+status | varchar(40) | BB | Chờ, duyệt hoặc từ chối
+reason | text | BB | Lý do đề nghị
+decision_by | uuid | K | FK users.id; người có quyền duyệt
+decision_reason | text | K | Lý do duyệt/từ chối
+decided_at | timestamptz | K | Thời điểm xử lý
+
+notifications
+Thông báo theo từng người nhận.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+recipient_id | uuid | BB | FK users.id
+event_type | varchar(100) | BB | Mã sự kiện nghiệp vụ
+event_key | varchar(150) | K | Khóa chống gửi trùng cho cùng người nhận/sự kiện
+title | varchar(255) | BB | Tiêu đề không lộ thông tin nhạy cảm
+body | text | K | Nội dung ngắn
+target_type | varchar(50) | K | Loại hồ sơ được mở
+target_id | uuid | K | Mã hồ sơ; backend kiểm tra quyền khi mở
+read_at | timestamptz | K | Thời điểm đã đọc
+
+audit_logs
+Dấu vết thay đổi quan trọng; bất biến.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+actor_id | uuid | K | FK users.id; có thể rỗng với tác vụ hệ thống
+action | varchar(100) | BB | Hành động
+entity_type | varchar(100) | BB | Loại entity bị tác động
+entity_id | uuid | BB | Mã bản ghi
+before_data | jsonb | K | Giá trị trước; giới hạn dữ liệu nhạy cảm
+after_data | jsonb | K | Giá trị sau; giới hạn dữ liệu nhạy cảm
+reason | text | K | Lý do khi cần
+occurred_at | timestamptz | BB | Thời điểm thao tác
+
+8. Phiếu đặt xe Ford
+ford_order_requests
+Phiếu đề nghị xuất Excel gửi Ford.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+request_number | varchar(100) | BB | Mã phiếu duy nhất
+ship_to | text | K | Nơi nhận xe
+document_send_to | text | K | Nơi nhận chứng từ
+offset_amount | numeric(18,2) | K | Khoản bù trừ theo mẫu
+deduct_amount | numeric(18,2) | K | Khoản khấu trừ
+actual_paid | numeric(18,2) | K | Giá trị theo mẫu; không tự xác nhận thanh toán
+bank_details | text | K | Thông tin ngân hàng; hạn chế quyền xem
+request_date | date | BB | Ngày lập phiếu
+status | varchar(40) | BB | Nháp hoặc đã xuất
+created_by | uuid | BB | FK users.id
+exported_at | timestamptz | K | Thời gian xuất gần nhất
+note | text | K | Ghi chú
+
+ford_order_request_items
+Dòng cấu hình và giá sỉ của phiếu.
+Trường | Kiểu | BB | Ý nghĩa / ràng buộc
+request_id | uuid | BB | FK ford_order_requests.id
+variant_id | uuid | BB | FK vehicle_variants.id
+color_id | uuid | BB | FK colors.id
+model_code_snapshot | varchar(80) | BB | Mã model tại thời điểm lập phiếu
+model_description_snapshot | text | BB | Mô tả model tại thời điểm lập phiếu
+color_code_snapshot | varchar(50) | BB | Mã màu tại thời điểm lập phiếu
+color_description_snapshot | text | BB | Mô tả màu tại thời điểm lập phiếu
+quantity | integer | BB | Số lượng lớn hơn 0
+ws_price | numeric(18,2) | BB | Giá sỉ tại thời điểm lập phiếu
+line_total | numeric(18,2) | BB | Quantity × WS price; kiểm tra khi xuất
+
+9. Quan hệ và ràng buộc xuyên bảng
+Khách hàng có nhiều giao dịch và đơn; một đơn thuộc một khách và một Sale đứng tên. Một đơn có nhiều khoản, yêu cầu thanh toán, chứng từ, yêu cầu giữ và lịch sử phân bổ.
+VIN duy nhất khi có giá trị. Mỗi VIN chỉ có một phân bổ đang hiệu lực; dùng ràng buộc duy nhất có điều kiện kết hợp transaction khi duyệt. Yêu cầu chờ không được coi là VIN đã giữ.
+Không đếm trùng xe chưa VIN với xe đã chuyển sang bản ghi cụ thể. Stock là kết quả tính từ dữ liệu xe và phân bổ; quy đổi trạng thái OK, OK XE, OK2S và ô trống phải chờ xác minh.
+Tiền thực thu được tính từ các xác nhận hợp lệ và điều chỉnh đã duyệt. Không xóa cứng xác nhận tiền, bản ký hoặc lịch sử quan trọng. Giá, dữ liệu cá nhân và tệp được giới hạn quyền.
+Trạng thái deal, đơn, phân bổ, thanh toán, vay, chứng từ, đăng ký và bàn giao độc lập. Điều kiện giao xe: đủ tiền thực nhận theo kế toán, hồ sơ và kiểm tra xe/bàn giao hoàn tất.
+Bảng bất biến vehicle_status_history, deal_histories, payment_confirmations và audit_logs chỉ có id, created_at và trường nghiệp vụ liệt kê; không có updated_at.
+10. Vấn đề cần xác minh
+Quy tắc giữ deal, chuyển Sale, xếp xe và thời hạn; quyền hoa hồng theo Sale đứng tên, công thức và thời điểm chốt chưa xác nhận.
+Điều khoản cọc: mẫu hợp đồng 20 triệu và ký trước cọc; trao đổi vận hành gợi ý cọc 50 triệu và hoàn thiện hợp đồng theo điều kiện thanh toán. Không cố định mức cọc.
+Điều kiện ký hợp đồng với khách vay, đối ứng, xuất hóa đơn, hoàn/hủy cọc và quyền phê duyệt từng trường hợp.
+Ý nghĩa các mã Stock; cơ chế nhận xe chưa VIN và chuyển lô thành xe cụ thể; vai trò PDI và trách nhiệm ký thực tế.
+Phạm vi Bravo/hóa đơn, mẫu biểu và checklist đăng ký, lưu giữ/xóa dữ liệu cá nhân. File mẫu gốc và bản Excel cần đối chiếu trước khi tạo chứng từ chính thức.
+11. Thứ tự triển khai đề xuất
+Đợt 1: tài khoản, phân quyền, danh mục và xe. Đợt 2: khách, deal, đơn và phân bổ. Đợt 3: cọc/thanh toán, vay, chứng từ, đăng ký và giao xe. Đợt 4: phê duyệt, thông báo, báo cáo và xuất phiếu Ford. Các nhóm giao nhau cần được kiểm thử theo luồng nghiệp vụ hoàn chỉnh.
+Nguồn đối chiếu: Đặc tả chức năng & nghiệp vụ website Hệ thống quản lý xe và đơn hàng - Phú Mỹ Ford, phiên bản 1.0, ngày 23/11/2026.

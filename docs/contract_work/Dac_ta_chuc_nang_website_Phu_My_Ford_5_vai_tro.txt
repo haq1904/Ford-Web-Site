@@ -1,0 +1,310 @@
+ĐẶC TẢ CHỨC NĂNG & NGHIỆP VỤ WEBSITE
+HỆ THỐNG QUẢN LÝ XE VÀ ĐƠN HÀNG – PHÚ MỸ FORD
+Phiên bản 1.0  |  Phạm vi: phân tích yêu cầu cho prototype HKDN  |  Ngày: 23/11/2026
+Mục đích: Tài liệu bàn giao cho nhóm thiết kế/lập trình; mô tả đầy đủ vai trò, dữ liệu, màn hình, quyền, điều kiện nghiệp vụ, thông báo, trường hợp ngoại lệ và các điểm cần xác minh.
+QUY ƯỚC TRẠNG THÁI YÊU CẦU
+Nhãn | Ý nghĩa
+ĐÃ CHỐT | Được người yêu cầu xác nhận trong trao đổi.
+ĐỀ XUẤT | Giải pháp thiết kế để đáp ứng mục tiêu; chưa phải quy trình doanh nghiệp xác nhận.
+CHƯA XÁC MINH | Cần hỏi Admin/Sale/Kế toán/đơn vị liên quan trước khi áp dụng thật.
+KHÔNG THUỘC PHẠM VI | Không xây trong bản đầu, có thể mở rộng sau.
+
+Lưu ý: Tài liệu mô tả chức năng mong muốn, không đồng nghĩa các chức năng đã được hoàn thiện trong mã nguồn prototype hiện tại.
+MỤC LỤC NỘI DUNG
+1. Tổng quan và phạm vi
+2. Vai trò & nguyên tắc phân quyền
+3. Chức năng dùng chung
+4. Admin: xe, Stock, đặt xe Ford
+5. Sale: khách hàng, giao dịch, đơn hàng và hợp đồng
+6. Kế toán: thu tiền, công nợ, hóa đơn
+7. Quản lý: điều hành và phê duyệt
+8. Bộ phận Đăng ký: hồ sơ, đăng ký xe
+9. Chứng từ và hợp đồng
+10. Thông báo tức thời và quy tắc gửi
+11. Quy trình liên phòng ban và trạng thái
+12. Dữ liệu, bảo mật và tiêu chí nghiệm thu
+13. Danh mục chưa xác minh & lộ trình
+Phụ lục: Nguồn đối chiếu
+1. TỔNG QUAN VÀ PHẠM VI
+Mục tiêu: một website chung, dữ liệu tập trung, thay thế cập nhật Stock thủ công từ Excel và chức năng đăng ký/chống trùng giao dịch tương ứng LMS; hỗ trợ quản lý đơn hàng từ chốt xe đến giao xe, có tài khoản, phân quyền và thông báo tức thời.
+Nội dung | Phạm vi dự kiến | Trạng thái
+Đăng nhập và 5 vai trò | Admin; Sale; Kế toán; Quản lý; Bộ phận Đăng ký | ĐÃ CHỐT
+Stock tự động | Từ dữ liệu xe Admin cập nhật; Sale xem theo phiên bản/màu/tình trạng | ĐÃ CHỐT
+Đặt xe Ford | Admin chọn cấu hình, nhập số lượng, xuất Excel theo Dealer Payment Form Request | ĐÃ CHỐT
+LMS | Website thay chức năng kiểm tra trùng deal, theo dõi giao dịch/xếp xe | ĐÃ CHỐT; quy tắc tranh chấp cần xác minh
+Bravo | Chưa chốt thay thế; tránh khẳng định website thay hoàn toàn Bravo | CHƯA XÁC MINH
+Hợp đồng mua bán | Bốn mẫu; soạn nháp sớm, hoàn thiện/ký sau điều kiện thanh toán | ĐÃ CHỐT, chi tiết ngân hàng chưa xác minh
+Bàn giao xe | Sale trực tiếp giao xe; biên bản 5 trang | ĐÃ CHỐT
+PDI/đăng ký | Theo dõi qua đơn hàng; bộ phận đăng ký cập nhật hồ sơ đăng ký | ĐỀ XUẤT
+
+2. VAI TRÒ & NGUYÊN TẮC PHÂN QUYỀN
+Vai trò | Phạm vi trách nhiệm | Không được tự làm
+Admin | Danh mục xe; VIN; nhập/xuất Excel; cập nhật Stock; xác nhận phân bổ VIN; đề nghị đặt xe Ford | Xác nhận tiền khách thực thu; ký thay khách
+Sale / NVKD | Khách hàng; chống trùng deal; đơn hàng; ghi nhận cọc; hợp đồng nháp; giao xe trực tiếp; hoa hồng cá nhân | Tự xác nhận tiền thực nhận; thay VIN gốc; đổi trạng thái đăng ký thay bộ phận
+Kế toán | Xác nhận cọc/thanh toán/giải ngân; công nợ; trạng thái xuất hóa đơn | Phân bổ VIN; sửa giá, thông tin xe tùy ý
+Quản lý | Theo dõi toàn hệ thống, phê duyệt ngoại lệ/tranh chấp, báo cáo | Tự mặc nhiên sửa chứng từ kế toán hay giả mạo xác nhận các bộ phận
+Bộ phận Đăng ký | Tiếp nhận hồ sơ; kiểm tra thiếu; cập nhật tiến độ/biển số/giấy hẹn | Sửa giá bán; phân bổ VIN; xác nhận thu tiền; giao xe
+
+ĐỀ XUẤT: quyền Quản trị hệ thống (cấp tài khoản, phân vai trò) là quyền bổ sung cấp cho người được ủy quyền, không đồng nghĩa tất cả Admin nghiệp vụ đều được quản trị người dùng.
+2.1. Ma trận quyền thao tác
+Nghiệp vụ | Admin | Sale | Kế toán | Quản lý | Đăng ký
+Xe/VIN, trạng thái gốc | Sửa | Xem Stock | — | Xem | Xem theo hồ sơ
+Stock Sale | Cấu hình/kiểm tra | Xem | — | Xem | Xem hạn chế
+Phiếu đặt Ford → Excel | Tạo/Xuất | — | — | Xem | —
+Khách & giao dịch | Xem hạn chế | Tạo/Sửa của mình | Xem cần thiết | Xem/Duyệt ngoại lệ | Xem hồ sơ được giao
+Đơn hàng | Xem/phân bổ | Tạo/Sửa của mình | Xem phần tiền | Xem/Duyệt ngoại lệ | Xem phần đăng ký
+Yêu cầu giữ xe | Duyệt VIN | Gửi yêu cầu | — | Duyệt ngoại lệ | —
+Tiền cọc & thanh toán | Xem | Ghi nhận đề nghị | Xác nhận thực thu | Giám sát | —
+Hợp đồng nháp | Xem | Soạn/Sửa | — | Xem/Duyệt ngoại lệ | —
+Hợp đồng đã ký | Xem | Tải bản ký | Xem theo quyền | Giám sát | Xem cần thiết
+Yêu cầu xuất hóa đơn | Phối hợp | Gửi yêu cầu | Xử lý/xác nhận | Xem | Xem hồ sơ liên quan
+Đăng ký xe | Xem | Theo dõi/bổ sung | Xem khoản phí | Giám sát | Tiếp nhận/Cập nhật
+Biên bản bàn giao | Xem | Tạo/Hoàn tất | Xác nhận đủ tiền | Giám sát | Xem kết quả
+Hoa hồng | — | Xem cá nhân | Theo quyền nếu cấu hình | Báo cáo | —
+Phân quyền tài khoản | Cấp quyền riêng | — | — | Theo phân công | —
+
+Quy tắc kỹ thuật: quyền phải kiểm tra tại API/máy chủ và từng bản ghi; ẩn nút giao diện không đủ bảo vệ. Sale thường chỉ xem/sửa đơn được phân công; kế toán/đăng ký chỉ thấy những trường phục vụ công việc.
+3. CHỨC NĂNG DÙNG CHUNG
+3.1. Đăng nhập và tài khoản
+Đăng nhập bằng tên đăng nhập và mật khẩu; phân luồng Dashboard theo vai trò; đăng xuất; phiên đăng nhập có thời hạn.
+Phân quyền theo vai trò và quyền chi tiết: xem / tạo / sửa / gửi yêu cầu / xác nhận / phê duyệt / xuất tệp / tải hồ sơ.
+Quản trị có thể tạo, khóa, đặt lại mật khẩu, cấp/chỉnh vai trò; tài khoản nghỉ việc bị vô hiệu hóa nhưng nhật ký được giữ.
+Đổi mật khẩu lần đầu; không dùng mật khẩu demo chung khi triển khai thực tế; khóa/giới hạn đăng nhập sai (ĐỀ XUẤT).
+3.2. Dashboard, tìm kiếm, lịch sử
+Dashboard hiển thị chỉ số khác nhau theo quyền; công việc đang chờ của tài khoản được ưu tiên trên trang đầu.
+Tìm theo mã đơn, khách, số điện thoại theo quyền, dòng xe/phiên bản, VIN, trạng thái; có bộ lọc thời gian.
+Nhật ký thao tác ghi ai làm gì, thời điểm, giá trị trước/sau đối với sửa VIN, giá, cọc, phân bổ, hợp đồng, xác nhận.
+Thông báo dạng chuông trên thanh trên cùng, bộ đếm chưa đọc; nhấn mở đúng đơn/hồ sơ được cấp quyền.
+4. ADMIN — QUẢN LÝ XE, STOCK VÀ ĐẶT XE FORD
+4.1. Màn hình Danh sách xe
+Bảng theo xe cụ thể: mã xe, dòng/phiên bản, năm, màu/mã màu, VIN, số máy, ngày về dự kiến/thực tế, trạng thái nguồn, phân bổ đơn, ghi chú.
+Nhập thủ công, chỉnh sửa theo quyền, import Excel quản lý xe; tải mẫu import; xem trước lỗi/trùng trước khi lưu.
+VIN phải duy nhất khi đã được nhập. Giai đoạn xe chưa có VIN được quản lý theo cấu hình và số lượng; không sinh VIN giả.
+Cho xem lịch sử thay đổi tình trạng; khi xe gắn đơn, hiển thị mã đơn/giới hạn sửa theo quy tắc.
+Không đưa thông tin khách, cọc và hợp đồng vào một ô tự do trên bản ghi xe; liên kết thông qua đơn hàng và lịch sử phân bổ.
+4.2. Chuẩn hóa trạng thái xe và Stock tự động
+Dữ liệu xe chi tiết là nguồn gốc; tự tổng hợp dòng xe → phiên bản → màu → lượng sẵn, đang về, đã giữ/chưa khả dụng.
+Màn hình Stock Sale dạng quen thuộc Excel hiện tại: Sẵn, OK2S, lịch DD-MM nếu có; hỗ trợ lọc và xuất Excel.
+Cần bảng quy đổi các trạng thái nguồn OK/OK XE/OK2S; CHƯA XÁC MINH ý nghĩa đầy đủ nên tuyệt đối không tự suy diễn.
+Xe đã giữ hiệu lực, bán, giao, bị khóa không được tính là xe sẵn bán. Ô trống trong file Stock không mặc định là 0 khi chưa rõ quy ước.
+Mọi thay đổi xe hoặc phân bổ được tính lại Stock; hiển thị dấu thời gian dữ liệu, tránh Sale xem file lỗi thời.
+Khi có thay đổi lớn, Sale nhận thông báo phù hợp; không phát thông báo hàng loạt cho mọi chỉnh sửa nhỏ (ĐỀ XUẤT).
+4.3. Phân bổ xe cho đơn hàng
+Nhận yêu cầu giữ xe từ Sale; đối chiếu model/màu/Stock; chọn xe có VIN nếu sẵn, hoặc ghi đơn chờ xe khi chưa có VIN.
+Kiểm tra giao dịch chồng lấn ngay lúc xác nhận; một VIN không thể có hai phân bổ đang hiệu lực.
+Cho phép thu hồi/đổi VIN với lý do bắt buộc và quyền phê duyệt phù hợp; trả số lượng khả dụng sau khi giải phóng hợp lệ.
+Tự thông báo Sale khi yêu cầu được chấp thuận, từ chối, đổi xe hoặc phát sinh thiếu xe.
+4.4. Tiện ích đặt xe Ford Việt Nam — xuất Excel
+Chọn model code, description, color code, color description từ danh mục; nhập Quantity >0, WS price; thêm nhiều dòng.
+Xem bảng trước khi xuất; tự tính Total amount = Quantity × WS price, tổng phiếu; hỗ trợ các trường Ship to, Document send to, Offset, Deduct, Actual paid, ngân hàng, ngày, ghi chú theo mẫu thực tế.
+Xuất .xlsx theo bố cục DEALER PAYMENT FORM REQUEST; Admin kiểm tra lại giá WS/ngân hàng trước khi xuất.
+Tính năng này chỉ tạo file đề nghị để doanh nghiệp gửi Ford Việt Nam; KHÔNG tự gửi, không tự xác nhận hãng đã nhận/đặt/giải ngân.
+Lưu lịch sử phiếu, người xuất, thời gian, phiên bản (ĐỀ XUẤT); phiếu đề nghị chưa tự tăng tồn kho khi chưa có phân bổ xe thực tế.
+5. SALE — KHÁCH HÀNG, GIAO DỊCH, ĐƠN HÀNG
+5.1. Danh sách khách và chi tiết thông tin khách hàng
+Phân loại Cá nhân / Công ty; nhập tên pháp lý, SĐT, email (nếu có), địa chỉ; khách cá nhân có CCCD; khách công ty có tên doanh nghiệp, MST, người đại diện, chức vụ.
+Tải lên CCCD/GPKD và giấy tờ liên quan bằng quyền hạn chế; kiểm tra bắt buộc trước khi tạo hợp đồng chính thức.
+Có thể chọn khách cũ khi tạo đơn, tránh nhập lại; thông tin sửa sau khi hợp đồng ký không tự làm thay đổi hợp đồng đã ký.
+Không tự bịa email cho khách; nếu không có, lưu trạng thái chưa cung cấp và kiểm tra kênh liên hệ theo yêu cầu nghiệp vụ.
+Chống trùng khách bằng điện thoại, CCCD/MST khi có; cảnh báo không hiển thị thông tin nhạy cảm của khách thuộc Sale khác.
+5.2. Giao dịch / chống trùng deal thay LMS
+Sale tạo giao dịch sớm từ khi có SĐT/báo giá; kiểm tra các giao dịch còn hiệu lực và thông báo nếu có nguy cơ đụng deal.
+Không ngăn khách mua nhiều xe chỉ vì trùng SĐT; quản lý xử lý tranh chấp, chuyển Sale hoặc đóng giao dịch có lý do.
+Quyền hoa hồng không mặc định thuộc người tạo lead; ghi nhận theo NVKD đứng tên trên hồ sơ bán xe theo quy tắc bạn đã chốt.
+Các tiêu chí xếp xe, hạn giữ deal, chuyển giao/chuyển Sale chưa được doanh nghiệp xác nhận → cấu hình thay vì khóa cứng.
+5.3. Tạo đơn hàng / chọn xe thông minh
+Tạo đơn từ khách đã chọn; ghi nhân viên đứng tên, hình thức mua (không vay/vay ngân hàng), dòng xe, phiên bản, màu, giá bán, phụ kiện, quà tặng, chi phí đăng ký và ghi chú.
+Bắt buộc chọn xe/phiên bản và màu từ danh mục có mã chuẩn; không dùng ô nhập tự do khiến Stock không đối chiếu được.
+Khi chọn cấu hình, hiển thị Stock: xe sẵn, đang về/OK2S, không có xe. Nếu không có xe vẫn cho tạo đơn CHỜ XE, không nói là đã giữ xe.
+Tạo đơn không tự phân bổ VIN; Sale gửi yêu cầu cho Admin. Hệ thống kiểm tra lại lượng khả dụng ngay thời điểm xác nhận giữ.
+Hiển thị cảnh báo nếu chưa có ngày giao chắc chắn; không tự hứa ngày giao khi không có dữ liệu.
+Chi tiết đơn gồm 6 tab: Tổng quan; Xe/Phân bổ; Cọc & Thanh toán; Hợp đồng; Hồ sơ/Đăng ký; Bàn giao & lịch sử.
+5.4. Ghi nhận cọc và biên nhận
+Sale nhập cọc dự kiến/thực nộp, số tiền, ngày, tiền mặt/chuyển khoản và chứng từ đính kèm; gửi YÊU CẦU xác nhận sang kế toán.
+Mức cọc thông thường 50.000.000 VNĐ là giá trị gợi ý; không khóa cứng vì tài liệu quy trình/mẫu hợp đồng có con số 20 triệu và ngoại lệ.
+Trạng thái: chưa yêu cầu / chờ xác nhận / đã xác nhận / từ chối cần bổ sung; Sale không được tự đổi thành đã nhận.
+Sau xác nhận có thể lập hoặc lưu biên nhận cọc/phiếu thu theo mẫu được duyệt; không giả định PDF tự có giá trị chứng từ kế toán/hóa đơn điện tử.
+Trường hợp hủy cọc/hoàn cọc phải có quyết định và kế toán xử lý; cập nhật quyền giữ xe theo phê duyệt.
+5.5. Hợp đồng mua bán – 4 mẫu
+Sale được tạo nháp từ giai đoạn sớm để tránh nhập lại; lựa chọn tự động theo Cá nhân/Công ty × Tiền mặt/Ngân hàng.
+Tự điền Bên mua, đại diện, địa chỉ, định danh, xe/phiên bản/màu, số lượng, giá bán, quà tặng, phương thức thanh toán và người bán.
+Hiển thị đầy đủ 4 trang/8 điều theo mẫu PDF; cho xem trước toàn bộ; tạo và quản lý phiên bản nháp.
+Khóa bước hoàn thiện/ký theo điều kiện kế toán/quản lý được duyệt. Khách vay ngân hàng có thông báo cho vay và đối ứng có thể xử lý hồ sơ/hóa đơn trước giải ngân cuối; quy tắc ký còn CHƯA XÁC MINH.
+Bản ký/đóng dấu được tải lên, trạng thái đã ký và lưu bất biến; thay đổi sau đó dùng phụ lục/bản mới, không ghi đè.
+Mẫu gốc chứa điều 2 nói ký hợp đồng rồi cọc 20 triệu, trái với mô tả vận hành mới; cần doanh nghiệp duyệt phiên bản điều khoản trước xuất chính thức.
+5.6. Theo dõi hồ sơ và trực tiếp bàn giao
+Sale theo dõi tình trạng xuất hóa đơn, chuẩn bị PDI, đăng ký xe, bảo hiểm, phụ kiện; nộp bổ sung giấy tờ theo thông báo bộ phận đăng ký.
+Tạo biên bản bàn giao đủ 5 trang theo BBBG PDF; tự điền khách, VIN, số máy, màu, người bán; giữ các checklist thực tế và lựa chọn về dữ liệu cá nhân chưa đánh dấu.
+Sale trực tiếp hướng dẫn và bàn giao xe, phối hợp Cố vấn dịch vụ/DCRC để lấy đủ xác nhận theo mẫu; tài khoản Sale không ký thay các chức danh khác.
+Chỉ được đánh dấu giao xe sau khi kế toán xác nhận đủ tiền thực nhận, điều kiện hồ sơ và kiểm tra xe/bàn giao đủ; tải bản ký.
+Hoa hồng hiển thị doanh số cá nhân, xe đã bán, dự kiến/được duyệt (ĐỀ XUẤT); công thức và thời điểm chốt hoa hồng cần xác minh.
+6. KẾ TOÁN — THANH TOÁN, CÔNG NỢ, HÓA ĐƠN
+6.1. Hàng chờ xử lý và xác nhận tiền
+Trang đầu hiển thị yêu cầu thu cọc/chuyển khoản, thanh toán tiếp, tiền đối ứng và giải ngân đang chờ xác nhận.
+Mỗi yêu cầu hiển thị đơn, Sale, khách (theo quyền), loại khoản thu, số tiền, ngày yêu cầu, chứng từ; có nút xem, xác nhận, từ chối/yêu cầu bổ sung.
+Mọi xác nhận có thời gian, người xác nhận, chứng cứ đối chiếu; không cho Sale tự ghi nhận thành đã thu.
+Từ chối phải có lý do; gửi thông báo trực tiếp lại Sale; không xóa dòng lịch sử tiền đã xác nhận.
+6.2. Công nợ và mua qua ngân hàng
+Quản lý tổng nghĩa vụ thanh toán: tiền xe, phụ kiện, đăng ký, bảo hiểm và điều chỉnh; theo dõi tiền đã nhận, cọc, còn phải thu.
+Khách không vay: xác nhận đủ các khoản theo quy trình trước khi hoàn tất điều kiện giao xe.
+Khách vay: quản lý trạng thái hồ sơ vay, thông báo cho vay, số tiền đối ứng đã nhận, phần ngân hàng dự kiến tài trợ và khoản thực giải ngân.
+Thông báo cho vay KHÔNG phải tiền đã giải ngân; khi có thông báo và điều kiện phù hợp có thể chuyển yêu cầu xuất hóa đơn (theo xác nhận bên doanh nghiệp).
+Không tự mở quyền giao xe chỉ vì khách có thông báo cho vay; yêu cầu xác nhận tiền cuối cùng trước bàn giao.
+6.3. Xuất hóa đơn và hồ sơ kế toán
+Nhận yêu cầu xuất hóa đơn, kiểm tra bộ hồ sơ, xác nhận hoàn thành/phát hành bằng hệ thống kế toán/hóa đơn đang sử dụng.
+Website chỉ lưu thông tin hóa đơn đã phát hành và tệp/chỉ dấu, không phát hành hóa đơn GTGT hợp lệ nếu chưa tích hợp dịch vụ đáp ứng yêu cầu pháp luật.
+Theo dõi khoản đăng ký, phiếu thanh toán, công nợ xe, tình trạng tách tiền và bộ hồ sơ phục vụ đăng ký khi phù hợp phạm vi triển khai.
+7. QUẢN LÝ — GIÁM SÁT VÀ PHÊ DUYỆT
+7.1. Dashboard điều hành
+Số xe theo tình trạng (sẵn/chờ về/đã giữ/đã giao); đơn hàng theo trạng thái; công nợ chờ xác nhận; hồ sơ đăng ký quá hạn.
+Bộ lọc thời gian, chi nhánh/nhóm kinh doanh nếu cấu hình; xuất báo cáo Excel; nhật ký ngoại lệ quan trọng.
+Báo cáo theo Sale (số đơn, xe hoàn tất, doanh số, hoa hồng nếu có quy tắc).
+7.2. Phê duyệt và xử lý ngoại lệ
+Nhận yêu cầu tranh chấp deal, chuyển giao dịch/đơn cho Sale khác, đổi VIN sau giữ, chỉnh sửa thông tin nhạy cảm và ngoại lệ cọc.
+Duyệt/từ chối kèm lý do; lưu dấu vết, thông báo cho các bên; không cho phép vượt quyền xác nhận thực thu của kế toán.
+Có thể phân quyền quản lý theo phạm vi nhóm/chi nhánh để tránh xem toàn bộ hồ sơ nhạy cảm nếu không cần (ĐỀ XUẤT).
+8. BỘ PHẬN ĐĂNG KÝ — HỒ SƠ ĐĂNG KÝ XE
+8.1. Màn hình danh sách hồ sơ đăng ký
+Hàng chờ hồ sơ Sale chuyển: mã đơn, tên khách (giới hạn), loại xe, VIN, hình thức mua, mức độ hoàn thiện hồ sơ.
+Trạng thái riêng: chờ tiếp nhận / thiếu hồ sơ / đã tiếp nhận / đang đăng ký / chờ kết quả / hoàn tất / cần xử lý lại.
+Thao tác: tiếp nhận, checklist giấy tờ, yêu cầu bổ sung, cập nhật bước xử lý, dự kiến hoàn tất, nhập biển số và kết quả.
+Tải giấy hẹn cà vẹt, đăng kiểm, biên lai trước bạ/đường bộ/biển số khi có; thông báo Sale và Admin sau khi hoàn thành.
+Không sửa VIN, số máy gốc, giá, cọc hay tiền nhận; hồ sơ được giao mới xem được thông tin cá nhân cần thiết.
+8.2. Checklist theo khách cá nhân/công ty và vay/không vay
+Theo quy trình: hóa đơn, giấy môi trường hoặc xuất xưởng, phiếu ra cổng, đề nghị hỗ trợ đăng ký, CCCD/GPKD, tờ khai thuế và công an (đối với công ty), giấy giới thiệu/ủy quyền khi cần.
+Đơn vay: theo dõi thông báo cho vay, phần giấy tờ phải chuyển ngân hàng; việc giải ngân vẫn do kế toán xác nhận.
+Bộ phận đăng ký có thể báo thiếu chứng từ, nhưng quyền phê duyệt chứng từ tài chính giữ ở kế toán.
+Danh mục checklist và số lượng bản sao trong file quy trình là mô tả hiện hành được cung cấp; cần kiểm tra lại trước khi mã hóa cứng vì có thể thay đổi theo chính sách/thủ tục.
+9. HỆ THỐNG CHỨNG TỪ VÀ MẪU IN
+Chứng từ | Nguồn dữ liệu / điều kiện | Vai trò xử lý
+Biên nhận/phiếu thu cọc | Sau kế toán xác nhận; phân biệt chứng từ nội bộ và hóa đơn chính thức | Sale yêu cầu, Kế toán xác nhận
+Hợp đồng nháp (4 mẫu) | Cá nhân/Công ty × không vay/vay; dữ liệu đơn và khách | Sale soạn; quản lý/người có thẩm quyền duyệt theo quy trình
+Hợp đồng hoàn thiện / PDF 4 trang | Đủ điều kiện phê duyệt; không mất 8 điều khoản | Sale xuất; các bên ký ngoài hệ thống hoặc ký số hợp lệ
+Hóa đơn GTGT | Theo quy trình hiện hành và xác nhận kế toán | Kế toán phát hành bên ngoài / tích hợp hợp lệ sau
+Biên bản bàn giao PDF 5 trang | Khách, VIN, số máy, màu; kiểm tra xe, hướng dẫn, lựa chọn, chữ ký | Sale và các vị trí ký thật
+Phiếu đặt xe Ford Excel | Danh mục model, màu, số lượng, WS price, thông tin phiếu | Admin xuất tệp
+
+Chế độ soạn: bản nháp được chỉnh sửa và có phiên bản; bản ký tải lên giữ nguyên nội dung. Hệ thống lưu số chứng từ, loại, ngày tạo, trạng thái ký, người tạo, tệp đính kèm và liên kết đơn.
+Không tự động đánh dấu các mục đồng ý xử lý dữ liệu, chọn nhận khuyến mại hay ô kiểm tra xe; người có thẩm quyền/khách phải xác nhận theo thực tế.
+10. THÔNG BÁO TỨC THỜI VÀ HÀNG CHỜ XỬ LÝ
+ĐÃ CHỐT: thông báo ngay khi có yêu cầu. ĐỀ XUẤT triển khai bằng WebSocket hoặc Server-Sent Events; lưu dữ liệu thông báo ở máy chủ để nếu người nhận offline vẫn thấy khi đăng nhập lại. Thông báo trên website không đồng nghĩa đã gửi SMS/email.
+Sự kiện phát sinh | Người nhận | Nội dung / hành động
+Sale gửi yêu cầu xác nhận cọc | Kế toán | Có khoản cọc đơn X cần kiểm tra; mở đúng yêu cầu.
+Kế toán xác nhận/từ chối cọc | Sale liên quan | Đã xác nhận / cần bổ sung kèm lý do.
+Sale xin phân bổ/giữ VIN | Admin | Có yêu cầu giữ xe cho đơn X; xem Stock phù hợp.
+Admin duyệt/từ chối phân bổ | Sale | Xe/VIN được giữ hoặc từ chối, lý do.
+Sale bổ sung thông báo cho vay | Kế toán + Admin tùy quy trình | Hồ sơ vay cập nhật, kiểm tra điều kiện xuất hóa đơn.
+Sale gửi yêu cầu xuất hóa đơn | Admin/Kế toán | Có yêu cầu xử lý hồ sơ xuất hóa đơn.
+Sale chuyển hồ sơ đăng ký | Bộ phận Đăng ký | Có hồ sơ mới cần tiếp nhận.
+Đăng ký báo thiếu chứng từ | Sale | Cần bổ sung giấy tờ cho đơn X.
+Đăng ký hoàn tất | Sale + Admin | Đã có kết quả/biển số, chuẩn bị giao xe.
+Kế toán xác nhận đủ tiền | Sale | Đủ điều kiện thanh toán cho bước giao xe.
+Sale yêu cầu ngoại lệ/chuyển deal | Quản lý | Có yêu cầu phê duyệt.
+Quản lý phê duyệt/từ chối | Người gửi + bộ phận liên quan | Kết quả và lý do.
+Sắp đến hạn giao / hồ sơ trễ | Người phụ trách + quản lý | Cảnh báo quá hạn theo cấu hình (ĐỀ XUẤT).
+
+10.1. Quy tắc thông báo
+Có chuông + số lượng chưa đọc; danh sách mới nhất; lọc Chưa đọc/Tất cả; nhấn dẫn đến hồ sơ cần làm; đánh dấu đã đọc.
+Phân loại Yêu cầu mới / Đã xử lý / Cảnh báo; tránh gửi trùng cùng một sự kiện; lưu thời điểm gửi và người liên quan.
+Khi người nhận không online: lưu thông báo, hiển thị khi đăng nhập lại; cập nhật tức thời khi trang đang mở và có kết nối.
+Kiểm tra quyền trước khi mở liên kết từ thông báo; không để lộ CCCD/thông tin nhạy cảm trên nội dung thông báo.
+Cho phép nhận thông báo theo vai trò và theo người phụ trách; dữ liệu phải được đồng bộ khi có thay đổi trạng thái thực tế.
+11. LUỒNG LIÊN PHÒNG BAN & TRẠNG THÁI
+11.1. Luồng chuẩn cho đơn không vay
+Sale tiếp nhận khách → chống trùng deal → tạo đơn (có hoặc chờ xe).
+Sale soạn hợp đồng nháp; ghi nhận cọc → kế toán xác nhận → Sale nhận thông báo.
+Sale xin giữ xe → Admin phân bổ VIN (nếu có) → Stock cập nhật.
+Khách thanh toán theo quy trình → kế toán xác nhận; hợp đồng hoàn thiện và ký theo điều kiện đã duyệt.
+Xuất hóa đơn và chuẩn bị hồ sơ; Sale chuyển hồ sơ đăng ký → bộ phận Đăng ký cập nhật tiến độ.
+Khi đủ tiền, hồ sơ và xe sẵn sàng: Sale tạo BBBG đầy đủ, trực tiếp giao xe và kết thúc đơn.
+11.2. Luồng đơn vay ngân hàng
+Sale tạo đơn, soạn nháp; khách cọc; kế toán xác nhận và Admin phân bổ xe.
+Sale cập nhật thông báo cho vay; kế toán kiểm tra tiền đối ứng và các điều kiện hồ sơ.
+Có thông báo cho vay có thể chuyển bước yêu cầu xuất hóa đơn khi đủ điều kiện liên quan; không chờ giải ngân cuối để khởi động bước này.
+Bộ phận Đăng ký xử lý giấy tờ; hồ sơ hoàn tất để ngân hàng tiếp tục thủ tục.
+Ngân hàng chuyển tiền; kế toán xác nhận giải ngân thực tế và các khoản phải thu còn lại.
+Sale chỉ trực tiếp giao khi đủ tiền/giấy tờ, tạo BBBG và lưu bản ký.
+11.3. Trạng thái cần lưu độc lập
+Đối tượng | Trạng thái khuyến nghị
+Giao dịch | Mới / đang làm việc / trùng cần xử lý / chuyển giao / đóng
+Đơn hàng | Mới / đang xử lý / chờ xe / chờ giao / hoàn tất / hủy
+Xe & phân bổ | Chưa phân bổ / chờ duyệt / đã giữ / đổi xe / giải phóng
+Thanh toán | Chưa thu / chờ kế toán / đã cọc / một phần / đủ tiền / hoàn-hủy
+Ngân hàng | Chưa nộp / đang xét / có thông báo / chờ giải ngân / đã giải ngân
+Hợp đồng | Chưa tạo / nháp / chờ hoàn thiện / chờ ký / đã ký / điều chỉnh
+Đăng ký | Chờ hồ sơ / thiếu / đang thực hiện / chờ kết quả / hoàn tất
+Bàn giao | Chưa chuẩn bị / sẵn sàng / đã giao / hoàn tất xác nhận
+
+Cảnh báo thiết kế: không dùng một trạng thái duy nhất đại diện cho mọi khâu vì cùng lúc đơn có thể đã cọc, chờ VIN, có thông báo cho vay và đang đăng ký.
+12. DỮ LIỆU, KIỂM SOÁT VÀ TIÊU CHÍ NGHIỆM THU
+12.1. Các thực thể dữ liệu cốt lõi
+Thực thể | Thông tin/chức năng liên quan
+User / Role / Permission | Người dùng, vai trò, quyền cụ thể, trạng thái tài khoản
+VehicleCatalog | Dòng, phiên bản, model code, màu, color code, thông số, giá WS khi có
+Vehicle / VIN | VIN, số máy, năm, trạng thái nguồn, ngày về, vị trí và lịch sử
+StockProjection | Số lượng theo cấu hình, chỉ số khả dụng, trạng thái trình Sale
+Customer | Cá nhân/công ty, giấy tờ, thông tin liên lạc, tệp đính kèm
+Lead/Deal | Khách quan tâm, Sale tiếp nhận, chống trùng, lịch sử chuyển giao
+SalesOrder | Khách, Sale đứng tên, cấu hình xe, giá bán, tiến độ chung
+VehicleAllocation | Quan hệ xe–đơn, thời điểm giữ, trạng thái, người duyệt
+Payment / Confirmation | Loại khoản, tiền, kênh, chứng từ, kế toán xác nhận
+BankLoan | Thông báo cho vay, khoản đối ứng, dự kiến/đã giải ngân
+Contract / Document | Loại mẫu, phiên bản nháp, bản ký, trạng thái hồ sơ
+RegistrationCase | Hồ sơ đăng ký, checklist, người xử lý, giấy hẹn, biển số
+Handover | Thông tin BBBG, checklist, bản ký, thời gian giao
+Notification / AuditLog | Người nhận, sự kiện, đã đọc; nhật ký chỉnh sửa
+
+12.2. Yêu cầu bảo mật / nghiệp vụ
+Xác thực và kiểm tra quyền tại server; phân quyền theo bản ghi và bộ phận.
+Dữ liệu CCCD, địa chỉ, GPKD, hồ sơ vay được hạn chế tải/xem; phân quyền truy cập tệp.
+Không xóa cứng khoản tiền đã xác nhận hoặc hợp đồng đã ký; có lịch sử/phiên bản và cơ chế chỉnh sai minh bạch.
+VIN duy nhất, giữ VIN không trùng; kiểm tra đồng thời khi hai Sale đặt cùng xe.
+Giá bán/giá WS, tài khoản ngân hàng không hiển thị cho người không liên quan.
+Sao lưu dữ liệu và khôi phục; có thời gian lưu giữ/xóa theo chính sách doanh nghiệp (CHƯA XÁC MINH).
+Bản demo không dùng dữ liệu khách thật nếu chưa được phép; cần làm mờ/ẩn dữ liệu nhạy cảm trong hình báo cáo.
+12.3. Kịch bản kiểm thử nghiệm thu
+Mã | Kịch bản | Kết quả kỳ vọng
+TC01 | Sale đăng nhập, Kế toán đăng nhập | Menu/ quyền khác nhau; API từ chối chức năng sai vai trò.
+TC02 | Admin import VIN đã tồn tại | Cảnh báo trùng, không tạo bản ghi thứ hai.
+TC03 | Sale chọn màu không còn Stock | Hiện Không có xe, chỉ cho đơn chờ xe; không xác nhận giữ VIN.
+TC04 | Hai Sale xin giữ cùng VIN | Chỉ một yêu cầu được xác nhận hiệu lực.
+TC05 | Sale gửi yêu cầu xác nhận cọc | Kế toán online có thông báo ngay; offline vẫn thấy sau đăng nhập.
+TC06 | Sale cố tự xác nhận cọc | Server từ chối; đơn không tăng tiền thực thu.
+TC07 | Kế toán từ chối cọc có lý do | Sale nhận thông báo, thấy lý do, được bổ sung.
+TC08 | Admin chọn model/màu/SL và xuất đặt xe | Excel đúng cột, công thức Quantity × WS price và tổng phiếu.
+TC09 | Tạo hợp đồng bốn trường hợp | Tự chọn đúng mẫu 4 trang; đủ 8 điều; khách và xe điền chính xác.
+TC10 | Sửa khách sau khi hợp đồng đã ký | Bản hợp đồng ký vẫn nguyên, không bị ghi đè.
+TC11 | Đơn vay có thông báo nhưng chưa giải ngân | Được mở xử lý hồ sơ theo điều kiện, chưa được tự giao xe.
+TC12 | Đăng ký báo thiếu giấy tờ | Sale nhận thông báo và bổ sung; không bị đánh dấu hoàn tất.
+TC13 | Bộ phận đăng ký cập nhật biển số | Giữ nguyên VIN, thông báo Sale và Admin.
+TC14 | Sale giao xe trước khi đủ tiền | Hệ thống từ chối xác nhận hoàn tất.
+TC15 | Xuất BBBG | Đủ 5 trang, mục kiểm/đồng ý chưa được tự đánh dấu.
+TC16 | Quản lý chuyển Sale đứng tên | Có duyệt và lịch sử, không tự suy ra hoa hồng từ người tạo lead.
+
+13. CÁC ĐIỂM CẦN XÁC MINH & LỘ TRÌNH
+Mức | Điểm cần xác minh | Hướng tạm thiết kế
+Cao | Hợp đồng mẫu ghi cọc 20 triệu, ký trước cọc; trao đổi nói cọc thường 50 triệu, ký/hoàn thiện sau điều kiện thanh toán. | Giữ mẫu làm cơ sở, cần duyệt lại điều khoản trước khi xuất chính thức.
+Cao | Điều kiện hoàn thiện/ký HĐ đối với khách vay; thời điểm thanh toán đối ứng và xuất hóa đơn. | Soạn nháp sớm; cấu hình kiểm tra điều kiện cho từng hình thức mua.
+Cao | Ý nghĩa OK, OK XE, OK2S và ô trống trong Stock. | Bảng mapping được Admin xác nhận; không tự suy diễn.
+Cao | Bravo còn bắt buộc dùng ở khâu nào; nguồn dữ liệu kế toán/hóa đơn. | Website lưu yêu cầu/trạng thái; chưa nói thay toàn bộ Bravo.
+Cao | Quy tắc xác định trùng deal, xếp xe, chuyển người bán, hủy cọc. | Cảnh báo + phê duyệt quản lý, chưa khóa cứng theo SĐT.
+Trung bình | Phân quyền duyệt HĐ, ký nháy, BGĐ và vai trò bộ phận thực hiện PDI. | Checklist kèm người duyệt; không giả định Sale ký thay.
+Trung bình | Cách Ford VN cung cấp VIN/lịch xe về sau phiếu đặt. | Admin nhập/import khi có dữ liệu, không tích hợp hãng.
+Trung bình | Công thức hoa hồng, thời điểm chốt, loại đơn hủy/hoàn. | Chỉ hiển thị dự kiến và đã duyệt sau khi có quy tắc.
+Trung bình | Biểu mẫu và yêu cầu pháp lý với biên nhận cọc/phiếu thu/hóa đơn. | Phân loại chứng từ rõ; kế toán phê duyệt mẫu thực tế.
+Trung bình | Chính sách bảo mật, lưu/xóa CCCD và tài liệu khách. | Giới hạn quyền, nhật ký, chính sách dữ liệu trước triển khai.
+
+13.1. Ưu tiên triển khai
+Giai đoạn 1 – Nền tảng: đăng nhập; 5 role; danh mục; khách; quản lý xe; Stock; Sale tạo đơn; xác nhận cọc; thông báo.
+Giai đoạn 2 – Liên thông: phân bổ VIN; chống trùng deal; quản lý vay/công nợ; đăng ký xe; checklist; giao xe.
+Giai đoạn 3 – Chứng từ: hoàn thiện 4 mẫu hợp đồng đủ 4 trang và biên bản 5 trang; lưu bản ký; xuất Excel đặt Ford.
+Giai đoạn 4 – Nâng cao: báo cáo/hoa hồng; cấu hình phê duyệt; tích hợp Bravo/hóa đơn nếu được phép.
+PHỤ LỤC — NGUỒN TÀI LIỆU ĐỐI CHIẾU
+Trao đổi yêu cầu với người đề xuất website HKDN Phú Mỹ Ford, đến 23/11/2026 (cơ sở các quyết định đã chốt).
+Hình Excel quản lý xe chi tiết do Admin sử dụng; file Stock new.xlsx dành cho Sale.
+Hình DEALER PAYMENT FORM REQUEST – mẫu Excel đặt xe gửi Ford Việt Nam.
+Quy_trinh_chay_ho_so_xe.docx – quy trình Sale, Bravo, LMS, kế toán, hồ sơ, đăng ký và giao xe.
+CÁ NHÂN - NGÂN HÀNG.pdf; CÁ NHÂN - TIỀN MẶT.pdf; CÔNG TY - NGÂN HÀNG.pdf; CÔNG TY- TIỀN MẶT.pdf – bốn mẫu HĐMB, 4 trang, 8 điều.
+BBBG .1.pdf – biên bản bàn giao xe, 5 trang, bao gồm checklist và các xác nhận của khách.
+Thông tin bổ sung từ hình tin nhắn: có thông báo cho vay thì có thể yêu cầu xử lý xuất hóa đơn, nhưng không đồng nghĩa đã nhận giải ngân.
+KẾT LUẬN: Đây là đặc tả nghiệp vụ phục vụ xây dựng website và thuyết minh giải pháp; các điểm CHƯA XÁC MINH cần được chủ doanh nghiệp/người phụ trách duyệt trước khi vận hành thật.
