@@ -1,0 +1,124 @@
+<!-- GLOBAL MODAL CONTAINER -->
+<div class="pmf-modal-backdrop" id="pmf-modal-root" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="pmf-modal-dialog" id="pmf-modal-dialog">
+    <!-- Header -->
+    <div class="pmf-modal-header">
+      <h3 class="pmf-modal-title" id="pmf-modal-title">Xác nhận</h3>
+      <button type="button" class="pmf-modal-close" id="pmf-modal-close-btn" aria-label="Đóng hộp thoại">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="pmf-modal-body" id="pmf-modal-body">
+      Nội dung xác nhận
+    </div>
+
+    <!-- Footer -->
+    <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="pmf-modal-cancel-btn">Hủy bỏ</button>
+      <button type="button" class="btn btn-primary" id="pmf-modal-confirm-btn">Đồng ý</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const root = document.getElementById('pmf-modal-root');
+    const dialog = document.getElementById('pmf-modal-dialog');
+    const titleEl = document.getElementById('pmf-modal-title');
+    const bodyEl = document.getElementById('pmf-modal-body');
+    const closeBtn = document.getElementById('pmf-modal-close-btn');
+    const cancelBtn = document.getElementById('pmf-modal-cancel-btn');
+    const confirmBtn = document.getElementById('pmf-modal-confirm-btn');
+
+    let currentOnConfirm = null;
+    let currentOnCancel = null;
+
+    function closeModal() {
+      if (!root) return;
+      root.classList.remove('is-open');
+      root.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      if (typeof currentOnCancel === 'function') {
+        currentOnCancel();
+      }
+      currentOnConfirm = null;
+      currentOnCancel = null;
+    }
+
+    /**
+     * Helper toàn cục mở Modal xác nhận / biểu mẫu
+     * @param {Object} options
+     * @param {string} options.title - Tiêu đề Modal
+     * @param {string} options.bodyHtml - Nội dung HTML hoặc text
+     * @param {string} [options.confirmText] - Nhãn nút xác nhận (mặc định "Xác nhận")
+     * @param {string} [options.cancelText] - Nhãn nút hủy (mặc định "Hủy bỏ")
+     * @param {'primary'|'danger'|'warning'} [options.variant] - Màu nút hành động
+     * @param {Function} [options.onConfirm] - Callback khi bấm xác nhận
+     * @param {Function} [options.onCancel] - Callback khi hủy
+     */
+    window.pmfModal = function (options = {}) {
+      if (!root) return;
+
+      titleEl.textContent = options.title || 'Thông Báo Xác Nhận';
+      bodyEl.innerHTML = options.bodyHtml || options.message || 'Bạn có chắc chắn muốn thực hiện hành động này?';
+
+      confirmBtn.textContent = options.confirmText || 'Xác nhận';
+      cancelBtn.textContent = options.cancelText || 'Hủy bỏ';
+
+      // Style variant
+      confirmBtn.className = 'btn ' + (options.variant === 'danger' ? 'btn-primary' : 'btn-primary');
+      if (options.variant === 'danger') {
+        confirmBtn.style.backgroundColor = 'var(--pmf-error)';
+        confirmBtn.style.borderColor = 'var(--pmf-error)';
+      } else {
+        confirmBtn.style.backgroundColor = '';
+        confirmBtn.style.borderColor = '';
+      }
+
+      currentOnConfirm = options.onConfirm || null;
+      currentOnCancel = options.onCancel || null;
+
+      root.classList.add('is-open');
+      root.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    };
+
+    // Event listeners
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', function () {
+        if (typeof currentOnConfirm === 'function') {
+          currentOnConfirm();
+        }
+        root.classList.remove('is-open');
+        root.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        currentOnConfirm = null;
+        currentOnCancel = null;
+      });
+    }
+
+    // Đóng khi click ngoài backdrop
+    if (root) {
+      root.addEventListener('click', function (e) {
+        if (e.target === root) {
+          closeModal();
+        }
+      });
+    }
+
+    // Phím ESC đóng modal
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && root && root.classList.contains('is-open')) {
+        closeModal();
+      }
+    });
+  })();
+</script>

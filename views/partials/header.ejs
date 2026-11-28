@@ -1,18 +1,201 @@
 <header class="pmf-navbar">
-  <a href="/" class="brand-wrapper">
-    <div class="brand-logo-badge">FORD</div>
-    <div class="brand-titles">
-      <span class="brand-name">Phú Mỹ Ford</span>
-      <span class="brand-tagline">Hệ Thống Quản Lý Xe & Đơn Hàng</span>
-    </div>
-  </a>
+  <div style="display: flex; align-items: center; gap: 0.75rem;">
+    <!-- Nút Hamburger Menu trên Mobile (Touch target 44x44px) -->
+    <button type="button" id="pmf-sidebar-toggle-btn" class="pmf-sidebar-toggle" aria-label="Mở danh mục menu" title="Mở menu">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+
+    <a href="/" class="brand-wrapper" title="Phú Mỹ Ford - Trang chủ">
+      <div class="brand-logo-badge">FORD</div>
+      <div class="brand-titles">
+        <span class="brand-name">Phú Mỹ Ford</span>
+        <span class="brand-tagline">Hệ Thống Quản Lý Xe & Đơn Hàng</span>
+      </div>
+    </a>
+  </div>
 
   <div class="nav-actions" id="nav-actions">
+    <!-- Nút Chuông Thông Báo (Bell Icon) -->
+    <button type="button" id="pmf-noti-bell-btn" class="pmf-bell-btn" aria-label="Trung tâm thông báo" title="Thông báo hệ thống">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span class="pmf-bell-badge" id="pmf-header-unread-badge" style="display: none;">0</span>
+    </button>
+
+    <!-- User Profile Pill -->
     <div class="user-pill" id="nav-user-info" style="display: none;">
       <span class="user-status-dot"></span>
       <span id="nav-user-name">Đang tải...</span>
+      <span id="nav-user-role-badge" class="pmf-badge" style="display: none; margin-left: 0.35rem; font-size: 0.7rem; padding: 0.15rem 0.45rem;"></span>
     </div>
-    <a href="/change-password" id="nav-change-pwd-btn" class="btn btn-outline" style="display: none; padding: 0.35rem 0.75rem; font-size: 0.8rem;">Đổi Mật Khẩu</a>
-    <button type="button" id="nav-logout-btn" class="btn btn-outline" style="display: none; padding: 0.35rem 0.75rem; font-size: 0.8rem;">Đăng Xuất</button>
+
+    <a href="/change-password" id="nav-change-pwd-btn" class="btn btn-outline" style="display: none; padding: 0.35rem 0.75rem; font-size: 0.8rem; min-height: 38px;">Đổi Mật Khẩu</a>
+    <button type="button" id="nav-logout-btn" class="btn btn-outline" style="display: none; padding: 0.35rem 0.75rem; font-size: 0.8rem; min-height: 38px;">Đăng Xuất</button>
   </div>
 </header>
+
+<style>
+  /* Header specific utilities */
+  .pmf-sidebar-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: transparent;
+    border: 1px solid var(--pmf-gray-200);
+    border-radius: var(--radius-md);
+    color: var(--pmf-gray-700);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pmf-sidebar-toggle:hover {
+      background-color: var(--pmf-gray-100);
+    }
+  }
+  @media (max-width: 768px) {
+    .pmf-sidebar-toggle {
+      display: inline-flex;
+    }
+    .brand-tagline {
+      display: none;
+    }
+  }
+
+  .pmf-bell-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: transparent;
+    border: 1px solid var(--pmf-gray-200);
+    border-radius: var(--radius-md);
+    color: var(--pmf-gray-700);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pmf-bell-btn:hover {
+      background-color: var(--pmf-gray-100);
+      border-color: var(--pmf-gray-300);
+    }
+  }
+  .pmf-bell-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 9999px;
+    background-color: var(--pmf-error);
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #ffffff;
+    line-height: 1;
+  }
+</style>
+
+<script>
+  (function () {
+    // Tự động kiểm tra phiên làm việc và hiển thị user pill
+    document.addEventListener('DOMContentLoaded', async function () {
+      // Toggle sidebar handler
+      const toggleBtn = document.getElementById('pmf-sidebar-toggle-btn');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          if (typeof window.pmfToggleSidebar === 'function') {
+            window.pmfToggleSidebar();
+          }
+        });
+      }
+
+      // Toggle notification drawer handler
+      const bellBtn = document.getElementById('pmf-noti-bell-btn');
+      if (bellBtn) {
+        bellBtn.addEventListener('click', function () {
+          if (typeof window.pmfToggleNotifications === 'function') {
+            window.pmfToggleNotifications();
+          }
+        });
+      }
+
+      // Cập nhật số thông báo chưa đọc từ mockData
+      function refreshUnreadBadge(role) {
+        if (window.mockData && typeof window.mockData.getUnreadNotificationCount === 'function') {
+          const unread = window.mockData.getUnreadNotificationCount(role || 'sale');
+          const badge = document.getElementById('pmf-header-unread-badge');
+          if (badge) {
+            if (unread > 0) {
+              badge.textContent = unread > 99 ? '99+' : unread;
+              badge.style.display = 'flex';
+            } else {
+              badge.style.display = 'none';
+            }
+          }
+        }
+      }
+
+      try {
+        if (window.authClient) {
+          const data = await window.authClient.getMe();
+          if (data && data.user) {
+            const userInfo = document.getElementById('nav-user-info');
+            const userName = document.getElementById('nav-user-name');
+            const roleBadge = document.getElementById('nav-user-role-badge');
+            const changePwdBtn = document.getElementById('nav-change-pwd-btn');
+            const logoutBtn = document.getElementById('nav-logout-btn');
+
+            if (userInfo) userInfo.style.display = 'inline-flex';
+            if (userName) userName.textContent = data.user.fullName || data.user.username;
+
+            const primaryRole = (data.roles && data.roles[0]) ? data.roles[0].toLowerCase() : 'sale';
+            if (roleBadge) {
+              roleBadge.textContent = primaryRole.toUpperCase();
+              roleBadge.className = 'pmf-badge badge-' + primaryRole;
+              roleBadge.style.display = 'inline-flex';
+            }
+            if (changePwdBtn) changePwdBtn.style.display = 'inline-flex';
+            if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+
+            refreshUnreadBadge(primaryRole);
+          }
+        }
+      } catch (err) {
+        // Chưa đăng nhập hoặc guest
+        refreshUnreadBadge('sale');
+      }
+
+      // Logout handler
+      const logoutBtn = document.getElementById('nav-logout-btn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', async function () {
+          if (confirm('Bạn có chắc chắn muốn đăng xuất không?')) {
+            try {
+              if (window.authClient) {
+                await window.authClient.logout();
+              }
+              window.location.href = '/login';
+            } catch (e) {
+              alert('Lỗi đăng xuất: ' + e.message);
+            }
+          }
+        });
+      }
+    });
+  })();
+</script>
