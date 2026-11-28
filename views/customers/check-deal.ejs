@@ -1,0 +1,464 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>/</span>
+        <a href="/customers" style="color: inherit; text-decoration: none;">Khách hàng</a>
+        <span>/</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Kiểm tra chống trùng Deal LMS</span>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
+            Kiểm Tra Chống Trùng Deal LMS
+          </h1>
+          <p style="color: var(--pmf-gray-600); font-size: 0.9rem; margin: 0; line-height: 1.5;">
+            Công cụ bắt buộc dành cho Tư Vấn Bán Hàng trước khi tiếp cận khách hoặc lập hợp đồng nhằm bảo vệ quyền lợi Deal hợp lệ theo quy chế Phú Mỹ Ford.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Banner Quy Chế Chống Trùng Deal -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #002c6c 0%, #0045a5 100%); color: #ffffff; padding: 1.25rem 1.5rem;">
+      <div style="display: flex; align-items: flex-start; gap: 1rem;">
+        <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        </div>
+        <div>
+          <h3 style="font-size: 1rem; font-weight: 700; margin: 0 0 0.3rem 0; color: #ffffff;">
+            Quy Chế Bảo Vệ Khách Hàng & Phân Quyền LMS (30 Ngày)
+          </h3>
+          <p style="font-size: 0.85rem; color: rgba(255,255,255,0.9); margin: 0; line-height: 1.5;">
+            Tư vấn bán hàng đầu tiên nhập số điện thoại khách hàng lên hệ thống và có tương tác được bảo vệ quyền chăm sóc độc quyền trong vòng 30 ngày. Mọi đơn hàng tạo trùng số điện thoại đang hoạt động sẽ bị hệ thống tự động từ chối hoặc chuyển về Ban Giám Đốc phân xử.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. BỘ CÔNG CỤ TRA CỨU NHANH SỐ ĐIỆN THOẠI -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.75rem 1.5rem;">
+      <h2 style="font-size: 1.05rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 0.75rem 0;">
+        Nhập Số Điện Thoại Để Kiểm Tra Trùng Lặp
+      </h2>
+
+      <form id="check-deal-form" onsubmit="return false;" style="display: flex; flex-direction: column; gap: 1rem;">
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 280px; position: relative;">
+            <div style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--pmf-gray-400); display: flex; align-items: center;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+            </div>
+            <input 
+              type="tel" 
+              inputmode="tel" 
+              id="check-phone-input" 
+              class="pmf-search-input" 
+              placeholder="Nhập số điện thoại khách hàng (ví dụ: 0903123456)..." 
+              style="padding-left: 2.75rem; height: 50px; font-size: 16px; font-weight: 600; width: 100%; border-radius: var(--radius-md);"
+              autocomplete="off"
+            >
+          </div>
+
+          <button type="submit" id="btn-submit-check" class="btn btn-primary" style="min-height: 50px; padding: 0 1.75rem; font-size: 0.95rem; font-weight: 700;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span>Kiểm Tra Ngay</span>
+          </button>
+        </div>
+
+        <!-- Thử nghiệm nhanh các số mẫu -->
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--pmf-gray-500);">
+          <span>Gợi ý thử nhanh dữ liệu mẫu:</span>
+          <button type="button" class="btn-quick-sample" data-phone="0903123456" style="background: var(--pmf-error-bg); color: var(--pmf-error); border: 1px solid var(--pmf-error-border); border-radius: var(--radius-full); padding: 0.2rem 0.65rem; font-size: 0.75rem; cursor: pointer; font-weight: 600;">
+            ⚠️ 0903123456 (Deal Trùng Sale 01)
+          </button>
+          <button type="button" class="btn-quick-sample" data-phone="0918765432" style="background: var(--pmf-error-bg); color: var(--pmf-error); border: 1px solid var(--pmf-error-border); border-radius: var(--radius-full); padding: 0.2rem 0.65rem; font-size: 0.75rem; cursor: pointer; font-weight: 600;">
+            ⚠️ 0918765432 (Deal Trùng Sale 02)
+          </button>
+          <button type="button" class="btn-quick-sample" data-phone="0988776655" style="background: var(--pmf-success-bg); color: var(--pmf-success); border: 1px solid var(--pmf-success-border); border-radius: var(--radius-full); padding: 0.2rem 0.65rem; font-size: 0.75rem; cursor: pointer; font-weight: 600;">
+            ✅ 0988776655 (Deal Mới Hợp Lệ)
+          </button>
+        </div>
+      </form>
+
+      <!-- KHUNG HIỂN THỊ KẾT QUẢ KIỂM TRA -->
+      <div id="check-result-container" style="margin-top: 1.5rem; display: none;">
+        <!-- Động: Render kết quả Conflict hoặc Safe -->
+      </div>
+    </div>
+
+    <!-- 2. BẢNG LỊCH SỬ CÁC LƯỢT KIỂM TRA GẦN NHẤT CỦA SALE -->
+    <div class="pmf-card" style="padding: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+        <div>
+          <h3 style="font-size: 1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">
+            Lịch Sử Các Lượt Kiểm Tra Gần Nhất
+          </h3>
+          <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin: 0.2rem 0 0 0;">
+            Hệ thống tự động ghi nhật ký thời gian và IP của từng lần kiểm tra để làm bằng chứng bảo vệ deal hợp lệ.
+          </p>
+        </div>
+        <span class="pmf-badge badge-sale">Nhật ký cá nhân</span>
+      </div>
+
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="history-check-table">
+          <thead>
+            <tr>
+              <th style="width: 150px;">Thời Gian</th>
+              <th style="width: 150px;">Số Điện Thoại</th>
+              <th>Thông Tin Đối Chiếu Khách</th>
+              <th style="width: 170px; text-align: center;">Kết Quả Kiểm Tra</th>
+              <th>Người Đang Phụ Trách</th>
+              <th style="width: 140px; text-align: center;">Hành Động</th>
+            </tr>
+          </thead>
+          <tbody id="history-check-tbody">
+            <!-- Render động lịch sử -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal Khiếu Nại Tranh Chấp Deal Đến Quản Lý -->
+<div class="pmf-modal-backdrop" id="modal-dispute" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="pmf-modal-dialog" style="max-width: 580px;">
+    <div class="pmf-modal-header">
+      <h3 class="pmf-modal-title">Gửi Yêu Cầu Giải Quyết Tranh Chấp Deal</h3>
+      <button type="button" class="pmf-modal-close" id="btn-close-dispute" aria-label="Đóng">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+      <div class="alert alert-warning" style="margin: 0; font-size: 0.85rem; padding: 0.75rem 1rem;">
+        <strong>Lưu ý:</strong> Yêu cầu khiếu nại sẽ được gửi trực tiếp đến Trưởng Phòng Kinh Doanh & Ban Giám Đốc. Vui lòng cung cấp chứng cứ tiếp xúc khách hàng thực tế (tin nhắn, hình chụp danh thiếp, cuộc gọi).
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số Điện Thoại Tranh Chấp</label>
+        <input type="text" id="dispute-phone" class="pmf-search-input" readonly style="width: 100%; background: var(--pmf-gray-100); font-weight: 700; color: var(--pmf-ford-blue);">
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Lý Do Khiếu Nại Quyền Tiếp Cận</label>
+        <select id="dispute-reason" class="pmf-filter-select" style="width: 100%;">
+          <option value="EXPIRED_DEAL">Sale phụ trách hiện tại đã quá 30 ngày không có tương tác mới</option>
+          <option value="CUSTOMER_CALLED_ME">Khách hàng chủ động liên hệ tôi yêu cầu báo giá mới</option>
+          <option value="ACQUAINTANCE">Khách hàng là người quen / đối tác trực tiếp của tôi</option>
+          <option value="WRONG_PHONE">Sale cũ nhập sai số điện thoại của khách hàng khác</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Giải Trình Chi Tiết & Bằng Chứng</label>
+        <textarea id="dispute-notes" rows="3" style="width: 100%; border: 1px solid var(--pmf-gray-300); border-radius: var(--radius-md); padding: 0.65rem; font-size: 16px; font-family: inherit;" placeholder="Mô tả cụ thể thời gian gặp gỡ khách hàng, nhu cầu dòng xe của khách..."></textarea>
+      </div>
+    </div>
+
+    <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="btn-cancel-dispute">Hủy Bỏ</button>
+      <button type="button" class="btn btn-primary" id="btn-submit-dispute" style="background: var(--pmf-warning); border-color: var(--pmf-warning); color: #ffffff;">
+        Gửi Đề Xuất Phân Xử
+      </button>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    'use strict';
+
+    // State
+    let recentChecks = [
+      {
+        id: 'CHK-01',
+        time: '14:32 - Hôm nay',
+        phone: '0903123456',
+        name: 'Nguyễn Thành Long',
+        status: 'CONFLICT',
+        statusLabel: 'Trùng Deal',
+        assignedSale: 'Nguyễn Văn Hùng (Sale 01)'
+      },
+      {
+        id: 'CHK-02',
+        time: '11:15 - Hôm nay',
+        phone: '0988776655',
+        name: 'Chưa có thông tin',
+        status: 'CLEAR',
+        statusLabel: 'An Toàn / Hợp Lệ',
+        assignedSale: 'Chưa có'
+      },
+      {
+        id: 'CHK-03',
+        time: '09:40 - Hôm qua',
+        phone: '0918765432',
+        name: 'Cty CP Vận tải An Phát',
+        status: 'CONFLICT',
+        statusLabel: 'Trùng Deal',
+        assignedSale: 'Trần Thị Thu (Sale 02)'
+      }
+    ];
+
+    let currentConflictData = null;
+
+    // Elements
+    const form = document.getElementById('check-deal-form');
+    const phoneInput = document.getElementById('check-phone-input');
+    const resultContainer = document.getElementById('check-result-container');
+    const historyTbody = document.getElementById('history-check-tbody');
+    const disputeModal = document.getElementById('modal-dispute');
+
+    function init() {
+      renderHistory();
+      setupSampleButtons();
+    }
+
+    function setupSampleButtons() {
+      document.querySelectorAll('.btn-quick-sample').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const ph = this.getAttribute('data-phone');
+          if (phoneInput) {
+            phoneInput.value = ph;
+            performCheck(ph);
+          }
+        });
+      });
+    }
+
+    // Thực hiện kiểm tra
+    function performCheck(phone) {
+      const cleanPhone = (phone || '').replace(/\D/g, '');
+      if (!cleanPhone || cleanPhone.length < 9) {
+        if (window.pmfToast) {
+          window.pmfToast('Vui lòng nhập số điện thoại hợp lệ (từ 10 số)!', 'warning');
+        }
+        return;
+      }
+
+      let res = null;
+      if (window.pmfMock && typeof window.pmfMock.checkDealConflict === 'function') {
+        res = window.pmfMock.checkDealConflict(cleanPhone);
+      } else {
+        res = { conflict: false, message: 'Số điện thoại hợp lệ.' };
+      }
+
+      displayResult(cleanPhone, res);
+
+      // Thêm vào lịch sử kiểm tra
+      recentChecks.unshift({
+        id: `CHK-${Date.now().toString().slice(-4)}`,
+        time: 'Vừa xong',
+        phone: cleanPhone,
+        name: res.customer ? res.customer.name : 'Khách hàng mới',
+        status: res.conflict ? 'CONFLICT' : 'CLEAR',
+        statusLabel: res.conflict ? 'Trùng Deal' : 'An Toàn / Hợp Lệ',
+        assignedSale: res.customer ? res.customer.assignedSale : 'Chưa có'
+      });
+      renderHistory();
+    }
+
+    // Hiển thị kết quả kiểm tra
+    function displayResult(phone, res) {
+      if (!resultContainer) return;
+      resultContainer.style.display = 'block';
+
+      if (res.conflict) {
+        currentConflictData = res;
+        const cust = res.customer;
+        resultContainer.innerHTML = `
+          <div style="background: var(--pmf-error-bg); border: 2px solid var(--pmf-error-border); border-radius: var(--radius-lg); padding: 1.5rem; color: #7f1d1d;">
+            <div style="display: flex; align-items: flex-start; gap: 1rem;">
+              <div style="width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--pmf-error); color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              </div>
+
+              <div style="flex: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-error); margin: 0;">
+                    CẢNH BÁO: KHÁCH HÀNG ĐÃ CÓ DEAL TRÊN HỆ THỐNG!
+                  </h3>
+                  <span class="pmf-badge badge-huy" style="font-weight: 700;">ĐANG THEO DÕI</span>
+                </div>
+
+                <p style="font-size: 0.95rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
+                  Số điện thoại <strong style="font-family: monospace;">${phone}</strong> (${cust.name}) đã được gắn phụ trách bởi tư vấn bán hàng: <strong>${cust.assignedSale}</strong>.
+                </p>
+
+                <div style="background: #ffffff; border: 1px solid var(--pmf-error-border); border-radius: var(--radius-md); padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800);">
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem;">
+                    <div>Họ tên khách: <strong>${cust.name}</strong></div>
+                    <div>Loại khách: <strong>${cust.type === 'COMPANY' ? 'Doanh Nghiệp' : 'Cá Nhân'}</strong></div>
+                    <div>Sale phụ trách: <strong style="color: var(--pmf-ford-blue);">${cust.assignedSale}</strong></div>
+                    <div>Trạng thái: <strong>${cust.status}</strong></div>
+                  </div>
+                </div>
+
+                <div style="font-size: 0.85rem; font-weight: 600; color: #991b1b; margin-bottom: 1rem;">
+                  ⚠️ Lưu ý: Theo quy chế đại lý, bạn tuyệt đối KHÔNG được tự ý báo giá trùng lặp hoặc tạo đơn mới nhằm tránh tranh chấp hoa hồng!
+                </div>
+
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                  <button type="button" id="btn-open-dispute-modal" class="btn btn-outline" style="border-color: var(--pmf-error); color: var(--pmf-error); min-height: 44px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+                    <span>Gửi Yêu Cầu Quản Lý Giải Quyết Tranh Chấp</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('btn-open-dispute-modal')?.addEventListener('click', openDisputeModal);
+      } else {
+        currentConflictData = null;
+        resultContainer.innerHTML = `
+          <div style="background: var(--pmf-success-bg); border: 2px solid var(--pmf-success-border); border-radius: var(--radius-lg); padding: 1.5rem; color: #065f46;">
+            <div style="display: flex; align-items: flex-start; gap: 1rem;">
+              <div style="width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--pmf-success); color: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </div>
+
+              <div style="flex: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-success); margin: 0;">
+                    KHÁCH HÀNG HỢP LỆ / CHƯA CÓ NGƯỜI CHĂM SÓC!
+                  </h3>
+                  <span class="pmf-badge badge-ok" style="font-weight: 700;">AN TOÀN TIẾP CẬN</span>
+                </div>
+
+                <p style="font-size: 0.95rem; margin: 0 0 0.85rem 0; line-height: 1.5;">
+                  Số điện thoại <strong style="font-family: monospace;">${phone}</strong> hoàn toàn mới trên hệ thống Phú Mỹ Ford. Bạn được quyền ghi nhận khách hàng này và bắt đầu lập hợp đồng bán xe.
+                </p>
+
+                <div style="background: #ffffff; border: 1px solid var(--pmf-success-border); border-radius: var(--radius-md); padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--pmf-gray-800);">
+                  <div>Thời hạn bảo vệ deal dự kiến: <strong>30 ngày (tính từ hôm nay)</strong></div>
+                  <div style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Khách hàng sẽ được tự động gắn mã tư vấn bán hàng của bạn sau khi tạo đơn hoặc lưu thông tin.</div>
+                </div>
+
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                  <a href="/orders/create?phone=${phone}" class="btn btn-primary" style="min-height: 44px; background: var(--pmf-success); border-color: var(--pmf-success);">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>+ Tạo Đơn Hàng Mới Cho Khách Này</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Render bảng lịch sử
+    function renderHistory() {
+      if (!historyTbody) return;
+
+      historyTbody.innerHTML = recentChecks.map(item => {
+        const isConflict = item.status === 'CONFLICT';
+        return `
+          <tr>
+            <td data-label="Thời Gian">
+              <span style="font-size: 0.85rem; color: var(--pmf-gray-600);">${item.time}</span>
+            </td>
+
+            <td data-label="Số Điện Thoại">
+              <strong style="font-family: monospace; color: var(--pmf-ford-blue); font-size: 0.95rem;">${item.phone}</strong>
+            </td>
+
+            <td data-label="Thông Tin Đối Chiếu">
+              <div style="font-weight: 600; color: var(--pmf-gray-900);">${item.name}</div>
+            </td>
+
+            <td data-label="Kết Quả" style="text-align: center;">
+              <span class="pmf-badge ${isConflict ? 'badge-huy' : 'badge-ok'}">
+                <span class="pmf-badge-dot"></span>
+                ${item.statusLabel}
+              </span>
+            </td>
+
+            <td data-label="Người Phụ Trách">
+              <span style="font-weight: 500; color: ${isConflict ? 'var(--pmf-error)' : 'var(--pmf-gray-600)'};">${item.assignedSale}</span>
+            </td>
+
+            <td data-label="Hành Động" style="text-align: center;">
+              ${isConflict ? `
+                <button type="button" class="btn btn-outline btn-re-dispute" data-phone="${item.phone}" style="min-height: 36px; padding: 0.25rem 0.65rem; font-size: 0.8rem; border-color: var(--pmf-error); color: var(--pmf-error);">
+                  Tranh chấp
+                </button>
+              ` : `
+                <a href="/orders/create?phone=${item.phone}" class="btn btn-primary" style="min-height: 36px; padding: 0.25rem 0.65rem; font-size: 0.8rem;">
+                  Tạo đơn
+                </a>
+              `}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      historyTbody.querySelectorAll('.btn-re-dispute').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const ph = this.getAttribute('data-phone');
+          document.getElementById('dispute-phone').value = ph;
+          openDisputeModal();
+        });
+      });
+    }
+
+    // Modal Khiếu nại
+    function openDisputeModal() {
+      if (currentConflictData && currentConflictData.customer) {
+        document.getElementById('dispute-phone').value = `${currentConflictData.customer.phone} - Khách: ${currentConflictData.customer.name}`;
+      }
+      disputeModal.classList.add('is-open');
+      disputeModal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeDisputeModal() {
+      disputeModal.classList.remove('is-open');
+      disputeModal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+
+    document.getElementById('btn-close-dispute')?.addEventListener('click', closeDisputeModal);
+    document.getElementById('btn-cancel-dispute')?.addEventListener('click', closeDisputeModal);
+
+    document.getElementById('btn-submit-dispute')?.addEventListener('click', () => {
+      const reason = document.getElementById('dispute-reason')?.value;
+      const notes = document.getElementById('dispute-notes')?.value.trim();
+
+      if (!notes) {
+        if (window.pmfToast) window.pmfToast('Vui lòng nhập nội dung giải trình chi tiết!', 'warning');
+        return;
+      }
+
+      closeDisputeModal();
+      if (window.pmfToast) {
+        window.pmfToast('Yêu cầu khiếu nại đã được gửi đến Giám Đốc Bán Hàng xem xét xử lý theo quy chế LMS!', 'success', 'Gửi Khiếu Nại Thành Công');
+      }
+    });
+
+    // Form submit
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = phoneInput?.value.trim();
+      performCheck(val);
+    });
+
+    init();
+  })();
+</script>

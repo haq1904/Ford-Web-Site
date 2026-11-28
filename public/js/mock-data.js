@@ -673,6 +673,516 @@
     ]
   };
 
+  // 8.1. HÀNG CHỜ KẾ TOÁN THU TIỀN & CỌC (Receipts)
+  const RECEIPTS = [
+    {
+      id: 'RC-2026-001',
+      txCode: 'GD-260312-01',
+      orderId: 'ORD-2026-0312',
+      orderNumber: 'PMF-DH-260312',
+      customerName: 'Nguyễn Thành Long',
+      phone: '0903123456',
+      vehicle: 'Ford Ranger Wildtrak 2.0L 4x4 AT',
+      amount: 50000000,
+      type: 'COC',
+      typeLabel: 'Đặt cọc giữ xe',
+      method: 'CHUYEN_KHOAN',
+      methodLabel: 'Chuyển khoản VCB',
+      bank: 'Vietcombank Nam Sài Gòn',
+      account: '0071001234567 - PMF',
+      saleName: 'Nguyễn Văn Hùng',
+      requestTime: '2026-02-28 14:15',
+      status: 'CHO_DUYET',
+      statusLabel: 'Chờ xác nhận',
+      receiptNo: null
+    },
+    {
+      id: 'RC-2026-002',
+      txCode: 'GD-260298-02',
+      orderId: 'ORD-2026-0298',
+      orderNumber: 'PMF-DH-260298',
+      customerName: 'Trần Quốc Bảo',
+      phone: '0908889999',
+      vehicle: 'Ford Everest Titanium+ 4x4 (Đen)',
+      amount: 1368000000,
+      type: 'THANH_TOAN_100',
+      typeLabel: 'Thanh toán đợt cuối',
+      method: 'CHUYEN_KHOAN',
+      methodLabel: 'Chuyển khoản TCB',
+      bank: 'Techcombank CN Gia Định',
+      account: '19030099887766 - PMF',
+      saleName: 'Trần Thị Thu',
+      requestTime: '2026-02-28 10:30',
+      status: 'DA_THU',
+      statusLabel: 'Đã xác nhận thực thu',
+      receiptNo: 'PT-2026-00452',
+      confirmedAt: '2026-02-28 11:05',
+      accountant: 'Lê Thùy Trang'
+    },
+    {
+      id: 'RC-2026-003',
+      txCode: 'GD-260310-01',
+      orderId: 'ORD-2026-0310',
+      orderNumber: 'PMF-DH-260310',
+      customerName: 'Công ty CP Vận tải An Phát',
+      phone: '0918765432',
+      vehicle: 'Ford Transit Trend 16 Chỗ',
+      amount: 30000000,
+      type: 'COC',
+      typeLabel: 'Đặt cọc giữ xe',
+      method: 'UY_NHIEM_CHI',
+      methodLabel: 'Ủy nhiệm chi ngân hàng',
+      bank: 'MB Bank CN TP.HCM',
+      account: '0071001234567 - PMF',
+      saleName: 'Trần Thị Thu',
+      requestTime: '2026-02-27 15:45',
+      status: 'CHO_DUYET',
+      statusLabel: 'Chờ xác nhận',
+      receiptNo: null
+    },
+    {
+      id: 'RC-2026-004',
+      txCode: 'GD-260315-01',
+      orderId: 'ORD-2026-0315',
+      orderNumber: 'PMF-DH-260315',
+      customerName: 'Lê Thanh Thảo',
+      phone: '0944112233',
+      vehicle: 'Ford Explorer Limited (Xanh)',
+      amount: 100000000,
+      type: 'COC',
+      typeLabel: 'Đặt cọc đợt 1',
+      method: 'TIEN_MAT',
+      methodLabel: 'Tiền mặt tại quỹ',
+      bank: 'Quỹ tiền mặt Showroom',
+      account: 'Thủ quỹ tiếp nhận',
+      saleName: 'Nguyễn Văn Hùng',
+      requestTime: '2026-02-28 11:20',
+      status: 'CHO_DUYET',
+      statusLabel: 'Chờ xác nhận',
+      receiptNo: null
+    },
+    {
+      id: 'RC-2026-005',
+      txCode: 'GD-260275-03',
+      orderId: 'ORD-2026-0275',
+      orderNumber: 'PMF-DH-260275',
+      customerName: 'Võ Hoàng Yến',
+      phone: '0938555999',
+      vehicle: 'Ford Territory Titanium X',
+      amount: 879000000,
+      type: 'THANH_TOAN_100',
+      typeLabel: 'Thanh toán 100%',
+      method: 'CHUYEN_KHOAN',
+      methodLabel: 'Chuyển khoản VCB',
+      bank: 'Vietcombank Nam Sài Gòn',
+      account: '0071001234567 - PMF',
+      saleName: 'Lê Hoàng Nam',
+      requestTime: '2026-02-25 09:00',
+      status: 'DA_THU',
+      statusLabel: 'Đã xác nhận thực thu',
+      receiptNo: 'PT-2026-00441',
+      confirmedAt: '2026-02-25 09:35',
+      accountant: 'Lê Thùy Trang'
+    }
+  ];
+
+  // 8.2. HỒ SƠ VAY & THEO DÕI GIẢI NGÂN (Loans)
+  const LOANS = [
+    {
+      id: 'LN-2026-001',
+      orderId: 'ORD-2026-0312',
+      orderNumber: 'PMF-DH-260312',
+      customerName: 'Nguyễn Thành Long',
+      phone: '0903123456',
+      vehicle: 'Ford Ranger Wildtrak 2.0L 4x4',
+      carPrice: 979000000,
+      loanAmount: 750000000,
+      loanRatio: '76.6%',
+      bankName: 'Vietcombank Nam Sài Gòn',
+      creditOfficer: 'Trương Minh Tuấn (0988.112.233)',
+      status: 'DA_CO_TBCT',
+      statusLabel: 'Đã có thông báo cho vay',
+      tbctNo: 'TBCT/26/VCB-NSG/089',
+      tbctDate: '2026-02-27',
+      disbursementDeadline: '2026-03-05',
+      disbursedAmount: 0,
+      disbursedAt: null,
+      saleName: 'Nguyễn Văn Hùng'
+    },
+    {
+      id: 'LN-2026-002',
+      orderId: 'ORD-2026-0298',
+      orderNumber: 'PMF-DH-260298',
+      customerName: 'Trần Quốc Bảo',
+      phone: '0908889999',
+      vehicle: 'Ford Everest Titanium+ 4x4',
+      carPrice: 1468000000,
+      loanAmount: 1100000000,
+      loanRatio: '74.9%',
+      bankName: 'Techcombank CN Gia Định',
+      creditOfficer: 'Phạm Hoàng Yến (0912.445.566)',
+      status: 'DA_GIAI_NGAN',
+      statusLabel: 'Đã giải ngân về đại lý',
+      tbctNo: 'BLTT-TCB-2026-0211',
+      tbctDate: '2026-02-20',
+      disbursedAmount: 1100000000,
+      disbursedAt: '2026-02-26 13:45',
+      disbursementTx: 'TCB-TX-9908821',
+      saleName: 'Trần Thị Thu'
+    },
+    {
+      id: 'LN-2026-003',
+      orderId: 'ORD-2026-0310',
+      orderNumber: 'PMF-DH-260310',
+      customerName: 'Công ty CP Vận tải An Phát',
+      phone: '0918765432',
+      vehicle: 'Ford Transit Trend 16 Chỗ',
+      carPrice: 895000000,
+      loanAmount: 600000000,
+      loanRatio: '67.0%',
+      bankName: 'MB Bank CN TP.HCM',
+      creditOfficer: 'Lê Hoàng Hải (0909.778.899)',
+      status: 'CHO_THAM_DINH',
+      statusLabel: 'Chờ thông báo cho vay',
+      tbctNo: null,
+      tbctDate: null,
+      disbursedAmount: 0,
+      disbursedAt: null,
+      saleName: 'Trần Thị Thu'
+    },
+    {
+      id: 'LN-2026-004',
+      orderId: 'ORD-2026-0305',
+      orderNumber: 'PMF-DH-260305',
+      customerName: 'Hoàng Minh Quân',
+      phone: '0937123789',
+      vehicle: 'Ford Territory Titanium X',
+      carPrice: 929000000,
+      loanAmount: 700000000,
+      loanRatio: '75.3%',
+      bankName: 'VIB CN Tân Phú',
+      creditOfficer: 'Đỗ Thị Kim Oanh (0933.221.144)',
+      status: 'DA_CO_TBCT',
+      statusLabel: 'Đã có thông báo cho vay',
+      tbctNo: 'VIB-TP-2026/0432',
+      tbctDate: '2026-02-26',
+      disbursedAmount: 0,
+      disbursedAt: null,
+      saleName: 'Lê Hoàng Nam'
+    }
+  ];
+
+  // 8.3. ĐỀ NGHỊ XUẤT HÓA ĐƠN VAT (Invoices)
+  const INVOICES = [
+    {
+      id: 'INV-REQ-001',
+      orderId: 'ORD-2026-0298',
+      orderNumber: 'PMF-DH-260298',
+      customerType: 'COMPANY',
+      buyerName: 'Công ty TNHH Thương mại Dịch vụ Nam Sài Gòn',
+      taxCode: '0315897234',
+      address: 'Số 45 Đường số 7, KDC Him Lam, Phường Tân Hưng, Quận 7, TP.HCM',
+      vin: 'VNPMF2026EV00235',
+      engineNo: 'EN-EV26-4432',
+      vehicleName: 'Ford Everest Titanium+ 2.0L Bi-Turbo 4x4 AT',
+      netAmount: 1334545455,
+      vatAmount: 133454545,
+      totalAmount: 1468000000,
+      paidRatio: '100% (Thu đủ)',
+      invoiceNo: null,
+      invoiceDate: null,
+      status: 'CHO_XUAT',
+      statusLabel: 'Chờ xuất hóa đơn'
+    },
+    {
+      id: 'INV-REQ-002',
+      orderId: 'ORD-2026-0275',
+      orderNumber: 'PMF-DH-260275',
+      customerType: 'INDIVIDUAL',
+      buyerName: 'Võ Hoàng Yến',
+      taxCode: '079194002345 (CCCD)',
+      address: 'Villa 18 Chateau, Phú Mỹ Hưng, Quận 7, TP.HCM',
+      vin: 'VNPMF2026TR00552',
+      engineNo: 'EN-TR26-1103',
+      vehicleName: 'Ford Territory Titanium X 1.5L EcoBoost',
+      netAmount: 844545455,
+      vatAmount: 84454545,
+      totalAmount: 929000000,
+      paidRatio: '100% (Thu đủ)',
+      invoiceNo: 'C26MPF-0002981',
+      invoiceDate: '2026-02-26',
+      status: 'DA_XUAT',
+      statusLabel: 'Đã xuất hóa đơn'
+    },
+    {
+      id: 'INV-REQ-003',
+      orderId: 'ORD-2026-0290',
+      orderNumber: 'PMF-DH-260290',
+      customerType: 'COMPANY',
+      buyerName: 'Công ty Cổ phần Vận tải & Logistics Miền Nam',
+      taxCode: '0309988776',
+      address: 'Kho B5 Cảng Tân Thuận, Phường Tân Thuận Đông, Quận 7, TP.HCM',
+      vin: 'VNPMF2026TT00699',
+      engineNo: 'EN-TT26-8801',
+      vehicleName: 'Ford Transit Trend 16 Chỗ 2.3L TDCi',
+      netAmount: 813636364,
+      vatAmount: 81363636,
+      totalAmount: 895000000,
+      paidRatio: '100% (Thu đủ)',
+      invoiceNo: null,
+      invoiceDate: null,
+      status: 'CHO_XUAT',
+      statusLabel: 'Chờ xuất hóa đơn'
+    }
+  ];
+
+  // 8.4. TIẾN ĐỘ ĐĂNG KÝ BIỂN SỐ (Registrations)
+  const REGISTRATIONS = [
+    {
+      id: 'REG-001',
+      orderNumber: 'PMF-DH-260298',
+      customerName: 'Trần Quốc Bảo',
+      phone: '0908889999',
+      customerType: 'INDIVIDUAL',
+      vehicle: 'Ford Everest Titanium+ 4x4 (Đen)',
+      vin: 'VNPMF2026EV00235',
+      step: 2,
+      stepLabel: 'Chờ bấm biển số',
+      taxReceipt: 'ETAX-HCM-26-004491',
+      plate: null,
+      appointmentDate: '2026-02-28 14:00',
+      location: 'Đội ĐK Xe 282 Nơ Trang Long, Bình Thạnh',
+      assignedStaff: 'Đặng Hữu Phúc',
+      status: 'DANG_XU_LY'
+    },
+    {
+      id: 'REG-002',
+      orderNumber: 'PMF-DH-260275',
+      customerName: 'Võ Hoàng Yến',
+      phone: '0938555999',
+      customerType: 'INDIVIDUAL',
+      vehicle: 'Ford Territory Titanium X (Đỏ)',
+      vin: 'VNPMF2026TR00552',
+      step: 4,
+      stepLabel: 'Đã có giấy hẹn & Đăng kiểm',
+      plate: '51K-988.22',
+      appointmentDate: '2026-02-26',
+      location: 'Điểm ĐK 1366 Huỳnh Tấn Phát, Q7',
+      assignedStaff: 'Đặng Hữu Phúc',
+      status: 'HOAN_TAT'
+    },
+    {
+      id: 'REG-003',
+      orderNumber: 'PMF-DH-260310',
+      customerName: 'Công ty CP Vận tải An Phát',
+      phone: '0918765432',
+      customerType: 'COMPANY',
+      vehicle: 'Ford Transit Trend 16 Chỗ (Bạc)',
+      vin: 'VNPMF2026TT00712',
+      step: 1,
+      stepLabel: 'Chờ nộp thuế trước bạ',
+      plate: null,
+      appointmentDate: '2026-03-02',
+      location: 'Đội ĐK Xe Rạch Chiếc, TP.Thủ Đức',
+      assignedStaff: 'Lê Kim Loan',
+      status: 'DANG_XU_LY'
+    },
+    {
+      id: 'REG-004',
+      orderNumber: 'PMF-DH-260312',
+      customerName: 'Nguyễn Thành Long',
+      phone: '0903123456',
+      customerType: 'INDIVIDUAL',
+      vehicle: 'Ford Ranger Wildtrak 2.0L (Vàng)',
+      vin: 'VNPMF2026WT00189',
+      step: 1,
+      stepLabel: 'Chờ nộp thuế trước bạ',
+      plate: null,
+      appointmentDate: '2026-03-03',
+      location: 'Điểm ĐK 1366 Huỳnh Tấn Phát, Q7',
+      assignedStaff: 'Đặng Hữu Phúc',
+      status: 'CHO_HAP_DON'
+    },
+    {
+      id: 'REG-005',
+      orderNumber: 'PMF-DH-260301',
+      customerName: 'Phạm Đình Trọng',
+      phone: '0912334455',
+      customerType: 'INDIVIDUAL',
+      vehicle: 'Ford Explorer Limited (Trắng)',
+      vin: 'VNPMF2026EX00088',
+      step: 3,
+      stepLabel: 'Đã có biển số',
+      plate: '51L-123.89',
+      appointmentDate: '2026-02-28',
+      location: 'Đội ĐK Xe 282 Nơ Trang Long',
+      assignedStaff: 'Lê Kim Loan',
+      status: 'DANG_XU_LY'
+    }
+  ];
+
+  // 8.5. HÀNG CHỜ KIỂM TRA PDI & BÀN GIAO XE (Handovers)
+  const HANDOVERS = [
+    {
+      id: 'HO-001',
+      orderNumber: 'PMF-DH-260298',
+      customerName: 'Trần Quốc Bảo',
+      phone: '0908889999',
+      vehicle: 'Ford Everest Titanium+ 4x4 (Đen)',
+      vin: 'VNPMF2026EV00235',
+      scheduledAt: '2026-03-02 10:00',
+      saleName: 'Trần Thị Thu',
+      pdiStatus: 'DAT_CHUAN',
+      pdiScore: '50/50 Hạng mục',
+      financeCondition: '100%_DA_THU',
+      cleanStatus: 'DA_VE_SINH_GAN_NO',
+      status: 'SAN_SANG_GIAO',
+      statusLabel: 'Sẵn sàng bàn giao'
+    },
+    {
+      id: 'HO-002',
+      orderNumber: 'PMF-DH-260312',
+      customerName: 'Nguyễn Thành Long',
+      phone: '0903123456',
+      vehicle: 'Ford Ranger Wildtrak 4x4 (Vàng)',
+      vin: 'VNPMF2026WT00189',
+      scheduledAt: '2026-03-05 15:30',
+      saleName: 'Nguyễn Văn Hùng',
+      pdiStatus: 'DANG_KIEM_TRA',
+      pdiScore: '38/50 Hạng mục',
+      financeCondition: 'CHO_NGAN_HANG_GIAI_NGAN',
+      cleanStatus: 'CHUA_VE_SINH',
+      status: 'CHO_PDI',
+      statusLabel: 'Chờ hoàn tất PDI'
+    },
+    {
+      id: 'HO-003',
+      orderNumber: 'PMF-DH-260275',
+      customerName: 'Võ Hoàng Yến',
+      phone: '0938555999',
+      vehicle: 'Ford Territory Titanium X (Đỏ)',
+      vin: 'VNPMF2026TR00552',
+      scheduledAt: '2026-02-26 14:00',
+      saleName: 'Lê Hoàng Nam',
+      pdiStatus: 'DAT_CHUAN',
+      pdiScore: '50/50 Hạng mục',
+      financeCondition: '100%_DA_THU',
+      cleanStatus: 'HOAN_TAT',
+      status: 'DA_GIAO_XE',
+      statusLabel: 'Đã hoàn tất giao xe',
+      deliveredAt: '2026-02-26 14:45',
+      csatRating: 5
+    },
+    {
+      id: 'HO-004',
+      orderNumber: 'PMF-DH-260301',
+      customerName: 'Phạm Đình Trọng',
+      phone: '0912334455',
+      vehicle: 'Ford Explorer Limited (Trắng)',
+      vin: 'VNPMF2026EX00088',
+      scheduledAt: '2026-03-03 09:30',
+      saleName: 'Nguyễn Văn Hùng',
+      pdiStatus: 'DAT_CHUAN',
+      pdiScore: '50/50 Hạng mục',
+      financeCondition: '100%_DA_THU',
+      cleanStatus: 'DANG_PHU_CERAMIC',
+      status: 'SAN_SANG_GIAO',
+      statusLabel: 'Sẵn sàng bàn giao'
+    }
+  ];
+
+  // 8.6. DUYỆT NGOẠI LỆ CHO QUẢN LÝ (Approvals)
+  const APPROVALS = [
+    {
+      id: 'APP-2026-01',
+      type: 'TRUNG_DEAL_LMS',
+      typeLabel: 'Tranh chấp Deal LMS',
+      priority: 'Khẩn cấp',
+      title: 'Trùng số ĐT 0918765432 (Khách An Phát)',
+      description: 'Sale Trần Thị Thu nhập lead lúc 09:15 ngày 27/02, Sale Lê Hoàng Nam nhập lead lúc 10:20 ngày 27/02. Hai bên đề nghị phân định quyền tiếp cận.',
+      requester: 'Trần Thị Thu & Lê Hoàng Nam',
+      createdAt: '2026-02-27 10:30',
+      status: 'CHO_DUYET',
+      statusLabel: 'Chờ quản lý phân xử'
+    },
+    {
+      id: 'APP-2026-02',
+      type: 'GIU_VIN_NGOAI_LE',
+      typeLabel: 'Giữ VIN chưa đủ cọc',
+      priority: 'Cao',
+      title: 'Gia hạn giữ VIN VNPMF2026WT00189 thêm 48h',
+      description: 'Khách hàng Nguyễn Thành Long mới chuyển cọc 20tr (quy định 50tr), đang chờ bán đất để nộp nốt 30tr cọc. Sale xin bảo lãnh giữ xe.',
+      requester: 'Nguyễn Văn Hùng',
+      createdAt: '2026-02-28 08:45',
+      status: 'CHO_DUYET',
+      statusLabel: 'Chờ GĐ phê duyệt'
+    },
+    {
+      id: 'APP-2026-03',
+      type: 'CHIET_KHAU_DAC_BIET',
+      typeLabel: 'Chiết khấu vượt khung',
+      priority: 'Cao',
+      title: 'Giảm thêm 20 triệu + Phim 3M Crystalline xe Explorer',
+      description: 'Khách hàng VIP Võ Hoàng Yến mua chiếc thứ 2 trong năm, đề nghị giảm thêm 20.000.000đ tiền mặt và tặng gói phim 3M trị giá 16.000.000đ.',
+      requester: 'Nguyễn Văn Hùng',
+      createdAt: '2026-02-28 11:30',
+      status: 'CHO_DUYET',
+      statusLabel: 'Chờ GĐ phê duyệt'
+    },
+    {
+      id: 'APP-2026-04',
+      type: 'HUY_DON_HOAN_COC',
+      typeLabel: 'Hủy đơn & Hoàn cọc',
+      priority: 'Trung bình',
+      title: 'Hủy cọc 30 triệu đơn PMF-DH-260199 do trượt visa',
+      description: 'Khách hàng định cư nước ngoài không thể nhận xe, đề nghị hoàn 100% tiền cọc 30.000.000đ đã nộp ngày 15/01/2026.',
+      requester: 'Lê Hoàng Nam',
+      createdAt: '2026-02-26 16:00',
+      status: 'DA_DUYET',
+      statusLabel: 'Đã phê duyệt hoàn cọc',
+      approvedBy: 'Giám Đốc Bán Hàng',
+      approvedAt: '2026-02-27 09:15'
+    }
+  ];
+
+  // 8.7. BÁO CÁO DOANH SỐ & HOA HỒNG (Sales Reports)
+  const SALES_REPORTS = {
+    summary: {
+      totalRevenue: 68500000000,
+      totalVehicles: 68,
+      closeRate: '34.8%',
+      totalCommission: 286500000
+    },
+    byModel: [
+      { model: 'Ford Ranger Wildtrak / Raptor', count: 28, percent: 41, revenue: 27412000000 },
+      { model: 'Ford Everest Titanium+ 4x4', count: 22, percent: 32, revenue: 32296000000 },
+      { model: 'Ford Territory Titanium X', count: 12, percent: 18, revenue: 11148000000 },
+      { model: 'Ford Explorer Limited', count: 4, percent: 6, revenue: 8396000000 },
+      { model: 'Ford Transit Trend 16 Chỗ', count: 2, percent: 3, revenue: 1790000000 }
+    ],
+    leaderboard: [
+      { rank: 1, badge: '🥇 Top 1', name: 'Nguyễn Văn Hùng', code: 'NV-SALE-01', signed: 18, delivered: 15, revenue: 17800000000, commission: 82500000, kpiPercent: 125 },
+      { rank: 2, badge: '🥈 Top 2', name: 'Trần Thị Thu', code: 'NV-SALE-02', signed: 15, delivered: 12, revenue: 14500000000, commission: 66000000, kpiPercent: 110 },
+      { rank: 3, badge: '🥉 Top 3', name: 'Lê Hoàng Nam', code: 'NV-SALE-03', signed: 12, delivered: 11, revenue: 11200000000, commission: 52000000, kpiPercent: 102 },
+      { rank: 4, badge: 'Top 4', name: 'Phạm Thùy Linh', code: 'NV-SALE-04', signed: 9, delivered: 8, revenue: 8900000000, commission: 38500000, kpiPercent: 92 },
+      { rank: 5, badge: 'Top 5', name: 'Đặng Quốc Tuấn', code: 'NV-SALE-05', signed: 7, delivered: 6, revenue: 6400000000, commission: 28000000, kpiPercent: 85 }
+    ]
+  };
+
+  // 8.8. QUẢN TRỊ TÀI KHOẢN NGƯỜI DÙNG (Users)
+  const USERS = [
+    { id: 'USR-001', username: 'admin', fullName: 'Trần Quản Trị', email: 'admin@phumyford.com.vn', phone: '0901234567', role: 'admin', roleLabel: 'Quản Trị Viên', status: 'ACTIVE', lastLogin: '2026-02-28 15:30', mustChangePassword: false },
+    { id: 'USR-002', username: 'quanly', fullName: 'Nguyễn Văn Giám Đốc', email: 'giamdoc@phumyford.com.vn', phone: '0902345678', role: 'quanly', roleLabel: 'Giám Đốc Bán Hàng', status: 'ACTIVE', lastLogin: '2026-02-28 14:45', mustChangePassword: false },
+    { id: 'USR-003', username: 'sale', fullName: 'Nguyễn Văn Hùng', email: 'hung.nv@phumyford.com.vn', phone: '0903456789', role: 'sale', roleLabel: 'Tư Vấn Bán Hàng', status: 'ACTIVE', lastLogin: '2026-02-28 15:10', mustChangePassword: false },
+    { id: 'USR-004', username: 'ketoan', fullName: 'Lê Thùy Trang', email: 'trang.lt@phumyford.com.vn', phone: '0904567890', role: 'ketoan', roleLabel: 'Kế Toán Trưởng', status: 'ACTIVE', lastLogin: '2026-02-28 15:20', mustChangePassword: false },
+    { id: 'USR-005', username: 'dangky', fullName: 'Đặng Hữu Phúc', email: 'phuc.dh@phumyford.com.vn', phone: '0905678901', role: 'dangky', roleLabel: 'Chuyên Viên Đăng Ký & PDI', status: 'ACTIVE', lastLogin: '2026-02-28 13:50', mustChangePassword: false },
+    { id: 'USR-006', username: 'sale_thu', fullName: 'Trần Thị Thu', email: 'thu.tt@phumyford.com.vn', phone: '0906789012', role: 'sale', roleLabel: 'Tư Vấn Bán Hàng', status: 'ACTIVE', lastLogin: '2026-02-28 11:15', mustChangePassword: false },
+    { id: 'USR-007', username: 'sale_nam', fullName: 'Lê Hoàng Nam', email: 'nam.lh@phumyford.com.vn', phone: '0907890123', role: 'sale', roleLabel: 'Tư Vấn Bán Hàng', status: 'ACTIVE', lastLogin: '2026-02-28 10:20', mustChangePassword: false },
+    { id: 'USR-008', username: 'ketoan_quy', fullName: 'Nguyễn Mai Anh', email: 'maianh.nm@phumyford.com.vn', phone: '0908901234', role: 'ketoan', roleLabel: 'Kế Toán Thu Quỹ', status: 'ACTIVE', lastLogin: '2026-02-28 09:30', mustChangePassword: false },
+    { id: 'USR-009', username: 'user_locked', fullName: 'Hoàng Văn Khóa', email: 'khoa.hv@phumyford.com.vn', phone: '0909012345', role: 'sale', roleLabel: 'Tư Vấn Bán Hàng', status: 'LOCKED', lastLogin: '2026-01-15 17:00', mustChangePassword: true },
+    { id: 'USR-010', username: 'dangky_loan', fullName: 'Lê Kim Loan', email: 'loan.lk@phumyford.com.vn', phone: '0910123456', role: 'dangky', roleLabel: 'Chuyên Viên Đăng Ký', status: 'ACTIVE', lastLogin: '2026-02-28 08:30', mustChangePassword: false }
+  ];
+
   // 9. API ADAPTER OBJECT
   const MockDataAdapter = {
     // Models & Catalog
@@ -815,6 +1325,89 @@
         return (num / 1000000).toFixed(0) + ' Triệu';
       }
       return this.formatCurrency(num);
+    },
+
+    // 10. PHÂN HỆ KẾ TOÁN (Receipts, Loans, Invoices)
+    getReceipts: function (filters = {}) {
+      let list = JSON.parse(JSON.stringify(RECEIPTS));
+      if (filters.status) list = list.filter(r => r.status === filters.status);
+      if (filters.type) list = list.filter(r => r.type === filters.type);
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        list = list.filter(r => r.txCode.toLowerCase().includes(q) || r.orderNumber.toLowerCase().includes(q) || r.customerName.toLowerCase().includes(q) || r.phone.includes(q));
+      }
+      return list;
+    },
+
+    getLoans: function (filters = {}) {
+      let list = JSON.parse(JSON.stringify(LOANS));
+      if (filters.status) list = list.filter(l => l.status === filters.status);
+      if (filters.bank) list = list.filter(l => l.bankName.toLowerCase().includes(filters.bank.toLowerCase()));
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        list = list.filter(l => l.customerName.toLowerCase().includes(q) || l.phone.includes(q) || l.orderNumber.toLowerCase().includes(q) || l.bankName.toLowerCase().includes(q));
+      }
+      return list;
+    },
+
+    getInvoices: function (filters = {}) {
+      let list = JSON.parse(JSON.stringify(INVOICES));
+      if (filters.status) list = list.filter(i => i.status === filters.status);
+      if (filters.customerType) list = list.filter(i => i.customerType === filters.customerType);
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        list = list.filter(i => i.buyerName.toLowerCase().includes(q) || i.taxCode.includes(q) || i.orderNumber.toLowerCase().includes(q) || i.vin.toLowerCase().includes(q));
+      }
+      return list;
+    },
+
+    // 11. PHÂN HỆ ĐĂNG KÝ & BÀN GIAO (Registrations, Handovers)
+    getRegistrations: function (filters = {}) {
+      let list = JSON.parse(JSON.stringify(REGISTRATIONS));
+      if (filters.step) list = list.filter(r => r.step === parseInt(filters.step, 10));
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        list = list.filter(r => r.customerName.toLowerCase().includes(q) || r.orderNumber.toLowerCase().includes(q) || r.vin.toLowerCase().includes(q) || (r.plate && r.plate.toLowerCase().includes(q)));
+      }
+      return list;
+    },
+
+    getHandovers: function (filters = {}) {
+      let list = JSON.parse(JSON.stringify(HANDOVERS));
+      if (filters.status) list = list.filter(h => h.status === filters.status);
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        list = list.filter(h => h.customerName.toLowerCase().includes(q) || h.orderNumber.toLowerCase().includes(q) || h.vin.toLowerCase().includes(q) || h.saleName.toLowerCase().includes(q));
+      }
+      return list;
+    },
+
+    // 12. PHÂN HỆ DUYỆT NGOẠI LỆ & BÁO CÁO (Approvals, Reports)
+    getApprovals: function (filters = {}) {
+      let list = JSON.parse(JSON.stringify(APPROVALS));
+      if (filters.type) list = list.filter(a => a.type === filters.type);
+      if (filters.status) list = list.filter(a => a.status === filters.status);
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        list = list.filter(a => a.title.toLowerCase().includes(q) || a.requester.toLowerCase().includes(q) || a.description.toLowerCase().includes(q));
+      }
+      return list;
+    },
+
+    getSalesReport: function () {
+      return JSON.parse(JSON.stringify(SALES_REPORTS));
+    },
+
+    // 13. QUẢN TRỊ NGƯỜI DÙNG (Users)
+    getUsers: function (filters = {}) {
+      let list = JSON.parse(JSON.stringify(USERS));
+      if (filters.role) list = list.filter(u => u.role === filters.role);
+      if (filters.status) list = list.filter(u => u.status === filters.status);
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        list = list.filter(u => u.fullName.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.phone.includes(q));
+      }
+      return list;
     }
   };
 

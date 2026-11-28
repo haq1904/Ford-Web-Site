@@ -1,0 +1,510 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>/</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Đề nghị đặt xe Ford Việt Nam</span>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
+            Đề Nghị Đặt Xe Ford Việt Nam
+          </h1>
+          <p style="color: var(--pmf-gray-600); font-size: 0.9rem; margin: 0; line-height: 1.5;">
+            Theo dõi kế hoạch đặt xe sỉ (Wholesale) với Ford Việt Nam, quản lý hạn mức thanh toán Dealer Payment Form Request và tiến độ giao lô xe từ nhà máy.
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" id="btn-export-payment-form" class="btn btn-outline" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Xuất Dealer Payment Request</span>
+          </button>
+          <button type="button" id="btn-open-create-ford-order" class="btn btn-primary" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>+ Tạo Phiếu Đặt Xe Mới</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. KPI THỐNG KÊ KẾ HOẠCH ĐẶT XE (4 Cards) -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div class="pmf-kpi-header">
+          <span class="pmf-kpi-title">Tổng Đợt Đặt Năm 2026</span>
+          <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-subtle); color: var(--pmf-ford-blue);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"></path><path d="M18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4"></path><circle cx="8" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>
+          </div>
+        </div>
+        <div class="pmf-kpi-value">6 Đợt</div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Đạt kế hoạch</span>
+          <span>Phân bổ theo chỉ tiêu quý 1 & 2</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div class="pmf-kpi-header">
+          <span class="pmf-kpi-title">Xe Chờ Nhà Máy Bàn Giao</span>
+          <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+          </div>
+        </div>
+        <div class="pmf-kpi-value" style="color: var(--pmf-warning);">28 Xe</div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend neutral">Hải Dương & Nhập Thái</span>
+          <span>Dự kiến cập kho trong tháng 3</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div class="pmf-kpi-header">
+          <span class="pmf-kpi-title">Tổng Giá Trị Wholesale</span>
+          <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+          </div>
+        </div>
+        <div class="pmf-kpi-value" style="color: var(--pmf-success);">34.5 Tỷ</div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">+15%</span>
+          <span>Đã bảo lãnh thanh toán qua VCB</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div class="pmf-kpi-header">
+          <span class="pmf-kpi-title">Hạn Mức Tín Dụng Đại Lý</span>
+          <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-ford-blue-light);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+          </div>
+        </div>
+        <div class="pmf-kpi-value" style="color: var(--pmf-ford-blue);">78%</div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">An toàn</span>
+          <span>Còn trống 15.5 Tỷ để đặt thêm lô mới</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. FILTER BAR -->
+    <div class="pmf-filter-bar">
+      <div class="pmf-filter-group">
+        <div class="pmf-search-wrapper">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input 
+            type="text" 
+            id="ford-order-search" 
+            class="pmf-search-input" 
+            placeholder="Tìm theo mã đợt đặt, người tạo, ghi chú..."
+            aria-label="Tìm kiếm đợt đặt xe"
+          >
+        </div>
+
+        <select id="ford-order-status-filter" class="pmf-filter-select" aria-label="Lọc theo trạng thái duyệt">
+          <option value="">Tất cả trạng thái duyệt</option>
+          <option value="APPROVED_FORD">Ford VN Đã Xác Nhận</option>
+          <option value="WAITING_DIRECTOR">Chờ Giám Đốc Phê Duyệt</option>
+          <option value="DELIVERING">Đang Vận Chuyển Về Kho</option>
+          <option value="COMPLETED">Đã Hoàn Tất Nhập Kho</option>
+        </select>
+
+        <select id="ford-order-month-filter" class="pmf-filter-select" aria-label="Lọc theo đợt">
+          <option value="">Tất cả các đợt</option>
+          <option value="2026-03">Đợt Tháng 03/2026</option>
+          <option value="2026-02">Đợt Tháng 02/2026</option>
+          <option value="2026-01">Đợt Tháng 01/2026</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" id="btn-refresh-ford-orders" class="btn btn-outline" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. BẢNG DANH SÁCH CÁC ĐỢT ĐẶT XE (.pmf-table-card) -->
+    <div class="pmf-table-container">
+      <table class="pmf-table-card" id="ford-orders-table">
+        <thead>
+          <tr>
+            <th style="width: 170px;">Mã Đợt Đặt</th>
+            <th style="width: 140px;">Ngày Tạo</th>
+            <th>Cơ Cấu Xe & Số Lượng</th>
+            <th style="width: 150px; text-align: right;">Tổng Wholesale</th>
+            <th style="width: 160px; text-align: center;">Trạng Thái Duyệt</th>
+            <th style="width: 150px; text-align: center;">Thao Tác</th>
+          </tr>
+        </thead>
+        <tbody id="ford-orders-tbody">
+          <!-- Render động -->
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<!-- Modal Tạo Phiếu Đặt Xe Ford Việt Nam Mới -->
+<div class="pmf-modal-backdrop" id="modal-create-ford-order" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="pmf-modal-dialog" style="max-width: 680px;">
+    <div class="pmf-modal-header">
+      <h3 class="pmf-modal-title">Tạo Đề Nghị Đặt Xe Ford Việt Nam Mới</h3>
+      <button type="button" class="pmf-modal-close" id="btn-close-create-modal" aria-label="Đóng">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+        <div>
+          <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Mã Đợt Đề Nghị</label>
+          <input type="text" id="new-batch-code" class="pmf-search-input" value="PMF-FORD-2026-04" readonly style="background: var(--pmf-gray-100); width: 100%;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Tháng Yêu Cầu Giao Xe</label>
+          <select id="new-batch-month" class="pmf-filter-select" style="width: 100%;">
+            <option value="2026-04">Tháng 04/2026 (Quý 2)</option>
+            <option value="2026-05">Tháng 05/2026 (Quý 2)</option>
+            <option value="2026-06">Tháng 06/2026 (Quý 2)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-800); margin-bottom: 0.5rem;">
+          Số Lượng Đặt Theo Từng Dòng Xe:
+        </label>
+        
+        <div style="border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); overflow: hidden;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+            <thead style="background: var(--pmf-gray-50); border-bottom: 1px solid var(--pmf-gray-200);">
+              <tr>
+                <th style="padding: 0.65rem 0.85rem; text-align: left;">Dòng Xe / Phiên Bản</th>
+                <th style="padding: 0.65rem 0.85rem; text-align: left;">Màu Sắc Ưu Tiên</th>
+                <th style="padding: 0.65rem 0.85rem; width: 100px; text-align: center;">Số Lượng</th>
+                <th style="padding: 0.65rem 0.85rem; width: 130px; text-align: right;">Đơn Giá Sỉ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
+                <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Ranger Wildtrak 4x4</td>
+                <td style="padding: 0.65rem 0.85rem;">Vàng Luxe, Đen Panther</td>
+                <td style="padding: 0.65rem 0.85rem; text-align: center;">
+                  <input type="number" class="pmf-search-input batch-qty-input" data-price="890000000" min="0" value="5" style="width: 70px; height: 38px; text-align: center; padding: 0 0.5rem;">
+                </td>
+                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700);">890.000.000đ</td>
+              </tr>
+              <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
+                <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Everest Titanium+ 4WD</td>
+                <td style="padding: 0.65rem 0.85rem;">Trắng Tuyết, Đen Absolute</td>
+                <td style="padding: 0.65rem 0.85rem; text-align: center;">
+                  <input type="number" class="pmf-search-input batch-qty-input" data-price="1335000000" min="0" value="4" style="width: 70px; height: 38px; text-align: center; padding: 0 0.5rem;">
+                </td>
+                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700);">1.335.000.000đ</td>
+              </tr>
+              <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
+                <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Territory Titanium X</td>
+                <td style="padding: 0.65rem 0.85rem;">Trắng Kim Cương, Đỏ Ruby</td>
+                <td style="padding: 0.65rem 0.85rem; text-align: center;">
+                  <input type="number" class="pmf-search-input batch-qty-input" data-price="845000000" min="0" value="3" style="width: 70px; height: 38px; text-align: center; padding: 0 0.5rem;">
+                </td>
+                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700);">845.000.000đ</td>
+              </tr>
+              <tr>
+                <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Transit Trend 16 Chỗ</td>
+                <td style="padding: 0.65rem 0.85rem;">Bạc Nhũ</td>
+                <td style="padding: 0.65rem 0.85rem; text-align: center;">
+                  <input type="number" class="pmf-search-input batch-qty-input" data-price="820000000" min="0" value="2" style="width: 70px; height: 38px; text-align: center; padding: 0 0.5rem;">
+                </td>
+                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700);">820.000.000đ</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tóm tắt số lượng & tổng Wholesale -->
+      <div style="background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); border-radius: var(--radius-md); padding: 0.85rem 1rem; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <span style="font-size: 0.85rem; color: var(--pmf-ford-blue);">Tổng số lượng xe đặt:</span>
+          <strong id="modal-total-qty" style="font-size: 1.1rem; color: var(--pmf-ford-blue-dark); margin-left: 0.35rem;">14 Xe</strong>
+        </div>
+        <div>
+          <span style="font-size: 0.85rem; color: var(--pmf-ford-blue);">Tổng Wholesale dự kiến:</span>
+          <strong id="modal-total-wholesale" style="font-size: 1.15rem; color: var(--pmf-ford-blue-dark); margin-left: 0.35rem;">13.965.000.000 đ</strong>
+        </div>
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Ghi Chú Gửi Ford Việt Nam</label>
+        <textarea id="new-batch-notes" rows="2" style="width: 100%; border: 1px solid var(--pmf-gray-300); border-radius: var(--radius-md); padding: 0.65rem; font-size: 16px; font-family: inherit;" placeholder="Ví dụ: Ưu tiên xuất sớm xe Everest Trắng để kịp giao trước lễ 30/4..."></textarea>
+      </div>
+    </div>
+
+    <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="btn-cancel-create-modal">Hủy Bỏ</button>
+      <button type="button" class="btn btn-primary" id="btn-submit-create-ford-order">
+        Gửi Giám Đốc Phê Duyệt
+      </button>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    'use strict';
+
+    // Mock batches data
+    const FORD_BATCHES = [
+      {
+        code: 'PMF-FORD-2026-03',
+        createdAt: '2026-02-24',
+        deliveryEta: '2026-03-20',
+        qty: 12,
+        breakdown: '5 Ranger Wildtrak, 4 Everest Tit+, 3 Territory X',
+        totalWholesale: 12150000000,
+        status: 'APPROVED_FORD',
+        statusLabel: 'Ford VN Đã Xác Nhận',
+        statusClass: 'badge-ok',
+        creator: 'Lê Hoàng Nam (Quản Lý Xe)'
+      },
+      {
+        code: 'PMF-FORD-2026-02',
+        createdAt: '2026-01-20',
+        deliveryEta: '2026-02-28',
+        qty: 10,
+        breakdown: '4 Ranger, 3 Everest, 2 Explorer, 1 Transit',
+        totalWholesale: 11400000000,
+        status: 'DELIVERING',
+        statusLabel: 'Đang Vận Chuyển Về',
+        statusClass: 'badge-ok-xe',
+        creator: 'Nguyễn Văn Hùng (Admin)'
+      },
+      {
+        code: 'PMF-FORD-2026-01',
+        createdAt: '2025-12-28',
+        deliveryEta: '2026-01-25',
+        qty: 16,
+        breakdown: '8 Ranger, 5 Everest, 3 Territory',
+        totalWholesale: 15800000000,
+        status: 'COMPLETED',
+        statusLabel: 'Đã Hoàn Tất Nhập Kho',
+        statusClass: 'badge-da-giao',
+        creator: 'Trần Thị Thu (Kế Toán Kho)'
+      },
+      {
+        code: 'PMF-FORD-2026-04-PRE',
+        createdAt: '2026-02-27',
+        deliveryEta: '2026-04-15',
+        qty: 8,
+        breakdown: '4 Everest Tit+, 2 Ranger Raptor, 2 Explorer',
+        totalWholesale: 9980000000,
+        status: 'WAITING_DIRECTOR',
+        statusLabel: 'Chờ Giám Đốc Duyệt',
+        statusClass: 'badge-dang-giu',
+        creator: 'Nguyễn Văn Hùng (Admin)'
+      }
+    ];
+
+    const tbody = document.getElementById('ford-orders-tbody');
+    const searchInput = document.getElementById('ford-order-search');
+    const statusFilter = document.getElementById('ford-order-status-filter');
+    const monthFilter = document.getElementById('ford-order-month-filter');
+    const refreshBtn = document.getElementById('btn-refresh-ford-orders');
+    const exportBtn = document.getElementById('btn-export-payment-form');
+    const createBtn = document.getElementById('btn-open-create-ford-order');
+    const createModal = document.getElementById('modal-create-ford-order');
+
+    function renderTable() {
+      if (!tbody) return;
+
+      const q = (searchInput?.value || '').toLowerCase().trim();
+      const st = statusFilter?.value || '';
+      const m = monthFilter?.value || '';
+
+      const filtered = FORD_BATCHES.filter(b => {
+        if (q && !b.code.toLowerCase().includes(q) && !b.breakdown.toLowerCase().includes(q) && !b.creator.toLowerCase().includes(q)) {
+          return false;
+        }
+        if (st && b.status !== st) {
+          return false;
+        }
+        if (m && !b.deliveryEta.startsWith(m) && !b.createdAt.startsWith(m)) {
+          return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--pmf-gray-500);">
+              Không tìm thấy đợt đặt xe nào theo tiêu chí lọc.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(b => {
+        const wholesaleText = window.pmfMock ? window.pmfMock.formatCurrency(b.totalWholesale) : `${b.totalWholesale} đ`;
+
+        return `
+          <tr>
+            <td data-label="Mã Đợt Đặt">
+              <strong style="color: var(--pmf-ford-blue); font-family: monospace; font-size: 0.95rem;">${b.code}</strong>
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Người tạo: ${b.creator}</div>
+            </td>
+
+            <td data-label="Ngày Tạo">
+              <div>${b.createdAt}</div>
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">ETA: ${b.deliveryEta}</div>
+            </td>
+
+            <td data-label="Cơ Cấu Xe & Số Lượng">
+              <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.9rem;">
+                ${b.qty} Xe
+              </div>
+              <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${b.breakdown}</div>
+            </td>
+
+            <td data-label="Tổng Wholesale" style="text-align: right;">
+              <strong style="color: var(--pmf-ford-blue-dark); font-variant-numeric: tabular-nums;">${wholesaleText}</strong>
+            </td>
+
+            <td data-label="Trạng Thái Duyệt" style="text-align: center;">
+              <span class="pmf-badge ${b.statusClass}">
+                <span class="pmf-badge-dot"></span>
+                ${b.statusLabel}
+              </span>
+            </td>
+
+            <td data-label="Thao Tác" style="text-align: center;">
+              <div style="display: inline-flex; gap: 0.35rem;">
+                <button type="button" class="btn btn-outline btn-view-batch" data-code="${b.code}" style="min-height: 38px; padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="Xem chi tiết">
+                  Chi tiết
+                </button>
+                <button type="button" class="btn btn-primary btn-dl-form" data-code="${b.code}" style="min-height: 38px; padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="Xuất biểu mẫu thanh toán">
+                  Excel
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.btn-view-batch').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const code = this.getAttribute('data-code');
+          if (window.pmfToast) {
+            window.pmfToast(`Đang mở chi tiết tiến trình sản xuất nhà máy cho đợt ${code}...`, 'info');
+          }
+        });
+      });
+
+      tbody.querySelectorAll('.btn-dl-form').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const code = this.getAttribute('data-code');
+          if (window.pmfToast) {
+            window.pmfToast(`Đang xuất Dealer Payment Form Request cho ${code}...`, 'info');
+            setTimeout(() => {
+              window.pmfToast(`Tải xuống thành công Dealer_Payment_Request_${code}.xlsx!`, 'success');
+            }, 600);
+          }
+        });
+      });
+    }
+
+    // Modal Create
+    createBtn?.addEventListener('click', () => {
+      createModal.classList.add('is-open');
+      createModal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      calculateTotals();
+    });
+
+    function closeCreateModal() {
+      createModal.classList.remove('is-open');
+      createModal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+
+    document.getElementById('btn-close-create-modal')?.addEventListener('click', closeCreateModal);
+    document.getElementById('btn-cancel-create-modal')?.addEventListener('click', closeCreateModal);
+
+    function calculateTotals() {
+      let totalQty = 0;
+      let totalWholesale = 0;
+
+      document.querySelectorAll('.batch-qty-input').forEach(input => {
+        const qty = parseInt(input.value, 10) || 0;
+        const price = parseInt(input.getAttribute('data-price'), 10) || 0;
+        totalQty += qty;
+        totalWholesale += qty * price;
+      });
+
+      const qtyEl = document.getElementById('modal-total-qty');
+      const wholeEl = document.getElementById('modal-total-wholesale');
+
+      if (qtyEl) qtyEl.textContent = `${totalQty} Xe`;
+      if (wholeEl) wholeEl.textContent = window.pmfMock ? window.pmfMock.formatCurrency(totalWholesale) : `${totalWholesale} đ`;
+    }
+
+    document.querySelectorAll('.batch-qty-input').forEach(input => {
+      input.addEventListener('input', calculateTotals);
+    });
+
+    document.getElementById('btn-submit-create-ford-order')?.addEventListener('click', () => {
+      closeCreateModal();
+      if (window.pmfToast) {
+        window.pmfToast('Đã gửi đề nghị đặt xe lên Ban Giám Đốc phê duyệt thành công!', 'success', 'Tạo Phiếu Đặt Xe');
+      }
+    });
+
+    exportBtn?.addEventListener('click', () => {
+      if (window.pmfToast) {
+        window.pmfToast('Đang kết xuất biểu mẫu Dealer Payment Request (Ford VN) chuẩn định dạng Excel...', 'info');
+        setTimeout(() => {
+          window.pmfToast('Đã tải xuống file Dealer_Payment_Request_PMF_2026.xlsx thành công!', 'success');
+        }, 700);
+      }
+    });
+
+    searchInput?.addEventListener('input', renderTable);
+    statusFilter?.addEventListener('change', renderTable);
+    monthFilter?.addEventListener('change', renderTable);
+    refreshBtn?.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      if (statusFilter) statusFilter.value = '';
+      if (monthFilter) monthFilter.value = '';
+      renderTable();
+      if (window.pmfToast) window.pmfToast('Đã làm mới danh sách đợt đặt xe.', 'info');
+    });
+
+    renderTable();
+  })();
+</script>
