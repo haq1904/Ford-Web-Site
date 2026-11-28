@@ -1,0 +1,271 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="pmf-main">
+  <!-- Loading state -->
+  <div id="session-loading" style="text-align: center; padding: 4rem 1rem;">
+    <div class="spinner" style="border-color: rgba(0, 44, 108, 0.2); border-top-color: var(--pmf-blue); width: 2.5rem; height: 2.5rem; margin: 0 auto 1rem;"></div>
+    <p style="color: var(--pmf-gray-500); font-size: 0.95rem;">Đang xác thực phiên làm việc với hệ thống...</p>
+  </div>
+
+  <!-- Authenticated content -->
+  <div id="session-content" style="display: none;">
+    <!-- Banner cảnh báo nếu cần đổi mật khẩu -->
+    <div id="must-change-pwd-banner" class="alert alert-warning" style="display: none;">
+      <div>
+        <strong>Yêu cầu bảo mật:</strong> Tài khoản của bạn cần đổi mật khẩu để đảm bảo an toàn.
+        <a href="/change-password" style="font-weight: 700; color: inherit; text-decoration: underline; margin-left: 0.5rem;">Đổi mật khẩu ngay &rarr;</a>
+      </div>
+    </div>
+
+    <!-- Hero card -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #002c6c 0%, #071d49 100%); color: #ffffff;">
+      <div class="card-body" style="padding: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <div style="display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(255,255,255,0.15); padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 0.75rem; margin-bottom: 0.75rem; font-weight: 600;">
+              <span class="user-status-dot" style="background: #4ade80;"></span>
+              PHIÊN LÀM VIỆC HỢP LỆ (API v1)
+            </div>
+            <h1 style="font-size: 1.75rem; font-weight: 800; margin-bottom: 0.35rem;" id="hero-user-name">Đang tải...</h1>
+            <p style="color: rgba(255,255,255,0.8); font-size: 0.95rem;">
+              Chào mừng bạn đến với Cổng quản trị xe & đơn hàng đại lý Phú Mỹ Ford.
+            </p>
+          </div>
+          <div style="text-align: right;">
+            <button type="button" id="logout-action-btn" class="btn btn-outline" style="background: rgba(255,255,255,0.1); color: #ffffff; border-color: rgba(255,255,255,0.3);">
+              <span>Đăng Xuất Phiên</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 Cột chức năng nền tảng -->
+    <div class="dashboard-grid">
+      <!-- Cột 1: Thông tin tài khoản & phiên -->
+      <div class="pmf-card">
+        <div class="card-header">
+          <h2 class="card-title">Tài Khoản & Phiên Làm Việc</h2>
+          <span class="badge badge-sale">Hoạt động</span>
+        </div>
+        <div class="card-body">
+          <ul class="quick-meta-list">
+            <li class="quick-meta-item">
+              <span class="meta-label">Tên đăng nhập</span>
+              <span class="meta-val" id="meta-username">-</span>
+            </li>
+            <li class="quick-meta-item">
+              <span class="meta-label">Họ và tên</span>
+              <span class="meta-val" id="meta-fullname">-</span>
+            </li>
+            <li class="quick-meta-item">
+              <span class="meta-label">Mã người dùng (UUID)</span>
+              <span class="meta-val" id="meta-user-id" style="font-family: monospace; font-size: 0.8rem;">-</span>
+            </li>
+            <li class="quick-meta-item">
+              <span class="meta-label">Đăng nhập gần nhất</span>
+              <span class="meta-val" id="meta-last-login">-</span>
+            </li>
+            <li class="quick-meta-item">
+              <span class="meta-label">Hạn phiên (TTL)</span>
+              <span class="meta-val" id="meta-session-expires" style="color: var(--pmf-blue);">-</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Cột 2: Vai trò & Quyền hạn -->
+      <div class="pmf-card">
+        <div class="card-header">
+          <h2 class="card-title">Vai Trò & Quyền Hạn Hiệu Lực</h2>
+          <span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Đọc từ PostgreSQL</span>
+        </div>
+        <div class="card-body">
+          <div style="margin-bottom: 1.25rem;">
+            <label class="form-label" style="margin-bottom: 0.35rem;">Vai trò được gán:</label>
+            <div id="roles-container" class="pill-list">
+              <span style="color: var(--pmf-gray-500); font-size: 0.85rem;">Đang tải...</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label" style="margin-bottom: 0.35rem;">Quyền hạn thực thi (Permissions):</label>
+            <div id="perms-container" class="pill-list">
+              <span style="color: var(--pmf-gray-500); font-size: 0.85rem;">Đang tải...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cột 3: Tiêu chuẩn an ninh API & CSRF -->
+      <div class="pmf-card">
+        <div class="card-header">
+          <h2 class="card-title">An Ninh & API Contract</h2>
+          <span style="font-size: 0.8rem; color: var(--pmf-success); font-weight: 600;">✓ Chuẩn v1</span>
+        </div>
+        <div class="card-body">
+          <ul class="quick-meta-list">
+            <li class="quick-meta-item">
+              <span class="meta-label">Cookie Phiên</span>
+              <span class="meta-val" style="color: var(--pmf-success);">HttpOnly, SameSite=Lax</span>
+            </li>
+            <li class="quick-meta-item">
+              <span class="meta-label">CSRF Protection</span>
+              <span class="meta-val" style="color: var(--pmf-blue);">HMAC SHA-256 Token</span>
+            </li>
+            <li class="quick-meta-item">
+              <span class="meta-label">CSRF Token Hiện Tại</span>
+              <span class="meta-val" id="meta-csrf-preview" style="font-family: monospace; font-size: 0.75rem;">-</span>
+            </li>
+            <li class="quick-meta-item">
+              <span class="meta-label">Chống Brute Force</span>
+              <span class="meta-val">10 lần/15 phút (Rate Limit 429)</span>
+            </li>
+            <li class="quick-meta-item">
+              <span class="meta-label">Mã hóa mật khẩu</span>
+              <span class="meta-val">scrypt/Argon2id (Salt ngẫu nhiên)</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Danh mục phân hệ nghiệp vụ tiếp theo -->
+    <div class="pmf-card" style="margin-top: 1.5rem;">
+      <div class="card-header">
+        <h2 class="card-title">Trạng Thái Sẵn Sàng Của Các Phân Hệ Tiếp Theo</h2>
+        <span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Theo Hợp đồng API Phú Mỹ Ford</span>
+      </div>
+      <div class="card-body">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem;">
+          <div style="padding: 1rem; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-sm); background: var(--pmf-gray-50);">
+            <div style="font-weight: 700; color: var(--pmf-blue-dark); margin-bottom: 0.35rem;">1. Xe, Lô & Tồn Kho Stock</div>
+            <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">Quản lý model, phiên bản, màu sắc, VIN duy nhất, nhập xuất Excel Dealer Form.</p>
+            <span class="badge" style="background: #e0e7ff; color: #3730a3;">Đã có Schema 38 bảng</span>
+          </div>
+
+          <div style="padding: 1rem; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-sm); background: var(--pmf-gray-50);">
+            <div style="font-weight: 700; color: var(--pmf-blue-dark); margin-bottom: 0.35rem;">2. Khách Hàng, Deal & Đơn Hàng</div>
+            <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">Chống trùng giao dịch LMS, quản lý đơn hàng tiền mặt/vay ngân hàng, phụ kiện.</p>
+            <span class="badge" style="background: #e0e7ff; color: #3730a3;">Bắt đầu ở Bước 3</span>
+          </div>
+
+          <div style="padding: 1rem; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-sm); background: var(--pmf-gray-50);">
+            <div style="font-weight: 700; color: var(--pmf-blue-dark); margin-bottom: 0.35rem;">3. Phân Bổ VIN & Giữ Xe</div>
+            <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">Một VIN một phân bổ hiệu lực, khóa xe đồng thời, tính toán tồn kho khả dụng.</p>
+            <span class="badge" style="background: #e0e7ff; color: #3730a3;">Bắt đầu ở Bước 3</span>
+          </div>
+
+          <div style="padding: 1rem; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-sm); background: var(--pmf-gray-50);">
+            <div style="font-weight: 700; color: var(--pmf-blue-dark); margin-bottom: 0.35rem;">4. Kế Toán & Xác Nhận Thu Tiền</div>
+            <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">Chỉ Kế toán xác nhận thực thu, theo dõi công nợ, quản trị hóa đơn và phiếu chi.</p>
+            <span class="badge" style="background: #e0e7ff; color: #3730a3;">Bắt đầu ở Bước 4</span>
+          </div>
+
+          <div style="padding: 1rem; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-sm); background: var(--pmf-gray-50);">
+            <div style="font-weight: 700; color: var(--pmf-blue-dark); margin-bottom: 0.35rem;">5. Đăng Ký Xe & Bàn Giao Xe</div>
+            <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">Checklist hồ sơ xe, cập nhật biển số, biên bản bàn giao xe 5 trang chính thức.</p>
+            <span class="badge" style="background: #e0e7ff; color: #3730a3;">Bắt đầu ở Bước 5</span>
+          </div>
+
+          <div style="padding: 1rem; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-sm); background: var(--pmf-gray-50);">
+            <div style="font-weight: 700; color: var(--pmf-blue-dark); margin-bottom: 0.35rem;">6. Đặt Xe Hãng Ford & Phê Duyệt</div>
+            <p style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">Dealer Payment Form Request, luồng duyệt chuyển sale/đổi VIN/chiết khấu.</p>
+            <span class="badge" style="background: #e0e7ff; color: #3730a3;">Bắt đầu ở Bước 6</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer') %>
+
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const loadingEl = document.getElementById('session-loading');
+    const contentEl = document.getElementById('session-content');
+    const logoutActionBtn = document.getElementById('logout-action-btn');
+
+    try {
+      const data = await window.authClient.getMe();
+      if (!data || !data.user) {
+        window.location.href = '/login';
+        return;
+      }
+
+      // Ẩn loading, hiện nội dung
+      loadingEl.style.display = 'none';
+      contentEl.style.display = 'block';
+
+      // Cập nhật thông tin User
+      const user = data.user;
+      document.getElementById('hero-user-name').textContent = user.fullName || user.username;
+      document.getElementById('meta-username').textContent = user.username;
+      document.getElementById('meta-fullname').textContent = user.fullName || 'Chưa cập nhật';
+      document.getElementById('meta-user-id').textContent = user.id;
+
+      const lastLogin = user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString('vi-VN') : 'Đăng nhập lần đầu';
+      document.getElementById('meta-last-login').textContent = lastLogin;
+
+      const expires = data.expiresAt ? new Date(data.expiresAt).toLocaleString('vi-VN') : '8 giờ kể từ lúc tạo';
+      document.getElementById('meta-session-expires').textContent = expires;
+
+      if (data.csrfToken) {
+        document.getElementById('meta-csrf-preview').textContent = data.csrfToken.slice(0, 16) + '...';
+      }
+
+      // Kiểm tra xem có bắt buộc đổi mật khẩu không
+      if (data.mustChangePassword) {
+        document.getElementById('must-change-pwd-banner').style.display = 'flex';
+      }
+
+      // Render Roles
+      const rolesContainer = document.getElementById('roles-container');
+      rolesContainer.innerHTML = '';
+      const roles = data.roles || [];
+      if (roles.length === 0) {
+        rolesContainer.innerHTML = '<span style="color: var(--pmf-gray-500); font-size: 0.85rem;">Chưa được gán vai trò</span>';
+      } else {
+        roles.forEach(role => {
+          const badge = document.createElement('span');
+          badge.className = `badge badge-${role}`;
+          badge.textContent = role.toUpperCase();
+          rolesContainer.appendChild(badge);
+        });
+      }
+
+      // Render Permissions
+      const permsContainer = document.getElementById('perms-container');
+      permsContainer.innerHTML = '';
+      const perms = data.permissions || [];
+      if (perms.length === 0) {
+        permsContainer.innerHTML = '<span style="color: var(--pmf-gray-500); font-size: 0.85rem;">Không có quyền hạn đặc biệt</span>';
+      } else {
+        perms.forEach(perm => {
+          const badge = document.createElement('span');
+          badge.className = 'badge badge-perm';
+          badge.textContent = perm;
+          permsContainer.appendChild(badge);
+        });
+      }
+
+      // Logout handler
+      logoutActionBtn.addEventListener('click', async () => {
+        if (confirm('Bạn có chắc chắn muốn đăng xuất không?')) {
+          try {
+            await window.authClient.logout();
+            window.location.href = '/login';
+          } catch (e) {
+            alert('Lỗi đăng xuất: ' + e.message);
+          }
+        }
+      });
+
+    } catch (err) {
+      // 401 hoặc lỗi xác thực -> điều hướng về trang đăng nhập
+      window.location.href = '/login';
+    }
+  });
+</script>

@@ -1,0 +1,204 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main class="auth-container">
+  <div class="auth-card">
+    <div class="auth-header">
+      <h1>Đăng Nhập Hệ Thống</h1>
+      <p>Cổng quản trị xe và đơn hàng Phú Mỹ Ford</p>
+    </div>
+
+    <!-- Banner lỗi chung -->
+    <div id="login-error-alert" class="alert alert-error" style="display: none;" role="alert">
+      <span id="login-error-message"></span>
+    </div>
+
+    <!-- Banner giới hạn đăng nhập (Rate Limit 429) -->
+    <div id="rate-limit-alert" class="alert alert-warning" style="display: none;" role="alert">
+      <div>
+        <strong>Đã vượt quá giới hạn thử!</strong><br>
+        Hệ thống tạm khóa yêu cầu thử đăng nhập để bảo vệ an toàn. Vui lòng thử lại sau:
+        <span id="rate-limit-seconds" style="font-weight: 700; color: #b45309;">60</span> giây.
+      </div>
+    </div>
+
+    <form id="login-form" novalidate>
+      <div class="form-group">
+        <label for="username" class="form-label">Tên đăng nhập</label>
+        <input
+          type="text"
+          id="username"
+          name="username"
+          class="form-input"
+          placeholder="Ví dụ: sale, ketoan, admin..."
+          autocomplete="username"
+          required
+          maxlength="100"
+          autofocus
+        >
+        <span id="username-error" class="field-error" style="display: none;"></span>
+      </div>
+
+      <div class="form-group">
+        <label for="password" class="form-label">Mật khẩu</label>
+        <div class="input-wrapper">
+          <input
+            type="password"
+            id="password"
+            name="password"
+            class="form-input"
+            placeholder="Nhập mật khẩu của bạn"
+            autocomplete="current-password"
+            required
+          >
+          <button type="button" class="toggle-password-btn" id="toggle-password" title="Ẩn/Hiện mật khẩu">👁️</button>
+        </div>
+        <span id="password-error" class="field-error" style="display: none;"></span>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+        <span id="btn-text">Đăng Nhập</span>
+        <span id="btn-spinner" class="spinner" style="display: none;"></span>
+      </button>
+    </form>
+
+    <!-- Hộp gợi ý tài khoản Demo cho Tester / Người dùng -->
+    <div class="demo-accounts-box">
+      <div class="demo-accounts-title">
+        <span>🔑</span>
+        <span>Tài khoản thử nghiệm có sẵn:</span>
+      </div>
+      <p style="color: var(--pmf-gray-500); margin-bottom: 0.4rem;">Click để điền nhanh (MK chung: <code>PhuMyFord@2026!</code>):</p>
+      <div>
+        <span class="demo-account-chip" data-user="sale" title="Sale - NVKD">sale</span>
+        <span class="demo-account-chip" data-user="ketoan" title="Kế toán">ketoan</span>
+        <span class="demo-account-chip" data-user="admin" title="Admin nghiệp vụ">admin</span>
+        <span class="demo-account-chip" data-user="quanly" title="Quản lý">quanly</span>
+        <span class="demo-account-chip" data-user="dangky" title="Đăng ký xe">dangky</span>
+        <span class="demo-account-chip" data-user="sale_new" title="Sale mới (Yêu cầu đổi MK lần đầu)">sale_new</span>
+        <span class="demo-account-chip" data-user="user_locked" title="Tài khoản bị khóa">user_locked</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer') %>
+
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    // Nếu đã có phiên hợp lệ, tự động chuyển về trang chủ
+    try {
+      const session = await window.authClient.getMe();
+      if (session && session.user) {
+        window.location.href = '/';
+        return;
+      }
+    } catch (_) {}
+
+    const form = document.getElementById('login-form');
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const submitBtn = document.getElementById('submit-btn');
+    const btnText = document.getElementById('btn-text');
+    const btnSpinner = document.getElementById('btn-spinner');
+    const errorAlert = document.getElementById('login-error-alert');
+    const errorMessage = document.getElementById('login-error-message');
+    const rateLimitAlert = document.getElementById('rate-limit-alert');
+    const rateLimitSeconds = document.getElementById('rate-limit-seconds');
+    const togglePasswordBtn = document.getElementById('toggle-password');
+
+    let countdownInterval = null;
+
+    // Toggle hiện/ẩn mật khẩu
+    togglePasswordBtn.addEventListener('click', () => {
+      const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+      passwordInput.setAttribute('type', type);
+      togglePasswordBtn.textContent = type === 'password' ? '👁️' : '🙈';
+    });
+
+    // Điền nhanh tài khoản demo
+    document.querySelectorAll('.demo-account-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        usernameInput.value = chip.dataset.user;
+        passwordInput.value = '';
+        usernameInput.classList.remove('is-invalid');
+        passwordInput.classList.remove('is-invalid');
+        errorAlert.style.display = 'none';
+        passwordInput.focus();
+      });
+    });
+
+    function startRateLimitCountdown(seconds) {
+      if (countdownInterval) clearInterval(countdownInterval);
+      let remaining = seconds || 60;
+      rateLimitAlert.style.display = 'flex';
+      rateLimitSeconds.textContent = remaining;
+      submitBtn.disabled = true;
+
+      countdownInterval = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(countdownInterval);
+          rateLimitAlert.style.display = 'none';
+          submitBtn.disabled = false;
+        } else {
+          rateLimitSeconds.textContent = remaining;
+        }
+      }, 1000);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorAlert.style.display = 'none';
+
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+
+      let valid = true;
+      if (!username) {
+        usernameInput.classList.add('is-invalid');
+        valid = false;
+      } else {
+        usernameInput.classList.remove('is-invalid');
+      }
+
+      if (!password) {
+        passwordInput.classList.add('is-invalid');
+        valid = false;
+      } else {
+        passwordInput.classList.remove('is-invalid');
+      }
+
+      if (!valid) return;
+
+      submitBtn.disabled = true;
+      btnText.textContent = 'Đang kiểm tra...';
+      btnSpinner.style.display = 'inline-block';
+
+      try {
+        const result = await window.authClient.login(username, password);
+
+        if (result.mustChangePassword) {
+          // Bắt buộc đổi mật khẩu lần đầu theo chính sách
+          window.location.href = '/change-password?first=true';
+        } else {
+          window.location.href = '/';
+        }
+      } catch (err) {
+        submitBtn.disabled = false;
+        btnText.textContent = 'Đăng Nhập';
+        btnSpinner.style.display = 'none';
+
+        if (err.status === 429) {
+          startRateLimitCountdown(err.retryAfter || 60);
+        } else if (err.status === 401) {
+          errorAlert.style.display = 'flex';
+          errorMessage.textContent = 'Tên đăng nhập hoặc mật khẩu không chính xác, hoặc tài khoản đã bị khóa.';
+        } else {
+          errorAlert.style.display = 'flex';
+          errorMessage.textContent = err.message || 'Đã xảy ra lỗi khi đăng nhập. Vui lòng thử lại.';
+        }
+      }
+    });
+  });
+</script>

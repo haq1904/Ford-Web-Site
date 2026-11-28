@@ -1,0 +1,43 @@
+  <footer class="pmf-footer">
+    <p>&copy; 2026 Phú Mỹ Ford. Hệ thống quản trị nội bộ bảo mật theo API Contract v1.</p>
+  </footer>
+
+  <script>
+    // Header session detection
+    document.addEventListener('DOMContentLoaded', async () => {
+      const userInfo = document.getElementById('nav-user-info');
+      const userName = document.getElementById('nav-user-name');
+      const logoutBtn = document.getElementById('nav-logout-btn');
+      const changePwdBtn = document.getElementById('nav-change-pwd-btn');
+
+      if (!userInfo || !logoutBtn) return;
+
+      try {
+        const data = await window.authClient.getMe();
+        if (data && data.user) {
+          userInfo.style.display = 'flex';
+          userName.textContent = data.user.fullName || data.user.username;
+          logoutBtn.style.display = 'inline-flex';
+          changePwdBtn.style.display = 'inline-flex';
+
+          logoutBtn.addEventListener('click', async () => {
+            if (confirm('Bạn có chắc chắn muốn đăng xuất không?')) {
+              try {
+                await window.authClient.logout();
+                window.location.href = '/login';
+              } catch (e) {
+                alert('Lỗi đăng xuất: ' + e.message);
+              }
+            }
+          });
+        }
+      } catch (err) {
+        // Chưa đăng nhập -> ẩn các nút
+        userInfo.style.display = 'none';
+        logoutBtn.style.display = 'none';
+        changePwdBtn.style.display = 'none';
+      }
+    });
+  </script>
+</body>
+</html>
