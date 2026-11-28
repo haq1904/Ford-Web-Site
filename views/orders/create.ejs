@@ -1,0 +1,850 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <nav aria-label="Breadcrumb" style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>/</span>
+        <a href="/orders" style="color: inherit; text-decoration: none;">Đơn hàng</a>
+        <span>/</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Tạo đơn hàng mới</span>
+      </nav>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
+            Khởi Tạo Đơn Hàng Mới (Wizard 4 Bước)
+          </h1>
+          <p style="color: var(--pmf-gray-600); font-size: 0.875rem; margin: 0;">
+            Quy trình tạo đơn chuẩn: Xác thực khách hàng LMS &rarr; Chọn xe & số VIN &rarr; Phương án tài chính &rarr; Phê duyệt.
+          </p>
+        </div>
+        <a href="/orders" class="btn btn-outline" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>Quay lại Danh sách</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- 1. STEPPER PROGRESS BAR (Thanh tiến trình 4 bước) -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+      <div class="pmf-stepper-container" id="wizard-stepper">
+        <!-- Bước 1 -->
+        <div class="pmf-step-item active" data-step="1">
+          <div class="pmf-step-circle">1</div>
+          <div class="pmf-step-meta">
+            <div class="pmf-step-title">Khách Hàng</div>
+            <div class="pmf-step-desc">Thông tin & Chống trùng</div>
+          </div>
+        </div>
+        <div class="pmf-step-line"></div>
+
+        <!-- Bước 2 -->
+        <div class="pmf-step-item" data-step="2">
+          <div class="pmf-step-circle">2</div>
+          <div class="pmf-step-meta">
+            <div class="pmf-step-title">Cấu Hình Xe</div>
+            <div class="pmf-step-desc">Dòng xe, Màu & Số VIN</div>
+          </div>
+        </div>
+        <div class="pmf-step-line"></div>
+
+        <!-- Bước 3 -->
+        <div class="pmf-step-item" data-step="3">
+          <div class="pmf-step-circle">3</div>
+          <div class="pmf-step-meta">
+            <div class="pmf-step-title">Tài Chính & Phụ Kiện</div>
+            <div class="pmf-step-desc">Tiền cọc, Vay NH & Quà tặng</div>
+          </div>
+        </div>
+        <div class="pmf-step-line"></div>
+
+        <!-- Bước 4 -->
+        <div class="pmf-step-item" data-step="4">
+          <div class="pmf-step-circle">4</div>
+          <div class="pmf-step-meta">
+            <div class="pmf-step-title">Xác Nhận & Gửi</div>
+            <div class="pmf-step-desc">Tóm tắt & Duyệt cọc</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. FORM WIZARD NỘI DUNG (4 Tab Step tương ứng) -->
+    <form id="order-wizard-form" onsubmit="return false;" novalidate>
+
+      <!-- ==================== BƯỚC 1: KHÁCH HÀNG ==================== -->
+      <div class="pmf-wizard-step-pane active" id="wizard-step-1">
+        <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem;">1</span>
+            Thông Tin Khách Hàng & Kiểm Tra Trùng Deal (LMS Duplicate Check)
+          </h2>
+
+          <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.5rem;">
+            <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+              <span style="font-size: 0.875rem; font-weight: 600; color: var(--pmf-gray-700);">Nguồn khách hàng:</span>
+              <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; cursor: pointer;">
+                <input type="radio" name="customer-source" value="NEW" checked onchange="toggleCustomerSource(this.value)"> Nhập khách hàng mới
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; cursor: pointer;">
+                <input type="radio" name="customer-source" value="EXISTING" onchange="toggleCustomerSource(this.value)"> Chọn từ CRM Phú Mỹ Ford
+              </label>
+            </div>
+
+            <!-- Dropdown chọn khách CRM -->
+            <div id="existing-customer-block" style="display: none; margin-top: 1rem;">
+              <label class="form-label" for="existing-customer-select">Chọn khách hàng có sẵn:</label>
+              <select id="existing-customer-select" class="form-control" onchange="selectCrmCustomer(this.value)" style="font-size: 16px; height: 44px;">
+                <option value="">-- Chọn hồ sơ khách hàng từ CRM --</option>
+                <option value="CUST-001">Nguyễn Thành Long - 0903123456 (Cá nhân - Q.7, TP.HCM)</option>
+                <option value="CUST-002">Công ty Cổ phần Vận tải & Xây dựng An Phát - 0918765432 (Doanh nghiệp)</option>
+                <option value="CUST-003">Phạm Minh Tuấn - 0989345678 (Cá nhân - KDC Him Lam)</option>
+                <option value="CUST-004">Võ Hoàng Yến - 0938555999 (Cá nhân - Phú Mỹ Hưng)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem;">
+            <!-- Loại khách -->
+            <div class="form-group" style="grid-column: span 2;">
+              <label class="form-label" style="font-weight: 600;">Loại đối tượng khách hàng <span style="color: var(--pmf-error);">*</span></label>
+              <div style="display: flex; gap: 1.5rem; margin-top: 0.25rem;">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;">
+                  <input type="radio" name="cust-type" value="INDIVIDUAL" checked onchange="handleCustTypeChange('INDIVIDUAL')">
+                  <strong>Khách hàng Cá nhân</strong>
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;">
+                  <input type="radio" name="cust-type" value="COMPANY" onchange="handleCustTypeChange('COMPANY')">
+                  <strong>Khách hàng Doanh nghiệp / Tổ chức</strong>
+                </label>
+              </div>
+            </div>
+
+            <!-- Họ tên / Tên Doanh nghiệp -->
+            <div class="form-group">
+              <label class="form-label" for="cust-name" id="cust-name-label">Họ và tên khách hàng <span style="color: var(--pmf-error);">*</span></label>
+              <input type="text" id="cust-name" class="form-control" placeholder="VD: Nguyễn Thành Long" required style="font-size: 16px; height: 44px;" />
+            </div>
+
+            <!-- Số điện thoại & Kiểm tra trùng LMS -->
+            <div class="form-group">
+              <label class="form-label" for="cust-phone">
+                Số điện thoại liên hệ <span style="color: var(--pmf-error);">*</span>
+              </label>
+              <div style="position: relative;">
+                <input type="tel" inputmode="tel" id="cust-phone" class="form-control" placeholder="VD: 0903123456" required style="font-size: 16px; height: 44px; padding-right: 90px;" onblur="checkLmsDuplicate(this.value)" />
+                <button type="button" class="btn btn-outline" onclick="checkLmsDuplicate(document.getElementById('cust-phone').value)" style="position: absolute; right: 4px; top: 4px; bottom: 4px; min-height: 36px; padding: 0 0.65rem; font-size: 0.75rem;">
+                  Kiểm tra
+                </button>
+              </div>
+              <div id="lms-check-feedback" style="margin-top: 0.35rem; font-size: 0.8rem; display: none;"></div>
+            </div>
+
+            <!-- CMND / CCCD / Mã số thuế -->
+            <div class="form-group">
+              <label class="form-label" for="cust-idcard" id="cust-idcard-label">Số CCCD / CMND <span style="color: var(--pmf-error);">*</span></label>
+              <input type="text" inputmode="numeric" id="cust-idcard" class="form-control" placeholder="VD: 079088001234" required style="font-size: 16px; height: 44px;" />
+            </div>
+
+            <!-- Email -->
+            <div class="form-group">
+              <label class="form-label" for="cust-email">Địa chỉ Email</label>
+              <input type="email" inputmode="email" id="cust-email" class="form-control" placeholder="VD: thanhlong@example.com" style="font-size: 16px; height: 44px;" />
+            </div>
+
+            <!-- Người đại diện (nếu là công ty) -->
+            <div class="form-group" id="cust-rep-group" style="display: none;">
+              <label class="form-label" for="cust-representative">Người đại diện pháp luật & Chức vụ</label>
+              <input type="text" id="cust-representative" class="form-control" placeholder="VD: Ông Trần Quốc Dũng (Giám đốc)" style="font-size: 16px; height: 44px;" />
+            </div>
+
+            <!-- Địa chỉ liên hệ / Trụ sở -->
+            <div class="form-group" style="grid-column: span 2;">
+              <label class="form-label" for="cust-address">Địa chỉ thường trú / Trụ sở công ty <span style="color: var(--pmf-error);">*</span></label>
+              <input type="text" id="cust-address" class="form-control" placeholder="VD: 124 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP. Hồ Chí Minh" required style="font-size: 16px; height: 44px;" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== BƯỚC 2: CẤU HÌNH XE & VIN ==================== -->
+      <div class="pmf-wizard-step-pane" id="wizard-step-2" style="display: none;">
+        <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem;">2</span>
+            Cấu Hình Dòng Xe, Màu Sắc & Khóa Giữ Số VIN Kho
+          </h2>
+
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem;">
+            <!-- Chọn Dòng xe -->
+            <div class="form-group">
+              <label class="form-label" for="vehicle-model-select">Dòng xe Ford <span style="color: var(--pmf-error);">*</span></label>
+              <select id="vehicle-model-select" class="form-control" onchange="onModelSelected(this.value)" required style="font-size: 16px; height: 44px;">
+                <option value="">-- Chọn dòng xe muốn đặt --</option>
+                <option value="ranger-wildtrak" data-price="979000000">Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT (979.000.000đ)</option>
+                <option value="everest-titanium-plus" data-price="1468000000">Ford Everest Titanium+ 2.0L Bi-Turbo 4x4 AT (1.468.000.000đ)</option>
+                <option value="territory-titanium-x" data-price="929000000">Ford Territory Titanium X 1.5L EcoBoost (929.000.000đ)</option>
+                <option value="explorer-limited" data-price="2099000000">Ford Explorer Limited 2.3L EcoBoost 4WD (2.099.000.000đ)</option>
+                <option value="transit-trend" data-price="905000000">Ford Transit Trend 16 Chỗ 2.3L TDCi (905.000.000đ)</option>
+              </select>
+            </div>
+
+            <!-- Màu ngoại thất -->
+            <div class="form-group">
+              <label class="form-label" for="vehicle-color-select">Màu ngoại thất mong muốn <span style="color: var(--pmf-error);">*</span></label>
+              <select id="vehicle-color-select" class="form-control" onchange="onColorSelected()" required style="font-size: 16px; height: 44px;">
+                <option value="">-- Vui lòng chọn dòng xe trước --</option>
+              </select>
+            </div>
+
+            <!-- Chọn Kho / Số VIN -->
+            <div class="form-group" style="grid-column: span 2;">
+              <label class="form-label" for="vehicle-vin-select" style="font-weight: 600;">
+                Chọn số khung (VIN) có sẵn trong kho Phú Mỹ Ford hoặc Xe Chờ:
+              </label>
+              <select id="vehicle-vin-select" class="form-control" onchange="onVinSelected(this.value)" style="font-size: 16px; height: 44px;">
+                <option value="">-- Chọn số VIN kho hoặc xe chờ nhà máy --</option>
+              </select>
+              <div id="vin-info-box" style="display: none; margin-top: 0.75rem; background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); border-radius: var(--radius-md); padding: 0.85rem; font-size: 0.85rem;">
+                <div style="font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.25rem;" id="vin-info-title">VIN: VNPMF2026WT00188</div>
+                <div style="color: var(--pmf-gray-700);" id="vin-info-desc">Vị trí: Kho Phú Mỹ Quận 7 - Ô A12 &bull; Trạng thái: Sẵn sàng bán (OK) &bull; Động cơ: EN-WT26-9881</div>
+              </div>
+            </div>
+
+            <!-- Thẻ tóm tắt giá niêm yết -->
+            <div style="grid-column: span 2; background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+              <div>
+                <span style="font-size: 0.8rem; color: var(--pmf-gray-500); text-transform: uppercase;">Giá niêm yết chính hãng Ford VN:</span>
+                <div style="font-size: 1.4rem; font-weight: 800; color: var(--pmf-ford-blue);" id="display-list-price">0đ</div>
+              </div>
+              <div style="text-align: right;">
+                <span class="pmf-badge badge-ok" id="badge-stock-status">Kho sẵn sàng giao</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== BƯỚC 3: TÀI CHÍNH & PHỤ KIỆN ==================== -->
+      <div class="pmf-wizard-step-pane" id="wizard-step-3" style="display: none;">
+        <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem;">3</span>
+            Kế Hoạch Tài Chính, Tiền Cọc & Gói Phụ Kiện Quà Tặng
+          </h2>
+
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem;">
+            <!-- Giá bán đàm phán -->
+            <div class="form-group">
+              <label class="form-label" for="order-sale-price">Giá bán thỏa thuận (VNĐ) <span style="color: var(--pmf-error);">*</span></label>
+              <input type="number" inputmode="numeric" id="order-sale-price" class="form-control" placeholder="VD: 979000000" oninput="calculateFinancials()" required style="font-size: 16px; height: 44px;" />
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.25rem;" id="sale-price-text">0 đồng</div>
+            </div>
+
+            <!-- Số tiền cọc đề nghị -->
+            <div class="form-group">
+              <label class="form-label" for="order-deposit-amount">Số tiền đặt cọc (VNĐ) <span style="color: var(--pmf-error);">*</span></label>
+              <input type="number" inputmode="numeric" id="order-deposit-amount" class="form-control" value="50000000" oninput="calculateFinancials()" required style="font-size: 16px; height: 44px;" />
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.25rem;" id="deposit-amount-text">50.000.000 đồng (Tối thiểu 30-50 triệu)</div>
+            </div>
+
+            <!-- Phương thức thanh toán -->
+            <div class="form-group" style="grid-column: span 2;">
+              <label class="form-label" style="font-weight: 600;">Hình thức thanh toán <span style="color: var(--pmf-error);">*</span></label>
+              <div style="display: flex; gap: 2rem; margin-top: 0.25rem;">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;">
+                  <input type="radio" name="payment-type" value="TIEN_MAT" checked onchange="togglePaymentType('TIEN_MAT')">
+                  <strong>Trả thẳng (Tiền mặt / Chuyển khoản Ủy nhiệm chi 100%)</strong>
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;">
+                  <input type="radio" name="payment-type" value="VAY_NGAN_HANG" onchange="togglePaymentType('VAY_NGAN_HANG')">
+                  <strong>Vay trả góp Ngân hàng liên kết</strong>
+                </label>
+              </div>
+            </div>
+
+            <!-- Khung thông tin Ngân hàng (nếu chọn Vay) -->
+            <div id="bank-loan-block" style="grid-column: span 2; display: none; background: #f0f7ff; border: 1px solid #bae6fd; border-radius: var(--radius-md); padding: 1rem;">
+              <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                <div class="form-group">
+                  <label class="form-label" for="loan-bank-name">Ngân hàng liên kết hỗ trợ vay:</label>
+                  <select id="loan-bank-name" class="form-control" style="font-size: 16px; height: 44px;">
+                    <option value="Vietcombank Nam Sài Gòn">Vietcombank - Ngân hàng TMCP Ngoại Thương VN</option>
+                    <option value="Techcombank Quận 7">Techcombank - Ngân hàng TMCP Kỹ Thương VN</option>
+                    <option value="VPBank Sài Gòn">VPBank - Ngân hàng TMCP Việt Nam Thịnh Vượng</option>
+                    <option value="VIB - Ngân hàng Quốc Tế">VIB - Ngân hàng TMCP Quốc Tế Việt Nam</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="loan-amount">Số tiền dự kiến vay (VNĐ):</label>
+                  <input type="number" inputmode="numeric" id="loan-amount" class="form-control" placeholder="VD: 700000000" oninput="calculateFinancials()" style="font-size: 16px; height: 44px;" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Gói phụ kiện & Khuyến mãi quà tặng -->
+            <div class="form-group" style="grid-column: span 2;">
+              <label class="form-label" style="font-weight: 600;">Gói phụ kiện quà tặng kèm theo hợp đồng:</label>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-top: 0.35rem;">
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                  <input type="checkbox" name="accessories" value="Film cách nhiệt 3M chính hãng" checked> Film cách nhiệt 3M USA
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                  <input type="checkbox" name="accessories" value="Lót sàn Simili cao cấp 6D" checked> Lót sàn Simili 6D
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                  <input type="checkbox" name="accessories" value="Camera hành trình Ford Vietmap" checked> Camera hành trình
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                  <input type="checkbox" name="accessories" value="Bảo hiểm vật chất 1 năm"> Bảo hiểm vật chất 1 năm
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                  <input type="checkbox" name="accessories" value="Phủ gầm Ceramic bảo vệ xe"> Phủ Ceramic chống rỉ
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; cursor: pointer; background: var(--pmf-gray-50); padding: 0.5rem; border-radius: 6px; border: 1px solid var(--pmf-gray-200);">
+                  <input type="checkbox" name="accessories" value="Túi cứu hộ khẩn cấp chính hãng"> Túi cứu hộ khẩn cấp
+                </label>
+              </div>
+            </div>
+
+            <!-- Bảng dự toán thanh toán đối ứng -->
+            <div style="grid-column: span 2; background: #ffffff; border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1.25rem; box-shadow: var(--shadow-sm);">
+              <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-800); margin: 0 0 0.75rem 0;">Bảng Dự Toán Thanh Toán Đơn Hàng:</h3>
+              <div style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;">
+                <span style="color: var(--pmf-gray-600);">Tổng giá trị xe thỏa thuận:</span>
+                <strong id="calc-total-price">0đ</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;">
+                <span style="color: var(--pmf-gray-600);">Số tiền đặt cọc đợt 1 (Đề nghị):</span>
+                <strong style="color: var(--pmf-ford-blue);" id="calc-deposit-price">50.000.000đ</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200); font-size: 0.875rem;" id="calc-loan-row" style="display: none;">
+                <span style="color: var(--pmf-gray-600);">Số tiền Ngân hàng giải ngân:</span>
+                <strong style="color: #047857;" id="calc-loan-price">0đ</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; padding: 0.5rem 0 0 0; font-size: 1rem;">
+                <span style="font-weight: 700; color: var(--pmf-gray-900);">Số tiền khách cần thanh toán đối ứng:</span>
+                <strong style="font-size: 1.15rem; color: #b91c1c;" id="calc-remaining-price">0đ</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== BƯỚC 4: XEM TRƯỚC & XÁC NHẬN ==================== -->
+      <div class="pmf-wizard-step-pane" id="wizard-step-4" style="display: none;">
+        <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+          <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem;">4</span>
+            Xem Trước Thông Tin Đơn Hàng & Xác Nhận Gửi Kế Toán Duyệt Cọc
+          </h2>
+
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; margin-bottom: 1.5rem;">
+            <!-- Tóm tắt Khách hàng -->
+            <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1.25rem;">
+              <h3 style="font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-500); text-transform: uppercase; margin: 0 0 0.75rem 0;">I. Thông Tin Khách Hàng</h3>
+              <div style="font-size: 0.9rem; line-height: 1.6;">
+                <div>Khách hàng: <strong id="sum-cust-name">-</strong></div>
+                <div>Điện thoại: <strong id="sum-cust-phone">-</strong></div>
+                <div>CCCD / MST: <span id="sum-cust-idcard">-</span></div>
+                <div>Địa chỉ: <span id="sum-cust-address">-</span></div>
+              </div>
+            </div>
+
+            <!-- Tóm tắt Xe & VIN -->
+            <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1.25rem;">
+              <h3 style="font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-500); text-transform: uppercase; margin: 0 0 0.75rem 0;">II. Thông Tin Cấu Hình Xe</h3>
+              <div style="font-size: 0.9rem; line-height: 1.6;">
+                <div>Dòng xe: <strong id="sum-vehicle-name">-</strong></div>
+                <div>Màu sắc: <strong id="sum-vehicle-color">-</strong></div>
+                <div>Số VIN: <span style="font-family: monospace; font-weight: 700; color: var(--pmf-ford-blue);" id="sum-vehicle-vin">-</span></div>
+                <div>Vị trí kho: <span id="sum-vehicle-location">Kho Phú Mỹ Quận 7</span></div>
+              </div>
+            </div>
+
+            <!-- Tóm tắt Tài chính -->
+            <div style="grid-column: span 2; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-md); padding: 1.25rem;">
+              <h3 style="font-size: 0.85rem; font-weight: 700; color: #166534; text-transform: uppercase; margin: 0 0 0.75rem 0;">III. Điều Khoản Tài Chính & Thanh Toán</h3>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; font-size: 0.9rem;">
+                <div>
+                  <span style="color: var(--pmf-gray-600); font-size: 0.8rem;">Tổng giá xe:</span>
+                  <div style="font-size: 1.25rem; font-weight: 800; color: #166534;" id="sum-total-amount">0đ</div>
+                </div>
+                <div>
+                  <span style="color: var(--pmf-gray-600); font-size: 0.8rem;">Tiền đặt cọc:</span>
+                  <div style="font-size: 1.25rem; font-weight: 800; color: var(--pmf-ford-blue);" id="sum-deposit-amount">50.000.000đ</div>
+                </div>
+                <div>
+                  <span style="color: var(--pmf-gray-600); font-size: 0.8rem;">Hình thức:</span>
+                  <div style="font-weight: 700; color: var(--pmf-gray-900); margin-top: 2px;" id="sum-payment-method">Tiền mặt</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cam kết & Phụ trách -->
+          <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: 1rem; font-size: 0.85rem; color: #92400e; margin-bottom: 1.5rem;">
+            <strong>Lưu ý nghiệp vụ Phú Mỹ Ford:</strong> Sau khi tạo đơn hàng, yêu cầu duyệt cọc sẽ được chuyển tức thời sang phòng Kế toán. Khi Kế toán xác nhận nhận đủ tiền, số VIN tương ứng sẽ được tự động khóa giữ (Lock Allocation) để chuẩn bị tiến hành thủ tục ký hợp đồng và bấm biển.
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+            <div style="font-size: 0.85rem; color: var(--pmf-gray-600);">
+              Tư vấn bán hàng phụ trách: <strong id="sum-sale-name">Nguyễn Văn Hùng (Sale 01)</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== THANH ĐIỀU HƯỚNG CUỐI TRANG ==================== -->
+      <div class="pmf-card" style="padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <button type="button" class="btn btn-outline" id="wizard-btn-prev" onclick="goToStep(currentStep - 1)" style="display: none; min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>Quay Lại Bước Trước</span>
+        </button>
+
+        <div style="margin-left: auto; display: flex; gap: 0.75rem;">
+          <button type="button" class="btn btn-primary" id="wizard-btn-next" onclick="goToStep(currentStep + 1)" style="min-height: 44px;">
+            <span>Tiếp Tục Bước Sau</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+
+          <button type="button" class="btn btn-primary" id="wizard-btn-submit" onclick="submitNewOrder()" style="display: none; background-color: var(--pmf-success); border-color: var(--pmf-success); min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>Tạo Đơn Hàng & Gửi Kế Toán</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </main>
+</div>
+
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<style>
+  /* Stepper responsive styles */
+  .pmf-stepper-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    position: relative;
+  }
+  .pmf-step-item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    z-index: 2;
+    cursor: pointer;
+  }
+  .pmf-step-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--pmf-gray-200);
+    color: var(--pmf-gray-600);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+  }
+  .pmf-step-item.active .pmf-step-circle {
+    background: var(--pmf-ford-blue);
+    color: #ffffff;
+    box-shadow: 0 0 0 4px var(--pmf-ford-blue-100);
+  }
+  .pmf-step-item.completed .pmf-step-circle {
+    background: var(--pmf-success);
+    color: #ffffff;
+  }
+  .pmf-step-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--pmf-gray-900);
+  }
+  .pmf-step-desc {
+    font-size: 0.725rem;
+    color: var(--pmf-gray-500);
+  }
+  .pmf-step-line {
+    flex: 1;
+    height: 2px;
+    background: var(--pmf-gray-200);
+    margin: 0 0.75rem;
+  }
+  .pmf-step-line.active {
+    background: var(--pmf-ford-blue);
+  }
+
+  @media (max-width: 768px) {
+    .pmf-stepper-container {
+      overflow-x: auto;
+      padding-bottom: 0.5rem;
+    }
+    .pmf-step-desc {
+      display: none;
+    }
+    .pmf-step-title {
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+    .pmf-wizard-step-pane [style*="grid-template-columns: repeat(2, 1fr)"],
+    .pmf-wizard-step-pane [style*="grid-template-columns: repeat(3, 1fr)"] {
+      grid-template-columns: 1fr !important;
+    }
+    .pmf-wizard-step-pane [style*="grid-column: span 2"] {
+      grid-column: span 1 !important;
+    }
+  }
+</style>
+
+<script>
+  let currentStep = 1;
+
+  const CATALOG = {
+    'ranger-wildtrak': {
+      name: 'Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT',
+      price: 979000000,
+      colors: ['Vàng Luxe', 'Đen Panther', 'Trắng Tuyết', 'Xám Meteor', 'Bạc Tỏa Sáng'],
+      vins: [
+        { vin: 'VNPMF2026WT00188', color: 'Vàng Luxe', location: 'Kho Phú Mỹ Quận 7 - Ô A12', status: 'Sẵn sàng bán (OK)' },
+        { vin: 'VNPMF2026WT00192', color: 'Đen Panther', location: 'Kho Phú Mỹ Quận 7 - Ô A15', status: 'Sẵn sàng bán (OK)' },
+        { vin: 'WAITING_FACTORY', color: 'Trắng Tuyết', location: 'Chờ giao từ nhà máy Hải Dương', status: 'Xe chờ (ETA 10 ngày)' }
+      ]
+    },
+    'everest-titanium-plus': {
+      name: 'Ford Everest Titanium+ 2.0L Bi-Turbo 4x4 AT',
+      price: 1468000000,
+      colors: ['Trắng Tuyết', 'Đen Absolute', 'Nâu Equinox', 'Xanh Dương'],
+      vins: [
+        { vin: 'VNPMF2026EV00234', color: 'Trắng Tuyết', location: 'Showroom Phú Mỹ Ford - Trưng Bày', status: 'Sẵn sàng bán (OK XE)' },
+        { vin: 'VNPMF2026EV00238', color: 'Đen Absolute', location: 'Kho Phú Mỹ Quận 7 - Ô B02', status: 'Sẵn sàng bán (OK)' }
+      ]
+    },
+    'territory-titanium-x': {
+      name: 'Ford Territory Titanium X 1.5L EcoBoost',
+      price: 929000000,
+      colors: ['Trắng Kim Cương', 'Đen Panther', 'Đỏ Ruby', 'Nâu Ánh Kim'],
+      vins: [
+        { vin: 'VNPMF2026TR00551', color: 'Trắng Kim Cương', location: 'Kho Phú Mỹ Quận 7 - Ô B04', status: 'Sẵn sàng bán (OK)' }
+      ]
+    },
+    'explorer-limited': {
+      name: 'Ford Explorer Limited 2.3L EcoBoost 4WD',
+      price: 2099000000,
+      colors: ['Trắng Star White', 'Đen Agate', 'Xanh Stone Blue'],
+      vins: [
+        { vin: 'VNPMF2026EX00095', color: 'Trắng Star White', location: 'Showroom Phú Mỹ Ford - VIP', status: 'Sẵn sàng bán (OK)' }
+      ]
+    },
+    'transit-trend': {
+      name: 'Ford Transit Trend 16 Chỗ 2.3L TDCi',
+      price: 905000000,
+      colors: ['Bạc Nhũ', 'Trắng Kim Cương'],
+      vins: [
+        { vin: 'VNPMF2026TT00715', color: 'Bạc Nhũ', location: 'Bãi Xe Thương Mại Phú Mỹ', status: 'Sẵn sàng bán (OK)' }
+      ]
+    }
+  };
+
+  const CRM_CUSTOMERS = {
+    'CUST-001': { name: 'Nguyễn Thành Long', phone: '0903123456', idCard: '079088001234', email: 'thanhlong.nguyen@gmail.com', address: '124 Nguyễn Thị Thập, P. Tân Phú, Quận 7, TP.HCM', type: 'INDIVIDUAL' },
+    'CUST-002': { name: 'Công ty Cổ phần Vận tải & Xây dựng An Phát', phone: '0918765432', idCard: '0315892341', email: 'kinhdoanh@anphatgroup.vn', address: 'Tòa nhà Landmark 81, P. 22, Bình Thạnh, TP.HCM', type: 'COMPANY', rep: 'Ông Trần Quốc Dũng (Giám đốc)' },
+    'CUST-003': { name: 'Phạm Minh Tuấn', phone: '0989345678', idCard: '079091005678', email: 'tuanpm.arch@gmail.com', address: '45 Đường số 10, KDC Him Lam, Tân Hưng, Quận 7, TP.HCM', type: 'INDIVIDUAL' },
+    'CUST-004': { name: 'Võ Hoàng Yến', phone: '0938555999', idCard: '079194002345', email: 'hoangyen.vo@fpt.com.vn', address: 'Villa 18 Chateau, Phú Mỹ Hưng, Quận 7, TP.HCM', type: 'INDIVIDUAL' }
+  };
+
+  function formatMoney(amount) {
+    if (!amount || isNaN(amount)) return '0đ';
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+  }
+
+  function handleCustTypeChange(type) {
+    const nameLabel = document.getElementById('cust-name-label');
+    const idLabel = document.getElementById('cust-idcard-label');
+    const repGroup = document.getElementById('cust-rep-group');
+    if (type === 'COMPANY') {
+      nameLabel.innerHTML = 'Tên Công ty / Tổ chức <span style="color: var(--pmf-error);">*</span>';
+      idLabel.innerHTML = 'Mã số thuế (MST) <span style="color: var(--pmf-error);">*</span>';
+      if (repGroup) repGroup.style.display = 'block';
+    } else {
+      nameLabel.innerHTML = 'Họ và tên khách hàng <span style="color: var(--pmf-error);">*</span>';
+      idLabel.innerHTML = 'Số CCCD / CMND <span style="color: var(--pmf-error);">*</span>';
+      if (repGroup) repGroup.style.display = 'none';
+    }
+  }
+
+  function toggleCustomerSource(val) {
+    const block = document.getElementById('existing-customer-block');
+    if (block) block.style.display = (val === 'EXISTING') ? 'block' : 'none';
+  }
+
+  function selectCrmCustomer(id) {
+    if (!id || !CRM_CUSTOMERS[id]) return;
+    const c = CRM_CUSTOMERS[id];
+    document.getElementById('cust-name').value = c.name;
+    document.getElementById('cust-phone').value = c.phone;
+    document.getElementById('cust-idcard').value = c.idCard;
+    document.getElementById('cust-email').value = c.email || '';
+    document.getElementById('cust-address').value = c.address;
+    if (c.type === 'COMPANY') {
+      document.querySelector('input[name="cust-type"][value="COMPANY"]').checked = true;
+      handleCustTypeChange('COMPANY');
+      if (c.rep) document.getElementById('cust-representative').value = c.rep;
+    } else {
+      document.querySelector('input[name="cust-type"][value="INDIVIDUAL"]').checked = true;
+      handleCustTypeChange('INDIVIDUAL');
+    }
+    checkLmsDuplicate(c.phone);
+  }
+
+  function checkLmsDuplicate(phone) {
+    const feedback = document.getElementById('lms-check-feedback');
+    if (!feedback) return;
+    if (!phone || phone.trim().length < 8) {
+      feedback.style.display = 'none';
+      return;
+    }
+    const cleanPhone = phone.trim();
+    feedback.style.display = 'block';
+
+    if (cleanPhone === '0903123456') {
+      feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng hợp lệ: Đã có trên LMS của bạn (Nguyễn Văn Hùng). Được phép tạo đơn.</span>';
+    } else if (cleanPhone === '0918765432') {
+      feedback.innerHTML = '<span style="color: #b45309; font-weight: 600;">&#9888; Cảnh báo LMS: Số điện thoại đang trong thời gian chăm sóc của Sale Trần Thị Thu. Cần duyệt nếu chuyển nhượng deal.</span>';
+    } else {
+      feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng mới: Số điện thoại chưa tồn tại trong hệ thống LMS Phú Mỹ Ford. Hợp lệ 100%.</span>';
+    }
+  }
+
+  function onModelSelected(modelId) {
+    const colorSelect = document.getElementById('vehicle-color-select');
+    const vinSelect = document.getElementById('vehicle-vin-select');
+    const listPriceEl = document.getElementById('display-list-price');
+    const salePriceInput = document.getElementById('order-sale-price');
+
+    colorSelect.innerHTML = '<option value="">-- Chọn màu ngoại thất --</option>';
+    vinSelect.innerHTML = '<option value="">-- Chọn số VIN kho hoặc xe chờ --</option>';
+
+    if (!modelId || !CATALOG[modelId]) {
+      listPriceEl.textContent = '0đ';
+      return;
+    }
+
+    const item = CATALOG[modelId];
+    listPriceEl.textContent = formatMoney(item.price);
+    salePriceInput.value = item.price;
+    calculateFinancials();
+
+    // Populate colors
+    item.colors.forEach(col => {
+      const opt = document.createElement('option');
+      opt.value = col;
+      opt.textContent = col;
+      colorSelect.appendChild(opt);
+    });
+
+    // Populate VINs
+    item.vins.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.vin;
+      opt.textContent = `${v.vin} - Màu: ${v.color} (${v.status})`;
+      vinSelect.appendChild(opt);
+    });
+
+    onColorSelected();
+  }
+
+  function onColorSelected() {
+    // Keep in sync
+  }
+
+  function onVinSelected(vin) {
+    const box = document.getElementById('vin-info-box');
+    const title = document.getElementById('vin-info-title');
+    const desc = document.getElementById('vin-info-desc');
+    const modelId = document.getElementById('vehicle-model-select').value;
+
+    if (!vin || !modelId || !CATALOG[modelId]) {
+      if (box) box.style.display = 'none';
+      return;
+    }
+
+    const vItem = CATALOG[modelId].vins.find(v => v.vin === vin);
+    if (vItem) {
+      box.style.display = 'block';
+      title.textContent = `Số VIN: ${vItem.vin}`;
+      desc.textContent = `Vị trí: ${vItem.location} • Tình trạng: ${vItem.status}`;
+    }
+  }
+
+  function togglePaymentType(type) {
+    const bankBlock = document.getElementById('bank-loan-block');
+    const loanRow = document.getElementById('calc-loan-row');
+    if (type === 'VAY_NGAN_HANG') {
+      if (bankBlock) bankBlock.style.display = 'block';
+      if (loanRow) loanRow.style.display = 'flex';
+      const saleVal = Number(document.getElementById('order-sale-price').value) || 0;
+      document.getElementById('loan-amount').value = Math.round(saleVal * 0.7);
+    } else {
+      if (bankBlock) bankBlock.style.display = 'none';
+      if (loanRow) loanRow.style.display = 'none';
+      document.getElementById('loan-amount').value = 0;
+    }
+    calculateFinancials();
+  }
+
+  function calculateFinancials() {
+    const salePrice = Number(document.getElementById('order-sale-price').value) || 0;
+    const deposit = Number(document.getElementById('order-deposit-amount').value) || 0;
+    const isLoan = document.querySelector('input[name="payment-type"]:checked').value === 'VAY_NGAN_HANG';
+    const loanVal = isLoan ? (Number(document.getElementById('loan-amount').value) || 0) : 0;
+
+    const remaining = Math.max(0, salePrice - deposit - loanVal);
+
+    document.getElementById('sale-price-text').textContent = formatMoney(salePrice);
+    document.getElementById('calc-total-price').textContent = formatMoney(salePrice);
+    document.getElementById('calc-deposit-price').textContent = formatMoney(deposit);
+    document.getElementById('calc-loan-price').textContent = formatMoney(loanVal);
+    document.getElementById('calc-remaining-price').textContent = formatMoney(remaining);
+  }
+
+  function goToStep(step) {
+    if (step < 1 || step > 4) return;
+
+    // Validate step before advancing
+    if (step > currentStep) {
+      if (currentStep === 1) {
+        const name = document.getElementById('cust-name').value.trim();
+        const phone = document.getElementById('cust-phone').value.trim();
+        const idCard = document.getElementById('cust-idcard').value.trim();
+        const addr = document.getElementById('cust-address').value.trim();
+        if (!name || !phone || !idCard || !addr) {
+          if (window.pmfToast) window.pmfToast.error('Vui lòng điền đủ Họ tên, SĐT, CCCD/MST và Địa chỉ khách hàng.');
+          return;
+        }
+      } else if (currentStep === 2) {
+        const model = document.getElementById('vehicle-model-select').value;
+        const color = document.getElementById('vehicle-color-select').value;
+        if (!model || !color) {
+          if (window.pmfToast) window.pmfToast.error('Vui lòng chọn Dòng xe và Màu ngoại thất.');
+          return;
+        }
+      } else if (currentStep === 3) {
+        const salePrice = Number(document.getElementById('order-sale-price').value);
+        const deposit = Number(document.getElementById('order-deposit-amount').value);
+        if (!salePrice || deposit <= 0) {
+          if (window.pmfToast) window.pmfToast.error('Vui lòng nhập giá bán thỏa thuận và số tiền cọc đề nghị.');
+          return;
+        }
+      }
+    }
+
+    currentStep = step;
+
+    // Toggle panes
+    for (let i = 1; i <= 4; i++) {
+      const pane = document.getElementById(`wizard-step-${i}`);
+      if (pane) pane.style.display = (i === currentStep) ? 'block' : 'none';
+    }
+
+    // Toggle stepper indicators
+    document.querySelectorAll('.pmf-step-item').forEach(item => {
+      const s = Number(item.getAttribute('data-step'));
+      item.classList.remove('active', 'completed');
+      if (s === currentStep) item.classList.add('active');
+      else if (s < currentStep) item.classList.add('completed');
+    });
+
+    // Update lines
+    const lines = document.querySelectorAll('.pmf-step-line');
+    lines.forEach((line, idx) => {
+      if (idx < currentStep - 1) line.classList.add('active');
+      else line.classList.remove('active');
+    });
+
+    // Button controls
+    const btnPrev = document.getElementById('wizard-btn-prev');
+    const btnNext = document.getElementById('wizard-btn-next');
+    const btnSubmit = document.getElementById('wizard-btn-submit');
+
+    if (btnPrev) btnPrev.style.display = (currentStep === 1) ? 'none' : 'inline-flex';
+    if (btnNext) btnNext.style.display = (currentStep === 4) ? 'none' : 'inline-flex';
+    if (btnSubmit) btnSubmit.style.display = (currentStep === 4) ? 'inline-flex' : 'none';
+
+    // Populate summary if step 4
+    if (currentStep === 4) {
+      populateSummary();
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function populateSummary() {
+    document.getElementById('sum-cust-name').textContent = document.getElementById('cust-name').value;
+    document.getElementById('sum-cust-phone').textContent = document.getElementById('cust-phone').value;
+    document.getElementById('sum-cust-idcard').textContent = document.getElementById('cust-idcard').value;
+    document.getElementById('sum-cust-address').textContent = document.getElementById('cust-address').value;
+
+    const modelSelect = document.getElementById('vehicle-model-select');
+    document.getElementById('sum-vehicle-name').textContent = modelSelect.options[modelSelect.selectedIndex]?.text || '';
+    document.getElementById('sum-vehicle-color').textContent = document.getElementById('vehicle-color-select').value;
+    document.getElementById('sum-vehicle-vin').textContent = document.getElementById('vehicle-vin-select').value || 'Chờ gán số VIN';
+
+    const salePrice = Number(document.getElementById('order-sale-price').value) || 0;
+    const deposit = Number(document.getElementById('order-deposit-amount').value) || 0;
+    const isLoan = document.querySelector('input[name="payment-type"]:checked').value === 'VAY_NGAN_HANG';
+
+    document.getElementById('sum-total-amount').textContent = formatMoney(salePrice);
+    document.getElementById('sum-deposit-amount').textContent = formatMoney(deposit);
+    document.getElementById('sum-payment-method').textContent = isLoan ? `Vay ${document.getElementById('loan-bank-name').value}` : 'Tiền mặt / Ủy nhiệm chi';
+  }
+
+  function submitNewOrder() {
+    if (window.pmfModal) {
+      window.pmfModal.confirm({
+        title: 'Xác nhận tạo đơn hàng mới',
+        message: 'Bạn có chắc chắn muốn khởi tạo đơn hàng này và gửi phiếu cọc cho Kế toán duyệt?',
+        confirmText: 'Tạo đơn ngay',
+        onConfirm: function () {
+          if (window.pmfToast) {
+            window.pmfToast.success('Tạo đơn hàng PMF-DH-260316 thành công! Đã chuyển yêu cầu duyệt cọc sang Kế toán.');
+          }
+          setTimeout(() => {
+            window.location.href = '/orders/ORD-2026-0312';
+          }, 1000);
+        }
+      });
+    } else {
+      alert('Tạo đơn hàng thành công!');
+      window.location.href = '/orders';
+    }
+  }
+
+  // Pre-select first vehicle on load for ease of testing
+  document.addEventListener('DOMContentLoaded', function () {
+    const sel = document.getElementById('vehicle-model-select');
+    if (sel && sel.options.length > 1) {
+      sel.selectedIndex = 1;
+      onModelSelected(sel.value);
+    }
+  });
+</script>

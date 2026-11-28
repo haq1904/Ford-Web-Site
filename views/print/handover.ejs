@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title><%= typeof title !== 'undefined' ? title : 'Biên Bản Bàn Giao Xe & Kiểm Tra PDI - Phú Mỹ Ford' %></title>
+  <link rel="stylesheet" href="/css/print.css">
+  <style>
+    /* Styling riêng cho checkbox PDI */
+    .pdi-check-box {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid #000000;
+      border-radius: 2px;
+      vertical-align: middle;
+      text-align: center;
+      line-height: 13px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .pdi-check-box.checked::after {
+      content: "✓";
+    }
+    .pdi-subtable td {
+      font-size: 10.5pt;
+      padding: 5px 6px;
+    }
+  </style>
+</head>
+<body class="pmf-print-mode">
+
+  <!-- ==================== THANH CÔNG CỤ IN ẤN ==================== -->
+  <div class="pmf-print-toolbar">
+    <div class="pmf-print-toolbar-left">
+      <a href="/orders" class="pmf-print-btn pmf-print-btn-secondary" title="Quay lại">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        <span>Quay Lại</span>
+      </a>
+      <div>
+        <div class="pmf-print-toolbar-title">MẪU P3: BIÊN BẢN BÀN GIAO XE & PDI CHECKLIST (5 TRANG)</div>
+        <div class="pmf-print-toolbar-subtitle">Hồ sơ bàn giao chính thức &bull; Xe Ford Everest Titanium+ 4x4 (VIN: VNPMF2026EV00235)</div>
+      </div>
+    </div>
+
+    <div class="pmf-print-toolbar-right">
+      <button type="button" class="pmf-print-btn pmf-print-btn-primary" onclick="window.print()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"></polyline>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+          <rect x="6" y="14" width="12" height="8"></rect>
+        </svg>
+        <span>In Biên Bản (5 Trang A4)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== KHUNG 5 TRANG IN A4 LIÊN TIẾP ==================== -->
+  <div class="pmf-print-viewport">
+
+    <!-- #################### TRANG 1 / 5: THÔNG TIN XE & HỒ SƠ GIẤY TỜ #################### -->
+    <div class="pmf-paper-page">
+      <table class="doc-header-table">
+        <tr>
+          <td style="width: 55%;">
+            <div class="doc-brand-title">CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
+            <div class="doc-brand-info">
+              Bộ phận Dịch vụ & Bàn giao xe mới (PDI Delivery Department)<br>
+              Lô B1, Đường C2, KCN Cát Lái 2, TP. Thủ Đức, TP. Hồ Chí Minh
+            </div>
+          </td>
+          <td style="width: 45%; text-align: center;">
+            <div class="doc-national-motto">
+              <div class="country">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+              <div class="motto">Độc lập - Tự do - Hạnh phúc</div>
+              <div class="divider"></div>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <div class="doc-main-title">BIÊN BẢN BÀN GIAO XE Ô TÔ</div>
+      <div class="doc-sub-code">Số hồ sơ: BB-BG-2026/0298 &bull; Ngày lập: 02/03/2026</div>
+
+      <div style="font-size: 11.5pt; margin-bottom: 0.75rem;">
+        Hôm nay, ngày 02 tháng 03 năm 2026, tại Showroom Phú Mỹ Ford, hai bên tiến hành bàn giao xe ô tô:
+      </div>
+
+      <!-- Đại diện giao & nhận -->
+      <div class="doc-section-heading">I. ĐẠI DIỆN CÁC BÊN GIAO NHẬN</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1rem; font-size: 11pt;">
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 10px; border-radius: 4px;">
+          <strong>ĐẠI DIỆN BÊN GIAO (BÊN A):</strong><br>
+          - Đơn vị: CÔNG TY CỔ PHẦN PHÚ MỸ FORD<br>
+          - Ông: <strong>Trần Thị Thu</strong> &bull; Chức vụ: Tư vấn bán hàng<br>
+          - Ông: <strong>Vũ Đình Khang</strong> &bull; Chức vụ: Kỹ thuật viên PDI
+        </div>
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 10px; border-radius: 4px;">
+          <strong>ĐẠI DIỆN BÊN NHẬN (BÊN B):</strong><br>
+          - Khách hàng: <strong>ÔNG TRẦN QUỐC BẢO</strong><br>
+          - Số CCCD: <strong>079085006789</strong><br>
+          - SĐT: <strong>0908 889 999</strong><br>
+          - Địa chỉ: 56 Nguyễn Hữu Thọ, P. Tân Hưng, Quận 7, TP.HCM
+        </div>
+      </div>
+
+      <!-- Thông tin xe -->
+      <div class="doc-section-heading">II. THÔNG TIN XE Ô TÔ BÀN GIAO</div>
+      <table class="doc-table">
+        <tbody>
+          <tr>
+            <td style="width: 25%; font-weight: 600;">1. Nhãn hiệu - Dòng xe:</td>
+            <td style="width: 75%; font-weight: 700;">FORD EVEREST TITANIUM+ 2.0L BI-TURBO 4X4 AT</td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600;">2. Số khung (VIN):</td>
+            <td style="font-family: monospace; font-weight: 700; color: #002c6c;">VNPMF2026EV00235</td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600;">3. Số máy (Engine No):</td>
+            <td style="font-family: monospace; font-weight: 700;">EN-EV26-4432</td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600;">4. Màu sắc:</td>
+            <td>Ngoại thất: <strong>Đen Absolute</strong> &bull; Nội thất: <strong>Da cao cấp đen</strong></td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600;">5. Biển số xe:</td>
+            <td style="font-weight: 700; color: #16a34a;">51K - 899.28 (TP. Hồ Chí Minh)</td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600;">6. Chỉ số đồng hồ (ODO):</td>
+            <td><strong>18 km</strong> (Xe mới nguyên bản phục vụ kiểm tra kỹ thuật trước giao)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Danh mục giấy tờ xe -->
+      <div class="doc-section-heading">III. DANH MỤC HỒ SƠ GIẤY TỜ PHÁP LÝ BÀN GIAO</div>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th style="width: 40px;">STT</th>
+            <th>Tên Loại Giấy Tờ Bàn Giao</th>
+            <th style="width: 80px;">Số Lượng</th>
+            <th style="width: 100px;">Tình Trạng</th>
+            <th style="width: 100px;">Khách Ký</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align: center;">01</td>
+            <td>Hóa đơn GTGT điện tử (Bản thể hiện chính thức của Phú Mỹ Ford)</td>
+            <td style="text-align: center;">01 bản</td>
+            <td style="text-align: center;">Gốc hợp lệ</td>
+            <td style="text-align: center;">Đã nhận</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">02</td>
+            <td>Giấy chứng nhận chất lượng ATKT & Bảo vệ môi trường (Bản sao công chứng)</td>
+            <td style="text-align: center;">01 bản</td>
+            <td style="text-align: center;">Gốc hợp lệ</td>
+            <td style="text-align: center;">Đã nhận</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">03</td>
+            <td>Giấy hẹn lấy Giấy đăng ký xe ô tô (Bản gốc do CSGT cấp)</td>
+            <td style="text-align: center;">01 bản</td>
+            <td style="text-align: center;">Hẹn ngày 08/03</td>
+            <td style="text-align: center;">Đã nhận</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">04</td>
+            <td>Giấy chứng nhận kiểm định an toàn kỹ thuật xe cơ giới</td>
+            <td style="text-align: center;">01 bản</td>
+            <td style="text-align: center;">Hạn 36 tháng</td>
+            <td style="text-align: center;">Đã nhận</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">05</td>
+            <td>Giấy chứng nhận bảo hiểm TNDS bắt buộc & Bảo hiểm vật chất xe</td>
+            <td style="text-align: center;">01 bộ</td>
+            <td style="text-align: center;">Hiệu lực 1 năm</td>
+            <td style="text-align: center;">Đã nhận</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">06</td>
+            <td>Sổ Bảo Hành điện tử Ford & Sách Hướng dẫn sử dụng xe</td>
+            <td style="text-align: center;">01 bộ</td>
+            <td style="text-align: center;">Mới 100%</td>
+            <td style="text-align: center;">Đã nhận</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Footer trang 1 -->
+      <div class="doc-page-footer">
+        <span>Biên bản bàn giao xe &bull; Phú Mỹ Ford</span>
+        <span>Trang 1 / 5</span>
+        <span>VIN: VNPMF2026EV00235</span>
+      </div>
+    </div>
+
+    <!-- #################### TRANG 2 / 5: PDI NGOẠI THẤT & KHOANG ĐỘNG CƠ #################### -->
+    <div class="pmf-paper-page">
+      <div class="doc-brand-title" style="font-size: 11pt;">CÔNG TY CỔ PHẦN PHÚ MỸ FORD - PHÒNG DỊCH VỤ KỸ THUẬT PDI</div>
+      <div class="doc-main-title" style="font-size: 14pt; margin: 0.75rem 0 0.25rem;">
+        PHIẾU KIỂM TRA CHẤT LƯỢNG TRƯỚC GIAO XE (PDI CHECKLIST)
+      </div>
+      <div class="doc-sub-code" style="margin-bottom: 0.75rem;">
+        PHẦN 1: NGOẠI THẤT, HỆ THỐNG ĐÈN & KHOANG ĐỘNG CƠ
+      </div>
+
+      <div style="font-size: 11pt; margin-bottom: 0.5rem;">
+        Quy chuẩn kiểm tra 32 hạng mục kỹ thuật bởi Kỹ thuật viên PDI được chứng nhận bởi Ford Việt Nam:
+      </div>
+
+      <!-- Bảng Ngoại thất -->
+      <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px; color: #002c6c;">1. KIỂM TRA NGOẠI THẤT & THÂN VỎ XE:</div>
+      <table class="doc-table pdi-subtable">
+        <thead>
+          <tr>
+            <th style="width: 35px;">STT</th>
+            <th>Hạng Mục Kiểm Tra Ngoại Thất</th>
+            <th style="width: 70px;">Đạt</th>
+            <th style="width: 80px;">Không Đạt</th>
+            <th>Ghi Chú Đánh Giá Kỹ Thuật</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align: center;">01</td>
+            <td>Bề mặt sơn toàn bộ xe (Độ bóng, không trầy xước, không vết xước dăm)</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Hoàn hảo, đã phủ bóng bảo vệ</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">02</td>
+            <td>Độ khít các khe hở nắp capo, cốp sau, 4 cánh cửa theo tiêu chuẩn Ford</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Đều chuẩn tiêu chuẩn xuất xưởng</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">03</td>
+            <td>Kính chắn gió trước, kính lưng sau, kính 4 cửa không rạn nứt</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Đã dán phim cách nhiệt 3M chính hãng</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">04</td>
+            <td>Cụm đèn pha Matrix LED, dải LED ban ngày, đèn sương mù LED</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Hoạt động tốt, góc chiếu chuẩn</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">05</td>
+            <td>Cụm đèn hậu LED, đèn báo rẽ, đèn phanh trên cao, đèn soi biển số</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Hoạt động đồng bộ 100%</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">06</td>
+            <td>Mâm hợp kim 20 inch và 04 lốp xe không vết nứt, đúng áp suất quy định</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Áp suất 4 bánh: 2.4 bar (35 PSI)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Bảng Khoang động cơ -->
+      <div style="font-weight: 700; font-size: 11pt; margin: 10px 0 4px; color: #002c6c;">2. KIỂM TRA KHOANG ĐỘNG CƠ & HỆ DẪN ĐỘNG:</div>
+      <table class="doc-table pdi-subtable">
+        <thead>
+          <tr>
+            <th style="width: 35px;">STT</th>
+            <th>Hạng Mục Kiểm Tra Khoang Máy</th>
+            <th style="width: 70px;">Đạt</th>
+            <th style="width: 80px;">Không Đạt</th>
+            <th>Ghi Chú Đánh Giá Kỹ Thuật</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align: center;">07</td>
+            <td>Mức dầu bôi trơn động cơ (Engine Oil Level)</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Đầy đủ mức Max, dầu chính hãng Ford</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">08</td>
+            <td>Mức nước làm mát động cơ (Coolant Fluid)</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Đúng vạch tiêu chuẩn Cold Max</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">09</td>
+            <td>Mức dầu phanh / dầu trợ lực lái thủy lực (Brake Fluid)</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Chuẩn mức an toàn</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">10</td>
+            <td>Ắc quy khởi động 12V (Điện thế & Độ chặt các đầu cọc cực)</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Điện áp: 12.6V, cọc cực siết chặt</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">11</td>
+            <td>Dây đai truyền động (Curoa tổng), ống dẫn nhiên liệu, đường ống gió</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Không rò rỉ, không kêu cọ xát</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">12</td>
+            <td>Nắp che khoang động cơ, tấm cách âm capo, que chống capo</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Cố định chắc chắn, sạch sẽ</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Footer trang 2 -->
+      <div class="doc-page-footer">
+        <span>Biên bản bàn giao xe &bull; Phú Mỹ Ford</span>
+        <span>Trang 2 / 5</span>
+        <span>VIN: VNPMF2026EV00235</span>
+      </div>
+    </div>
+
+    <!-- #################### TRANG 3 / 5: PDI NỘI THẤT & ĐIỆN TỬ #################### -->
+    <div class="pmf-paper-page">
+      <div class="doc-brand-title" style="font-size: 11pt;">CÔNG TY CỔ PHẦN PHÚ MỸ FORD - PHÒNG DỊCH VỤ KỸ THUẬT PDI</div>
+      <div class="doc-main-title" style="font-size: 14pt; margin: 0.75rem 0 0.25rem;">
+        PHIẾU KIỂM TRA CHẤT LƯỢNG TRƯỚC GIAO XE (PDI CHECKLIST)
+      </div>
+      <div class="doc-sub-code" style="margin-bottom: 0.75rem;">
+        PHẦN 2: NỘI THẤT, HỆ THỐNG SYNC 4 & TIỆN NGHI ĐIỆN TỬ
+      </div>
+
+      <!-- Bảng Nội thất -->
+      <div style="font-weight: 700; font-size: 11pt; margin-bottom: 4px; color: #002c6c;">3. KIỂM TRA NỘI THẤT, GHẾ NGỒI & DÂY AN TOÀN:</div>
+      <table class="doc-table pdi-subtable">
+        <thead>
+          <tr>
+            <th style="width: 35px;">STT</th>
+            <th>Hạng Mục Kiểm Tra Nội Thất</th>
+            <th style="width: 70px;">Đạt</th>
+            <th style="width: 80px;">Không Đạt</th>
+            <th>Ghi Chú Đánh Giá Kỹ Thuật</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align: center;">13</td>
+            <td>Da bọc ghế 7 chỗ ngồi (Độ căng, đường may, không bám bẩn)</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Ghế da mới 100%, nguyên nilon</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">14</td>
+            <td>Chức năng chỉnh điện 8 hướng ghế lái và ghế phụ phía trước</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Motor êm ái, trượt mượt mà</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">15</td>
+            <td>Hàng ghế thứ 3 gập điện 50:50 bằng nút bấm khoang hành lý</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Hoạt động bình thường cả 2 bên</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">16</td>
+            <td>Dây đai an toàn 3 điểm cho tất cả 7 vị trí ngồi trên xe</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Cơ cấu khóa hãm nhạy, rút tốt</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">17</td>
+            <td>Cửa sổ trời toàn cảnh Panorama và rèm che nắng trần xe</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Đóng mở 1 chạm, chống kẹt tốt</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Bảng Điện tử & Màn hình SYNC 4 -->
+      <div style="font-weight: 700; font-size: 11pt; margin: 10px 0 4px; color: #002c6c;">4. HỆ THỐNG MÀN HÌNH, SYNC 4 & TÍNH NĂNG THÔNG MINH:</div>
+      <table class="doc-table pdi-subtable">
+        <thead>
+          <tr>
+            <th style="width: 35px;">STT</th>
+            <th>Hạng Mục Điện Tử - Âm Thanh - Điều Hòa</th>
+            <th style="width: 70px;">Đạt</th>
+            <th style="width: 80px;">Không Đạt</th>
+            <th>Ghi Chú Đánh Giá Kỹ Thuật</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align: center;">18</td>
+            <td>Màn hình trung tâm cảm ứng 12 inch đặt dọc (SYNC 4A tiếng Việt)</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Cảm ứng nhạy, đã cài bản đồ VN</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">19</td>
+            <td>Màn hình đồng hồ kỹ thuật số 12.4 inch sau vô lăng</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Hiển thị sắc nét, không lỗi cảnh báo</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">20</td>
+            <td>Kết nối Apple CarPlay & Android Auto không dây</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Đã kiểm tra kết nối với iPhone</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">21</td>
+            <td>Hệ thống âm thanh cao cấp B&O 12 loa siêu trầm</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Âm thanh trong trẻo, bass uy lực</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">22</td>
+            <td>Hệ thống điều hòa tự động 2 vùng độc lập & Cửa gió hàng ghế 2, 3</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Làm lạnh nhanh, nhiệt độ cửa gió 7°C</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">23</td>
+            <td>Hệ thống camera 360 độ và cảm biến hỗ trợ đỗ xe trước/sau</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Góc nhìn rõ nét ngày/đêm</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">24</td>
+            <td>Cốp sau đóng mở điện thông minh rảnh tay (Đá cốp)</td>
+            <td style="text-align: center;"><span class="pdi-check-box checked"></span></td>
+            <td style="text-align: center;"><span class="pdi-check-box"></span></td>
+            <td>Cảm biến chân phản hồi chính xác</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Footer trang 3 -->
+      <div class="doc-page-footer">
+        <span>Biên bản bàn giao xe &bull; Phú Mỹ Ford</span>
+        <span>Trang 3 / 5</span>
+        <span>VIN: VNPMF2026EV00235</span>
+      </div>
+    </div>
+
+    <!-- #################### TRANG 4 / 5: PHỤ KIỆN TIÊU CHUẨN & QUÀ TẶNG #################### -->
+    <div class="pmf-paper-page">
+      <div class="doc-brand-title" style="font-size: 11pt;">CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
+      <div class="doc-main-title" style="font-size: 14pt; margin: 0.75rem 0 0.25rem;">
+        DANH MỤC TRANG BỊ THEO XE & PHỤ KIỆN BÀN GIAO
+      </div>
+      <div class="doc-sub-code" style="margin-bottom: 1rem;">
+        Kiểm đếm thực tế có sự chứng kiến đầy đủ của Tư vấn bán hàng và Khách hàng
+      </div>
+
+      <div class="doc-section-heading">1. TRANG THIẾT BỊ TIÊU CHUẨN THEO XE (NHÀ MÁY):</div>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th style="width: 40px;">STT</th>
+            <th>Tên Trang Bị / Dụng Cụ Theo Xe</th>
+            <th style="width: 75px;">Số Lượng</th>
+            <th style="width: 130px;">Tình Trạng Bàn Giao</th>
+            <th>Ký Nhận Kiểm Đếm</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align: center;">01</td>
+            <td>Lốp dự phòng nguyên bản (Treo dưới gầm xe)</td>
+            <td style="text-align: center;">01 cái</td>
+            <td style="text-align: center;">Mới 100%, đủ áp suất</td>
+            <td style="text-align: center;">Đã kiểm tra dưới gầm</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">02</td>
+            <td>Con đội thủy lực chính hãng nâng hạ xe</td>
+            <td style="text-align: center;">01 bộ</td>
+            <td style="text-align: center;">Kèm tay quay con đội</td>
+            <td style="text-align: center;">Đã nhận trong hộc đồ</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">03</td>
+            <td>Bộ cờ lê, tuýp tháo mở bu-lông bánh xe</td>
+            <td style="text-align: center;">01 túi</td>
+            <td style="text-align: center;">Đầy đủ đầu tuýp chuẩn</td>
+            <td style="text-align: center;">Đã nhận trong hộc đồ</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">04</td>
+            <td>Móc kéo xe cứu hộ khẩn cấp (Towing Hook)</td>
+            <td style="text-align: center;">01 cái</td>
+            <td style="text-align: center;">Nguyên bản theo xe</td>
+            <td style="text-align: center;">Đã nhận</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">05</td>
+            <td>Chìa khóa thông minh Smartkey điều khiển từ xa</td>
+            <td style="text-align: center;">02 chìa</td>
+            <td style="text-align: center;">Đầy đủ mã số thẻ chìa</td>
+            <td style="text-align: center;">Đã thử đề nổ từ xa</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="doc-section-heading" style="margin-top: 1.25rem;">2. PHỤ KIỆN LẮP THÊM & QUÀ TẶNG KHUYẾN MÃI ĐẠI LÝ:</div>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th style="width: 40px;">STT</th>
+            <th>Tên Phụ Kiện & Quà Tặng Khuyến Mãi</th>
+            <th style="width: 75px;">Số Lượng</th>
+            <th style="width: 130px;">Tình Trạng Lắp Đặt</th>
+            <th>Thời Hạn Bảo Hành</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align: center;">06</td>
+            <td>Phim cách nhiệt 3M Crystalline chính hãng USA</td>
+            <td style="text-align: center;">Toàn xe</td>
+            <td style="text-align: center;">Đã dán kính lái + sườn</td>
+            <td style="text-align: center;">10 năm (Thẻ điện tử)</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">07</td>
+            <td>Thảm lót sàn cao cấp Simili đúc khuôn Everest</td>
+            <td style="text-align: center;">01 bộ</td>
+            <td style="text-align: center;">Đã trải 3 hàng ghế</td>
+            <td style="text-align: center;">01 năm</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">08</td>
+            <td>Camera hành trình Vietmap SpeedMap M1 trước/sau</td>
+            <td style="text-align: center;">01 bộ</td>
+            <td style="text-align: center;">Kèm thẻ nhớ 64GB</td>
+            <td style="text-align: center;">12 tháng</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">09</td>
+            <td>Túi cứu hộ khẩn cấp Ford (Tam giác phản quang, dây câu bình)</td>
+            <td style="text-align: center;">01 túi</td>
+            <td style="text-align: center;">Đặt khoang hành lý</td>
+            <td style="text-align: center;">Chính hãng Ford</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">10</td>
+            <td>Dù che mưa cao cấp + Nón lưỡi trai Phú Mỹ Ford</td>
+            <td style="text-align: center;">02 món</td>
+            <td style="text-align: center;">Quà tặng kỷ niệm</td>
+            <td style="text-align: center;">-</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Footer trang 4 -->
+      <div class="doc-page-footer">
+        <span>Biên bản bàn giao xe &bull; Phú Mỹ Ford</span>
+        <span>Trang 4 / 5</span>
+        <span>VIN: VNPMF2026EV00235</span>
+      </div>
+    </div>
+
+    <!-- #################### TRANG 5 / 5: CAM KẾT & KÝ TÊN 4 BÊN #################### -->
+    <div class="pmf-paper-page">
+      <div class="doc-brand-title" style="font-size: 11pt;">CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
+      <div class="doc-main-title" style="font-size: 14pt; margin: 0.75rem 0 0.25rem;">
+        HƯỚNG DẪN BẢO HÀNH, SỬ DỤNG AN TOÀN & XÁC NHẬN BÀN GIAO
+      </div>
+      <div class="doc-sub-code" style="margin-bottom: 1rem;">
+        Hoàn tất toàn bộ quy trình giao xe mới trao tay khách hàng
+      </div>
+
+      <!-- Lịch bảo dưỡng -->
+      <div class="doc-section-heading">1. HƯỚNG DẪN MỐC BẢO DƯỠNG ĐỊNH KỲ CHÍNH HÃNG:</div>
+      <div style="font-size: 11pt; line-height: 1.5; text-align: justify; margin-bottom: 1rem;">
+        - <strong>Mốc 1.000 km đầu tiên (Bảo dưỡng miễn phí công lao động):</strong> Kiểm tra siết lực bu-lông bánh xe, kiểm tra mức dầu phanh, nước làm mát, quét lỗi điện tử toàn xe.<br>
+        - <strong>Mỗi 10.000 km hoặc 06 tháng tiếp theo:</strong> Thay dầu động cơ tổng hợp chính hãng Motorcraft, thay lọc dầu, kiểm tra hệ thống treo, cân bằng động bánh xe.<br>
+        - <strong>Hotline Cứu Hộ 24/7 & Hỗ Trợ Kỹ Thuật Phú Mỹ Ford:</strong> <strong>1900 56 56 78</strong> hoặc <strong>0908 123 456</strong>.
+      </div>
+
+      <!-- Cam kết của khách hàng -->
+      <div class="doc-section-heading">2. Ý KIẾN VÀ CAM KẾT XÁC NHẬN CỦA KHÁCH HÀNG:</div>
+      <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; padding: 12px 14px; border-radius: 4px; font-size: 11pt; line-height: 1.55; text-align: justify; margin-bottom: 1.5rem;">
+        Tôi, <strong>ÔNG TRẦN QUỐC BẢO</strong>, đại diện Bên Nhận Xe xác nhận:<br>
+        1. Đã trực tiếp cùng nhân viên kỹ thuật kiểm tra toàn diện xe ô tô <strong>Ford Everest Titanium+ 4x4 (VIN: VNPMF2026EV00235)</strong> theo toàn bộ danh mục PDI Checklist nêu trên.<br>
+        2. Tình trạng thân vỏ sơn ngoài, kính, nội thất da, hệ thống máy móc động cơ hoàn toàn mới 100%, nguyên vẹn, không có bất kỳ trầy xước hay khiếm khuyết nào tại thời điểm nhận xe.<br>
+        3. Đã nhận đủ toàn bộ hồ sơ pháp lý, sách hướng dẫn, 02 chìa khóa thông minh Smartkey và danh mục quà tặng phụ kiện đi kèm.<br>
+        4. Đã được Tư vấn bán hàng hướng dẫn chi tiết cách vận hành các tính năng lái xe an toàn, cách sử dụng hệ dẫn động 2 cầu điện tử 4WD và lịch bảo dưỡng định kỳ.<br>
+        <strong>Tôi hoàn toàn hài lòng với chất lượng xe và chất lượng dịch vụ của Phú Mỹ Ford.</strong>
+      </div>
+
+      <!-- Chữ ký 4 bên -->
+      <div class="doc-signature-grid-4col">
+        <div>
+          <div class="doc-sign-role" style="font-size: 10.5pt;">KỸ THUẬT VIÊN PDI</div>
+          <div class="doc-sign-note">(Ký & ghi rõ họ tên)</div>
+          <div class="doc-sign-space"></div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;">VŨ ĐÌNH KHANG</div>
+        </div>
+
+        <div>
+          <div class="doc-sign-role" style="font-size: 10.5pt;">TƯ VẤN BÁN HÀNG</div>
+          <div class="doc-sign-note">(Ký & ghi rõ họ tên)</div>
+          <div class="doc-sign-space"></div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;">TRẦN THỊ THU</div>
+        </div>
+
+        <div>
+          <div class="doc-sign-role" style="font-size: 10.5pt;">TRƯỞNG PHÒNG BÁN HÀNG</div>
+          <div class="doc-sign-note">(Ký & ghi rõ họ tên)</div>
+          <div class="doc-sign-space"></div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;">NGUYỄN TIẾN DŨNG</div>
+        </div>
+
+        <div>
+          <div class="doc-sign-role" style="font-size: 10.5pt;">KHÁCH HÀNG NHẬN XE</div>
+          <div class="doc-sign-note">(Ký & ghi rõ họ tên)</div>
+          <div class="doc-sign-space"></div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;">TRẦN QUỐC BẢO</div>
+        </div>
+      </div>
+
+      <!-- Lời cảm ơn -->
+      <div style="margin-top: 2rem; text-align: center; font-size: 11pt; font-style: italic; color: #002c6c; font-weight: 600;">
+        Kính chúc Quý khách hàng Vạn Dặm Bình An cùng chiếc xe Ford Everest hoàn toàn mới!
+      </div>
+
+      <!-- Footer trang 5 -->
+      <div class="doc-page-footer">
+        <span>Biên bản bàn giao xe &bull; Phú Mỹ Ford</span>
+        <span>Trang 5 / 5 (Hoàn tất)</span>
+        <span>VIN: VNPMF2026EV00235</span>
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>

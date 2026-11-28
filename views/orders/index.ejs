@@ -1,0 +1,563 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Header Tiêu đề -->
+    <div style="margin-bottom: 1.5rem;">
+      <nav aria-label="Breadcrumb" style="font-size: 0.8rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>/</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Quản lý Đơn hàng</span>
+      </nav>
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.35rem 0; letter-spacing: -0.02em;">
+            Danh Sách Đơn Hàng & Hợp Đồng Bán Xe
+          </h1>
+          <p style="color: var(--pmf-gray-600); font-size: 0.875rem; margin: 0;">
+            Theo dõi vòng đời đơn hàng: Đặt cọc &rarr; Giữ VIN &rarr; Hồ sơ Ngân hàng &rarr; Đăng ký biển số &rarr; Bàn giao xe PDI.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline" id="btn-export-excel" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Xuất Báo Cáo Excel</span>
+          </button>
+          <a href="/orders/create" class="btn btn-primary" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>+ Tạo Đơn Hàng Mới</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. THỐNG KÊ KPI ĐƠN HÀNG (4 Thẻ KPI) -->
+    <section aria-label="Thống kê KPI đơn hàng" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-grid">
+        <!-- KPI 1: Tổng đơn hàng -->
+        <div class="pmf-kpi-card">
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">TỔNG ĐƠN HÀNG THÁNG 2</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" id="kpi-total-orders">5 <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span></div>
+          <div class="pmf-kpi-footer">
+            <span class="pmf-kpi-trend up">&uarr; +12%</span>
+            <span>Tổng giá trị: <strong>6.47 Tỷ</strong></span>
+          </div>
+        </div>
+
+        <!-- KPI 2: Chờ duyệt cọc -->
+        <div class="pmf-kpi-card">
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">CHỜ KẾ TOÁN DUYỆT CỌC</span>
+            <div class="pmf-kpi-icon" style="background: #ffedd5; color: #c2410c;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" id="kpi-pending-deposit" style="color: #c2410c;">1 <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span></div>
+          <div class="pmf-kpi-footer">
+            <span>Tiền cọc chờ xác nhận: <strong>30.000.000đ</strong></span>
+          </div>
+        </div>
+
+        <!-- KPI 3: Đang xử lý hồ sơ -->
+        <div class="pmf-kpi-card">
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">ĐANG XỬ LÝ HỒ SƠ / VAY NH</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-info);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 21h18"></path>
+                <path d="M3 10h18"></path>
+                <path d="M5 6l7-3 7 3"></path>
+                <path d="M4 10v11"></path>
+                <path d="M20 10v11"></path>
+              </svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" id="kpi-processing" style="color: var(--pmf-info);">2 <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span></div>
+          <div class="pmf-kpi-footer">
+            <span>Vietcombank & Techcombank</span>
+          </div>
+        </div>
+
+        <!-- KPI 4: Chờ giao xe -->
+        <div class="pmf-kpi-card">
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">SẴN SÀNG BÀN GIAO (PDI)</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1" y="3" width="15" height="13"></rect>
+                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                <circle cx="18.5" cy="18.5" r="2.5"></circle>
+              </svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" id="kpi-ready-delivery" style="color: var(--pmf-success);">1 <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span></div>
+          <div class="pmf-kpi-footer">
+            <span class="pmf-kpi-trend up">Giao 02/03</span>
+            <span>Xe Everest Titanium+</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. FILTER BAR & CÔNG CỤ TÌM KIẾM ĐƠN HÀNG -->
+    <div class="pmf-filter-bar" style="margin-bottom: 1.25rem;">
+      <div class="pmf-filter-group">
+        <!-- Ô Tìm kiếm nhanh -->
+        <div class="pmf-search-wrapper" style="max-width: 380px;">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input type="text" id="order-search-input" class="pmf-search-input" placeholder="Mã đơn (PMF-DH...), Tên khách, SĐT..." aria-label="Tìm kiếm đơn hàng" />
+        </div>
+
+        <!-- Lọc theo Trạng thái -->
+        <select id="order-status-filter" class="pmf-filter-select" aria-label="Lọc theo trạng thái">
+          <option value="">Tất cả trạng thái</option>
+          <option value="CHO_COC">Chờ cọc</option>
+          <option value="DA_COC">Đã nhận cọc</option>
+          <option value="CHO_DUYET">Chờ duyệt ngoại lệ</option>
+          <option value="CHO_GIAO">Chờ bàn giao (PDI)</option>
+          <option value="DA_GIAO">Đã bàn giao</option>
+          <option value="HUY">Đã hủy cọc</option>
+        </select>
+
+        <!-- Lọc theo Phương thức thanh toán -->
+        <select id="order-payment-filter" class="pmf-filter-select" aria-label="Lọc theo phương thức">
+          <option value="">Tất cả phương thức</option>
+          <option value="TIEN_MAT">Tiền mặt / Chuyển khoản</option>
+          <option value="VAY_NGAN_HANG">Vay ngân hàng</option>
+        </select>
+
+        <!-- Lọc theo Thời gian -->
+        <select id="order-period-filter" class="pmf-filter-select" aria-label="Lọc theo thời gian">
+          <option value="ALL">Tất cả thời gian</option>
+          <option value="TODAY">Hôm nay</option>
+          <option value="WEEK">Tuần này</option>
+          <option value="MONTH" selected>Tháng 02/2026</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" id="btn-reset-filters" class="btn btn-outline" style="min-height: 44px;" title="Xóa bộ lọc">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+          <span>Đặt lại</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. BẢNG DỮ LIỆU ĐƠN HÀNG (Desktop Table + Mobile Cards) -->
+    <div class="pmf-table-container">
+      <table class="pmf-table-card" id="orders-table">
+        <thead>
+          <tr>
+            <th style="width: 140px;">Mã Đơn / Ngày Tạo</th>
+            <th>Khách Hàng</th>
+            <th>Xe & Số VIN</th>
+            <th style="min-width: 170px;">Tiền Cọc & Giá Trị</th>
+            <th>Hình Thức & Sale</th>
+            <th style="width: 130px; text-align: center;">Trạng Thái</th>
+            <th style="width: 120px; text-align: right;">Thao Tác</th>
+          </tr>
+        </thead>
+        <tbody id="orders-tbody">
+          <!-- Rendered by JavaScript -->
+        </tbody>
+      </table>
+
+      <!-- Empty state khi không tìm thấy kết quả -->
+      <div id="orders-empty-state" style="display: none; padding: 3rem 1.5rem; text-align: center;">
+        <div style="width: 56px; height: 56px; margin: 0 auto 1rem; border-radius: var(--radius-full); background: var(--pmf-gray-100); display: flex; align-items: center; justify-content: center; color: var(--pmf-gray-400);">
+          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </div>
+        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--pmf-gray-800); margin-bottom: 0.25rem;">Không tìm thấy đơn hàng phù hợp</h3>
+        <p style="color: var(--pmf-gray-500); font-size: 0.875rem; margin-bottom: 1.25rem;">Thử thay đổi từ khóa tìm kiếm hoặc điều chỉnh lại các tiêu chí lọc.</p>
+        <button type="button" class="btn btn-outline" onclick="resetFilters()">Xóa bộ lọc tìm kiếm</button>
+      </div>
+
+      <!-- Phân trang & Đếm số lượng -->
+      <div style="padding: 1rem 1.25rem; border-top: 1px solid var(--pmf-gray-200); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; font-size: 0.85rem; color: var(--pmf-gray-600); background: #ffffff;">
+        <div>
+          Hiển thị <strong id="order-count-shown">5</strong> trong tổng số <strong id="order-count-total">5</strong> đơn hàng
+        </div>
+        <div style="display: flex; gap: 0.35rem;">
+          <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.75rem; min-height: 38px; font-size: 0.8rem;" disabled>&larr; Trước</button>
+          <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.85rem; min-height: 38px; font-size: 0.8rem;">1</button>
+          <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.75rem; min-height: 38px; font-size: 0.8rem;" disabled>Sau &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    'use strict';
+
+    // Mock data đơn hàng đầy đủ
+    const DEFAULT_ORDERS = [
+      {
+        id: 'ORD-2026-0312',
+        orderNumber: 'PMF-DH-260312',
+        createdAt: '2026-02-26 14:30',
+        customerName: 'Nguyễn Thành Long',
+        customerPhone: '0903123456',
+        customerType: 'Cá nhân',
+        vehicleName: 'Ford Ranger Wildtrak 2.0L 4x4 AT',
+        color: 'Vàng Luxe',
+        vin: 'VNPMF2026WT00189',
+        totalAmount: 979000000,
+        depositAmount: 50000000,
+        paidAmount: 50000000,
+        status: 'DA_COC',
+        statusLabel: 'Đã nhận cọc',
+        paymentMethod: 'VAY_NGAN_HANG',
+        bankName: 'Vietcombank',
+        saleName: 'Nguyễn Văn Hùng'
+      },
+      {
+        id: 'ORD-2026-0310',
+        orderNumber: 'PMF-DH-260310',
+        createdAt: '2026-02-27 09:15',
+        customerName: 'Công ty CP Vận tải An Phát',
+        customerPhone: '0918765432',
+        customerType: 'Doanh nghiệp',
+        vehicleName: 'Ford Transit Trend 16 Chỗ',
+        color: 'Bạc Nhũ',
+        vin: 'VNPMF2026TT00712',
+        totalAmount: 895000000,
+        depositAmount: 30000000,
+        paidAmount: 0,
+        status: 'CHO_COC',
+        statusLabel: 'Chờ chuyển khoản cọc',
+        paymentMethod: 'TIEN_MAT',
+        saleName: 'Trần Thị Thu'
+      },
+      {
+        id: 'ORD-2026-0298',
+        orderNumber: 'PMF-DH-260298',
+        createdAt: '2026-02-15 10:00',
+        customerName: 'Trần Quốc Bảo',
+        customerPhone: '0908889999',
+        customerType: 'Cá nhân',
+        vehicleName: 'Ford Everest Titanium+ 4x4',
+        color: 'Đen Absolute',
+        vin: 'VNPMF2026EV00235',
+        totalAmount: 1468000000,
+        depositAmount: 100000000,
+        paidAmount: 1468000000,
+        status: 'CHO_GIAO',
+        statusLabel: 'Sẵn sàng giao PDI',
+        paymentMethod: 'VAY_NGAN_HANG',
+        bankName: 'Techcombank',
+        saleName: 'Trần Thị Thu'
+      },
+      {
+        id: 'ORD-2026-0275',
+        orderNumber: 'PMF-DH-260275',
+        createdAt: '2026-01-20 16:45',
+        customerName: 'Võ Hoàng Yến',
+        customerPhone: '0938555999',
+        customerType: 'Cá nhân',
+        vehicleName: 'Ford Territory Titanium X',
+        color: 'Đỏ Ruby',
+        vin: 'VNPMF2026TR00552',
+        totalAmount: 929000000,
+        depositAmount: 50000000,
+        paidAmount: 929000000,
+        status: 'DA_GIAO',
+        statusLabel: 'Đã hoàn tất bàn giao',
+        paymentMethod: 'TIEN_MAT',
+        saleName: 'Lê Hoàng Nam'
+      },
+      {
+        id: 'ORD-2026-0315',
+        orderNumber: 'PMF-DH-260315',
+        createdAt: '2026-02-28 11:20',
+        customerName: 'Lê Thanh Thảo',
+        customerPhone: '0944112233',
+        customerType: 'Cá nhân',
+        vehicleName: 'Ford Explorer Limited',
+        color: 'Xanh Stone Blue',
+        vin: 'VNPMF2026EX00091',
+        totalAmount: 2099000000,
+        depositAmount: 100000000,
+        paidAmount: 100000000,
+        status: 'CHO_DUYET',
+        statusLabel: 'Chờ GĐ duyệt chiết khấu',
+        paymentMethod: 'TIEN_MAT',
+        saleName: 'Nguyễn Văn Hùng'
+      }
+    ];
+
+    function formatMoney(amount) {
+      if (!amount || isNaN(amount)) return '0đ';
+      return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+    }
+
+    function getBadgeClass(status) {
+      switch (status) {
+        case 'CHO_COC': return 'badge-cho-coc';
+        case 'DA_COC': return 'badge-da-coc';
+        case 'CHO_GIAO': return 'badge-cho-giao';
+        case 'DA_GIAO': return 'badge-da-giao';
+        case 'CHO_DUYET': return 'badge-cho-duyet';
+        case 'HUY': return 'badge-huy';
+        default: return 'badge-da-coc';
+      }
+    }
+
+    const tbody = document.getElementById('orders-tbody');
+    const emptyState = document.getElementById('orders-empty-state');
+    const searchInput = document.getElementById('order-search-input');
+    const statusFilter = document.getElementById('order-status-filter');
+    const paymentFilter = document.getElementById('order-payment-filter');
+    const countShown = document.getElementById('order-count-shown');
+    const countTotal = document.getElementById('order-count-total');
+
+    function renderOrders(list) {
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        if (emptyState) emptyState.style.display = 'block';
+        if (countShown) countShown.textContent = '0';
+        return;
+      }
+
+      if (emptyState) emptyState.style.display = 'none';
+      if (countShown) countShown.textContent = list.length;
+      if (countTotal) countTotal.textContent = DEFAULT_ORDERS.length;
+
+      list.forEach(order => {
+        const percent = Math.min(100, Math.round(((order.paidAmount || 0) / order.totalAmount) * 100));
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td data-label="Mã Đơn / Ngày">
+            <div>
+              <a href="/orders/${order.id}" style="font-weight: 700; color: var(--pmf-ford-blue); text-decoration: none; font-size: 0.95rem;">
+                ${order.orderNumber}
+              </a>
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 2px;">
+                ${order.createdAt}
+              </div>
+            </div>
+          </td>
+          <td data-label="Khách Hàng">
+            <div>
+              <div style="font-weight: 600; color: var(--pmf-gray-900); font-size: 0.9rem;">${order.customerName}</div>
+              <div style="font-size: 0.775rem; color: var(--pmf-gray-500); display: flex; align-items: center; gap: 0.35rem; margin-top: 2px;">
+                <span>${order.customerPhone}</span>
+                <span>&bull;</span>
+                <span class="pmf-badge" style="font-size: 0.65rem; padding: 0.1rem 0.4rem; background: var(--pmf-gray-100);">${order.customerType}</span>
+              </div>
+            </div>
+          </td>
+          <td data-label="Xe & Số VIN">
+            <div>
+              <div style="font-weight: 600; font-size: 0.875rem; color: var(--pmf-gray-900);">${order.vehicleName}</div>
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 2px; display: flex; align-items: center; gap: 0.35rem;">
+                <span>Màu: <strong>${order.color}</strong></span>
+                <span>&bull;</span>
+                <span style="font-family: monospace; background: var(--pmf-gray-100); padding: 0.1rem 0.35rem; border-radius: 4px; font-weight: 600; color: var(--pmf-ford-blue);">
+                  ${order.vin || 'Chờ phân bổ VIN'}
+                </span>
+              </div>
+            </div>
+          </td>
+          <td data-label="Tiền Cọc & Giá Trị">
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-900); margin-bottom: 3px;">
+                <span>${formatMoney(order.paidAmount || order.depositAmount)}</span>
+                <span style="font-size: 0.75rem; font-weight: 500; color: var(--pmf-gray-500);">${percent}%</span>
+              </div>
+              <!-- Progress bar thanh toán -->
+              <div style="width: 100%; height: 6px; background: var(--pmf-gray-200); border-radius: 9999px; overflow: hidden; margin-bottom: 3px;">
+                <div style="width: ${percent}%; height: 100%; background: ${percent === 100 ? 'var(--pmf-success)' : 'var(--pmf-ford-blue)'}; border-radius: 9999px;"></div>
+              </div>
+              <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">
+                Tổng xe: ${formatMoney(order.totalAmount)}
+              </div>
+            </div>
+          </td>
+          <td data-label="Hình Thức & Sale">
+            <div>
+              <div style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-800);">
+                ${order.paymentMethod === 'VAY_NGAN_HANG' ? `Vay ${order.bankName || 'Ngân hàng'}` : 'Tiền mặt / Ủy nhiệm chi'}
+              </div>
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 2px;">
+                Sale: <strong>${order.saleName}</strong>
+              </div>
+            </div>
+          </td>
+          <td data-label="Trạng Thái" style="text-align: center;">
+            <span class="pmf-badge ${getBadgeClass(order.status)}">
+              <span class="pmf-badge-dot"></span>
+              ${order.statusLabel}
+            </span>
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <div style="display: flex; justify-content: flex-end; gap: 0.35rem; align-items: center;">
+              <a href="/orders/${order.id}" class="btn btn-outline" style="min-height: 38px; padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="Xem chi tiết đơn hàng">
+                Chi tiết
+              </a>
+              <div style="position: relative; display: inline-block;">
+                <button type="button" class="btn btn-outline pmf-dropdown-toggle" data-id="${order.id}" style="min-height: 38px; min-width: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center;" title="Thao tác in chứng từ">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="1"></circle>
+                    <circle cx="12" cy="5" r="1"></circle>
+                    <circle cx="12" cy="19" r="1"></circle>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Bind dropdown action clicks
+      document.querySelectorAll('.pmf-dropdown-toggle').forEach(btn => {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          const id = this.getAttribute('data-id');
+          openOrderActionModal(id);
+        });
+      });
+    }
+
+    function filterData() {
+      const q = (searchInput ? searchInput.value : '').toLowerCase().trim();
+      const status = statusFilter ? statusFilter.value : '';
+      const payment = paymentFilter ? paymentFilter.value : '';
+
+      const filtered = DEFAULT_ORDERS.filter(o => {
+        const matchesQuery = !q ||
+          o.orderNumber.toLowerCase().includes(q) ||
+          o.customerName.toLowerCase().includes(q) ||
+          o.customerPhone.includes(q) ||
+          (o.vin && o.vin.toLowerCase().includes(q));
+
+        const matchesStatus = !status || o.status === status;
+        const matchesPayment = !payment || o.paymentMethod === payment;
+
+        return matchesQuery && matchesStatus && matchesPayment;
+      });
+
+      renderOrders(filtered);
+    }
+
+    window.resetFilters = function () {
+      if (searchInput) searchInput.value = '';
+      if (statusFilter) statusFilter.value = '';
+      if (paymentFilter) paymentFilter.value = '';
+      renderOrders(DEFAULT_ORDERS);
+    };
+
+    if (searchInput) searchInput.addEventListener('input', filterData);
+    if (statusFilter) statusFilter.addEventListener('change', filterData);
+    if (paymentFilter) paymentFilter.addEventListener('change', filterData);
+    const resetBtn = document.getElementById('btn-reset-filters');
+    if (resetBtn) resetBtn.addEventListener('click', window.resetFilters);
+
+    // Initial render
+    renderOrders(DEFAULT_ORDERS);
+
+    // Modal thao tác in nhanh chứng từ
+    function openOrderActionModal(orderId) {
+      const order = DEFAULT_ORDERS.find(o => o.id === orderId) || DEFAULT_ORDERS[0];
+      if (window.pmfModal) {
+        window.pmfModal.open({
+          title: `Tùy chọn thao tác - Đơn ${order.orderNumber}`,
+          body: `
+            <div style="font-size: 0.9rem; margin-bottom: 1rem;">
+              Khách hàng: <strong>${order.customerName}</strong> (${order.customerPhone})<br>
+              Dòng xe: <strong>${order.vehicleName}</strong>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+              <a href="/orders/${order.id}" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: var(--pmf-ford-blue);">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Xem chi tiết & Tiến trình liên phòng ban</span>
+              </a>
+              <a href="/print/receipt/${order.id}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: #047857;">
+                  <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                  <rect x="6" y="14" width="12" height="8"></rect>
+                </svg>
+                <span>In Biên nhận đặt cọc (Mẫu P1 A4)</span>
+              </a>
+              <a href="/print/contract/${order.id}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: var(--pmf-ford-blue);">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+                <span>Soạn & In Hợp đồng mua bán 4 trang (Mẫu P2)</span>
+              </a>
+              <a href="/print/handover/${order.id}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.5rem; color: #7c3aed;">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <span>Biên bản bàn giao xe PDI 5 trang (Mẫu P3)</span>
+              </a>
+            </div>
+          `,
+          confirmText: 'Đóng',
+          showCancel: false
+        });
+      }
+    }
+
+    // Export Excel Button Toast
+    const exportBtn = document.getElementById('btn-export-excel');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', function () {
+        if (window.pmfToast) {
+          window.pmfToast.success('Đang khởi tạo file Excel báo cáo danh sách đơn hàng Phú Mỹ Ford...');
+        }
+      });
+    }
+  })();
+</script>

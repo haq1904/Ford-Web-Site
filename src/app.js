@@ -50,6 +50,7 @@ function createApp({ config, store }) {
   // Phân hệ 3: Đơn hàng & Tiến trình
   app.get('/orders', (_req, res) => res.render('orders/index', { title: 'Danh Sách Đơn Hàng - Phú Mỹ Ford' }));
   app.get('/orders/create', (_req, res) => res.render('orders/create', { title: 'Tạo Đơn Hàng Mới - Phú Mỹ Ford' }));
+  app.get('/orders/detail', (_req, res) => res.render('orders/detail', { title: 'Chi Tiết Đơn Hàng - Phú Mỹ Ford', orderId: 'ORD-2026-0312' }));
   app.get('/orders/:id', (req, res) => res.render('orders/detail', { title: `Chi Tiết Đơn Hàng ${req.params.id} - Phú Mỹ Ford`, orderId: req.params.id }));
 
   // Phân hệ 4: Kế toán & Dòng tiền
@@ -70,10 +71,10 @@ function createApp({ config, store }) {
   app.get('/admin/profile', (_req, res) => res.render('admin/profile', { title: 'Hồ Sơ Cá Nhân & Phiên Làm Việc - Phú Mỹ Ford' }));
 
   // Phân hệ 7: Biểu mẫu in chuẩn (Print Views)
-  app.get('/print/receipt/:id', (req, res) => res.render('print/receipt', { title: 'In Biên Nhận Đặt Cọc - Phú Mỹ Ford', id: req.params.id }));
-  app.get('/print/contract/:id', (req, res) => res.render('print/contract', { title: 'In Hợp Đồng Mua Bán Xe - Phú Mỹ Ford', id: req.params.id }));
-  app.get('/print/handover/:id', (req, res) => res.render('print/handover', { title: 'In Biên Bản Bàn Giao Xe - Phú Mỹ Ford', id: req.params.id }));
-  app.get('/print/ford-order/:id', (req, res) => res.render('print/ford-export', { title: 'Mẫu Đặt Xe Dealer Payment Request - Phú Mỹ Ford', id: req.params.id }));
+  app.get(['/print/receipt', '/print/receipt/:id'], (req, res) => res.render('print/receipt', { title: 'In Biên Nhận Đặt Cọc - Phú Mỹ Ford', id: req.params.id || 'PMF-DH-260312' }));
+  app.get(['/print/contract', '/print/contract/:id'], (req, res) => res.render('print/contract', { title: 'In Hợp Đồng Mua Bán Xe - Phú Mỹ Ford', id: req.params.id || 'PMF-DH-260312' }));
+  app.get(['/print/handover', '/print/handover/:id'], (req, res) => res.render('print/handover', { title: 'In Biên Bản Bàn Giao Xe - Phú Mỹ Ford', id: req.params.id || 'PMF-DH-260298' }));
+  app.get(['/print/ford-order', '/print/ford-order/:id'], (req, res) => res.render('print/ford-export', { title: 'Mẫu Đặt Xe Dealer Payment Request - Phú Mỹ Ford', id: req.params.id || 'DPR-2026-0045' }));
 
   // API endpoints
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title><%= typeof title !== 'undefined' ? title : 'Mẫu Đặt Xe Ford - Dealer Payment Request - Phú Mỹ Ford' %></title>
+  <link rel="stylesheet" href="/css/print.css">
+  <style>
+    /* Bảng Excel mô phỏng chính xác form Dealer Payment Request của Ford */
+    .excel-grid {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 10pt;
+      margin: 1rem 0;
+    }
+    .excel-grid th, .excel-grid td {
+      border: 1px solid #94a3b8;
+      padding: 6px 8px;
+    }
+    .excel-grid th {
+      background-color: #002c6c;
+      color: #ffffff;
+      font-weight: 700;
+      text-align: center;
+      text-transform: uppercase;
+      font-size: 9pt;
+      letter-spacing: 0.03em;
+    }
+    .excel-grid td {
+      color: #1e293b;
+    }
+    .excel-grid tr:nth-child(even) {
+      background-color: #f8fafc;
+    }
+    .excel-grid tr:hover {
+      background-color: #f1f5f9;
+    }
+    .excel-total-row td {
+      background-color: #e2e8f0 !important;
+      font-weight: 700;
+      border-top: 2px solid #002c6c;
+    }
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+      .pmf-paper-page {
+        width: 100% !important;
+        padding: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="pmf-print-mode">
+
+  <!-- ==================== THANH CÔNG CỤ EXCEL & IN ẤN ==================== -->
+  <div class="pmf-print-toolbar">
+    <div class="pmf-print-toolbar-left">
+      <a href="/orders" class="pmf-print-btn pmf-print-btn-secondary" title="Quay lại">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        <span>Quay Lại</span>
+      </a>
+      <div>
+        <div class="pmf-print-toolbar-title">MẪU P4: FORD VIETNAM - DEALER PAYMENT REQUEST (DPR)</div>
+        <div class="pmf-print-toolbar-subtitle">Bảng xem trước & Xuất file Excel đặt xe đại lý &bull; Mã đại lý: VN0048</div>
+      </div>
+    </div>
+
+    <div class="pmf-print-toolbar-right">
+      <button type="button" class="pmf-print-btn pmf-print-btn-secondary" onclick="exportExcel()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Xuất File Excel (.xlsx)</span>
+      </button>
+
+      <button type="button" class="pmf-print-btn pmf-print-btn-primary" onclick="window.print()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"></polyline>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+          <rect x="6" y="14" width="12" height="8"></rect>
+        </svg>
+        <span>In Biểu Mẫu (A4)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== KHUNG TRANG IN BIỂU MẪU ĐẶT XE A4 ==================== -->
+  <div class="pmf-print-viewport">
+    <div class="pmf-paper-page" style="width: 290mm; min-height: auto; max-width: 95vw;">
+
+      <!-- Header biểu mẫu Ford VN -->
+      <table class="doc-header-table" style="margin-bottom: 0.75rem;">
+        <tr>
+          <td style="width: 60%;">
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14pt; font-weight: 800; color: #002c6c; letter-spacing: -0.01em;">
+              FORD VIETNAM LIMITED &bull; SALES OPERATIONS
+            </div>
+            <div style="font-size: 10pt; color: #475569; margin-top: 2px;">
+              Nhà máy Ford Hải Dương: Phường Tứ Minh, TP. Hải Dương, Tỉnh Hải Dương<br>
+              Văn phòng Đại diện: Tầng 9, Tòa nhà Sun Red River, 23 Phan Chu Trinh, Hoàn Kiếm, Hà Nội
+            </div>
+          </td>
+          <td style="width: 40%; text-align: right;">
+            <div style="font-family: monospace; font-size: 11pt; font-weight: 700; color: #002c6c; background: #e0f2fe; padding: 4px 10px; border-radius: 4px; display: inline-block;">
+              DEALER CODE: VN0048 (PHÚ MỸ FORD)
+            </div>
+            <div style="font-size: 9.5pt; color: #64748b; margin-top: 4px;">
+              Mã đợt đặt xe: <strong>DPR-2026-Q1-0045</strong><br>
+              Ngày lập đề nghị: <strong>26/02/2026</strong>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Tiêu đề chính thức -->
+      <div style="text-align: center; margin: 1rem 0 0.25rem;">
+        <h1 style="font-size: 15pt; font-weight: 800; color: #002c6c; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">
+          DEALER PAYMENT REQUEST & VEHICLE ALLOCATION REQUISITION
+        </h1>
+        <div style="font-size: 11pt; font-style: italic; color: #475569;">
+          (Đề Nghị Đặt Xe Đại Lý & Thanh Toán Tiền Xe Về Kho Phú Mỹ Ford)
+        </div>
+      </div>
+
+      <!-- Thông tin Đại lý đặt xe -->
+      <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 10px 14px; border-radius: 4px; margin: 12px 0; font-size: 10pt; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+        <div>
+          <strong>Tên Đại lý:</strong> CÔNG TY CP PHÚ MỸ FORD<br>
+          <strong>Người phụ trách đặt xe:</strong> Nguyễn Văn Hùng
+        </div>
+        <div>
+          <strong>Hạn mức bảo lãnh L/C:</strong> 45.000.000.000 VNĐ<br>
+          <strong>Ngân hàng phát hành bảo lãnh:</strong> Vietcombank
+        </div>
+        <div>
+          <strong>Địa điểm nhận xe:</strong> Kho Phú Mỹ Quận 7<br>
+          <strong>Phương thức vận chuyển:</strong> Xe lồng chuyên dụng Ford
+        </div>
+      </div>
+
+      <!-- Bảng danh sách xe đặt (Excel Matrix) -->
+      <table class="excel-grid">
+        <thead>
+          <tr>
+            <th style="width: 35px;">STT</th>
+            <th>Mã Dòng Xe</th>
+            <th>Tên Chi Tiết Phiên Bản</th>
+            <th style="width: 90px;">Mã Màu</th>
+            <th style="width: 50px;">SL</th>
+            <th style="width: 130px;">Giá Bán Buôn (Net)</th>
+            <th style="width: 110px;">Thuế VAT (10%)</th>
+            <th style="width: 140px;">Tổng Thanh Toán</th>
+            <th style="width: 160px;">Số VIN Dự Kiến Cấp</th>
+            <th style="width: 95px;">Ngày Y/C Giao</th>
+            <th style="width: 110px;">Trạng Thái TT</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align: center;">01</td>
+            <td style="font-family: monospace; font-weight: 600;">RANGER-WT-4X4</td>
+            <td><strong>Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT</strong></td>
+            <td style="text-align: center;">Vàng Luxe</td>
+            <td style="text-align: center; font-weight: 700;">02</td>
+            <td style="text-align: right;">810.000.000đ</td>
+            <td style="text-align: right;">81.000.000đ</td>
+            <td style="text-align: right; font-weight: 700; color: #002c6c;">1.782.000.000đ</td>
+            <td style="font-family: monospace; font-size: 8.5pt;">VNPMF2026WT00188<br>VNPMF2026WT00189</td>
+            <td style="text-align: center;">01/03/2026</td>
+            <td style="text-align: center; color: #16a34a; font-weight: 600;">Đã bảo lãnh</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">02</td>
+            <td style="font-family: monospace; font-weight: 600;">EVEREST-TIT-4WD</td>
+            <td><strong>Ford Everest Titanium+ 2.0L Bi-Turbo 4x4 AT</strong></td>
+            <td style="text-align: center;">Đen Absolute</td>
+            <td style="text-align: center; font-weight: 700;">01</td>
+            <td style="text-align: right;">1.215.000.000đ</td>
+            <td style="text-align: right;">121.500.000đ</td>
+            <td style="text-align: right; font-weight: 700; color: #002c6c;">1.336.500.000đ</td>
+            <td style="font-family: monospace; font-size: 8.5pt;">VNPMF2026EV00235</td>
+            <td style="text-align: center;">02/03/2026</td>
+            <td style="text-align: center; color: #16a34a; font-weight: 600;">Đã bảo lãnh</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">03</td>
+            <td style="font-family: monospace; font-weight: 600;">TERRITORY-TIT-X</td>
+            <td><strong>Ford Territory Titanium X 1.5L EcoBoost</strong></td>
+            <td style="text-align: center;">Trắng Tuyết</td>
+            <td style="text-align: center; font-weight: 700;">01</td>
+            <td style="text-align: right;">770.000.000đ</td>
+            <td style="text-align: right;">77.000.000đ</td>
+            <td style="text-align: right; font-weight: 700; color: #002c6c;">847.000.000đ</td>
+            <td style="font-family: monospace; font-size: 8.5pt;">VNPMF2026TR00551</td>
+            <td style="text-align: center;">05/03/2026</td>
+            <td style="text-align: center; color: #16a34a; font-weight: 600;">Đã bảo lãnh</td>
+          </tr>
+          <tr>
+            <td style="text-align: center;">04</td>
+            <td style="font-family: monospace; font-weight: 600;">TRANSIT-TREND-16</td>
+            <td><strong>Ford Transit Trend 16 Chỗ 2.3L TDCi</strong></td>
+            <td style="text-align: center;">Bạc Nhũ</td>
+            <td style="text-align: center; font-weight: 700;">01</td>
+            <td style="text-align: right;">750.000.000đ</td>
+            <td style="text-align: right;">75.000.000đ</td>
+            <td style="text-align: right; font-weight: 700; color: #002c6c;">825.000.000đ</td>
+            <td style="font-family: monospace; font-size: 8.5pt;">VNPMF2026TT00712</td>
+            <td style="text-align: center;">07/03/2026</td>
+            <td style="text-align: center; color: #d97706; font-weight: 600;">Chờ duyệt LC</td>
+          </tr>
+          <!-- Dòng Tổng cộng -->
+          <tr class="excel-total-row">
+            <td colspan="4" style="text-align: right; font-weight: 800; font-size: 10.5pt;">TỔNG CỘNG ĐỢT ĐẶT XE (5 CHIẾC):</td>
+            <td style="text-align: center; font-weight: 800; font-size: 11pt; color: #002c6c;">05</td>
+            <td style="text-align: right; font-weight: 800;">4.355.000.000đ</td>
+            <td style="text-align: right; font-weight: 800;">435.500.000đ</td>
+            <td style="text-align: right; font-weight: 800; font-size: 11.5pt; color: #b91c1c;">4.790.500.000đ</td>
+            <td colspan="3" style="text-align: center; font-style: italic; color: #334155; font-size: 9pt;">
+              Bốn tỷ bảy trăm chín mươi triệu năm trăm ngàn đồng.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Ghi chú nghiệp vụ -->
+      <div style="font-size: 9.5pt; color: #475569; margin: 10px 0; line-height: 1.45;">
+        <strong>Ghi chú từ Bộ phận Điều phối Bán hàng Ford Việt Nam:</strong><br>
+        1. Đơn đặt xe được xử lý sau khi Bộ phận Ngân quỹ Ford Việt Nam (Treasury) xác nhận thư bảo lãnh thanh toán (L/C) hợp lệ.<br>
+        2. Xe sẽ được phân bổ số VIN chính thức và điều xe lồng xuất kho nhà máy Hải Dương trong vòng 48 giờ làm việc kể từ thời điểm chốt lệnh giải tỏa.
+      </div>
+
+      <!-- Chữ ký 3 bên phê duyệt -->
+      <div class="doc-signature-grid" style="margin-top: 1.5rem;">
+        <div>
+          <div class="doc-sign-role" style="font-size: 10pt;">NGƯỜI LẬP ĐƠN ĐẶT (ORDERING SPECIALIST)</div>
+          <div class="doc-sign-note">(Ký & ghi rõ họ tên)</div>
+          <div class="doc-sign-space" style="height: 60px;"></div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;">NGUYỄN VĂN HÙNG</div>
+        </div>
+
+        <div>
+          <div class="doc-sign-role" style="font-size: 10pt;">KẾ TOÁN TRƯỞNG ĐẠI LÝ (CHIEF ACCOUNTANT)</div>
+          <div class="doc-sign-note">(Ký & ghi rõ họ tên)</div>
+          <div class="doc-sign-space" style="height: 60px;"></div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;">LÊ THỊ MAI</div>
+        </div>
+
+        <div>
+          <div class="doc-sign-role" style="font-size: 10pt;">TỔNG GIÁM ĐỐC PHÊ DUYỆT (DEALER PRINCIPAL)</div>
+          <div class="doc-sign-note">(Ký, đóng dấu đại lý)</div>
+          <div class="doc-sign-space" style="height: 60px;"></div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;">NGUYỄN VĂN AN</div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="doc-page-footer">
+        <span>Phú Mỹ Ford Authorized Dealer &bull; DPR-2026-Q1-0045</span>
+        <span>Ford Vietnam Dealer Portal Export System</span>
+        <span>Trang 1 / 1</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function exportExcel() {
+    alert('Đang tạo và tải xuống file Excel: DPR-2026-Q1-0045_PhuMyFord.xlsx');
+  }
+</script>
+
+</body>
+</html>
