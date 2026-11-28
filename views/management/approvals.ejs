@@ -1,0 +1,402 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Ban Giám Đốc</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Trung Tâm Duyệt Ngoại Lệ</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            TRUNG TÂM DUYỆT NGOẠI LỆ CHO QUẢN LÝ
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Thẩm định và phê duyệt các đề xuất đặc biệt ngoài chính sách: Tranh chấp deal LMS, giữ VIN chưa đủ cọc, giảm giá vượt khung và hủy đơn hoàn cọc.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. LƯỚI CHỈ SỐ KPI DUYỆT NGOẠI LỆ -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Yêu cầu chờ duyệt</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-error-bg); color: var(--pmf-error);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" id="kpi-approvals-count" style="color: var(--pmf-error);">3 Việc</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend down">Ưu tiên cao</span>
+          <span>1 Trùng deal, 1 Giữ VIN, 1 Giá</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đã phê duyệt trong tháng</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-success);">28 Đề Xuất</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">+14%</span>
+          <span>Hỗ trợ Sale chốt deal</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tỷ lệ từ chối / Bác bỏ</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">7.1%</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend neutral">2 Hồ sơ</span>
+          <span>Bảo vệ biên lợi nhuận</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Chiết khấu bình quân</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">18.5 Tr</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend neutral">Trong khung an toàn</span>
+          <span>Không âm biên đại lý</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. BỘ LỌC TÌM KIẾM -->
+    <div class="pmf-filter-bar">
+      <div class="pmf-filter-group">
+        <div class="pmf-search-wrapper">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" id="approval-search" class="pmf-search-input" placeholder="Tìm theo tiêu đề, nhân sự đề xuất, nội dung ngoại lệ...">
+        </div>
+
+        <select id="filter-approval-type" class="pmf-filter-select" aria-label="Loại ngoại lệ">
+          <option value="">Tất cả 4 nhóm ngoại lệ</option>
+          <option value="TRUNG_DEAL_LMS">Tranh chấp trùng Deal LMS</option>
+          <option value="GIU_VIN_NGOAI_LE">Giữ số VIN chưa đủ cọc</option>
+          <option value="CHIET_KHAU_DAC_BIET">Chiết khấu / Giảm giá ngoài chính sách</option>
+          <option value="HUY_DON_HOAN_COC">Hủy đơn hàng & Hoàn tiền cọc</option>
+        </select>
+
+        <select id="filter-approval-status" class="pmf-filter-select" aria-label="Trạng thái">
+          <option value="">Tất cả trạng thái</option>
+          <option value="CHO_DUYET">Chờ phê duyệt</option>
+          <option value="DA_DUYET">Đã chấp thuận</option>
+          <option value="TU_CHOI">Đã bác bỏ</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" class="btn btn-outline" id="btn-refresh-approval" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. BẢNG DANH SÁCH YÊU CẦU NGOẠI LỆ (.pmf-table-card) -->
+    <div class="pmf-card" style="margin-bottom: 2rem;">
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="approvals-table">
+          <thead>
+            <tr>
+              <th style="width: 130px;">Mã Đề Xuất</th>
+              <th style="width: 170px;">Nhóm Ngoại Lệ</th>
+              <th>Tiêu Đề & Chi Tiết Ngoại Lệ</th>
+              <th style="width: 180px;">Tư Vấn Bán Hàng</th>
+              <th style="width: 130px;">Thời Gian Gửi</th>
+              <th style="width: 130px;">Mức Độ</th>
+              <th style="width: 140px;">Trạng Thái</th>
+              <th style="width: 220px; text-align: right;">Thao Tác Phê Duyệt</th>
+            </tr>
+          </thead>
+          <tbody id="approvals-table-body">
+            <!-- Render động bằng JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    let approvalsData = [];
+
+    function loadApprovals() {
+      if (window.mockData) {
+        approvalsData = window.mockData.getApprovals();
+      }
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('approvals-table-body');
+      if (!tbody) return;
+
+      const q = (document.getElementById('approval-search').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('filter-approval-type').value;
+      const statusFilter = document.getElementById('filter-approval-status').value;
+
+      let list = approvalsData.filter(item => {
+        if (typeFilter && item.type !== typeFilter) return false;
+        if (statusFilter && item.status !== statusFilter) return false;
+        if (q) {
+          const match = item.id.toLowerCase().includes(q) ||
+                        item.title.toLowerCase().includes(q) ||
+                        item.description.toLowerCase().includes(q) ||
+                        item.requester.toLowerCase().includes(q) ||
+                        item.typeLabel.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Không tìm thấy yêu cầu ngoại lệ nào phù hợp với bộ lọc.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      list.forEach(item => {
+        const tr = document.createElement('tr');
+
+        let statusBadge = '<span class="pmf-badge badge-cho-duyet">Chờ phê duyệt</span>';
+        if (item.status === 'DA_DUYET') {
+          statusBadge = '<span class="pmf-badge badge-ok">Đã chấp thuận</span>';
+        } else if (item.status === 'TU_CHOI') {
+          statusBadge = '<span class="pmf-badge badge-huy">Đã bác bỏ</span>';
+        }
+
+        let priorityBadge = '<span class="pmf-badge" style="background:#fef3c7; color:#92400e;">Trung bình</span>';
+        if (item.priority === 'Khẩn cấp') {
+          priorityBadge = '<span class="pmf-badge badge-huy">Khẩn cấp</span>';
+        } else if (item.priority === 'Cao') {
+          priorityBadge = '<span class="pmf-badge badge-dang-giu">Cao</span>';
+        }
+
+        let actionsHtml = '';
+        if (item.status === 'CHO_DUYET') {
+          actionsHtml = `
+            <button type="button" class="btn btn-primary btn-approve-action" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              Phê Duyệt
+            </button>
+            <button type="button" class="btn btn-outline btn-reject-action" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+              Bác Bỏ
+            </button>
+          `;
+        } else {
+          actionsHtml = `
+            <span style="font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-500);">Đã xử lý xong</span>
+          `;
+        }
+
+        tr.innerHTML = `
+          <td data-label="Mã Đề Xuất" style="font-weight: 700; color: var(--pmf-ford-blue);">
+            ${item.id}
+          </td>
+          <td data-label="Nhóm Ngoại Lệ">
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1; font-size:0.7rem; font-weight:700;">
+              ${item.typeLabel}
+            </span>
+          </td>
+          <td data-label="Tiêu Đề & Chi Tiết">
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem; margin-bottom: 0.2rem;">${item.title}</div>
+            <div style="font-size: 0.775rem; color: var(--pmf-gray-600); line-height: 1.4;">${item.description}</div>
+          </td>
+          <td data-label="Tư Vấn Bán Hàng">
+            <div style="font-weight: 600; font-size: 0.825rem; color: var(--pmf-gray-800);">${item.requester}</div>
+          </td>
+          <td data-label="Thời Gian" style="font-size: 0.775rem; color: var(--pmf-gray-500);">
+            ${item.createdAt}
+          </td>
+          <td data-label="Mức Độ">
+            ${priorityBadge}
+          </td>
+          <td data-label="Trạng Thái">
+            ${statusBadge}
+            ${item.approvedBy ? `<div style="font-size:0.7rem; color:var(--pmf-gray-500); margin-top:0.15rem;">Bởi: ${item.approvedBy}</div>` : ''}
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
+              ${actionsHtml}
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      // Bind Phê duyệt
+      document.querySelectorAll('.btn-approve-action').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = approvalsData.find(a => a.id === id);
+          if (!item) return;
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Phê Duyệt Đề Xuất Ngoại Lệ - ${item.id}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
+                    <div><strong>Ngoại lệ:</strong> ${item.typeLabel}</div>
+                    <div><strong>Tiêu đề:</strong> ${item.title}</div>
+                    <div><strong>Người đề xuất:</strong> ${item.requester}</div>
+                  </div>
+
+                  <p style="color: var(--pmf-gray-700); margin-bottom: 0.5rem;">Bạn xác nhận đồng ý phê duyệt yêu cầu này của nhân sự.</p>
+
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Ý kiến chỉ đạo / Điều kiện kèm theo:
+                    </label>
+                    <textarea id="modal-approval-note" class="pmf-search-input" style="width: 100%; height: 75px; padding: 0.5rem; resize: none;" placeholder="Ví dụ: Đồng ý gia hạn giữ VIN thêm 48h, quá hạn tự động nhả về kho chung..."></textarea>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Chấp Thuận (Approve)',
+              onConfirm: () => {
+                item.status = 'DA_DUYET';
+                item.statusLabel = 'Đã chấp thuận';
+                item.approvedBy = 'Giám Đốc Bán Hàng';
+                item.approvedAt = new Date().toLocaleString('vi-VN');
+
+                renderTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã phê duyệt chấp thuận đề xuất ${item.id} (${item.typeLabel}). Hệ thống đã gửi thông báo xác nhận tới Sale ${item.requester}!`, 'success', 'Phê Duyệt Thành Công', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+
+      // Bind Bác bỏ
+      document.querySelectorAll('.btn-reject-action').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = approvalsData.find(a => a.id === id);
+          if (!item) return;
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Bác Bỏ Đề Xuất Ngoại Lệ - ${item.id}`,
+              variant: 'danger',
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <p>Bạn đang bác bỏ yêu cầu: <strong>${item.title}</strong>.</p>
+                  
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Lý do bác bỏ (bắt buộc):
+                    </label>
+                    <select id="modal-reject-reason" class="pmf-filter-select" style="width: 100%;">
+                      <option>Mức chiết khấu vượt quá biên lợi nhuận cho phép</option>
+                      <option>Không đủ căn cứ bảo lãnh giữ xe khi chưa đủ cọc</option>
+                      <option>Tranh chấp deal phân xử theo quy tắc Sale nhập LMS đầu tiên</option>
+                      <option>Chính sách hủy đơn yêu cầu trừ phí lưu kho</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Ghi chú phản hồi cho nhân sự:
+                    </label>
+                    <textarea class="pmf-search-input" style="width: 100%; height: 60px; padding: 0.5rem; resize: none;" placeholder="Giải thích thêm cho Sale..."></textarea>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Bác Bỏ Đề Xuất',
+              onConfirm: () => {
+                item.status = 'TU_CHOI';
+                item.statusLabel = 'Đã bác bỏ';
+                item.approvedBy = 'Giám Đốc Bán Hàng';
+
+                renderTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã bác bỏ đề xuất ${item.id}. Quyết định và lý do đã được thông báo trực tiếp tới ${item.requester}.`, 'warning', 'Đã Bác Bỏ Đề Xuất', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadApprovals();
+
+      const searchInput = document.getElementById('approval-search');
+      if (searchInput) searchInput.addEventListener('input', renderTable);
+
+      const typeSelect = document.getElementById('filter-approval-type');
+      if (typeSelect) typeSelect.addEventListener('change', renderTable);
+
+      const statusSelect = document.getElementById('filter-approval-status');
+      if (statusSelect) statusSelect.addEventListener('change', renderTable);
+
+      const refreshBtn = document.getElementById('btn-refresh-approval');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', function () {
+          if (searchInput) searchInput.value = '';
+          if (typeSelect) typeSelect.value = '';
+          if (statusSelect) statusSelect.value = '';
+          loadApprovals();
+          if (window.pmfToast) window.pmfToast('Đã làm mới trung tâm duyệt ngoại lệ', 'info');
+        });
+      }
+    });
+  })();
+</script>

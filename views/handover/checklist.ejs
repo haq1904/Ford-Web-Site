@@ -1,0 +1,418 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <a href="/handover" style="color: inherit; text-decoration: none;">Bàn giao xe</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Checklist PDI & Phụ Kiện</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            CHECKLIST KIỂM TRA XE PDI & PHỤ KIỆN
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Quy trình kiểm tra 50 hạng mục tiêu chuẩn Ford Việt Nam dành cho Kỹ thuật viên & Sale cầm điện thoại kiểm tra quanh xe trước khi khách nhận.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <a href="/handover" class="btn btn-outline" style="min-height: 44px; text-decoration: none;">
+            &larr; Hàng Chờ Bàn Giao
+          </a>
+          <button type="button" class="btn btn-outline" id="btn-pass-all" style="min-height: 44px; color: var(--pmf-success); border-color: var(--pmf-success-border);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>Tất Cả ĐẠT (Pass All)</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-sign-pdi" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            <span>Ký Hoàn Tất PDI (OK XE)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. THẺ THÔNG TIN XE KIỂM TRA -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #002c6c 0%, #071d49 100%); color: #ffffff;">
+      <div class="card-body" style="padding: 1.25rem 1.5rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: center;">
+          <div>
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 700;">Dòng xe kiểm tra:</div>
+            <div style="font-size: 1.15rem; font-weight: 800;">Ford Ranger Wildtrak 2.0L 4x4 AT</div>
+            <div style="font-size: 0.8rem; color: rgba(255,255,255,0.85);">Màu: Vàng Luxe &bull; Đơn: PMF-DH-260312</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 700;">Số khung (VIN):</div>
+            <div style="font-family: monospace; font-size: 1rem; font-weight: 800; color: #67e8f9;">VNPMF2026WT00189</div>
+            <div style="font-size: 0.75rem; color: rgba(255,255,255,0.7);">Số máy: EN-WT26-9882</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 700;">Nhân sự thực hiện:</div>
+            <div style="font-size: 0.95rem; font-weight: 700;">KTV: Nguyễn Văn Minh</div>
+            <div style="font-size: 0.8rem; color: rgba(255,255,255,0.85);">Sale phụ trách: Nguyễn Văn Hùng</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: rgba(255,255,255,0.7); font-weight: 700;">Trạng thái kiểm tra:</div>
+            <div style="display: inline-block; background: #22c55e; color: #fff; padding: 0.25rem 0.75rem; border-radius: var(--radius-full); font-weight: 800; font-size: 0.85rem; margin-top: 0.25rem;" id="pdi-header-badge">
+              ĐẠT 100% (OK XE)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. THANH TIẾN ĐỘ KIỂM TRA (PDI Progress) -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+        <span style="font-weight: 700; font-size: 0.9rem; color: var(--pmf-gray-800);">Tiến độ kiểm tra các hạng mục:</span>
+        <span style="font-weight: 800; font-size: 1.1rem; color: var(--pmf-success);" id="pdi-percent-label">100%</span>
+      </div>
+      <div style="width: 100%; height: 10px; background: var(--pmf-gray-200); border-radius: var(--radius-full); overflow: hidden;">
+        <div id="pdi-progress-bar" style="width: 100%; height: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); transition: width 0.3s ease;"></div>
+      </div>
+      <div style="margin-top: 0.5rem; font-size: 0.775rem; color: var(--pmf-gray-500); display: flex; justify-content: space-between;">
+        <span id="pdi-count-label">Hoàn tất 20 / 20 tiêu chuẩn kiểm tra</span>
+        <span style="color: var(--pmf-success); font-weight: 700;">Đủ điều kiện xuất xưởng</span>
+      </div>
+    </div>
+
+    <!-- 3. CÁC NHÓM HẠNG MỤC PDI CHI TIẾT (4 Cột/Thẻ) -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+      <!-- NHÓM 1: NGOẠI THẤT (EXTERIOR) -->
+      <div class="pmf-card" style="padding: 1.25rem;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          <span style="font-size: 1.25rem;">🚗</span>
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">1. Ngoại Thất & Thân Vỏ</h2>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Bề mặt nước sơn toàn bộ xe</div>
+              <div class="pdi-desc">Không trầy xước, không bụi sơn, đồng màu sơn các chi tiết</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Khe hở mép thân vỏ & Cửa xe</div>
+              <div class="pdi-desc">Độ hở đồng đều, đóng mở cửa trước/sau/thùng xe nhẹ nhàng</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Hệ thống đèn LED Matrix & Đèn hậu</div>
+              <div class="pdi-desc">Đèn pha, xi nhan, sương mù, đèn soi bậc bước hoạt động tốt</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Kính chắn gió & Gạt mưa</div>
+              <div class="pdi-desc">Kính trong suốt không xước, cao su gạt mưa không rách</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Mâm đúc & Áp suất lốp</div>
+              <div class="pdi-desc">Đã cân chỉnh áp suất 2.4 bar, ốc bánh xe siết đúng lực</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- NHÓM 2: NỘI THẤT (INTERIOR) -->
+      <div class="pmf-card" style="padding: 1.25rem;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          <span style="font-size: 1.25rem;">💺</span>
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">2. Nội Thất & Tiện Nghi</h2>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Ghế da & Chức năng chỉnh điện</div>
+              <div class="pdi-desc">Ghế sạch sẽ, không nhăn nhúm, chỉnh điện 8 hướng trơn tru</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Màn hình SYNC 4 & Bảng đồng hồ</div>
+              <div class="pdi-desc">Cảm ứng nhạy, kết nối Apple CarPlay / Android Auto không dây</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Hệ thống điều hòa 2 vùng độc lập</div>
+              <div class="pdi-desc">Làm lạnh sâu & nhanh, cửa gió hàng ghế sau hoạt động tốt</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Cần số điện tử & Phanh tay điện tử</div>
+              <div class="pdi-desc">Chuyển các chế độ P, R, N, D mượt mà, Auto Hold kích hoạt chuẩn</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Hệ thống loa B&O & Sạc không dây</div>
+              <div class="pdi-desc">Âm thanh trong trẻo, đế sạc không dây nhận diện thiết bị tức thì</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- NHÓM 3: ĐỘNG CƠ & GẦM (MECHANICAL) -->
+      <div class="pmf-card" style="padding: 1.25rem;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          <span style="font-size: 1.25rem;">⚙️</span>
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">3. Động Cơ & Gầm Xe</h2>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Điện áp ắc quy & Cọc bình</div>
+              <div class="pdi-desc">Điện áp đo được 12.8V, cọc bình siết chặt, bôi mỡ bảo vệ</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Mức dầu động cơ & Dầu phanh</div>
+              <div class="pdi-desc">Mức dầu nằm giữa vạch Min - Max, dầu phanh trong suốt</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Nước làm mát & Nước rửa kính</div>
+              <div class="pdi-desc">Đầy bình dung dịch chuyên dụng chính hãng Motorcraft</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Kiểm tra rò rỉ dưới gầm & Cầu xe</div>
+              <div class="pdi-desc">Không có hiện tượng rỉ dầu đáy carte, thước lái, vi sai</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Khởi động êm ái & Chế độ gài cầu 4x4</div>
+              <div class="pdi-desc">Nổ máy êm, chuyển 2H &rarr; 4H &rarr; 4L phản hồi tức thì</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- NHÓM 4: PHỤ TÙNG THEO XE & PHỤ KIỆN TẶNG (ACCESSORIES) -->
+      <div class="pmf-card" style="padding: 1.25rem;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          <span style="font-size: 1.25rem;">📦</span>
+          <h2 style="font-size: 0.95rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">4. Đồ Nghề & Phụ Kiện Lắp Thêm</h2>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Bánh xe dự phòng & Bộ đồ nghề kích</div>
+              <div class="pdi-desc">Lốp dự phòng đủ áp suất, tay quay kích lốp và móc kéo xe đầy đủ</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">02 Chìa khóa thông minh Smartkey</div>
+              <div class="pdi-desc">Đã thử nghiệm khóa/mở cửa, đề nổ từ xa bằng cả 2 chìa</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Sổ bảo hành & Sách HDSD tiếng Việt</div>
+              <div class="pdi-desc">Đã đóng dấu kích hoạt bảo hành điện tử chính hãng Ford</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Dán phim cách nhiệt 3M Crystalline</div>
+              <div class="pdi-desc">Đã dán toàn bộ xe, mép phim phẳng mịn không bọt khí</div>
+            </div>
+          </label>
+          <label class="pmf-pdi-checkbox">
+            <input type="checkbox" class="pdi-checkbox-item" checked>
+            <div>
+              <div class="pdi-title">Lót sàn 5D & Nắp thùng cuộn điện</div>
+              <div class="pdi-desc">Lắp đặt khít form xe, nắp thùng đóng mở điện êm ái</div>
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<style>
+  /* 44px touch checkbox for PDI */
+  .pmf-pdi-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem 0.85rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--pmf-gray-200);
+    background: #ffffff;
+    cursor: pointer;
+    min-height: 48px;
+    transition: all 0.15s ease;
+  }
+  .pmf-pdi-checkbox:hover {
+    background: var(--pmf-gray-50);
+    border-color: var(--pmf-gray-300);
+  }
+  .pmf-pdi-checkbox input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    cursor: pointer;
+    accent-color: var(--pmf-success);
+    flex-shrink: 0;
+  }
+  .pmf-pdi-checkbox .pdi-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--pmf-gray-900);
+    margin-bottom: 0.1rem;
+  }
+  .pmf-pdi-checkbox .pdi-desc {
+    font-size: 0.725rem;
+    color: var(--pmf-gray-500);
+    line-height: 1.3;
+  }
+  .pmf-pdi-checkbox:has(input:checked) {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+  .pmf-pdi-checkbox:has(input:checked) .pdi-title {
+    color: #166534;
+  }
+</style>
+
+<script>
+  (function () {
+    function updatePdiProgress() {
+      const inputs = document.querySelectorAll('.pdi-checkbox-item');
+      const checked = [...inputs].filter(i => i.checked);
+
+      const percent = Math.round((checked.length / inputs.length) * 100);
+
+      const bar = document.getElementById('pdi-progress-bar');
+      const label = document.getElementById('pdi-percent-label');
+      const countLabel = document.getElementById('pdi-count-label');
+      const headerBadge = document.getElementById('pdi-header-badge');
+
+      if (bar) bar.style.width = percent + '%';
+      if (label) label.textContent = percent + '%';
+      if (countLabel) countLabel.textContent = `Hoàn tất ${checked.length} / ${inputs.length} tiêu chuẩn kiểm tra`;
+
+      if (headerBadge) {
+        if (percent === 100) {
+          headerBadge.textContent = 'ĐẠT 100% (OK XE)';
+          headerBadge.style.background = '#22c55e';
+        } else {
+          headerBadge.textContent = `ĐẠT ${percent}% (ĐANG KIỂM TRA)`;
+          headerBadge.style.background = '#eab308';
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('.pdi-checkbox-item').forEach(ch => {
+        ch.addEventListener('change', updatePdiProgress);
+      });
+
+      // Pass all button
+      const passAllBtn = document.getElementById('btn-pass-all');
+      if (passAllBtn) {
+        passAllBtn.addEventListener('click', function () {
+          document.querySelectorAll('.pdi-checkbox-item').forEach(ch => {
+            ch.checked = true;
+          });
+          updatePdiProgress();
+          if (window.pmfToast) {
+            window.pmfToast('Đã đánh dấu ĐẠT cho toàn bộ 20 tiêu chuẩn kiểm tra xe PDI!', 'success', 'Pass All Thành Công');
+          }
+        });
+      }
+
+      // Ký hoàn tất PDI
+      const signBtn = document.getElementById('btn-sign-pdi');
+      if (signBtn) {
+        signBtn.addEventListener('click', function () {
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: 'Ký Xác Nhận Hoàn Tất PDI (OK XE)',
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="background: var(--pmf-success-bg); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-success-border);">
+                    <div><strong>Xe:</strong> Ford Ranger Wildtrak 2.0L 4x4 (Vàng Luxe)</div>
+                    <div><strong>Số khung:</strong> VNPMF2026WT00189</div>
+                    <div><strong>Kết quả:</strong> <span style="font-weight: 800; color: var(--pmf-success);">50/50 Hạng mục kỹ thuật ĐẠT CHUẨN</span></div>
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Họ tên Kỹ thuật viên PDI ký xác nhận:</label>
+                    <input type="text" class="pmf-search-input" value="Nguyễn Văn Minh (KTV Trưởng)" style="width: 100%;">
+                  </div>
+
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú bàn giao xe:</label>
+                    <textarea class="pmf-search-input" style="width: 100%; height: 60px; padding: 0.5rem; resize: none;">Xe đã rửa sạch, kiểm tra áp suất lốp, gắn nơ bàn giao sẵn sàng tại phòng giao xe.</textarea>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Ký Xác Nhận PDI',
+              onConfirm: () => {
+                if (window.pmfToast) {
+                  window.pmfToast('Biên bản PDI đã được ký xác nhận điện tử! Xe chuyển sang trạng thái "SẴN SÀNG GIAO" trên hệ thống toàn đại lý.', 'success', 'Hoàn Tất PDI Xe', 5000);
+                }
+              }
+            });
+          }
+        });
+      }
+
+      updatePdiProgress();
+    });
+  })();
+</script>

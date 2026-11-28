@@ -1,0 +1,442 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Quản Trị Hệ Thống</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Quản Trị Người Dùng & Phân Quyền</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            QUẢN TRỊ NGƯỜI DÙNG & PHÂN QUYỀN HỆ THỐNG
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Cấp tài khoản, phân quyền 5 vai trò chuẩn Phú Mỹ Ford (Sale, Kế toán, Quản lý, Admin, Đăng ký), khóa tài khoản và thiết lập an toàn mật khẩu.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-primary" id="btn-create-user" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <line x1="19" y1="8" x2="19" y2="14"></line>
+              <line x1="22" y1="11" x2="16" y2="11"></line>
+            </svg>
+            <span>Thêm Nhân Viên Mới</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. LƯỚI CHỈ SỐ KPI NGƯỜI DÙNG -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tổng Nhân Sự Đại Lý</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" id="kpi-total-users">45 Users</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">5 Vai trò</span>
+          <span>Toàn bộ chi nhánh PMF</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đang hoạt động (Online)</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-success);">18 Users</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Phiên hợp lệ</span>
+          <span>Có cookie xác thực</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tài khoản bị tạm khóa</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-error-bg); color: var(--pmf-error);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-error);">1 User</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend down">Thu hồi quyền</span>
+          <span>user_locked</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tuân thủ an toàn mật khẩu</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">100%</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Scrypt Hashing</span>
+          <span>Đổi mật khẩu định kỳ 90 ngày</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. BỘ LỌC TÌM KIẾM NGƯỜI DÙNG -->
+    <div class="pmf-filter-bar">
+      <div class="pmf-filter-group">
+        <div class="pmf-search-wrapper">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" id="user-search" class="pmf-search-input" placeholder="Tìm tên nhân viên, username, email, số điện thoại...">
+        </div>
+
+        <select id="filter-user-role" class="pmf-filter-select" aria-label="Vai trò">
+          <option value="">Tất cả 5 vai trò</option>
+          <option value="sale">Sale (Tư vấn bán hàng)</option>
+          <option value="ketoan">Kế toán (Thu quỹ & NH)</option>
+          <option value="quanly">Quản lý (Ban Giám Đốc)</option>
+          <option value="admin">Admin (Quản trị hệ thống)</option>
+          <option value="dangky">Đăng ký (Đăng ký xe & PDI)</option>
+        </select>
+
+        <select id="filter-user-status" class="pmf-filter-select" aria-label="Trạng thái">
+          <option value="">Tất cả trạng thái</option>
+          <option value="ACTIVE">Đang hoạt động</option>
+          <option value="LOCKED">Bị tạm khóa</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" class="btn btn-outline" id="btn-refresh-users" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. BẢNG DANH SÁCH TÀI KHOẢN (.pmf-table-card) -->
+    <div class="pmf-card" style="margin-bottom: 2rem;">
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="users-table">
+          <thead>
+            <tr>
+              <th style="width: 140px;">Mã NV / Username</th>
+              <th>Họ Và Tên</th>
+              <th>Email & Số Điện Thoại</th>
+              <th style="width: 150px;">Vai Trò Hệ Thống</th>
+              <th style="width: 140px;">Trạng Thái</th>
+              <th style="width: 160px;">Đăng Nhập Cuối</th>
+              <th style="width: 220px; text-align: right;">Thao Tác Bảo Mật</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body">
+            <!-- Render động bằng JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    let usersData = [];
+
+    function loadUsers() {
+      if (window.mockData) {
+        usersData = window.mockData.getUsers();
+      }
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('users-table-body');
+      if (!tbody) return;
+
+      const q = (document.getElementById('user-search').value || '').trim().toLowerCase();
+      const roleFilter = document.getElementById('filter-user-role').value;
+      const statusFilter = document.getElementById('filter-user-status').value;
+
+      let list = usersData.filter(item => {
+        if (roleFilter && item.role !== roleFilter) return false;
+        if (statusFilter && item.status !== statusFilter) return false;
+        if (q) {
+          const match = item.fullName.toLowerCase().includes(q) ||
+                        item.username.toLowerCase().includes(q) ||
+                        item.email.toLowerCase().includes(q) ||
+                        item.phone.includes(q) ||
+                        item.id.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Không tìm thấy tài khoản nhân viên nào phù hợp với bộ lọc.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      list.forEach(item => {
+        const tr = document.createElement('tr');
+
+        const roleBadge = `<span class="pmf-badge badge-${item.role}">${item.role.toUpperCase()}</span>`;
+
+        let statusBadge = item.status === 'ACTIVE'
+          ? '<span class="pmf-badge badge-ok"><span class="pmf-badge-dot"></span>Hoạt động</span>'
+          : '<span class="pmf-badge badge-huy"><span class="pmf-badge-dot"></span>Đã khóa</span>';
+
+        const lockBtnText = item.status === 'ACTIVE' ? 'Khóa' : 'Mở Khóa';
+        const lockBtnColor = item.status === 'ACTIVE' ? 'color: var(--pmf-error); border-color: var(--pmf-error-border);' : 'color: var(--pmf-success); border-color: var(--pmf-success-border);';
+
+        tr.innerHTML = `
+          <td data-label="Mã NV / Username" style="font-weight: 700; color: var(--pmf-ford-blue);">
+            <div>${item.id}</div>
+            <div style="font-family: monospace; font-size: 0.8rem; color: var(--pmf-gray-600);">${item.username}</div>
+          </td>
+          <td data-label="Họ Và Tên">
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.9rem;">${item.fullName}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.roleLabel}</div>
+          </td>
+          <td data-label="Email & SĐT">
+            <div style="font-size: 0.825rem; color: var(--pmf-gray-800);">${item.email}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.phone}</div>
+          </td>
+          <td data-label="Vai Trò">
+            ${roleBadge}
+          </td>
+          <td data-label="Trạng Thái">
+            ${statusBadge}
+          </td>
+          <td data-label="Đăng Nhập Cuối" style="font-size: 0.775rem; color: var(--pmf-gray-600);">
+            ${item.lastLogin}
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
+              <button type="button" class="btn btn-outline btn-reset-pwd" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+                Reset Mật Khẩu
+              </button>
+              <button type="button" class="btn btn-outline btn-toggle-lock" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; ${lockBtnColor}">
+                ${lockBtnText}
+              </button>
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      // Bind Reset Mật khẩu
+      document.querySelectorAll('.btn-reset-pwd').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = usersData.find(u => u.id === id);
+          if (!item) return;
+
+          const tempPwd = 'PMF@' + Math.floor(100000 + Math.random() * 900000);
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Đặt Lại Mật Khẩu - ${item.fullName}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <p>Bạn đang cấp lại mật khẩu tạm thời cho tài khoản <strong>${item.username}</strong> (${item.fullName}).</p>
+                  <div style="background: var(--pmf-gray-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-gray-200);">
+                    <div>Mật khẩu tạm khởi tạo:</div>
+                    <div style="font-family: monospace; font-size: 1.2rem; font-weight: 800; color: var(--pmf-ford-blue); letter-spacing: 0.05em; margin: 0.35rem 0;">${tempPwd}</div>
+                    <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Nhân viên bắt buộc phải đổi mật khẩu ở lần đăng nhập kế tiếp.</div>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Xác Nhận Đổi Mật Khẩu',
+              onConfirm: () => {
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã reset mật khẩu cho tài khoản ${item.username}. Thông báo mật khẩu tạm đã gửi tới email ${item.email}!`, 'success', 'Đặt Lại Mật Khẩu Thành Công', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+
+      // Bind Khóa / Mở Khóa
+      document.querySelectorAll('.btn-toggle-lock').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = usersData.find(u => u.id === id);
+          if (!item) return;
+
+          const isLocking = item.status === 'ACTIVE';
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `${isLocking ? 'Khóa Tài Khoản' : 'Mở Khóa Tài Khoản'} - ${item.fullName}`,
+              variant: isLocking ? 'danger' : 'primary',
+              bodyHtml: `
+                <p>Bạn có chắc chắn muốn <strong>${isLocking ? 'khóa truy cập' : 'kích hoạt lại'}</strong> tài khoản <strong>${item.username}</strong> (${item.roleLabel})?</p>
+                ${isLocking ? '<p style="color: var(--pmf-error); font-size: 0.825rem;">Toàn bộ phiên làm việc của nhân viên này trên mọi thiết bị sẽ bị thu hồi ngay lập tức.</p>' : ''}
+              `,
+              confirmText: isLocking ? 'Khóa Tài Khoản' : 'Mở Khóa',
+              onConfirm: () => {
+                item.status = isLocking ? 'LOCKED' : 'ACTIVE';
+                renderTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã ${isLocking ? 'khóa' : 'mở khóa'} thành công tài khoản ${item.username}!`, isLocking ? 'warning' : 'success');
+                }
+              }
+            });
+          }
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadUsers();
+
+      const searchInput = document.getElementById('user-search');
+      if (searchInput) searchInput.addEventListener('input', renderTable);
+
+      const roleSelect = document.getElementById('filter-user-role');
+      if (roleSelect) roleSelect.addEventListener('change', renderTable);
+
+      const statusSelect = document.getElementById('filter-user-status');
+      if (statusSelect) statusSelect.addEventListener('change', renderTable);
+
+      const refreshBtn = document.getElementById('btn-refresh-users');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', function () {
+          if (searchInput) searchInput.value = '';
+          if (roleSelect) roleSelect.value = '';
+          if (statusSelect) statusSelect.value = '';
+          loadUsers();
+          if (window.pmfToast) window.pmfToast('Đã làm mới danh sách tài khoản nhân sự', 'info');
+        });
+      }
+
+      // Thêm nhân viên mới
+      const createBtn = document.getElementById('btn-create-user');
+      if (createBtn) {
+        createBtn.addEventListener('click', function () {
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: 'Cấp Tài Khoản Nhân Sự Mới',
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Họ và tên nhân viên:</label>
+                      <input type="text" id="new-fullname" class="pmf-search-input" placeholder="Ví dụ: Hoàng Tuấn Anh" style="width: 100%;">
+                    </div>
+                    <div>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Username đăng nhập:</label>
+                      <input type="text" id="new-username" class="pmf-search-input" placeholder="tuananh.h" style="width: 100%;">
+                    </div>
+                  </div>
+
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Email công ty (@phumyford.com.vn):</label>
+                      <input type="email" id="new-email" class="pmf-search-input" placeholder="anh.ht@phumyford.com.vn" style="width: 100%;">
+                    </div>
+                    <div>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số điện thoại:</label>
+                      <input type="tel" id="new-phone" class="pmf-search-input" placeholder="0901888999" style="width: 100%;">
+                    </div>
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Phân quyền 1 trong 5 vai trò hệ thống:</label>
+                    <select id="new-role" class="pmf-filter-select" style="width: 100%;">
+                      <option value="sale">SALE - Tư Vấn Bán Hàng</option>
+                      <option value="ketoan">KETOAN - Kế Toán Thu Quỹ & Ngân Hàng</option>
+                      <option value="quanly">QUANLY - Ban Giám Đốc & Trưởng Phòng</option>
+                      <option value="dangky">DANGKY - Chuyên Viên Đăng Ký Biển Số & PDI</option>
+                      <option value="admin">ADMIN - Quản Trị Hệ Thống</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.825rem; color: var(--pmf-gray-700); cursor: pointer;">
+                      <input type="checkbox" checked style="width: 18px; height: 18px; accent-color: var(--pmf-ford-blue);">
+                      <span>Bắt buộc nhân viên đổi mật khẩu ở lần đăng nhập đầu tiên</span>
+                    </label>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Tạo Tài Khoản',
+              onConfirm: () => {
+                const fullName = document.getElementById('new-fullname').value || 'Nhân Viên Mới';
+                const username = document.getElementById('new-username').value || ('user_' + Date.now().toString().slice(-4));
+                const email = document.getElementById('new-email').value || (username + '@phumyford.com.vn');
+                const phone = document.getElementById('new-phone').value || '0901234567';
+                const role = document.getElementById('new-role').value || 'sale';
+
+                const newObj = {
+                  id: 'USR-0' + (usersData.length + 1),
+                  username: username,
+                  fullName: fullName,
+                  email: email,
+                  phone: phone,
+                  role: role,
+                  roleLabel: role.toUpperCase(),
+                  status: 'ACTIVE',
+                  lastLogin: 'Chưa đăng nhập',
+                  mustChangePassword: true
+                };
+
+                usersData.unshift(newObj);
+                renderTable();
+
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã tạo thành công tài khoản ${username} với vai trò ${role.toUpperCase()}. Email hướng dẫn kích hoạt đã được gửi tới ${email}!`, 'success', 'Tạo Nhân Sự Thành Công', 5000);
+                }
+              }
+            });
+          }
+        });
+      }
+    });
+  })();
+</script>

@@ -1,0 +1,443 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hóa Đơn Điện Tử VAT</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            QUẢN LÝ ĐỀ NGHỊ XUẤT HÓA ĐƠN VAT
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Tiếp nhận các đơn hàng đã thu đủ 100% tiền, kiểm tra thông tin xuất hóa đơn doanh nghiệp / cá nhân và phát hành HĐĐT hợp chuẩn cơ quan thuế.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline" id="btn-export-invoices" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Bảng Kê Hóa Đơn VAT</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. LƯỚI CHỈ SỐ KPI HÓA ĐƠN ĐIỆN TỬ -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đề nghị chờ xuất HĐ</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">2 Đơn</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Đủ 100% tiền</span>
+          <span>Sẵn sàng ký số điện tử</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tổng giá trị chờ xuất</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">2.363 Tỷ</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend neutral">VAT 10%: 214.8 Tr</span>
+          <span>Theo HĐ mua bán</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">HĐĐT đã phát hành tháng này</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-success);">42 HĐ</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">+18%</span>
+          <span>Tổng GT: 54.8 Tỷ VNĐ</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Thời gian xử lý trung bình</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">&lt; 2 Giờ</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Đạt chuẩn ISO</span>
+          <span>Kể từ lúc tiền nổi</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. THANH LỌC VÀ TÌM KIẾM HÓA ĐƠN -->
+    <div class="pmf-filter-bar">
+      <div class="pmf-filter-group">
+        <div class="pmf-search-wrapper">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" id="invoice-search" class="pmf-search-input" placeholder="Tìm tên công ty, MST, CCCD, số VIN, mã đơn...">
+        </div>
+
+        <select id="filter-customer-type" class="pmf-filter-select" aria-label="Loại khách hàng">
+          <option value="">Tất cả loại khách</option>
+          <option value="COMPANY">Doanh nghiệp (Công ty)</option>
+          <option value="INDIVIDUAL">Cá nhân</option>
+        </select>
+
+        <select id="filter-invoice-status" class="pmf-filter-select" aria-label="Tình trạng hóa đơn">
+          <option value="">Tất cả tình trạng</option>
+          <option value="CHO_XUAT">Chờ xuất hóa đơn VAT</option>
+          <option value="DA_XUAT">Đã phát hành HĐĐT</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" class="btn btn-outline" id="btn-refresh-invoices" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. BẢNG DANH SÁCH ĐỀ NGHỊ XUẤT HÓA ĐƠN (.pmf-table-card) -->
+    <div class="pmf-card" style="margin-bottom: 2rem;">
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="invoices-table">
+          <thead>
+            <tr>
+              <th style="width: 140px;">Mã Đề Nghị / Đơn</th>
+              <th>Đơn Vị / Người Mua Hàng</th>
+              <th style="width: 160px;">Mã Số Thuế / CCCD</th>
+              <th>Thông Tin Xe & Số VIN</th>
+              <th style="width: 140px; text-align: right;">Giá Chưa Thuế</th>
+              <th style="width: 150px; text-align: right;">Tổng Thanh Toán</th>
+              <th style="width: 130px;">Tài Chính</th>
+              <th style="width: 140px;">Trạng Thái HĐ</th>
+              <th style="width: 180px; text-align: right;">Thao Tác</th>
+            </tr>
+          </thead>
+          <tbody id="invoices-table-body">
+            <!-- Render động bằng JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    let invoicesData = [];
+
+    function loadInvoices() {
+      if (window.mockData) {
+        invoicesData = window.mockData.getInvoices();
+      }
+      renderInvoicesTable();
+    }
+
+    function renderInvoicesTable() {
+      const tbody = document.getElementById('invoices-table-body');
+      if (!tbody) return;
+
+      const q = (document.getElementById('invoice-search').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('filter-customer-type').value;
+      const statusFilter = document.getElementById('filter-invoice-status').value;
+
+      let list = invoicesData.filter(item => {
+        if (typeFilter && item.customerType !== typeFilter) return false;
+        if (statusFilter && item.status !== statusFilter) return false;
+        if (q) {
+          const match = item.buyerName.toLowerCase().includes(q) ||
+                        item.taxCode.includes(q) ||
+                        item.orderNumber.toLowerCase().includes(q) ||
+                        item.vin.toLowerCase().includes(q) ||
+                        item.vehicleName.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Không tìm thấy đề nghị xuất hóa đơn nào phù hợp với điều kiện tìm kiếm.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      list.forEach(item => {
+        const tr = document.createElement('tr');
+
+        let statusBadge = '<span class="pmf-badge badge-cho-coc">Chờ xuất HĐ</span>';
+        if (item.status === 'DA_XUAT') {
+          statusBadge = '<span class="pmf-badge badge-ok">Đã phát hành</span>';
+        }
+
+        const typeBadge = item.customerType === 'COMPANY'
+          ? '<span class="pmf-badge" style="background:#e0f2fe; color:#0369a1; font-size:0.675rem;">Công ty</span>'
+          : '<span class="pmf-badge" style="background:#f1f5f9; color:#475569; font-size:0.675rem;">Cá nhân</span>';
+
+        const formattedNet = window.mockData ? window.mockData.formatCurrency(item.netAmount) : (item.netAmount.toLocaleString('vi-VN') + 'đ');
+        const formattedTotal = window.mockData ? window.mockData.formatCurrency(item.totalAmount) : (item.totalAmount.toLocaleString('vi-VN') + 'đ');
+
+        let actionsHtml = '';
+        if (item.status === 'CHO_XUAT') {
+          actionsHtml = `
+            <button type="button" class="btn btn-primary btn-issue-invoice" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              Xuất Hóa Đơn
+            </button>
+            <button type="button" class="btn btn-outline btn-view-invoice-info" data-id="${item.id}" style="padding: 0.35rem 0.5rem; font-size: 0.8rem; min-height: 38px;">
+              Chi Tiết
+            </button>
+          `;
+        } else {
+          actionsHtml = `
+            <button type="button" class="btn btn-outline btn-download-pdf" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; color: var(--pmf-ford-blue);">
+              Tải PDF HĐ
+            </button>
+          `;
+        }
+
+        tr.innerHTML = `
+          <td data-label="Mã Đề Nghị / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue);">
+            ${item.id}
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-600);"><a href="/orders/${item.orderId}" style="color: inherit; text-decoration: underline;">${item.orderNumber}</a></div>
+          </td>
+          <td data-label="Đơn Vị Mua Hàng">
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem;">${item.buyerName}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); max-width: 280px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${item.address}</div>
+            <div style="margin-top: 0.2rem;">${typeBadge}</div>
+          </td>
+          <td data-label="Mã Số Thuế / CCCD" style="font-family: monospace; font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-800);">
+            ${item.taxCode}
+          </td>
+          <td data-label="Xe & Số VIN">
+            <div style="font-weight: 600; font-size: 0.8rem; color: var(--pmf-gray-900);">${item.vehicleName}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: monospace;">VIN: ${item.vin}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: monospace;">Số máy: ${item.engineNo}</div>
+          </td>
+          <td data-label="Giá Chưa Thuế" style="text-align: right; font-size: 0.85rem; color: var(--pmf-gray-700);">
+            ${formattedNet}
+            <div style="font-size: 0.7rem; color: var(--pmf-gray-400);">VAT 10%: ${window.mockData.formatCurrency(item.vatAmount)}</div>
+          </td>
+          <td data-label="Tổng Thanh Toán" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 0.95rem;">
+            ${formattedTotal}
+          </td>
+          <td data-label="Tài Chính">
+            <span class="pmf-badge badge-ok" style="font-size: 0.7rem;">${item.paidRatio}</span>
+          </td>
+          <td data-label="Trạng Thái HĐ">
+            ${statusBadge}
+            ${item.invoiceNo ? `<div style="font-size: 0.725rem; color: var(--pmf-ford-blue); font-weight: 600; margin-top: 0.2rem;">Số: ${item.invoiceNo}</div>` : ''}
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
+              ${actionsHtml}
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      // Bind Phát hành HĐ
+      document.querySelectorAll('.btn-issue-invoice').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = invoicesData.find(i => i.id === id);
+          if (!item) return;
+
+          const defaultInvNo = '000' + Math.floor(1000 + Math.random() * 9000);
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Phát Hành Hóa Đơn Điện Tử VAT - ${item.orderNumber}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="background: var(--pmf-gray-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-gray-200);">
+                    <div><strong>Tên người mua:</strong> ${item.buyerName}</div>
+                    <div><strong>Mã số thuế / CCCD:</strong> ${item.taxCode}</div>
+                    <div><strong>Địa chỉ:</strong> ${item.address}</div>
+                    <div><strong>Tổng thanh toán (đã gồm VAT):</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue);">${window.mockData.formatCurrency(item.totalAmount)}</span></div>
+                  </div>
+
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Mẫu số HĐ:</label>
+                      <input type="text" class="pmf-search-input" value="1C26T" style="width: 100%;">
+                    </div>
+                    <div>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ký hiệu HĐ:</label>
+                      <input type="text" class="pmf-search-input" value="C26MPF" style="width: 100%;">
+                    </div>
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số Hóa Đơn Điện Tử:</label>
+                    <input type="text" id="modal-invoice-no" class="pmf-search-input" value="${defaultInvNo}" style="width: 100%;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ngày lập hóa đơn:</label>
+                    <input type="date" id="modal-invoice-date" class="pmf-search-input" value="${new Date().toISOString().slice(0, 10)}" style="width: 100%;">
+                  </div>
+
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Cổng ký số HĐĐT:</label>
+                    <select class="pmf-filter-select" style="width: 100%;">
+                      <option>VNPT-Invoice (Chữ ký số Viettel-CA)</option>
+                      <option>MISA meInvoice (Token HSM)</option>
+                    </select>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Ký Số & Phát Hành Hóa Đơn',
+              onConfirm: () => {
+                const invNo = document.getElementById('modal-invoice-no').value || defaultInvNo;
+                const invDate = document.getElementById('modal-invoice-date').value || new Date().toISOString().slice(0, 10);
+
+                item.status = 'DA_XUAT';
+                item.statusLabel = 'Đã phát hành';
+                item.invoiceNo = 'C26MPF-' + invNo;
+                item.invoiceDate = invDate;
+
+                renderInvoicesTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã ký số và phát hành thành công HĐĐT số C26MPF-${invNo} cho đơn ${item.orderNumber}. Hồ sơ đã đủ điều kiện chuyển qua Đăng ký xe!`, 'success', 'Phát Hành HĐĐT Thành Công', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+
+      // Bind Xem chi tiết
+      document.querySelectorAll('.btn-view-invoice-info').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = invoicesData.find(i => i.id === id);
+          if (!item) return;
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Chi Tiết Đề Nghị Xuất Hóa Đơn - ${item.orderNumber}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem; line-height: 1.6;">
+                  <div><strong>Đơn vị mua:</strong> ${item.buyerName}</div>
+                  <div><strong>Mã số thuế / CCCD:</strong> ${item.taxCode}</div>
+                  <div><strong>Địa chỉ xuất HĐ:</strong> ${item.address}</div>
+                  <hr style="margin: 0.75rem 0; border: 0; border-top: 1px solid var(--pmf-gray-200);">
+                  <div><strong>Dòng xe:</strong> ${item.vehicleName}</div>
+                  <div><strong>Số khung (VIN):</strong> ${item.vin}</div>
+                  <div><strong>Số máy:</strong> ${item.engineNo}</div>
+                  <div><strong>Giá bán trước VAT:</strong> ${window.mockData.formatCurrency(item.netAmount)}</div>
+                  <div><strong>Thuế suất VAT:</strong> 10% (${window.mockData.formatCurrency(item.vatAmount)})</div>
+                  <div><strong>Tổng thanh toán:</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue); font-size: 1.05rem;">${window.mockData.formatCurrency(item.totalAmount)}</span></div>
+                </div>
+              `,
+              confirmText: 'Đóng'
+            });
+          }
+        });
+      });
+
+      // Bind Tải PDF
+      document.querySelectorAll('.btn-download-pdf').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = invoicesData.find(i => i.id === id);
+          if (!item) return;
+
+          if (window.pmfToast) {
+            window.pmfToast(`Đang tải bản thể hiện PDF hóa đơn điện tử ${item.invoiceNo}... Bản in có giá trị như hóa đơn gốc.`, 'info', 'Tải Hóa Đơn VAT');
+          }
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadInvoices();
+
+      const searchInput = document.getElementById('invoice-search');
+      if (searchInput) searchInput.addEventListener('input', renderInvoicesTable);
+
+      const typeSelect = document.getElementById('filter-customer-type');
+      if (typeSelect) typeSelect.addEventListener('change', renderInvoicesTable);
+
+      const statusSelect = document.getElementById('filter-invoice-status');
+      if (statusSelect) statusSelect.addEventListener('change', renderInvoicesTable);
+
+      const refreshBtn = document.getElementById('btn-refresh-invoices');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', function () {
+          if (searchInput) searchInput.value = '';
+          if (typeSelect) typeSelect.value = '';
+          if (statusSelect) statusSelect.value = '';
+          loadInvoices();
+          if (window.pmfToast) window.pmfToast('Đã làm mới dữ liệu hóa đơn điện tử', 'info');
+        });
+      }
+
+      const exportBtn = document.getElementById('btn-export-invoices');
+      if (exportBtn) {
+        exportBtn.addEventListener('click', function () {
+          if (window.pmfToast) {
+            window.pmfToast('Đang kết xuất bảng kê hóa đơn điện tử đã phát hành...', 'success', 'Xuất File Excel');
+          }
+        });
+      }
+    });
+  })();
+</script>

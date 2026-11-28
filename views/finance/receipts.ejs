@@ -1,0 +1,464 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hàng chờ duyệt Cọc & Thu tiền</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            HÀNG CHỜ KẾ TOÁN DUYỆT CỌC & THU TIỀN
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Tiếp nhận, kiểm tra chứng từ ngân hàng, xác nhận thực thu tiền cọc và tiền xe để Sale khóa VIN hoặc hoàn tất hợp đồng.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline" id="btn-export-excel" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Xuất Báo Cáo Thu</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-quick-sync" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Đối Soát Sao Kê VCB</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. LƯỚI CHỈ SỐ KPI KẾ TOÁN THU TIỀN -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tiền cọc chờ duyệt</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" id="kpi-pending-receipts" style="color: var(--pmf-warning);">4 Phiếu</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend down">Khẩn cấp</span>
+          <span>Tổng tiền: 230.000.000đ</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đã thực thu trong ngày</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" id="kpi-today-collected" style="color: var(--pmf-success);">2.247 Tỷ</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">+15%</span>
+          <span>2 Giao dịch hoàn tất</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Thanh toán sắp đến hạn</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-info);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">6 Đợt</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend neutral">Trong 48h</span>
+          <span>Dự kiến: 5.4 Tỷ VNĐ</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tỷ lệ duyệt đúng hạn</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">98.5%</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Chuẩn SLA</span>
+          <span>TB &lt; 15 phút / phiếu</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. THANH LỌC VÀ TÌM KIẾM GIAO DỊCH -->
+    <div class="pmf-filter-bar">
+      <div class="pmf-filter-group">
+        <div class="pmf-search-wrapper">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" id="receipt-search" class="pmf-search-input" placeholder="Tìm theo Mã GD, Mã đơn, Khách hàng, SĐT...">
+        </div>
+
+        <select id="filter-type" class="pmf-filter-select" aria-label="Loại thu">
+          <option value="">Tất cả loại giao dịch</option>
+          <option value="COC">Đặt cọc giữ xe</option>
+          <option value="THANH_TOAN_100">Thanh toán đủ 100%</option>
+        </select>
+
+        <select id="filter-status" class="pmf-filter-select" aria-label="Trạng thái">
+          <option value="">Tất cả trạng thái</option>
+          <option value="CHO_DUYET">Chờ xác nhận thực thu</option>
+          <option value="DA_THU">Đã xác nhận thực thu</option>
+          <option value="TU_CHOI">Đã từ chối duyệt</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" class="btn btn-outline" id="btn-refresh" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. BẢNG DANH SÁCH DUYỆT CỌC & THU TIỀN (.pmf-table-card) -->
+    <div class="pmf-card" style="margin-bottom: 2rem;">
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="receipts-table">
+          <thead>
+            <tr>
+              <th style="width: 140px;">Mã Giao Dịch</th>
+              <th style="width: 130px;">Mã Đơn Hàng</th>
+              <th>Khách Hàng / SĐT</th>
+              <th>Xe Đặt Mua</th>
+              <th style="width: 140px; text-align: right;">Số Tiền Nộp</th>
+              <th style="width: 150px;">Hình Thức / NH</th>
+              <th style="width: 150px;">Sale Gửi Duyệt</th>
+              <th style="width: 140px;">Trạng Thái</th>
+              <th style="width: 190px; text-align: right;">Thao Tác</th>
+            </tr>
+          </thead>
+          <tbody id="receipts-table-body">
+            <!-- Render động bằng JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    let receiptsData = [];
+
+    function loadReceipts() {
+      if (window.mockData) {
+        receiptsData = window.mockData.getReceipts();
+      }
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('receipts-table-body');
+      if (!tbody) return;
+
+      const q = (document.getElementById('receipt-search').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('filter-type').value;
+      const statusFilter = document.getElementById('filter-status').value;
+
+      let list = receiptsData.filter(item => {
+        if (typeFilter && item.type !== typeFilter) return false;
+        if (statusFilter && item.status !== statusFilter) return false;
+        if (q) {
+          const match = item.txCode.toLowerCase().includes(q) ||
+                        item.orderNumber.toLowerCase().includes(q) ||
+                        item.customerName.toLowerCase().includes(q) ||
+                        item.phone.includes(q) ||
+                        item.vehicle.toLowerCase().includes(q) ||
+                        item.saleName.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Không có giao dịch thu tiền nào phù hợp với điều kiện lọc.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      list.forEach(item => {
+        const tr = document.createElement('tr');
+
+        let statusBadge = '<span class="pmf-badge badge-cho-coc">Chờ xác nhận</span>';
+        if (item.status === 'DA_THU') {
+          statusBadge = '<span class="pmf-badge badge-ok">Đã thực thu</span>';
+        } else if (item.status === 'TU_CHOI') {
+          statusBadge = '<span class="pmf-badge badge-huy">Đã từ chối</span>';
+        }
+
+        let typeBadge = item.type === 'COC' 
+          ? '<span class="pmf-badge badge-cho-coc" style="font-size:0.68rem;">Cọc xe</span>'
+          : '<span class="pmf-badge badge-ok-xe" style="font-size:0.68rem;">Thu 100%</span>';
+
+        const formattedAmount = window.mockData ? window.mockData.formatCurrency(item.amount) : (item.amount.toLocaleString('vi-VN') + 'đ');
+
+        let actionsHtml = '';
+        if (item.status === 'CHO_DUYET') {
+          actionsHtml = `
+            <button type="button" class="btn btn-primary btn-confirm-receipt" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              Xác Nhận
+            </button>
+            <button type="button" class="btn btn-outline btn-reject-receipt" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+              Từ Chối
+            </button>
+          `;
+        } else if (item.status === 'DA_THU') {
+          actionsHtml = `
+            <a href="/print/receipt/${item.id}" target="_blank" class="btn btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; text-decoration: none;">
+              In Phiếu Thu
+            </a>
+          `;
+        } else {
+          actionsHtml = `<span style="font-size: 0.775rem; color: var(--pmf-gray-400);">Đã đóng giao dịch</span>`;
+        }
+
+        tr.innerHTML = `
+          <td data-label="Mã Giao Dịch" style="font-weight: 700; color: var(--pmf-ford-blue);">
+            ${item.txCode}
+            <div>${typeBadge}</div>
+          </td>
+          <td data-label="Mã Đơn Hàng" style="font-weight: 600;">
+            <a href="/orders/${item.orderId}" style="color: inherit; text-decoration: underline;">${item.orderNumber}</a>
+          </td>
+          <td data-label="Khách Hàng">
+            <div style="font-weight: 700; color: var(--pmf-gray-900);">${item.customerName}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.phone}</div>
+          </td>
+          <td data-label="Xe Đặt Mua" style="font-size: 0.825rem; color: var(--pmf-gray-800);">
+            ${item.vehicle}
+          </td>
+          <td data-label="Số Tiền Nộp" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 0.95rem;">
+            ${formattedAmount}
+          </td>
+          <td data-label="Hình Thức / NH">
+            <div style="font-weight: 600; font-size: 0.8rem;">${item.methodLabel}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">${item.bank}</div>
+          </td>
+          <td data-label="Sale Gửi Duyệt">
+            <div style="font-weight: 600; font-size: 0.8rem;">${item.saleName}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-400);">${item.requestTime}</div>
+          </td>
+          <td data-label="Trạng Thái">
+            ${statusBadge}
+            ${item.receiptNo ? `<div style="font-size: 0.725rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Số: ${item.receiptNo}</div>` : ''}
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
+              ${actionsHtml}
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      // Bind Confirm buttons
+      document.querySelectorAll('.btn-confirm-receipt').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = receiptsData.find(r => r.id === id);
+          if (!item) return;
+
+          const defaultReceiptNo = 'PT-2026-' + Math.floor(10000 + Math.random() * 90000);
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Xác Nhận Thực Thu - ${item.txCode}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem; line-height: 1.5;">
+                  <div style="background: var(--pmf-gray-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-gray-200);">
+                    <div><strong>Đơn hàng:</strong> ${item.orderNumber} - ${item.customerName}</div>
+                    <div><strong>Khoản thu:</strong> ${item.typeLabel}</div>
+                    <div><strong>Số tiền thực thu:</strong> <span style="color: var(--pmf-ford-blue); font-weight: 800; font-size: 1.1rem;">${window.mockData.formatCurrency(item.amount)}</span></div>
+                    <div><strong>Ngân hàng nhận:</strong> ${item.bank} (${item.account})</div>
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Số Phiếu Thu / Số Biên Lai GTGT:
+                    </label>
+                    <input type="text" id="modal-receipt-no" class="pmf-search-input" value="${defaultReceiptNo}" style="width: 100%;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Mã Tham Chiếu Sao Kê Ngân Hàng:
+                    </label>
+                    <input type="text" id="modal-bank-ref" class="pmf-search-input" placeholder="Ví dụ: FT260592984920" value="FT${Date.now().toString().slice(-10)}" style="width: 100%;">
+                  </div>
+
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Ghi chú kế toán:
+                    </label>
+                    <textarea id="modal-receipt-note" class="pmf-search-input" style="width: 100%; height: 70px; padding: 0.5rem 0.75rem; resize: none;" placeholder="Đã kiểm tra biến động số dư tài khoản công ty..."></textarea>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Xác Nhận Thực Thu',
+              onConfirm: () => {
+                const recNo = document.getElementById('modal-receipt-no').value || defaultReceiptNo;
+                item.status = 'DA_THU';
+                item.statusLabel = 'Đã xác nhận thực thu';
+                item.receiptNo = recNo;
+                item.confirmedAt = new Date().toLocaleString('vi-VN');
+                item.accountant = 'Kế Toán Thu Quỹ';
+
+                renderTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã duyệt thực thu thành công số tiền ${window.mockData.formatCurrency(item.amount)} cho đơn ${item.orderNumber}. Phiếu thu ${recNo} đã được ghi sổ.`, 'success', 'Duyệt Thu Tiền Thành Công', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+
+      // Bind Reject buttons
+      document.querySelectorAll('.btn-reject-receipt').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = receiptsData.find(r => r.id === id);
+          if (!item) return;
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Từ Chối Xác Nhận Thu - ${item.txCode}`,
+              variant: 'danger',
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <p>Bạn đang từ chối xác nhận khoản thu <strong>${window.mockData.formatCurrency(item.amount)}</strong> của khách <strong>${item.customerName}</strong>.</p>
+                  <p style="color: var(--pmf-gray-600); margin-bottom: 0.75rem;">Vui lòng nhập lý do để thông báo gửi về cho Sale ${item.saleName}:</p>
+
+                  <select id="modal-reject-reason-select" class="pmf-filter-select" style="width: 100%; margin-bottom: 0.75rem;">
+                    <option value="Tài khoản công ty chưa nhận được biến động số dư">Tài khoản công ty chưa nhận được biến động số dư</option>
+                    <option value="Nội dung chuyển khoản không có mã đơn hàng">Nội dung chuyển khoản không có mã đơn hàng</option>
+                    <option value="Số tiền chuyển không khớp với phiếu cọc">Số tiền chuyển không khớp với phiếu cọc</option>
+                    <option value="Chứng từ ủy nhiệm chi mờ / nghi vấn chỉnh sửa">Chứng từ ủy nhiệm chi mờ / nghi vấn chỉnh sửa</option>
+                    <option value="other">Lý do khác...</option>
+                  </select>
+
+                  <textarea id="modal-reject-note" class="pmf-search-input" style="width: 100%; height: 75px; padding: 0.5rem 0.75rem; resize: none;" placeholder="Chi tiết phản hồi cho tư vấn bán hàng..."></textarea>
+                </div>
+              `,
+              confirmText: 'Xác Nhận Từ Chối',
+              onConfirm: () => {
+                const select = document.getElementById('modal-reject-reason-select');
+                const reason = select.value === 'other' ? (document.getElementById('modal-reject-note').value || 'Không đủ điều kiện xác thực') : select.value;
+
+                item.status = 'TU_CHOI';
+                item.statusLabel = 'Đã từ chối';
+                item.rejectReason = reason;
+
+                renderTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã từ chối phiếu thu ${item.txCode}. Thông báo đã được gửi tới Sale ${item.saleName}: "${reason}"`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+    }
+
+    // Event listeners
+    document.addEventListener('DOMContentLoaded', function () {
+      loadReceipts();
+
+      const searchInput = document.getElementById('receipt-search');
+      if (searchInput) {
+        searchInput.addEventListener('input', renderTable);
+      }
+
+      const typeSelect = document.getElementById('filter-type');
+      if (typeSelect) {
+        typeSelect.addEventListener('change', renderTable);
+      }
+
+      const statusSelect = document.getElementById('filter-status');
+      if (statusSelect) {
+        statusSelect.addEventListener('change', renderTable);
+      }
+
+      const refreshBtn = document.getElementById('btn-refresh');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', function () {
+          if (searchInput) searchInput.value = '';
+          if (typeSelect) typeSelect.value = '';
+          if (statusSelect) statusSelect.value = '';
+          loadReceipts();
+          if (window.pmfToast) window.pmfToast('Đã làm mới danh sách hàng chờ duyệt cọc', 'info');
+        });
+      }
+
+      const exportBtn = document.getElementById('btn-export-excel');
+      if (exportBtn) {
+        exportBtn.addEventListener('click', function () {
+          if (window.pmfToast) {
+            window.pmfToast('Hệ thống đang kết xuất file Excel Báo cáo thực thu tiền... File sẽ tự động tải về sau 1 giây.', 'success', 'Xuất File Excel');
+          }
+        });
+      }
+
+      const syncBtn = document.getElementById('btn-quick-sync');
+      if (syncBtn) {
+        syncBtn.addEventListener('click', function () {
+          if (window.pmfToast) {
+            window.pmfToast('Đang kết nối cổng Webhook Vietcombank Corporate Banking để đối soát tự động... Tất cả 4 giao dịch đã khớp lệnh.', 'info', 'Đối Soát Tự Động');
+          }
+        });
+      }
+    });
+  })();
+</script>

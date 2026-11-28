@@ -1,0 +1,283 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Tài Khoản</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hồ Sơ Cá Nhân & Phiên Làm Việc</span>
+      </div>
+      <div>
+        <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+          HỒ SƠ CÁ NHÂN & QUẢN LÝ PHIÊN LÀM VIỆC
+        </h1>
+        <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+          Thông tin nhận diện tài khoản, các vai trò & quyền hạn hiệu lực, quản lý danh sách thiết bị đang đăng nhập và thiết lập an toàn mật khẩu.
+        </p>
+      </div>
+    </div>
+
+    <!-- 1. BẢNG THÔNG TIN HỒ SƠ & PHÂN QUYỀN HIỆU LỰC -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+      <!-- THẺ 1: THÔNG TIN TÀI KHOẢN -->
+      <div class="pmf-card" style="padding: 1.5rem;">
+        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+          <div style="width: 64px; height: 64px; border-radius: var(--radius-full); background: linear-gradient(135deg, var(--pmf-ford-blue), var(--pmf-ford-blue-light)); color: #fff; font-size: 1.5rem; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-md);">
+            <span id="profile-avatar-char">NV</span>
+          </div>
+          <div>
+            <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0;" id="profile-full-name">
+              Nguyễn Văn Hùng
+            </h2>
+            <div style="font-size: 0.85rem; color: var(--pmf-gray-500); margin: 0.15rem 0;">
+              Username: <strong style="color: var(--pmf-gray-800); font-family: monospace;" id="profile-username">sale</strong>
+            </div>
+            <div style="display: flex; gap: 0.35rem; margin-top: 0.35rem;" id="profile-role-badges">
+              <span class="pmf-badge badge-sale">SALE</span>
+              <span class="pmf-badge badge-ok">Đang hoạt động</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <div>
+            <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Email công vụ:</label>
+            <input type="email" id="profile-input-email" class="pmf-search-input" value="hung.nv@phumyford.com.vn" style="width: 100%;">
+          </div>
+
+          <div>
+            <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Số điện thoại:</label>
+            <input type="tel" id="profile-input-phone" class="pmf-search-input" value="0903456789" style="width: 100%;">
+          </div>
+
+          <div>
+            <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Phòng ban công tác:</label>
+            <input type="text" class="pmf-search-input" value="Phòng Kinh Doanh Đại Lý - Phú Mỹ Ford Quận 7" readonly style="width: 100%; background: var(--pmf-gray-50);">
+          </div>
+
+          <div style="display: flex; gap: 0.75rem; margin-top: 0.5rem;">
+            <button type="button" class="btn btn-primary" id="btn-save-profile" style="flex: 1; min-height: 44px;">
+              Lưu Thông Tin
+            </button>
+            <a href="/change-password" class="btn btn-outline" style="min-height: 44px; text-decoration: none;">
+              Đổi Mật Khẩu &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- THẺ 2: QUYỀN HẠN THỰC THI (PERMISSIONS) & BẢO MẬT -->
+      <div class="pmf-card" style="padding: 1.5rem;">
+        <h3 style="font-size: 1rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 1rem 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          Quyền Hạn Thực Thi & Tiêu Chuẩn Bảo Mật
+        </h3>
+
+        <div style="margin-bottom: 1.25rem;">
+          <div style="font-size: 0.8rem; font-weight: 700; color: var(--pmf-gray-600); margin-bottom: 0.5rem;">
+            DANH SÁCH QUYỀN ĐƯỢC CẤP (PERMISSIONS):
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.4rem;" id="profile-permissions-container">
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">vehicles:read</span>
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">stock:read</span>
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">customers:create</span>
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">customers:read</span>
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">orders:create</span>
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">orders:read</span>
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">lms:check_deal</span>
+            <span class="pmf-badge" style="background:#e0f2fe; color:#0369a1;">reports:self</span>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size: 0.8rem; font-weight: 700; color: var(--pmf-gray-600); margin-bottom: 0.5rem;">
+            TIÊU CHUẨN AN TOÀN PHIÊN (API CONTRACT V1):
+          </div>
+          <ul style="list-style: none; padding: 0; margin: 0; font-size: 0.825rem;">
+            <li style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
+              <span style="color: var(--pmf-gray-500);">Cơ chế mã hóa mật khẩu:</span>
+              <span style="font-weight: 600; color: var(--pmf-gray-800);">Scrypt (RFC 7914)</span>
+            </li>
+            <li style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
+              <span style="color: var(--pmf-gray-500);">Chống CSRF:</span>
+              <span style="font-weight: 600; color: var(--pmf-success);">HMAC SHA-256 Token</span>
+            </li>
+            <li style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
+              <span style="color: var(--pmf-gray-500);">Thời hạn phiên làm việc (TTL):</span>
+              <span style="font-weight: 600; color: var(--pmf-ford-blue);">8 Giờ (Tự động gia hạn)</span>
+            </li>
+            <li style="display: flex; justify-content: space-between; padding: 0.4rem 0;">
+              <span style="color: var(--pmf-gray-500);">Chính sách đổi mật khẩu:</span>
+              <span style="font-weight: 600; color: var(--pmf-gray-700);">90 ngày / lần</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. DANH SÁCH CÁC PHIÊN LÀM VIỆC ĐANG HOẠT ĐỘNG (ACTIVE SESSIONS) -->
+    <div class="pmf-card" style="margin-bottom: 2rem;">
+      <div class="card-header" style="padding: 1.25rem; border-bottom: 1px solid var(--pmf-gray-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+          <h2 style="font-size: 1.05rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.15rem 0;">
+            CÁC PHIÊN LÀM VIỆC ĐANG HOẠT ĐỘNG (ACTIVE SESSIONS)
+          </h2>
+          <div style="font-size: 0.8rem; color: var(--pmf-gray-500);">
+            Danh sách thiết bị và trình duyệt đang duy trì phiên đăng nhập vào tài khoản của bạn.
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline" id="btn-revoke-other-sessions" style="min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+          Đăng Xuất Các Thiết Bị Khác
+        </button>
+      </div>
+
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="sessions-table">
+          <thead>
+            <tr>
+              <th style="width: 240px;">Thiết Bị & Trình Duyệt</th>
+              <th style="width: 160px;">Địa Chỉ IP</th>
+              <th style="width: 170px;">Thời Điểm Đăng Nhập</th>
+              <th style="width: 170px;">Hạn Phiên (TTL)</th>
+              <th style="width: 140px;">Tình Trạng</th>
+              <th style="width: 140px; text-align: right;">Thao Tác</th>
+            </tr>
+          </thead>
+          <tbody id="sessions-table-body">
+            <tr>
+              <td data-label="Thiết Bị & Trình Duyệt">
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                  <span style="font-size: 1.5rem;">💻</span>
+                  <div>
+                    <div style="font-weight: 700; color: var(--pmf-gray-900);">Chrome trên Windows 11</div>
+                    <div style="font-size: 0.725rem; color: var(--pmf-ford-blue); font-weight: 600;">Phiên hiện tại của bạn</div>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Địa Chỉ IP" style="font-family: monospace; font-weight: 600;">118.69.182.45 (TP.HCM)</td>
+              <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600);">Hôm nay, 08:30</td>
+              <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-success); font-weight: 600;">Còn 6 giờ 45 phút</td>
+              <td data-label="Tình Trạng">
+                <span class="pmf-badge badge-ok"><span class="pmf-badge-dot"></span>Đang dùng</span>
+              </td>
+              <td data-label="Thao Tác" style="text-align: right;">
+                <span style="font-size: 0.75rem; color: var(--pmf-gray-400);">Không thể thu hồi</span>
+              </td>
+            </tr>
+            <tr id="session-row-mobile">
+              <td data-label="Thiết Bị & Trình Duyệt">
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                  <span style="font-size: 1.5rem;">📱</span>
+                  <div>
+                    <div style="font-weight: 700; color: var(--pmf-gray-900);">Mobile Safari trên iPhone 15 Pro</div>
+                    <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">iOS 18.2</div>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Địa Chỉ IP" style="font-family: monospace; font-weight: 600;">14.238.102.19 (4G Viettel)</td>
+              <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600);">Hôm qua, 18:20</td>
+              <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-warning); font-weight: 600;">Còn 1 giờ 15 phút</td>
+              <td data-label="Tình Trạng">
+                <span class="pmf-badge" style="background:#f1f5f9; color:#475569;">Thiết bị khác</span>
+              </td>
+              <td data-label="Thao Tác" style="text-align: right;">
+                <button type="button" class="btn btn-outline" id="btn-revoke-mobile-session" style="padding: 0.25rem 0.65rem; font-size: 0.75rem; min-height: 32px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+                  Thu Hồi
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    document.addEventListener('DOMContentLoaded', async function () {
+      try {
+        if (window.authClient) {
+          const data = await window.authClient.getMe();
+          if (data && data.user) {
+            const u = data.user;
+            document.getElementById('profile-full-name').textContent = u.fullName || u.username;
+            document.getElementById('profile-username').textContent = u.username;
+            if (u.fullName) {
+              const initials = u.fullName.split(' ').map(w => w[0]).slice(-2).join('').toUpperCase();
+              document.getElementById('profile-avatar-char').textContent = initials;
+            }
+          }
+        }
+      } catch (e) {
+        // Fallback demo
+      }
+
+      // Lưu hồ sơ
+      const saveBtn = document.getElementById('btn-save-profile');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', function () {
+          if (window.pmfToast) {
+            window.pmfToast('Thông tin liên hệ của bạn đã được cập nhật thành công!', 'success', 'Cập Nhật Hồ Sơ');
+          }
+        });
+      }
+
+      // Thu hồi phiên mobile
+      const revokeMobileBtn = document.getElementById('btn-revoke-mobile-session');
+      if (revokeMobileBtn) {
+        revokeMobileBtn.addEventListener('click', function () {
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: 'Thu Hồi Phiên Mobile Safari',
+              bodyHtml: '<p>Bạn có chắc muốn đăng xuất khỏi thiết bị <strong>iPhone 15 Pro</strong>? Người dùng thiết bị đó sẽ phải đăng nhập lại bằng mật khẩu.</p>',
+              confirmText: 'Thu Hồi Phiên',
+              onConfirm: () => {
+                const row = document.getElementById('session-row-mobile');
+                if (row) row.style.display = 'none';
+                if (window.pmfToast) {
+                  window.pmfToast('Đã thu hồi phiên đăng nhập trên iPhone 15 Pro thành công!', 'info');
+                }
+              }
+            });
+          }
+        });
+      }
+
+      // Thu hồi các phiên khác
+      const revokeAllBtn = document.getElementById('btn-revoke-other-sessions');
+      if (revokeAllBtn) {
+        revokeAllBtn.addEventListener('click', function () {
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: 'Đăng Xuất Khỏi Tất Cả Thiết Bị Khác',
+              variant: 'danger',
+              bodyHtml: '<p>Hệ thống sẽ thu hồi toàn bộ cookie phiên trên mọi thiết bị khác. Chỉ giữ lại phiên làm việc hiện tại trên trình duyệt này.</p>',
+              confirmText: 'Đăng Xuất Mọi Nơi Khác',
+              onConfirm: () => {
+                const row = document.getElementById('session-row-mobile');
+                if (row) row.style.display = 'none';
+                if (window.pmfToast) {
+                  window.pmfToast('Đã đăng xuất khỏi toàn bộ các thiết bị khác thành công!', 'success');
+                }
+              }
+            });
+          }
+        });
+      }
+    });
+  })();
+</script>

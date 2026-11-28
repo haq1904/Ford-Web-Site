@@ -1,0 +1,495 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hồ sơ Vay & Theo dõi Giải ngân</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            THEO DÕI VAY & GIẢI NGÂN NGÂN HÀNG
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Quản lý tiến độ các gói vay trả góp mua xe, theo dõi Thông báo cho vay (TBCT) và ghi nhận tiền giải ngân về tài khoản đại lý.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline" id="btn-export-loans" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Xuất Danh Sách Vay</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-add-loan" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Liên Kết Ngân Hàng Mới</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. LƯỚI CHỈ SỐ KPI VAY & GIẢI NGÂN -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Dư nợ chờ giải ngân</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6l7-3 7 3"></path><path d="M4 10v11"></path><path d="M20 10v11"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">5.8 Tỷ</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend neutral">6 Bộ hồ sơ</span>
+          <span>Chờ nộp đăng ký / giải ngân</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đã có Thông báo cho vay</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">8 Bộ</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Đủ điều kiện bấm biển</span>
+          <span>Bảo lãnh hợp lệ</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đã thực nhận về đại lý</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-success);">14.2 Tỷ</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">+22%</span>
+          <span>16 Xe đã nhận tiền</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tốc độ thẩm định bình quân</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">3.2 Ngày</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Nhanh hơn 1.5 ngày</span>
+          <span>Top: VCB, Techcombank</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. THANH BỘ LỌC VÀ TÌM KIẾM HỒ SƠ VAY -->
+    <div class="pmf-filter-bar">
+      <div class="pmf-filter-group">
+        <div class="pmf-search-wrapper">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" id="loan-search" class="pmf-search-input" placeholder="Tìm tên khách hàng, SĐT, đơn hàng, ngân hàng...">
+        </div>
+
+        <select id="filter-bank" class="pmf-filter-select" aria-label="Ngân hàng">
+          <option value="">Tất cả ngân hàng tài trợ</option>
+          <option value="Vietcombank">Vietcombank</option>
+          <option value="Techcombank">Techcombank</option>
+          <option value="MB Bank">MB Bank</option>
+          <option value="VIB">VIB</option>
+        </select>
+
+        <select id="filter-loan-status" class="pmf-filter-select" aria-label="Tình trạng">
+          <option value="">Tất cả tình trạng</option>
+          <option value="CHO_THAM_DINH">Chờ thông báo cho vay</option>
+          <option value="DA_CO_TBCT">Đã có thông báo cho vay</option>
+          <option value="DA_GIAI_NGAN">Đã giải ngân về tài khoản</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" class="btn btn-outline" id="btn-refresh-loans" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. BẢNG DANH SÁCH HỒ SƠ VAY (.pmf-table-card) -->
+    <div class="pmf-card" style="margin-bottom: 2rem;">
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="loans-table">
+          <thead>
+            <tr>
+              <th style="width: 140px;">Mã Hồ Sơ / Đơn</th>
+              <th>Khách Hàng & Dòng Xe</th>
+              <th>Ngân Hàng Tài Trợ</th>
+              <th style="width: 150px; text-align: right;">Giá Xe & Tỷ Lệ</th>
+              <th style="width: 150px; text-align: right;">Số Tiền Vay</th>
+              <th style="width: 160px;">Tình Trạng Tiến Độ</th>
+              <th style="width: 160px;">Số TBCT & Hạn Giải Ngân</th>
+              <th style="width: 180px; text-align: right;">Thao Tác</th>
+            </tr>
+          </thead>
+          <tbody id="loans-table-body">
+            <!-- Render động bằng JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    let loansData = [];
+
+    function loadLoans() {
+      if (window.mockData) {
+        loansData = window.mockData.getLoans();
+      }
+      renderLoansTable();
+    }
+
+    function renderLoansTable() {
+      const tbody = document.getElementById('loans-table-body');
+      if (!tbody) return;
+
+      const q = (document.getElementById('loan-search').value || '').trim().toLowerCase();
+      const bankFilter = document.getElementById('filter-bank').value;
+      const statusFilter = document.getElementById('filter-loan-status').value;
+
+      let list = loansData.filter(item => {
+        if (bankFilter && !item.bankName.toLowerCase().includes(bankFilter.toLowerCase())) return false;
+        if (statusFilter && item.status !== statusFilter) return false;
+        if (q) {
+          const match = item.customerName.toLowerCase().includes(q) ||
+                        item.phone.includes(q) ||
+                        item.orderNumber.toLowerCase().includes(q) ||
+                        item.vehicle.toLowerCase().includes(q) ||
+                        item.bankName.toLowerCase().includes(q) ||
+                        item.saleName.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Không tìm thấy hồ sơ vay ngân hàng nào phù hợp với bộ lọc.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      list.forEach(item => {
+        const tr = document.createElement('tr');
+
+        let statusBadge = '<span class="pmf-badge badge-cho-coc">Chờ thông báo</span>';
+        if (item.status === 'DA_CO_TBCT') {
+          statusBadge = '<span class="pmf-badge badge-dang-giu">Đã có TBCT</span>';
+        } else if (item.status === 'DA_GIAI_NGAN') {
+          statusBadge = '<span class="pmf-badge badge-ok">Đã giải ngân</span>';
+        }
+
+        const formattedLoan = window.mockData ? window.mockData.formatCurrency(item.loanAmount) : (item.loanAmount.toLocaleString('vi-VN') + 'đ');
+        const formattedCar = window.mockData ? window.mockData.formatCurrency(item.carPrice) : (item.carPrice.toLocaleString('vi-VN') + 'đ');
+
+        let actionsHtml = '';
+        if (item.status === 'CHO_THAM_DINH') {
+          actionsHtml = `
+            <button type="button" class="btn btn-outline btn-update-tbct" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              Cập nhật TBCT
+            </button>
+          `;
+        } else if (item.status === 'DA_CO_TBCT') {
+          actionsHtml = `
+            <button type="button" class="btn btn-primary btn-record-disburse" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              Nhận Giải Ngân
+            </button>
+          `;
+        } else {
+          actionsHtml = `
+            <span style="font-size: 0.775rem; color: var(--pmf-success); font-weight: 600;">✓ Hoàn tất giải ngân</span>
+          `;
+        }
+
+        tr.innerHTML = `
+          <td data-label="Mã Hồ Sơ / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue);">
+            ${item.id}
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-600);"><a href="/orders/${item.orderId}" style="color: inherit; text-decoration: underline;">${item.orderNumber}</a></div>
+          </td>
+          <td data-label="Khách Hàng & Dòng Xe">
+            <div style="font-weight: 700; color: var(--pmf-gray-900);">${item.customerName}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.phone} &bull; Sale: ${item.saleName}</div>
+            <div style="font-size: 0.8rem; color: var(--pmf-gray-700); margin-top: 0.2rem;">${item.vehicle}</div>
+          </td>
+          <td data-label="Ngân Hàng Tài Trợ">
+            <div style="font-weight: 600; font-size: 0.85rem; color: var(--pmf-ford-blue);">${item.bankName}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.creditOfficer}</div>
+          </td>
+          <td data-label="Giá Xe & Tỷ Lệ" style="text-align: right;">
+            <div style="font-weight: 700; color: var(--pmf-gray-800);">${formattedCar}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);"><span class="pmf-badge" style="background:#e2e8f0; color:#334155; font-size:0.675rem;">Vay ${item.loanRatio}</span></div>
+          </td>
+          <td data-label="Số Tiền Vay" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 0.95rem;">
+            ${formattedLoan}
+          </td>
+          <td data-label="Tình Trạng Tiến Độ">
+            ${statusBadge}
+            ${item.disbursedAt ? `<div style="font-size: 0.7rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Ngày: ${item.disbursedAt}</div>` : ''}
+          </td>
+          <td data-label="Số TBCT & Hạn Giải Ngân">
+            ${item.tbctNo ? `<div style="font-weight: 600; font-size: 0.75rem; color: var(--pmf-gray-800);">${item.tbctNo}</div>` : '<span style="color:var(--pmf-gray-400); font-size:0.75rem;">Chưa có văn bản</span>'}
+            ${item.disbursementDeadline ? `<div style="font-size: 0.7rem; color: var(--pmf-warning); font-weight: 600;">Hạn: ${item.disbursementDeadline}</div>` : ''}
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
+              ${actionsHtml}
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      // Bind Ghi nhận giải ngân
+      document.querySelectorAll('.btn-record-disburse').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = loansData.find(l => l.id === id);
+          if (!item) return;
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Ghi Nhận Giải Ngân - ${item.bankName}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
+                    <div><strong>Khách hàng:</strong> ${item.customerName} (${item.phone})</div>
+                    <div><strong>Đơn hàng:</strong> ${item.orderNumber} - ${item.vehicle}</div>
+                    <div><strong>Số tiền bảo lãnh vay:</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue); font-size: 1.05rem;">${window.mockData.formatCurrency(item.loanAmount)}</span></div>
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Số tiền thực nhận về tài khoản đại lý (VNĐ):
+                    </label>
+                    <input type="number" id="modal-disburse-amount" class="pmf-search-input" value="${item.loanAmount}" style="width: 100%;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Mã giao dịch ngân hàng / Số Báo Có:
+                    </label>
+                    <input type="text" id="modal-disburse-tx" class="pmf-search-input" placeholder="Ví dụ: VCB-BC-260312-88" value="BC-${Date.now().toString().slice(-8)}" style="width: 100%;">
+                  </div>
+
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Tài khoản ngân hàng thụ hưởng Phú Mỹ Ford:
+                    </label>
+                    <select id="modal-disburse-acct" class="pmf-filter-select" style="width: 100%;">
+                      <option value="VCB">0071001234567 - Vietcombank Nam Sài Gòn (VND)</option>
+                      <option value="TCB">19030099887766 - Techcombank CN Gia Định (VND)</option>
+                    </select>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Xác Nhận Đã Nhận Giải Ngân',
+              onConfirm: () => {
+                const amt = parseFloat(document.getElementById('modal-disburse-amount').value) || item.loanAmount;
+                const tx = document.getElementById('modal-disburse-tx').value || 'BC-DONE';
+
+                item.status = 'DA_GIAI_NGAN';
+                item.statusLabel = 'Đã giải ngân về đại lý';
+                item.disbursedAmount = amt;
+                item.disbursedAt = new Date().toLocaleString('vi-VN');
+                item.disbursementTx = tx;
+
+                renderLoansTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã ghi nhận giải ngân ${window.mockData.formatCurrency(amt)} từ ${item.bankName} cho đơn ${item.orderNumber}. Đơn hàng đã đủ 100% tài chính bàn giao xe.`, 'success', 'Ghi Nhận Giải Ngân Thành Công', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+
+      // Bind Cập nhật TBCT
+      document.querySelectorAll('.btn-update-tbct').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = loansData.find(l => l.id === id);
+          if (!item) return;
+
+          const defaultTbct = `TBCT/26/${item.bankName.replace(/[^a-zA-Z]/g, '')}/${Math.floor(100 + Math.random() * 900)}`;
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Cập Nhật Thông Báo Cho Vay (TBCT) - ${item.customerName}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <p>Ngân hàng <strong>${item.bankName}</strong> đã phê duyệt hạn mức bảo lãnh giải ngân cho khách hàng.</p>
+                  
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Số công văn / Thông báo cho vay:
+                    </label>
+                    <input type="text" id="modal-tbct-no" class="pmf-search-input" value="${defaultTbct}" style="width: 100%;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Ngày ngân hàng phát hành thông báo:
+                    </label>
+                    <input type="date" id="modal-tbct-date" class="pmf-search-input" value="${new Date().toISOString().slice(0, 10)}" style="width: 100%;">
+                  </div>
+
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Hạn chót giải ngân theo cam kết (Deadline):
+                    </label>
+                    <input type="date" id="modal-tbct-deadline" class="pmf-search-input" value="${new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)}" style="width: 100%;">
+                  </div>
+                </div>
+              `,
+              confirmText: 'Lưu Thông Báo Cho Vay',
+              onConfirm: () => {
+                const tbctNo = document.getElementById('modal-tbct-no').value || defaultTbct;
+                const deadline = document.getElementById('modal-tbct-deadline').value;
+
+                item.status = 'DA_CO_TBCT';
+                item.statusLabel = 'Đã có thông báo cho vay';
+                item.tbctNo = tbctNo;
+                item.disbursementDeadline = deadline;
+
+                renderLoansTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã lưu TBCT số ${tbctNo} từ ${item.bankName}. Hồ sơ đã đủ điều kiện chuyển qua bộ phận Đăng ký nộp thuế bấm biển.`, 'success', 'Cập Nhật TBCT Thành Công');
+                }
+              }
+            });
+          }
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadLoans();
+
+      const searchInput = document.getElementById('loan-search');
+      if (searchInput) searchInput.addEventListener('input', renderLoansTable);
+
+      const bankSelect = document.getElementById('filter-bank');
+      if (bankSelect) bankSelect.addEventListener('change', renderLoansTable);
+
+      const statusSelect = document.getElementById('filter-loan-status');
+      if (statusSelect) statusSelect.addEventListener('change', renderLoansTable);
+
+      const refreshBtn = document.getElementById('btn-refresh-loans');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', function () {
+          if (searchInput) searchInput.value = '';
+          if (bankSelect) bankSelect.value = '';
+          if (statusSelect) statusSelect.value = '';
+          loadLoans();
+          if (window.pmfToast) window.pmfToast('Đã làm mới dữ liệu hồ sơ vay ngân hàng', 'info');
+        });
+      }
+
+      const exportBtn = document.getElementById('btn-export-loans');
+      if (exportBtn) {
+        exportBtn.addEventListener('click', function () {
+          if (window.pmfToast) {
+            window.pmfToast('Đang kết xuất báo cáo dư nợ vay và đối soát giải ngân ngân hàng...', 'success', 'Xuất File Excel');
+          }
+        });
+      }
+
+      const addBtn = document.getElementById('btn-add-loan');
+      if (addBtn) {
+        addBtn.addEventListener('click', function () {
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: 'Liên Kết Hồ Sơ Vay Ngân Hàng Mới',
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <p>Chọn đơn hàng mua xe trả góp để thiết lập theo dõi tiến độ ngân hàng:</p>
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Mã Đơn Hàng:</label>
+                    <input type="text" class="pmf-search-input" value="PMF-DH-260315" style="width: 100%;">
+                  </div>
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ngân Hàng Tài Trợ:</label>
+                    <select class="pmf-filter-select" style="width: 100%;">
+                      <option>Vietcombank Nam Sài Gòn</option>
+                      <option>Techcombank CN Gia Định</option>
+                      <option>VIB CN Tân Phú</option>
+                      <option>MB Bank CN TP.HCM</option>
+                      <option>Shinhan Bank</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số tiền đề xuất vay (VNĐ):</label>
+                    <input type="text" class="pmf-search-input" value="1.500.000.000" style="width: 100%;">
+                  </div>
+                </div>
+              `,
+              confirmText: 'Khởi Tạo Hồ Sơ Vay',
+              onConfirm: () => {
+                if (window.pmfToast) window.pmfToast('Đã khởi tạo theo dõi hồ sơ vay trả góp cho đơn hàng.', 'success');
+              }
+            });
+          }
+        });
+      }
+    });
+  })();
+</script>

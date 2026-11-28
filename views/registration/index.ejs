@@ -1,0 +1,536 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Đăng Ký & Bàn Giao</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Tiến Độ Đăng Ký Biển Số</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            QUẢN LÝ TIẾN ĐỘ ĐĂNG KÝ BIỂN SỐ & GIẤY HẸN
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Điều phối quy trình nộp thuế trước bạ điện tử, dẫn khách bấm biển số, cập nhật biển số mới và theo dõi đăng kiểm lưu hành.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <a href="/registration/checklist" class="btn btn-primary" style="min-height: 44px; text-decoration: none;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 11 12 14 22 4"></polyline>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            <span>Checklist Hồ Sơ ĐK</span>
+          </a>
+          <button type="button" class="btn btn-outline" id="btn-toggle-view" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            <span id="view-mode-label">Xem Dạng Kanban</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. LƯỚI CHỈ SỐ KPI ĐĂNG KÝ XE -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tổng xe đang làm thủ tục</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="7" y1="8" x2="17" y2="8"></line><line x1="7" y1="12" x2="17" y2="12"></line><line x1="7" y1="16" x2="13" y2="16"></line></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">5 Xe</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Đúng tiến độ</span>
+          <span>3 Cá nhân, 2 Công ty</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Chờ bấm biển số</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">2 Xe</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend neutral">Hôm nay</span>
+          <span>282 Nơ Trang Long</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đã có biển số & Đăng kiểm</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-success);">2 Xe</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Sẵn sàng giao</span>
+          <span>Có tem lưu hành</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Chờ nộp trước bạ</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">1 Xe</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend down">Chờ xuất HĐ GTGT</span>
+          <span>Transit An Phát</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. BỘ LỌC TÌM KIẾM -->
+    <div class="pmf-filter-bar">
+      <div class="pmf-filter-group">
+        <div class="pmf-search-wrapper">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" id="reg-search" class="pmf-search-input" placeholder="Tìm tên khách, số VIN, biển số, đơn hàng...">
+        </div>
+
+        <select id="filter-reg-step" class="pmf-filter-select" aria-label="Bước tiến độ">
+          <option value="">Tất cả 4 bước tiến độ</option>
+          <option value="1">1. Chờ nộp thuế trước bạ</option>
+          <option value="2">2. Chờ bấm biển số</option>
+          <option value="3">3. Đã có biển số</option>
+          <option value="4">4. Chờ giấy hẹn & Đăng kiểm</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" class="btn btn-outline" id="btn-refresh-reg" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3.1. GIAO DIỆN BẢNG DỮ LIỆU (.pmf-table-card) -->
+    <div class="pmf-card" id="container-table-view" style="margin-bottom: 2rem;">
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="registrations-table">
+          <thead>
+            <tr>
+              <th style="width: 140px;">Mã ĐK / Đơn</th>
+              <th>Khách Hàng & SĐT</th>
+              <th>Dòng Xe & Số VIN</th>
+              <th style="width: 180px;">Tiến Độ 4 Bước</th>
+              <th style="width: 140px;">Biển Số Xe</th>
+              <th>Điểm ĐK & Lịch Hẹn</th>
+              <th style="width: 140px;">Nhân Viên Phụ Trách</th>
+              <th style="width: 180px; text-align: right;">Thao Tác</th>
+            </tr>
+          </thead>
+          <tbody id="registrations-table-body">
+            <!-- Render động bằng JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 3.2. GIAO DIỆN KANBAN 4 BƯỚC TIẾN ĐỘ -->
+    <div id="container-kanban-view" style="display: none; margin-bottom: 2rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; align-items: start;">
+        <!-- Bước 1 -->
+        <div style="background: var(--pmf-gray-100); border-radius: var(--radius-md); padding: 1rem; border: 1px solid var(--pmf-gray-200);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-800);">1. CHỜ NỘP THUẾ TRƯỚC BẠ</div>
+            <span class="pmf-badge" id="kanban-count-step-1" style="background: #cbd5e1; color: #1e293b;">2</span>
+          </div>
+          <div class="kanban-col-cards" id="kanban-col-1" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+        </div>
+
+        <!-- Bước 2 -->
+        <div style="background: var(--pmf-warning-bg); border-radius: var(--radius-md); padding: 1rem; border: 1px solid var(--pmf-warning-border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-warning);">2. CHỜ BẤM BIỂN SỐ</div>
+            <span class="pmf-badge badge-dang-giu" id="kanban-count-step-2">1</span>
+          </div>
+          <div class="kanban-col-cards" id="kanban-col-2" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+        </div>
+
+        <!-- Bước 3 -->
+        <div style="background: var(--pmf-ford-blue-50); border-radius: var(--radius-md); padding: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-ford-blue);">3. ĐÃ CÓ BIỂN SỐ</div>
+            <span class="pmf-badge" id="kanban-count-step-3" style="background: #bfdbfe; color: #1e3a8a;">1</span>
+          </div>
+          <div class="kanban-col-cards" id="kanban-col-3" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+        </div>
+
+        <!-- Bước 4 -->
+        <div style="background: var(--pmf-success-bg); border-radius: var(--radius-md); padding: 1rem; border: 1px solid var(--pmf-success-border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-success);">4. GIẤY HẸN & ĐĂNG KIỂM</div>
+            <span class="pmf-badge badge-ok" id="kanban-count-step-4">1</span>
+          </div>
+          <div class="kanban-col-cards" id="kanban-col-4" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    let regData = [];
+    let isKanbanView = false;
+
+    function loadRegistrations() {
+      if (window.mockData) {
+        regData = window.mockData.getRegistrations();
+      }
+      renderViews();
+    }
+
+    function renderViews() {
+      renderTableView();
+      renderKanbanView();
+    }
+
+    function getFilteredList() {
+      const q = (document.getElementById('reg-search').value || '').trim().toLowerCase();
+      const stepFilter = document.getElementById('filter-reg-step').value;
+
+      return regData.filter(item => {
+        if (stepFilter && item.step !== parseInt(stepFilter, 10)) return false;
+        if (q) {
+          const match = item.customerName.toLowerCase().includes(q) ||
+                        item.phone.includes(q) ||
+                        item.orderNumber.toLowerCase().includes(q) ||
+                        item.vin.toLowerCase().includes(q) ||
+                        (item.plate && item.plate.toLowerCase().includes(q)) ||
+                        item.vehicle.toLowerCase().includes(q) ||
+                        item.assignedStaff.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderTableView() {
+      const tbody = document.getElementById('registrations-table-body');
+      if (!tbody) return;
+
+      const list = getFilteredList();
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Không có hồ sơ đăng ký nào khớp với bộ lọc.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      list.forEach(item => {
+        const tr = document.createElement('tr');
+
+        let stepBadgeClass = 'badge-cho-coc';
+        if (item.step === 2) stepBadgeClass = 'badge-dang-giu';
+        else if (item.step === 3) stepBadgeClass = 'badge-ok';
+        else if (item.step === 4) stepBadgeClass = 'badge-ok-xe';
+
+        const stepBadge = `<span class="pmf-badge ${stepBadgeClass}">Bước ${item.step}: ${item.stepLabel}</span>`;
+
+        const plateHtml = item.plate
+          ? `<span style="display:inline-block; border: 2px solid #000; border-radius: 4px; padding: 2px 8px; font-weight: 800; font-family: monospace; font-size: 0.95rem; background:#fff; letter-spacing: 0.05em;">${item.plate}</span>`
+          : '<span style="color: var(--pmf-gray-400); font-size: 0.75rem;">Chưa có biển</span>';
+
+        let actionBtnHtml = '';
+        if (item.step < 3) {
+          actionBtnHtml = `
+            <button type="button" class="btn btn-primary btn-update-plate" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              Bấm Biển Số
+            </button>
+          `;
+        } else if (item.step === 3) {
+          actionBtnHtml = `
+            <button type="button" class="btn btn-primary btn-update-inspection" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              Đăng Kiểm & Giấy Hẹn
+            </button>
+          `;
+        } else {
+          actionBtnHtml = `
+            <a href="/registration/checklist" class="btn btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; text-decoration: none;">
+              Checklist
+            </a>
+          `;
+        }
+
+        tr.innerHTML = `
+          <td data-label="Mã ĐK / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue);">
+            ${item.id}
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-600);">${item.orderNumber}</div>
+          </td>
+          <td data-label="Khách Hàng">
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem;">${item.customerName}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.phone}</div>
+          </td>
+          <td data-label="Xe & Số VIN">
+            <div style="font-weight: 600; font-size: 0.8rem;">${item.vehicle}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: monospace;">VIN: ${item.vin}</div>
+          </td>
+          <td data-label="Tiến Độ 4 Bước">
+            ${stepBadge}
+          </td>
+          <td data-label="Biển Số Xe">
+            ${plateHtml}
+          </td>
+          <td data-label="Điểm ĐK & Lịch">
+            <div style="font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-800);">${item.location}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-warning); font-weight: 600;">Lịch: ${item.appointmentDate}</div>
+          </td>
+          <td data-label="Nhân Viên">
+            <div style="font-weight: 600; font-size: 0.8rem;">${item.assignedStaff}</div>
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
+              ${actionBtnHtml}
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      bindActions();
+    }
+
+    function renderKanbanView() {
+      for (let s = 1; s <= 4; s++) {
+        const col = document.getElementById(`kanban-col-${s}`);
+        const countEl = document.getElementById(`kanban-count-step-${s}`);
+        if (!col) continue;
+
+        const cards = regData.filter(r => r.step === s);
+        if (countEl) countEl.textContent = cards.length;
+        col.innerHTML = '';
+
+        cards.forEach(item => {
+          const card = document.createElement('div');
+          card.style.cssText = 'background: #ffffff; border-radius: var(--radius-md); padding: 0.85rem; border: 1px solid var(--pmf-gray-200); box-shadow: var(--shadow-sm);';
+
+          const plateHtml = item.plate
+            ? `<div style="margin-top: 0.35rem;"><span style="border: 2px solid #000; padding: 1px 6px; font-weight: 800; font-family: monospace; font-size: 0.85rem; border-radius: 3px;">${item.plate}</span></div>`
+            : '';
+
+          card.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+              <span style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 0.8rem;">${item.orderNumber}</span>
+              <span style="font-size: 0.7rem; color: var(--pmf-gray-500);">${item.id}</span>
+            </div>
+            <div style="font-weight: 700; font-size: 0.875rem; color: var(--pmf-gray-900); margin-bottom: 0.2rem;">${item.customerName}</div>
+            <div style="font-size: 0.775rem; color: var(--pmf-gray-700); margin-bottom: 0.4rem;">${item.vehicle}</div>
+            ${plateHtml}
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed var(--pmf-gray-200); display: flex; justify-content: space-between;">
+              <span>NV: ${item.assignedStaff}</span>
+              <span style="color: var(--pmf-ford-blue); font-weight: 600;">${item.appointmentDate.slice(0, 10)}</span>
+            </div>
+          `;
+
+          col.appendChild(card);
+        });
+      }
+    }
+
+    function bindActions() {
+      // Bấm Biển Số
+      document.querySelectorAll('.btn-update-plate').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = regData.find(r => r.id === id);
+          if (!item) return;
+
+          const defaultPlate = '51K-' + Math.floor(100 + Math.random() * 900) + '.' + Math.floor(10 + Math.random() * 90);
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Cập Nhật Biển Số Xe Mới - ${item.customerName}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="background: var(--pmf-gray-50); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-gray-200);">
+                    <div><strong>Xe:</strong> ${item.vehicle}</div>
+                    <div><strong>Số VIN:</strong> <span style="font-family: monospace;">${item.vin}</span></div>
+                    <div><strong>Điểm bấm biển:</strong> ${item.location}</div>
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Biển Số Xe Vừa Bấm Được:
+                    </label>
+                    <input type="text" id="modal-plate-input" class="pmf-search-input" value="${defaultPlate}" style="width: 100%; text-transform: uppercase; font-family: monospace; font-size: 1.1rem; font-weight: 800; letter-spacing: 0.05em; text-align: center;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Người Bấm Biển Số:
+                    </label>
+                    <select class="pmf-filter-select" style="width: 100%;">
+                      <option>Khách hàng tự bấm trực tiếp</option>
+                      <option>Đại lý Phú Mỹ Ford bấm hộ theo giấy ủy quyền</option>
+                    </select>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Lưu Biển Số & Chuyển Bước 3',
+              onConfirm: () => {
+                const plate = document.getElementById('modal-plate-input').value || defaultPlate;
+                item.plate = plate;
+                item.step = 3;
+                item.stepLabel = 'Đã có biển số';
+
+                renderViews();
+                if (window.pmfToast) {
+                  window.pmfToast(`Chúc mừng khách hàng ${item.customerName} đã bấm được biển số [${plate}] cho xe ${item.vehicle}!`, 'success', 'Cập Nhật Biển Số Thành Công', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+
+      // Cập nhật Đăng kiểm & Giấy hẹn
+      document.querySelectorAll('.btn-update-inspection').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = regData.find(r => r.id === id);
+          if (!item) return;
+
+          const defaultDocNo = 'GH-2026/' + Math.floor(1000 + Math.random() * 9000);
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Cập Nhật Giấy Hẹn & Đăng Kiểm - Biển ${item.plate}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Số Giấy Hẹn Lấy Đăng Ký Gốc (CSGT cấp):
+                    </label>
+                    <input type="text" id="modal-doc-no" class="pmf-search-input" value="${defaultDocNo}" style="width: 100%;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Ngày Hẹn Nhận Đăng Ký Gốc:
+                    </label>
+                    <input type="date" id="modal-doc-date" class="pmf-search-input" value="${new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)}" style="width: 100%;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Trạm Đăng Kiểm Thực Hiện:
+                    </label>
+                    <select class="pmf-filter-select" style="width: 100%;">
+                      <option>Trung tâm Đăng kiểm 50-06V (Huỳnh Tấn Phát, Q7)</option>
+                      <option>Trung tâm Đăng kiểm 50-03V (Bình Thạnh)</option>
+                      <option>Miễn kiểm định lần đầu (Dán tem lưu hành 36 tháng)</option>
+                    </select>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Hoàn Tất Đăng Kiểm & Bàn Giao',
+              onConfirm: () => {
+                item.step = 4;
+                item.stepLabel = 'Đã có giấy hẹn & Đăng kiểm';
+
+                renderViews();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã hoàn tất thủ tục đăng ký & đăng kiểm cho xe ${item.vehicle} (${item.plate}). Xe sẵn sàng bàn giao cho khách!`, 'success', 'Hoàn Tất Đăng Kiểm', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadRegistrations();
+
+      const searchInput = document.getElementById('reg-search');
+      if (searchInput) searchInput.addEventListener('input', renderViews);
+
+      const stepSelect = document.getElementById('filter-reg-step');
+      if (stepSelect) stepSelect.addEventListener('change', renderViews);
+
+      const refreshBtn = document.getElementById('btn-refresh-reg');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', function () {
+          if (searchInput) searchInput.value = '';
+          if (stepSelect) stepSelect.value = '';
+          loadRegistrations();
+          if (window.pmfToast) window.pmfToast('Đã làm mới danh sách đăng ký xe', 'info');
+        });
+      }
+
+      const toggleViewBtn = document.getElementById('btn-toggle-view');
+      const tableContainer = document.getElementById('container-table-view');
+      const kanbanContainer = document.getElementById('container-kanban-view');
+      const viewLabel = document.getElementById('view-mode-label');
+
+      if (toggleViewBtn) {
+        toggleViewBtn.addEventListener('click', function () {
+          isKanbanView = !isKanbanView;
+          if (isKanbanView) {
+            tableContainer.style.display = 'none';
+            kanbanContainer.style.display = 'block';
+            viewLabel.textContent = 'Xem Dạng Bảng';
+          } else {
+            tableContainer.style.display = 'block';
+            kanbanContainer.style.display = 'none';
+            viewLabel.textContent = 'Xem Dạng Kanban';
+          }
+        });
+      }
+    });
+  })();
+</script>

@@ -1,0 +1,392 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <a href="/registration" style="color: inherit; text-decoration: none;">Đăng ký xe</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Checklist Hồ Sơ Đăng Ký</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            CHECKLIST HỒ SƠ ĐĂNG KÝ XE
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Bộ công cụ kiểm tra giấy tờ pháp lý của khách hàng và hồ sơ kỹ thuật xe gốc trước khi xuất quân đi nộp trước bạ & bấm biển số.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <a href="/registration" class="btn btn-outline" style="min-height: 44px; text-decoration: none;">
+            &larr; Quay Lại Tiến Độ Đăng Ký
+          </a>
+          <button type="button" class="btn btn-primary" id="btn-save-checklist" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span>Lưu Trạng Thái Hồ Sơ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. CHỌN HỒ SƠ ĐƠN HÀNG & LOẠI KHÁCH HÀNG -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div style="flex: 1; min-width: 280px;">
+          <label style="display: block; font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-800); margin-bottom: 0.35rem;">
+            Chọn xe & đơn hàng cần kiểm tra:
+          </label>
+          <select id="select-order-target" class="pmf-filter-select" style="width: 100%;">
+            <option value="REG-001" data-type="individual">PMF-DH-260298 - Trần Quốc Bảo (Everest Titanium+ 4x4)</option>
+            <option value="REG-003" data-type="company">PMF-DH-260310 - Công ty CP Vận tải An Phát (Transit 16 Chỗ)</option>
+            <option value="REG-004" data-type="individual">PMF-DH-260312 - Nguyễn Thành Long (Ranger Wildtrak)</option>
+            <option value="REG-002" data-type="individual">PMF-DH-260275 - Võ Hoàng Yến (Territory Titanium X)</option>
+          </select>
+        </div>
+
+        <div>
+          <label style="display: block; font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-800); margin-bottom: 0.35rem;">
+            Loại đối tượng đứng tên xe:
+          </label>
+          <div style="display: flex; gap: 0.5rem;" id="client-type-switcher">
+            <button type="button" class="btn-role-tab active" data-type="individual" id="btn-tab-individual">
+              Khách Hàng Cá Nhân
+            </button>
+            <button type="button" class="btn-role-tab" data-type="company" id="btn-tab-company">
+              Khách Hàng Doanh Nghiệp
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. THANH TIẾN ĐỘ HOÀN TẤT HỒ SƠ (Progress Bar) -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+        <span style="font-weight: 700; font-size: 0.9rem; color: var(--pmf-gray-800);">Tỷ lệ sẵn sàng hồ sơ nộp thuế:</span>
+        <span style="font-weight: 800; font-size: 1.1rem; color: var(--pmf-success);" id="progress-percent-label">85%</span>
+      </div>
+      <div style="width: 100%; height: 10px; background: var(--pmf-gray-200); border-radius: var(--radius-full); overflow: hidden;">
+        <div id="checklist-progress-bar" style="width: 85%; height: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); transition: width 0.3s ease;"></div>
+      </div>
+      <div style="margin-top: 0.5rem; font-size: 0.775rem; color: var(--pmf-gray-500); display: flex; justify-content: space-between;">
+        <span id="progress-count-label">Hoàn tất 6 / 7 hạng mục bắt buộc</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 600;">Sẵn sàng nộp trước bạ</span>
+      </div>
+    </div>
+
+    <!-- 3. HAI NHÓM CHECKLIST CHI TIẾT -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+      <!-- NHÓM 1: GIẤY TỜ KHÁCH HÀNG (CÁ NHÂN HOẶC DOANH NGHIỆP) -->
+      <div class="pmf-card" style="padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--pmf-ford-blue);"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;" id="client-checklist-title">
+              1. Hồ Sơ Khách Hàng Cá Nhân
+            </h2>
+          </div>
+          <span class="pmf-badge badge-ok">Bắt buộc</span>
+        </div>
+
+        <!-- Khách Cá Nhân -->
+        <div id="group-individual-checklist" style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Bản gốc CCCD gắn chip (hoặc định danh VNeID mức 2)</div>
+              <div class="checkbox-desc">Còn hiệu lực, ảnh rõ nét, chip quét không lỗi</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Giấy xác nhận thông tin cư trú (Mẫu CT07)</div>
+              <div class="checkbox-desc">Xác nhận nơi thường trú nếu điểm đăng ký yêu cầu kiểm tra đối chiếu</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Giấy đăng ký kết hôn (nếu đứng tên cả 2 vợ chồng)</div>
+              <div class="checkbox-desc">Bản sao y công chứng trong vòng 6 tháng gần nhất</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item">
+            <div class="checkbox-content">
+              <div class="checkbox-title">Giấy ủy quyền đi làm thủ tục đăng ký xe</div>
+              <div class="checkbox-desc">Ủy quyền cho nhân viên đại lý Phú Mỹ Ford, có công chứng chứng thực</div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Khách Doanh Nghiệp -->
+        <div id="group-company-checklist" style="display: none; flex-direction: column; gap: 0.75rem;">
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Giấy chứng nhận đăng ký kinh doanh (ĐKKD)</div>
+              <div class="checkbox-desc">Bản sao y công chứng còn hạn 6 tháng</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Bản sao CCCD Người đại diện theo pháp luật</div>
+              <div class="checkbox-desc">CCCD của Giám đốc / Tổng giám đốc công ty</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item">
+            <div class="checkbox-content">
+              <div class="checkbox-title">Giấy giới thiệu làm thủ tục đăng ký xe</div>
+              <div class="checkbox-desc">Ký tên người đại diện pháp luật & đóng dấu mộc tròn công ty</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Tờ khai đăng ký xe có ký tên & đóng dấu tròn</div>
+              <div class="checkbox-desc">Đóng dấu giáp lai nếu tờ khai có nhiều trang</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item">
+            <div class="checkbox-content">
+              <div class="checkbox-title">Chữ ký số / USB Token nộp thuế điện tử</div>
+              <div class="checkbox-desc">Dùng để xác thực nộp tiền trước bạ qua cổng Thuế điện tử eTax</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- NHÓM 2: HỒ SƠ XE GỐC TỪ ĐẠI LÝ & FORD VIỆT NAM -->
+      <div class="pmf-card" style="padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--pmf-ford-blue);"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path></svg>
+            <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-gray-900); margin: 0;">
+              2. Hồ Sơ Xe Gốc (Nhà Máy & Đại Lý)
+            </h2>
+          </div>
+          <span class="pmf-badge badge-ok-xe">Pháp lý xe</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Hóa đơn GTGT nối (Ford VN xuất cho Phú Mỹ Ford)</div>
+              <div class="checkbox-desc">Bản thể hiện hóa đơn điện tử chuyển đổi có ký số</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Hóa đơn GTGT Đại lý xuất cho Khách hàng</div>
+              <div class="checkbox-desc">Đã phát hành hợp lệ trên hệ thống thuế điện tử</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Phiếu kiểm tra chất lượng xuất xưởng gốc (Cục ĐK)</div>
+              <div class="checkbox-desc">Bản gốc có dấu đỏ nhà máy Ford Việt Nam tại Hải Dương</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">Giấy chứng nhận ATKT & BVMT xe cơ giới</div>
+              <div class="checkbox-desc">Bản sao công chứng / Bản gốc theo lô xuất xưởng</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item" checked>
+            <div class="checkbox-content">
+              <div class="checkbox-title">02 Bản cà số khung, số máy đúng quy chuẩn CSGT</div>
+              <div class="checkbox-desc">Cà nét rõ ràng bằng băng keo trong chuyên dụng</div>
+            </div>
+          </label>
+
+          <label class="pmf-checkbox-card">
+            <input type="checkbox" class="checklist-item">
+            <div class="checkbox-content">
+              <div class="checkbox-title">Hợp đồng bảo hiểm bắt buộc TNDS còn hạn</div>
+              <div class="checkbox-desc">Giấy chứng nhận bảo hiểm điện tử có mã tra cứu QR</div>
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<style>
+  /* Touch target 44px checklist checkbox */
+  .pmf-checkbox-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--pmf-gray-200);
+    background: #ffffff;
+    cursor: pointer;
+    min-height: 48px;
+    transition: all 0.15s ease;
+  }
+  .pmf-checkbox-card:hover {
+    border-color: var(--pmf-ford-blue-100);
+    background: var(--pmf-gray-50);
+  }
+  .pmf-checkbox-card input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    cursor: pointer;
+    accent-color: var(--pmf-success);
+    flex-shrink: 0;
+  }
+  .pmf-checkbox-card .checkbox-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .pmf-checkbox-card .checkbox-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--pmf-gray-900);
+    margin-bottom: 0.15rem;
+  }
+  .pmf-checkbox-card .checkbox-desc {
+    font-size: 0.775rem;
+    color: var(--pmf-gray-500);
+    line-height: 1.35;
+  }
+  .pmf-checkbox-card:has(input:checked) {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+  .pmf-checkbox-card:has(input:checked) .checkbox-title {
+    color: #166534;
+  }
+</style>
+
+<script>
+  (function () {
+    function updateProgress() {
+      const activeGroup = document.getElementById('btn-tab-individual').classList.contains('active')
+        ? document.getElementById('group-individual-checklist')
+        : document.getElementById('group-company-checklist');
+
+      const clientInputs = activeGroup.querySelectorAll('input[type="checkbox"]');
+      const carInputs = document.querySelectorAll('.pmf-card:last-child input[type="checkbox"]');
+
+      const allInputs = [...clientInputs, ...carInputs];
+      const checkedInputs = allInputs.filter(input => input.checked);
+
+      const percent = Math.round((checkedInputs.length / allInputs.length) * 100);
+
+      const bar = document.getElementById('checklist-progress-bar');
+      const label = document.getElementById('progress-percent-label');
+      const countLabel = document.getElementById('progress-count-label');
+
+      if (bar) bar.style.width = percent + '%';
+      if (label) label.textContent = percent + '%';
+      if (countLabel) countLabel.textContent = `Hoàn tất ${checkedInputs.length} / ${allInputs.length} hạng mục bắt buộc`;
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      const btnInd = document.getElementById('btn-tab-individual');
+      const btnComp = document.getElementById('btn-tab-company');
+      const groupInd = document.getElementById('group-individual-checklist');
+      const groupComp = document.getElementById('group-company-checklist');
+      const title = document.getElementById('client-checklist-title');
+
+      function setClientType(type) {
+        if (type === 'individual') {
+          btnInd.classList.add('active');
+          btnComp.classList.remove('active');
+          btnInd.style.background = 'var(--pmf-ford-blue)';
+          btnInd.style.color = '#fff';
+          btnComp.style.background = 'transparent';
+          btnComp.style.color = 'var(--pmf-gray-700)';
+          groupInd.style.display = 'flex';
+          groupComp.style.display = 'none';
+          if (title) title.textContent = '1. Hồ Sơ Khách Hàng Cá Nhân';
+        } else {
+          btnComp.classList.add('active');
+          btnInd.classList.remove('active');
+          btnComp.style.background = 'var(--pmf-ford-blue)';
+          btnComp.style.color = '#fff';
+          btnInd.style.background = 'transparent';
+          btnInd.style.color = 'var(--pmf-gray-700)';
+          groupComp.style.display = 'flex';
+          groupInd.style.display = 'none';
+          if (title) title.textContent = '1. Hồ Sơ Khách Hàng Doanh Nghiệp (Công Ty)';
+        }
+        updateProgress();
+      }
+
+      if (btnInd && btnComp) {
+        btnInd.addEventListener('click', () => setClientType('individual'));
+        btnComp.addEventListener('click', () => setClientType('company'));
+        setClientType('individual');
+      }
+
+      document.querySelectorAll('.checklist-item').forEach(ch => {
+        ch.addEventListener('change', updateProgress);
+      });
+
+      const orderSelect = document.getElementById('select-order-target');
+      if (orderSelect) {
+        orderSelect.addEventListener('change', function () {
+          const selectedOption = this.options[this.selectedIndex];
+          const type = selectedOption.getAttribute('data-type');
+          if (type) setClientType(type);
+          if (window.pmfToast) window.pmfToast('Đã tải bộ checklist hồ sơ của đơn: ' + selectedOption.text.split(' - ')[0], 'info');
+        });
+      }
+
+      const saveBtn = document.getElementById('btn-save-checklist');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', function () {
+          if (window.pmfToast) {
+            window.pmfToast('Đã lưu thành công trạng thái kiểm tra hồ sơ đăng ký. Dữ liệu đã đồng bộ sang phòng kế toán và tư vấn bán hàng!', 'success', 'Lưu Checklist Thành Công');
+          }
+        });
+      }
+
+      updateProgress();
+    });
+  })();
+</script>

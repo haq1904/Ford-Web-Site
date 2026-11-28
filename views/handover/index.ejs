@@ -1,0 +1,375 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Đăng Ký & Bàn Giao</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hàng Chờ Bàn Giao Xe & PDI</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            HÀNG CHỜ BÀN GIAO XE & KIỂM TRA PDI
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Giám sát 3 điều kiện tiên quyết trước khi giao xe (100% Tiền, 100% PDI Đạt Chuẩn, Xe sạch đẹp có nơ) và lập biên bản bàn giao xe 5 trang.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <a href="/handover/checklist" class="btn btn-primary" style="min-height: 44px; text-decoration: none;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+            </svg>
+            <span>Mở Checklist PDI Xe</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. LƯỚI CHỈ SỐ KPI BÀN GIAO XE -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Xe giao trong 48h tới</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">3 Xe</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Phòng Giao Xe VIP</span>
+          <span>Đã xếp lịch giờ đẹp</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đã PDI Đạt Chuẩn (OK XE)</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-success);">8 Xe</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">50/50 Tiêu chuẩn</span>
+          <span>Kỹ thuật viên ký duyệt</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Đã bàn giao trong tuần</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">12 Xe</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">+25%</span>
+          <span>100% Khách hài lòng</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Điểm CSAT Bàn Giao</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value">4.95 / 5★</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Top 1 Đại lý</span>
+          <span>Toàn quốc Ford VN</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. BỘ LỌC TÌM KIẾM -->
+    <div class="pmf-filter-bar">
+      <div class="pmf-filter-group">
+        <div class="pmf-search-wrapper">
+          <span class="pmf-search-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" id="handover-search" class="pmf-search-input" placeholder="Tìm tên khách, số VIN, mã đơn hàng, Sale...">
+        </div>
+
+        <select id="filter-handover-status" class="pmf-filter-select" aria-label="Trạng thái">
+          <option value="">Tất cả trạng thái</option>
+          <option value="CHO_PDI">Chờ PDI kiểm tra</option>
+          <option value="SAN_SANG_GIAO">Sẵn sàng bàn giao</option>
+          <option value="DA_GIAO_XE">Đã giao xe thành công</option>
+        </select>
+      </div>
+
+      <div class="pmf-action-group">
+        <button type="button" class="btn btn-outline" id="btn-refresh-handover" style="min-height: 44px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Làm mới</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. BẢNG DANH SÁCH XE HẸN BÀN GIAO (.pmf-table-card) -->
+    <div class="pmf-card" style="margin-bottom: 2rem;">
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="handover-table">
+          <thead>
+            <tr>
+              <th style="width: 140px;">Mã Đơn / Số VIN</th>
+              <th>Khách Hàng & Dòng Xe</th>
+              <th style="width: 170px;">Lịch Hẹn Bàn Giao</th>
+              <th style="width: 150px;">Tư Vấn Bán Hàng</th>
+              <th style="width: 260px;">3 Điều Kiện Bàn Giao</th>
+              <th style="width: 140px;">Trạng Thái</th>
+              <th style="width: 220px; text-align: right;">Thao Tác</th>
+            </tr>
+          </thead>
+          <tbody id="handover-table-body">
+            <!-- Render động bằng JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    let handoverData = [];
+
+    function loadHandovers() {
+      if (window.mockData) {
+        handoverData = window.mockData.getHandovers();
+      }
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('handover-table-body');
+      if (!tbody) return;
+
+      const q = (document.getElementById('handover-search').value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('filter-handover-status').value;
+
+      let list = handoverData.filter(item => {
+        if (statusFilter && item.status !== statusFilter) return false;
+        if (q) {
+          const match = item.customerName.toLowerCase().includes(q) ||
+                        item.phone.includes(q) ||
+                        item.orderNumber.toLowerCase().includes(q) ||
+                        item.vin.toLowerCase().includes(q) ||
+                        item.vehicle.toLowerCase().includes(q) ||
+                        item.saleName.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = '';
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-500);">
+              Không tìm thấy xe nào trong hàng chờ bàn giao.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      list.forEach(item => {
+        const tr = document.createElement('tr');
+
+        let statusBadge = '<span class="pmf-badge badge-cho-coc">Chờ PDI</span>';
+        if (item.status === 'SAN_SANG_GIAO') {
+          statusBadge = '<span class="pmf-badge badge-ok">Sẵn sàng giao</span>';
+        } else if (item.status === 'DA_GIAO_XE') {
+          statusBadge = '<span class="pmf-badge badge-ok-xe">Đã bàn giao</span>';
+        }
+
+        // 3 điều kiện: Tiền, PDI, Vệ sinh
+        const condFinance = item.financeCondition === '100%_DA_THU'
+          ? '<span class="pmf-badge badge-ok" style="font-size:0.675rem;">1. Tiền: 100% Thu đủ</span>'
+          : '<span class="pmf-badge badge-cho-coc" style="font-size:0.675rem;">1. Tiền: Chờ giải ngân</span>';
+
+        const condPdi = item.pdiStatus === 'DAT_CHUAN'
+          ? '<span class="pmf-badge badge-ok-xe" style="font-size:0.675rem;">2. PDI: OK XE (50/50)</span>'
+          : '<span class="pmf-badge badge-dang-giu" style="font-size:0.675rem;">2. PDI: Đang kiểm tra</span>';
+
+        const condClean = item.cleanStatus.includes('DA_VE_SINH') || item.cleanStatus === 'HOAN_TAT'
+          ? '<span class="pmf-badge badge-ok" style="font-size:0.675rem;">3. Xe: Sạch & Đã gắn nơ</span>'
+          : '<span class="pmf-badge" style="background:#e2e8f0; color:#475569; font-size:0.675rem;">3. Xe: Đang chăm sóc</span>';
+
+        let actionsHtml = '';
+        if (item.status === 'SAN_SANG_GIAO') {
+          actionsHtml = `
+            <button type="button" class="btn btn-primary btn-confirm-handover" data-id="${item.id}" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px;">
+              Bàn Giao Xe
+            </button>
+            <a href="/print/handover/${item.id}" target="_blank" class="btn btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; text-decoration: none;">
+              In Biên Bản
+            </a>
+          `;
+        } else if (item.status === 'CHO_PDI') {
+          actionsHtml = `
+            <a href="/handover/checklist" class="btn btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; text-decoration: none; color: var(--pmf-warning);">
+              Làm PDI Xe
+            </a>
+          `;
+        } else {
+          actionsHtml = `
+            <a href="/print/handover/${item.id}" target="_blank" class="btn btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; min-height: 38px; text-decoration: none;">
+              Xem Biên Bản
+            </a>
+          `;
+        }
+
+        tr.innerHTML = `
+          <td data-label="Mã Đơn / VIN" style="font-weight: 700; color: var(--pmf-ford-blue);">
+            <div>${item.orderNumber}</div>
+            <div style="font-family: monospace; font-size: 0.725rem; color: var(--pmf-gray-600); margin-top: 0.15rem;">VIN: ${item.vin}</div>
+          </td>
+          <td data-label="Khách Hàng & Dòng Xe">
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem;">${item.customerName}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${item.phone}</div>
+            <div style="font-size: 0.8rem; color: var(--pmf-gray-800); margin-top: 0.2rem;">${item.vehicle}</div>
+          </td>
+          <td data-label="Lịch Hẹn Bàn Giao">
+            <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-ford-blue);">${item.scheduledAt}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">Phòng Giao Xe VIP #1</div>
+          </td>
+          <td data-label="Tư Vấn Bán Hàng">
+            <div style="font-weight: 600; font-size: 0.85rem;">${item.saleName}</div>
+          </td>
+          <td data-label="3 Điều Kiện Giao">
+            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+              <div>${condFinance}</div>
+              <div>${condPdi}</div>
+              <div>${condClean}</div>
+            </div>
+          </td>
+          <td data-label="Trạng Thái">
+            ${statusBadge}
+          </td>
+          <td data-label="Thao Tác" style="text-align: right;">
+            <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
+              ${actionsHtml}
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      // Bind Bàn giao xe
+      document.querySelectorAll('.btn-confirm-handover').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const id = this.getAttribute('data-id');
+          const item = handoverData.find(h => h.id === id);
+          if (!item) return;
+
+          if (window.pmfModal) {
+            window.pmfModal({
+              title: `Xác Nhận Bàn Giao Xe Cho Khách - ${item.customerName}`,
+              bodyHtml: `
+                <div style="font-size: 0.875rem;">
+                  <div style="background: var(--pmf-success-bg); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-success-border);">
+                    <div><strong>Xe bàn giao:</strong> ${item.vehicle}</div>
+                    <div><strong>Số khung (VIN):</strong> <span style="font-family: monospace;">${item.vin}</span></div>
+                    <div><strong>Tư vấn bán hàng:</strong> ${item.saleName}</div>
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Số km đồng hồ ODO lúc giao xe:
+                    </label>
+                    <input type="number" id="modal-odo-input" class="pmf-search-input" value="15" style="width: 100%;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Số lượng chìa khóa Smartkey bàn giao:
+                    </label>
+                    <input type="number" class="pmf-search-input" value="2" readonly style="width: 100%; background: var(--pmf-gray-50);">
+                  </div>
+
+                  <div>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Ghi nhận độ hài lòng khách hàng:
+                    </label>
+                    <select class="pmf-filter-select" style="width: 100%;">
+                      <option>Rất hài lòng (5 sao ★★★★★)</option>
+                      <option>Hài lòng (4 sao ★★★★☆)</option>
+                    </select>
+                  </div>
+                </div>
+              `,
+              confirmText: 'Hoàn Tất Bàn Giao Xe',
+              onConfirm: () => {
+                const odo = document.getElementById('modal-odo-input').value || 15;
+                item.status = 'DA_GIAO_XE';
+                item.statusLabel = 'Đã bàn giao';
+                item.deliveredAt = new Date().toLocaleString('vi-VN');
+
+                renderTable();
+                if (window.pmfToast) {
+                  window.pmfToast(`Đã bàn giao xe ${item.vehicle} thành công cho khách hàng ${item.customerName} (ODO: ${odo}km). Biên bản bàn giao điện tử đã lưu vào hồ sơ đơn hàng!`, 'success', 'Bàn Giao Xe Thành Công', 5000);
+                }
+              }
+            });
+          }
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadHandovers();
+
+      const searchInput = document.getElementById('handover-search');
+      if (searchInput) searchInput.addEventListener('input', renderTable);
+
+      const statusSelect = document.getElementById('filter-handover-status');
+      if (statusSelect) statusSelect.addEventListener('change', renderTable);
+
+      const refreshBtn = document.getElementById('btn-refresh-handover');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', function () {
+          if (searchInput) searchInput.value = '';
+          if (statusSelect) statusSelect.value = '';
+          loadHandovers();
+          if (window.pmfToast) window.pmfToast('Đã làm mới hàng chờ bàn giao xe', 'info');
+        });
+      }
+    });
+  })();
+</script>

@@ -1,0 +1,283 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+
+<!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
+<div class="pmf-app-layout">
+  <%- include('../partials/sidebar') %>
+
+  <main class="pmf-main-content">
+    <!-- Breadcrumb & Page Header -->
+    <div style="margin-bottom: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 0.5rem;">
+        <a href="/" style="color: inherit; text-decoration: none;">Trang chủ</a>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-gray-700); font-weight: 600;">Ban Giám Đốc</span>
+        <span>&rsaquo;</span>
+        <span style="color: var(--pmf-ford-blue); font-weight: 700;">Báo Cáo Doanh Số & Hoa Hồng</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0 0 0.25rem 0;">
+            BÁO CÁO DOANH SỐ & HOA HỒNG TƯ VẤN BÁN HÀNG
+          </h1>
+          <p style="font-size: 0.875rem; color: var(--pmf-gray-600); margin: 0;">
+            Thống kê doanh số đại lý, phân bổ doanh số theo model xe và bảng xếp hạng thành tích hoa hồng tư vấn bán hàng.
+          </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline" id="btn-export-sales" style="min-height: 44px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Xuất Excel Báo Cáo</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. BỘ LỌC THỜI GIAN & PHÒNG KINH DOANH -->
+    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+          <span style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-700);">Kỳ báo cáo:</span>
+          <select id="select-time-period" class="pmf-filter-select" style="min-width: 170px;">
+            <option value="current_month" selected>Tháng 2/2026 (Hiện tại)</option>
+            <option value="q1_2026">Quý 1/2026</option>
+            <option value="year_2026">Cả Năm 2026</option>
+          </select>
+
+          <select id="select-team" class="pmf-filter-select" style="min-width: 170px;">
+            <option value="all">Toàn bộ Đại lý Phú Mỹ Ford</option>
+            <option value="team_1">Nhóm Kinh Doanh 1 (Khu Vực Nam Sài Gòn)</option>
+            <option value="team_2">Nhóm Kinh Doanh 2 (Khách Hàng Doanh Nghiệp)</option>
+          </select>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.4rem; background: var(--pmf-gray-100); padding: 0.35rem 0.75rem; border-radius: var(--radius-full); font-size: 0.8rem;">
+          <span class="user-status-dot" style="background: var(--pmf-success);"></span>
+          <span>Dữ liệu thời gian thực (Cập nhật 5 phút trước)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. LƯỚI CHỈ SỐ KPI DOANH SỐ ĐẠI LÝ -->
+    <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tổng Doanh Thu Đại Lý</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-ford-blue);">68.5 Tỷ</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">+18.4%</span>
+          <span>So với tháng trước</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Số Lượng Xe Giao</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-success);">68 Xe</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">112% KPI</span>
+          <span>Chỉ tiêu tháng: 60 xe</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tỷ Lệ Chốt Deal LMS</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-purple-bg); color: var(--pmf-purple);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-purple);">34.8%</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">+4.2%</span>
+          <span>Lead chuyển đổi hợp đồng</span>
+        </div>
+      </div>
+
+      <div class="pmf-kpi-card">
+        <div>
+          <div class="pmf-kpi-header">
+            <span class="pmf-kpi-title">Tổng Quỹ Hoa Hồng</span>
+            <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
+            </div>
+          </div>
+          <div class="pmf-kpi-value" style="color: var(--pmf-warning);">286.5 Tr</div>
+        </div>
+        <div class="pmf-kpi-footer">
+          <span class="pmf-kpi-trend up">Tạm tính T2</span>
+          <span>Chi trả ngày 05/03</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. BIỂU ĐỒ PHÂN BỔ DOANH SỐ THEO DÒNG XE -->
+    <div class="pmf-card" style="margin-bottom: 2rem; padding: 1.5rem;">
+      <h2 style="font-size: 1.1rem; font-weight: 800; color: var(--pmf-gray-900); margin-bottom: 1.25rem;">
+        CƠ CẤU DOANH SỐ THEO DÒNG XE (MODEL DISTRIBUTION)
+      </h2>
+      <div id="model-distribution-container" style="display: flex; flex-direction: column; gap: 1rem;">
+        <!-- Render động bằng JS -->
+      </div>
+    </div>
+
+    <!-- 4. BẢNG XẾP HẠNG THÀNH TÍCH TƯ VẤN BÁN HÀNG (.pmf-table-card) -->
+    <div class="pmf-card" style="margin-bottom: 2rem;">
+      <div class="card-header" style="padding: 1.25rem; border-bottom: 1px solid var(--pmf-gray-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <h2 style="font-size: 1.1rem; font-weight: 800; color: var(--pmf-gray-900); margin: 0;">
+          BẢNG XẾP HẠNG THÀNH TÍCH TƯ VẤN BÁN HÀNG (LEADERBOARD)
+        </h2>
+        <span class="pmf-badge badge-ok">Top Doanh Số Tháng 2/2026</span>
+      </div>
+
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" id="leaderboard-table">
+          <thead>
+            <tr>
+              <th style="width: 110px;">Hạng</th>
+              <th>Tư Vấn Bán Hàng</th>
+              <th style="width: 140px; text-align: center;">HĐ Đã Ký</th>
+              <th style="width: 140px; text-align: center;">Xe Đã Giao</th>
+              <th style="width: 170px; text-align: right;">Doanh Thu Mang Về</th>
+              <th style="width: 170px; text-align: right;">Hoa Hồng Tạm Tính</th>
+              <th style="width: 140px; text-align: center;">% Hoàn Thành KPI</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-table-body">
+            <!-- Render động bằng JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal & Notifications & Toast -->
+<%- include('../partials/notifications') %>
+<%- include('../partials/modal') %>
+<%- include('../partials/toast') %>
+<%- include('../partials/footer') %>
+
+<script>
+  (function () {
+    let reportData = null;
+
+    function loadReport() {
+      if (window.mockData) {
+        reportData = window.mockData.getSalesReport();
+      }
+      renderModelBars();
+      renderLeaderboard();
+    }
+
+    function renderModelBars() {
+      const container = document.getElementById('model-distribution-container');
+      if (!container || !reportData) return;
+
+      container.innerHTML = '';
+
+      reportData.byModel.forEach(item => {
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; font-size: 0.85rem;">
+            <span style="font-weight: 700; color: var(--pmf-gray-900);">${item.model}</span>
+            <span style="font-weight: 800; color: var(--pmf-ford-blue);">${item.count} xe (${item.percent}%) &bull; ${window.mockData.formatCurrency(item.revenue)}</span>
+          </div>
+          <div style="width: 100%; height: 12px; background: var(--pmf-gray-200); border-radius: var(--radius-full); overflow: hidden;">
+            <div style="width: ${item.percent}%; height: 100%; background: linear-gradient(90deg, var(--pmf-ford-blue), var(--pmf-ford-blue-light)); border-radius: var(--radius-full); transition: width 0.4s ease;"></div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderLeaderboard() {
+      const tbody = document.getElementById('leaderboard-table-body');
+      if (!tbody || !reportData) return;
+
+      tbody.innerHTML = '';
+
+      reportData.leaderboard.forEach(item => {
+        const tr = document.createElement('tr');
+
+        let rankClass = '';
+        if (item.rank === 1) rankClass = 'style="background: #fefce8; font-weight: 800;"';
+        else if (item.rank === 2) rankClass = 'style="background: #f8fafc;"';
+
+        tr.innerHTML = `
+          <td data-label="Thứ Hạng" style="font-weight: 800; font-size: 0.95rem;">
+            ${item.badge}
+          </td>
+          <td data-label="Tư Vấn Bán Hàng">
+            <div style="font-weight: 700; color: var(--pmf-gray-900);">${item.name}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); font-family: monospace;">${item.code}</div>
+          </td>
+          <td data-label="HĐ Đã Ký" style="text-align: center; font-weight: 700;">
+            ${item.signed} HĐ
+          </td>
+          <td data-label="Xe Đã Giao" style="text-align: center; font-weight: 800; color: var(--pmf-success);">
+            ${item.delivered} Xe
+          </td>
+          <td data-label="Doanh Thu" style="text-align: right; font-weight: 700; color: var(--pmf-gray-900);">
+            ${window.mockData.formatCurrency(item.revenue)}
+          </td>
+          <td data-label="Hoa Hồng" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 0.95rem;">
+            ${window.mockData.formatCurrency(item.commission)}
+          </td>
+          <td data-label="% KPI" style="text-align: center;">
+            <span class="pmf-badge ${item.kpiPercent >= 100 ? 'badge-ok' : 'badge-cho-coc'}" style="font-weight: 800;">
+              ${item.kpiPercent}%
+            </span>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadReport();
+
+      const timeSelect = document.getElementById('select-time-period');
+      if (timeSelect) {
+        timeSelect.addEventListener('change', function () {
+          if (window.pmfToast) window.pmfToast('Đã cập nhật số liệu báo cáo cho: ' + this.options[this.selectedIndex].text, 'info');
+        });
+      }
+
+      const teamSelect = document.getElementById('select-team');
+      if (teamSelect) {
+        teamSelect.addEventListener('change', function () {
+          if (window.pmfToast) window.pmfToast('Đã lọc báo cáo theo: ' + this.options[this.selectedIndex].text, 'info');
+        });
+      }
+
+      const exportBtn = document.getElementById('btn-export-sales');
+      if (exportBtn) {
+        exportBtn.addEventListener('click', function () {
+          if (window.pmfToast) {
+            window.pmfToast('Đang kết xuất báo cáo doanh số toàn đại lý và chi tiết hoa hồng nhân sự... File Excel sẽ tải xuống tự động.', 'success', 'Xuất File Excel');
+          }
+        });
+      }
+    });
+  })();
+</script>
