@@ -34,6 +34,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: var(--pmf-gray-900);
@@ -44,6 +50,9 @@ body {
   display: flex;
   flex-direction: column;
   padding-bottom: env(safe-area-inset-bottom);
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 /* Header & Brand */
@@ -474,26 +483,53 @@ body {
 
 /* --- Ford Dark Portal & Vehicle Background (Official Aesthetic) --- */
 .ford-login-body {
+  position: relative;
   background-color: #0b0f14;
+  color: #f1f5f9;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 1rem env(safe-area-inset-bottom);
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+/* Background image overlay using pseudo-element for flawless iOS & Android rendering */
+.ford-login-body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   background-image: 
     linear-gradient(180deg, rgba(11, 15, 20, 0.78) 0%, rgba(11, 15, 20, 0.90) 100%),
     url('/images/ford-bg.jpg');
   background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
-  color: #f1f5f9;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  background-position: center center;
+  background-repeat: no-repeat;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .ford-login-header {
-  padding: 2.75rem 1rem 1rem;
+  padding: 2.25rem 1rem 1rem;
   text-align: center;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
 }
 
 .ford-script-logo {
   height: 52px;
+  max-width: 100%;
   width: auto;
   filter: drop-shadow(0 4px 16px rgba(0, 44, 108, 0.5));
   transition: transform 0.25s ease;
@@ -514,6 +550,7 @@ body {
   border-radius: 16px;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
   padding: 2.5rem 2.25rem;
+  box-sizing: border-box;
 }
 
 .ford-title {
@@ -592,6 +629,8 @@ body {
   border-radius: 8px;
   overflow: hidden;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .ford-phone-wrapper:focus-within {
@@ -602,21 +641,25 @@ body {
 .ford-flag-badge {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: center;
   padding: 0 0.85rem;
   background: rgba(255, 255, 255, 0.04);
   border-right: 1px solid rgba(255, 255, 255, 0.1);
   font-size: 1.1rem;
+  flex-shrink: 0;
 }
 
 .ford-phone-input {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   background: transparent;
   border: none;
   padding: 0.75rem 0.85rem;
   color: #ffffff;
   font-size: 0.95rem;
   outline: none;
+  box-sizing: border-box;
 }
 
 .ford-phone-input::placeholder {
@@ -629,6 +672,8 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 8px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .ford-pwd-wrapper:focus-within {
@@ -640,10 +685,11 @@ body {
   width: 100%;
   background: transparent;
   border: none;
-  padding: 0.75rem 2.5rem 0.75rem 0.85rem;
+  padding: 0.75rem 2.85rem 0.75rem 0.85rem;
   color: #ffffff;
   font-size: 0.95rem;
   outline: none;
+  box-sizing: border-box;
 }
 
 .ford-pwd-input::placeholder {
@@ -731,25 +777,37 @@ body {
 }
 
 .ford-demo-dark {
-  margin-top: 1.75rem;
-  padding: 1rem;
+  margin-top: 1.5rem;
+  padding: 0.85rem 1rem;
   background: rgba(0, 0, 0, 0.4);
   border: 1px dashed rgba(255, 255, 255, 0.18);
   border-radius: 8px;
   font-size: 0.8rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ford-demo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
 }
 
 .ford-demo-chip {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.25rem 0.55rem;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
+  border-radius: 6px;
   color: #cbd5e1;
   font-family: monospace;
-  margin: 0.2rem;
+  font-size: 0.8rem;
   cursor: pointer;
   transition: all 0.15s ease;
+  user-select: none;
 }
 
 .ford-demo-chip:hover {
@@ -766,6 +824,9 @@ body {
   padding: 0.75rem 1rem;
   font-size: 0.85rem;
   margin-bottom: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+  word-break: break-word;
 }
 
 .alert-dark-warning {
@@ -776,11 +837,40 @@ body {
   padding: 0.75rem 1rem;
   font-size: 0.85rem;
   margin-bottom: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+  word-break: break-word;
+}
+
+.ford-login-footer {
+  width: 100%;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #64748b;
+  padding: 1.5rem 1rem env(safe-area-inset-bottom);
+  margin-top: auto;
+  box-sizing: border-box;
+}
+
+.ford-login-footer p {
+  margin: 0;
 }
 
 
 /* --- Quy chuẩn UX/UI Mobile Native & Responsive --- */
 @media (max-width: 640px) {
+  .ford-login-body {
+    padding: 0 0.875rem env(safe-area-inset-bottom);
+  }
+
+  .ford-login-header {
+    padding: 1.75rem 0.5rem 0.75rem;
+  }
+
+  .ford-script-logo {
+    height: 44px;
+  }
+
   /* Chống iOS tự động phóng to (auto-zoom) khi focus */
   .form-input,
   .ford-phone-input,
@@ -802,10 +892,14 @@ body {
     min-height: 44px;
   }
 
+  /* Card căn giữa hoàn toàn đối xứng, không margin cứng gây lệch */
   .ford-card-dark {
-    padding: 1.75rem 1.25rem;
-    margin: 0.5rem 1rem 2rem;
+    padding: 1.5rem 1.15rem;
+    margin: 0.25rem auto 1.5rem;
+    width: 100%;
+    max-width: 100%;
     border-radius: 14px;
+    box-sizing: border-box;
   }
 
   .ford-title {
@@ -814,7 +908,7 @@ body {
   }
 
   .pmf-main {
-    padding: 1.25rem 1rem;
+    padding: 1.25rem 0.875rem;
   }
 
   /* Dashboard card padding on mobile */
@@ -826,8 +920,12 @@ body {
   /* Demo chips wrap nicely with large touch area */
   .ford-demo-chip {
     padding: 0.35rem 0.65rem;
-    font-size: 0.85rem;
-    margin: 0.25rem;
+    font-size: 0.825rem;
+    min-height: 36px;
+  }
+
+  .ford-login-footer {
+    padding: 1.25rem 0.5rem env(safe-area-inset-bottom);
   }
 }
 
