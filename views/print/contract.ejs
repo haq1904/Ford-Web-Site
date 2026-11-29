@@ -1,3 +1,61 @@
+<%
+  const pd = (typeof printData !== 'undefined' && printData) ? printData : null;
+  const placeholder = '[Chưa có dữ liệu hồ sơ]';
+  const order = (pd && pd.order) ? pd.order : null;
+  const customer = (pd && pd.customer) ? pd.customer : null;
+  const vehicle = (pd && pd.vehicle) ? pd.vehicle : null;
+  const variant = (pd && pd.variant) ? pd.variant : null;
+  const color = (pd && pd.color) ? pd.color : null;
+  const bankLoan = (pd && pd.bankLoan) ? pd.bankLoan : null;
+  const contractDoc = (pd && pd.contract) ? pd.contract : null;
+
+  function fmtMoneyPrint(val) {
+    if (val === null || val === undefined || val === '') return placeholder;
+    const raw = String(val).trim();
+    const m = /^(\d+)(?:\.(\d+))?$/.exec(raw);
+    if (!m) return raw;
+    const whole = m[1].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${whole} VNĐ`;
+  }
+
+  const contractNo = (contractDoc && contractDoc.documentNumber) || (order && order.orderCode) || placeholder;
+  const custName = (customer && customer.legalName) || placeholder;
+  const custType = (customer && customer.customerType) || 'individual';
+  const custId = (customer && customer.identityNumber) || placeholder;
+  const custTax = (customer && customer.taxCode) || placeholder;
+  const custPhone = (customer && customer.phone) || placeholder;
+  const custEmail = (customer && customer.email) || placeholder;
+  const custAddr = (customer && customer.address) || placeholder;
+  const custRep = (customer && customer.representativeName) || placeholder;
+  const custRepTitle = (customer && customer.representativeTitle) || placeholder;
+  const vehicleModel = (variant && variant.name) || placeholder;
+  const colorName = (color && color.name) || placeholder;
+  const vin = (vehicle && vehicle.vin) || (order && order.vin) || placeholder;
+  const engineNo = (vehicle && vehicle.engineNumber) || placeholder;
+  const totalPriceText = (order && order.salePrice) ? fmtMoneyPrint(order.salePrice) : placeholder;
+  const loanBankText = (bankLoan && bankLoan.bankName) || placeholder;
+  const loanAmountText = (bankLoan && bankLoan.expectedFinancedAmount) ? fmtMoneyPrint(bankLoan.expectedFinancedAmount) : placeholder;
+  const sellerRep = (pd && pd.sellerRepresentative) || placeholder;
+  const initialMode = (custType === 'company' ? 'COMPANY_' : 'INDIVIDUAL_') + ((order && order.purchaseType === 'bank_loan') ? 'LOAN' : 'CASH');
+
+  const clientPrintPayload = JSON.stringify({
+    hasData: Boolean(pd),
+    placeholder,
+    contractNo,
+    custName,
+    custType,
+    custId,
+    custTax,
+    custPhone,
+    custEmail,
+    custAddr,
+    custRep,
+    custRepTitle,
+    totalPriceText,
+    loanBankText,
+    loanAmountText
+  }).replace(/</g, '\\u003c');
+%>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -34,6 +92,18 @@
       border-color: #ffffff;
       font-weight: 700;
     }
+    .pmf-draft-notice {
+      background: #fef3c7;
+      border: 1.5px solid #d97706;
+      color: #92400e;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-family: var(--print-font-sans);
+      font-size: 9.5pt;
+      font-weight: 700;
+      margin-bottom: 12px;
+      text-align: center;
+    }
     @media screen and (max-width: 768px) {
       .contract-type-pill {
         min-height: 44px;
@@ -55,7 +125,7 @@
       </a>
       <div>
         <div class="pmf-print-toolbar-title">MẪU P2: HỢP ĐỒNG MUA BÁN XE Ô TÔ (CHUẨN 4 TRANG)</div>
-        <div class="pmf-print-toolbar-subtitle">HĐ Số: HĐMB-2026/0312-PMF &bull; Xe Ford Ranger Wildtrak 2026</div>
+        <div class="pmf-print-toolbar-subtitle">HĐ Số: <%= contractNo %> &bull; Xe: <%= vehicleModel %></div>
       </div>
     </div>
 
@@ -67,7 +137,7 @@
       <button type="button" class="contract-type-pill" data-mode="COMPANY_CASH" onclick="switchContractMode('COMPANY_CASH')">
         2. Doanh Nghiệp - Trả Thẳng
       </button>
-      <button type="button" class="contract-type-pill active" data-mode="INDIVIDUAL_LOAN" onclick="switchContractMode('INDIVIDUAL_LOAN')">
+      <button type="button" class="contract-type-pill" data-mode="INDIVIDUAL_LOAN" onclick="switchContractMode('INDIVIDUAL_LOAN')">
         3. Cá Nhân - Vay Ngân Hàng
       </button>
       <button type="button" class="contract-type-pill" data-mode="COMPANY_LOAN" onclick="switchContractMode('COMPANY_LOAN')">
@@ -92,6 +162,10 @@
 
     <!-- #################### TRANG 1 / 4 #################### -->
     <div class="pmf-paper-page" id="contract-page-1">
+      <div class="pmf-draft-notice">
+        CHỜ MẪU GỐC ĐƯỢC DUYỆT — Mẫu hợp đồng chính thức 4 trang / 8 điều chưa được phê duyệt; bản hiển thị chỉ gồm 7 điều tham khảo, chưa dùng ký chính thức.
+      </div>
+
       <!-- Header -->
       <table class="doc-header-table">
         <tr>
@@ -114,7 +188,7 @@
 
       <!-- Tiêu đề Hợp đồng -->
       <div class="doc-main-title">HỢP ĐỒNG MUA BÁN XE Ô TÔ</div>
-      <div class="doc-sub-code">Số: HĐMB-2026/0312-PMF</div>
+      <div class="doc-sub-code">Số: <%= contractNo %></div>
 
       <div style="font-size: 11pt; font-style: italic; line-height: 1.5; margin-bottom: 1rem; text-align: justify;">
         - Căn cứ Bộ luật Dân sự số 91/2015/QH13 được Quốc hội nước CHXHCN Việt Nam thông qua ngày 24/11/2015;<br>
@@ -123,7 +197,7 @@
       </div>
 
       <div style="font-size: 11.5pt; font-style: italic; margin-bottom: 0.75rem;">
-        Hôm nay, ngày 26 tháng 02 năm 2026, tại Trụ sở Công ty Cổ phần Phú Mỹ Ford, chúng tôi gồm có:
+        Hôm nay, ngày .... tháng .... năm 20...., tại Trụ sở Công ty Cổ phần Phú Mỹ Ford, chúng tôi gồm có:
       </div>
 
       <!-- Bên A -->
@@ -134,60 +208,52 @@
           <span class="doc-info-value">Lô B1, Đường C2, KCN Cát Lái 2, Phường Thạnh Mỹ Lợi, TP. Thủ Đức, TP. Hồ Chí Minh</span>
         </li>
         <li class="doc-info-row">
-          <span class="doc-info-label">Mã số thuế:</span>
-          <span class="doc-info-value">0309998877 &bull; Điện thoại: 1900 56 56 78</span>
-        </li>
-        <li class="doc-info-row">
           <span class="doc-info-label">Đại diện pháp luật:</span>
-          <span class="doc-info-value"><strong>Ông NGUYỄN VĂN AN</strong> &bull; Chức vụ: <strong>Tổng Giám Đốc</strong></span>
+          <span class="doc-info-value"><strong><%= sellerRep %></strong></span>
         </li>
         <li class="doc-info-row">
-          <span class="doc-info-label">Số tài khoản ngân hàng:</span>
-          <span class="doc-info-value"><strong>0071000888999</strong> tại Vietcombank - Chi nhánh Nam Sài Gòn</span>
+          <span class="doc-info-label">Thông tin tài khoản:</span>
+          <span class="doc-info-value"><%= placeholder %></span>
         </li>
       </ul>
 
       <!-- Bên B (Render động theo mode: Cá nhân / Doanh nghiệp) -->
-      <div class="doc-section-heading" id="buyer-section-title">BÊN MUA (BÊN B): ÔNG NGUYỄN THÀNH LONG</div>
+      <div class="doc-section-heading" id="buyer-section-title">BÊN MUA (BÊN B): <%= custName %></div>
       <div id="buyer-info-container">
         <!-- Rendered by JavaScript -->
       </div>
 
       <div style="font-size: 11.5pt; margin: 0.75rem 0;">
-        Sau khi bàn bạc và thống nhất, hai bên cùng thỏa thuận ký kết Hợp đồng mua bán xe ô tô với các điều khoản sau:
+        Sau khi bàn bạc và thống nhất, hai bên cùng thỏa thuận ký kết Hợp đồng mua bán xe ô tô với các điều khoản tham khảo sau:
       </div>
 
       <!-- ĐIỀU 1 -->
       <div class="doc-section-heading">ĐIỀU 1: ĐỐI TƯỢNG HỢP ĐỒNG</div>
       <div style="font-size: 11.5pt; line-height: 1.5; text-align: justify; margin-bottom: 0.5rem;">
-        Bên A đồng ý bán và Bên B đồng ý mua 01 (một) chiếc xe ô tô chính hãng nhãn hiệu Ford với các đặc tính kỹ thuật chi tiết như sau:
+        Bên A đồng ý bán và Bên B đồng ý mua 01 (một) chiếc xe ô tô chính hãng nhãn hiệu Ford với thông tin chi tiết như sau:
       </div>
 
       <table class="doc-table">
         <tbody>
           <tr>
             <td style="width: 25%; font-weight: 600;">1. Nhãn hiệu & Dòng xe:</td>
-            <td style="width: 75%; font-weight: 700;">FORD RANGER WILDTRAK 2.0L BI-TURBO 4X4 AT</td>
+            <td style="width: 75%; font-weight: 700;"><%= vehicleModel %></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">2. Năm sản xuất & Xuất xứ:</td>
-            <td>Năm 2026 &bull; Lắp ráp tại Nhà máy Ford Hải Dương (Việt Nam)</td>
+            <td style="font-weight: 600;">2. Màu sắc:</td>
+            <td>Ngoại thất: <strong><%= colorName %></strong></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">3. Màu sắc:</td>
-            <td>Ngoại thất: <strong>Vàng Luxe</strong> &bull; Nội thất: <strong>Da cao cấp đen chỉ cam Wildtrak</strong></td>
+            <td style="font-weight: 600;">3. Số khung (VIN):</td>
+            <td style="font-family: monospace; font-weight: 700; color: #00095B;"><%= vin %></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">4. Số khung (VIN):</td>
-            <td style="font-family: monospace; font-weight: 700; color: #00095B;">VNPMF2026WT00189</td>
+            <td style="font-weight: 600;">4. Số máy:</td>
+            <td style="font-family: monospace; font-weight: 700;"><%= engineNo %></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">5. Số máy (Engine No):</td>
-            <td style="font-family: monospace; font-weight: 700;">EN-WT26-9882</td>
-          </tr>
-          <tr>
-            <td style="font-weight: 600;">6. Tình trạng xe:</td>
-            <td>Mới 100%, chưa qua sử dụng, tiêu chuẩn khí thải Euro 5 chính hãng.</td>
+            <td style="font-weight: 600;">5. Tình trạng xe:</td>
+            <td>Mới 100%, chưa qua sử dụng theo tiêu chuẩn nhà sản xuất.</td>
           </tr>
         </tbody>
       </table>
@@ -196,7 +262,7 @@
       <div class="doc-page-footer">
         <span>Hợp đồng mua bán xe ô tô &bull; Phú Mỹ Ford</span>
         <span>Trang 1 / 4</span>
-        <span>HĐMB-2026/0312-PMF</span>
+        <span><%= contractNo %></span>
       </div>
     </div>
 
@@ -204,63 +270,41 @@
     <div class="pmf-paper-page" id="contract-page-2">
       <!-- ĐIỀU 2 -->
       <div class="doc-section-heading">ĐIỀU 2: GIÁ CẢ VÀ PHƯƠNG THỨC THANH TOÁN</div>
-      
+
       <div style="font-size: 11.5pt; line-height: 1.5; margin-bottom: 0.5rem;">
         <strong>2.1. Giá bán xe ô tô:</strong>
       </div>
       <table class="doc-table">
         <tbody>
-          <tr>
-            <td style="width: 60%;">Giá niêm yết xe ô tô (đã bao gồm 10% VAT):</td>
-            <td style="width: 40%; text-align: right; font-weight: 700;">979.000.000 VNĐ</td>
-          </tr>
-          <tr>
-            <td>Ưu đãi chiết khấu bán hàng đại lý Phú Mỹ Ford:</td>
-            <td style="text-align: right; font-weight: 700; color: #16a34a;">- 0 VNĐ</td>
-          </tr>
           <tr style="background-color: #F0F3FA;">
-            <td style="font-weight: 700;">TỔNG GIÁ TRỊ HỢP ĐỒNG THANH TOÁN (VNĐ):</td>
-            <td style="text-align: right; font-weight: 800; font-size: 12pt; color: #00095B;">979.000.000 VNĐ</td>
+            <td style="width: 60%; font-weight: 700;">TỔNG GIÁ TRỊ HỢP ĐỒNG THANH TOÁN:</td>
+            <td style="width: 40%; text-align: right; font-weight: 800; font-size: 12pt; color: #00095B;"><%= totalPriceText %></td>
           </tr>
         </tbody>
       </table>
-
-      <div style="font-size: 11.5pt; font-style: italic; margin-bottom: 1rem;">
-        (Bằng chữ: <strong>Chín trăm bảy mươi chín triệu đồng chẵn.</strong>)
-      </div>
 
       <div style="font-size: 11.5pt; line-height: 1.5; margin-bottom: 0.5rem;">
         <strong>2.2. Tiến độ và phương thức thanh toán:</strong>
       </div>
 
-      <!-- Khung tiến độ thanh toán (Render động theo mode Tiền mặt hoặc Vay Ngân hàng) -->
+      <!-- Khung tiến độ thanh toán -->
       <div id="payment-schedule-container" style="font-size: 11pt; line-height: 1.5; text-align: justify; margin-bottom: 1.5rem;">
         <!-- Rendered by JavaScript -->
-      </div>
-
-      <div style="font-size: 11.5pt; line-height: 1.5; margin-bottom: 0.5rem;">
-        <strong>2.3. Tài khoản nhận thanh toán của Bên A:</strong>
-      </div>
-      <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; padding: 10px 14px; border-radius: 4px; font-size: 11pt; margin-bottom: 1.5rem;">
-        - Tên chủ tài khoản: <strong>CÔNG TY CỔ PHẦN PHÚ MỸ FORD</strong><br>
-        - Số tài khoản: <strong>0071000888999</strong><br>
-        - Ngân hàng: <strong>Ngân hàng TMCP Ngoại Thương Việt Nam (Vietcombank) - Chi nhánh Nam Sài Gòn</strong><br>
-        - Nội dung chuyển khoản: <em>[Họ tên / Tên công ty] thanh toán HĐMB PMF-260312</em>
       </div>
 
       <!-- ĐIỀU 3 -->
       <div class="doc-section-heading">ĐIỀU 3: THỜI GIAN, ĐỊA ĐIỂM VÀ PHƯƠNG THỨC GIAO XE</div>
       <div style="font-size: 11.5pt; line-height: 1.5; text-align: justify;">
-        <strong>3.1. Thời gian giao xe:</strong> Dự kiến ngày <strong>03/03/2026</strong> hoặc trong vòng 03 ngày làm việc sau khi Bên B hoàn tất đầy đủ 100% nghĩa vụ thanh toán hoặc Ngân hàng giải ngân vào tài khoản của Bên A.<br>
-        <strong>3.2. Địa điểm bàn giao xe:</strong> Tại Showroom Phú Mỹ Ford - Lô B1, Đường C2, KCN Cát Lái 2, TP. Thủ Đức, TP. Hồ Chí Minh.<br>
-        <strong>3.3. Phương thức bàn giao:</strong> Đại diện hai bên cùng tiến hành nghiệm thu chất lượng xe theo Biên bản bàn giao xe PDI. Khi nhận xe, Bên A bàn giao cho Bên B đầy đủ hồ sơ pháp lý gồm: Hóa đơn GTGT điện tử, Giấy chứng nhận chất lượng xuất xưởng, Giấy hẹn đăng ký biển số và 02 chìa khóa thông minh Smartkey.
+        <strong>3.1. Thời gian giao xe:</strong> Chỉ xác nhận ngày giao xe sau khi đủ điều kiện thanh toán, phân bổ xe và hồ sơ bàn giao.<br>
+        <strong>3.2. Địa điểm bàn giao xe:</strong> Tại Phú Mỹ Ford - Lô B1, Đường C2, KCN Cát Lái 2, TP. Thủ Đức, TP. Hồ Chí Minh.<br>
+        <strong>3.3. Phương thức bàn giao:</strong> Hai bên cùng kiểm tra xe và hồ sơ theo Biên bản bàn giao xe chính thức.
       </div>
 
       <!-- Footer trang 2 -->
       <div class="doc-page-footer">
         <span>Hợp đồng mua bán xe ô tô &bull; Phú Mỹ Ford</span>
         <span>Trang 2 / 4</span>
-        <span>HĐMB-2026/0312-PMF</span>
+        <span><%= contractNo %></span>
       </div>
     </div>
 
@@ -269,53 +313,48 @@
       <!-- ĐIỀU 4 -->
       <div class="doc-section-heading">ĐIỀU 4: TIÊU CHUẨN BẢO HÀNH VÀ DỊCH VỤ HẬU MÃI</div>
       <div style="font-size: 11.5pt; line-height: 1.5; text-align: justify; margin-bottom: 1.5rem;">
-        <strong>4.1. Thời hạn bảo hành:</strong> Xe ô tô được bảo hành chính hãng theo chính sách của Ford Việt Nam trong thời hạn <strong>03 (ba) năm hoặc 100.000 km</strong> tùy theo điều kiện nào đến trước, tính từ ngày bàn giao xe chính thức ghi trên Sổ Bảo Hành.<br>
-        <strong>4.2. Địa điểm bảo hành:</strong> Tại tất cả các Đại lý và Trạm dịch vụ ủy quyền chính thức của Ford trên toàn lãnh thổ Việt Nam.<br>
-        <strong>4.3. Điều kiện bảo hành:</strong> Bên B phải tuân thủ nghiêm ngặt quy trình sử dụng, lịch bảo dưỡng định kỳ tại mốc 1.000 km đầu tiên và mỗi 10.000 km tiếp theo tại Đại lý chính hãng. Mọi sự can thiệp, độ chế, thay đổi kết cấu kỹ thuật ngoài Đại lý ủy quyền sẽ làm mất quyền lợi bảo hành đối với các bộ phận liên quan.
+        <strong>4.1. Thời hạn bảo hành:</strong> Áp dụng theo chính sách bảo hành chính thức của Ford Việt Nam.<br>
+        <strong>4.2. Địa điểm bảo hành:</strong> Tại các Đại lý và Trạm dịch vụ ủy quyền chính thức của Ford Việt Nam.<br>
+        <strong>4.3. Điều kiện bảo hành:</strong> Thực hiện bảo dưỡng định kỳ đúng khuyến nghị của nhà sản xuất.
       </div>
 
       <!-- ĐIỀU 5 -->
-      <div class="doc-section-heading">ĐIỀU 5: QUYỀN VÀ NGHĨA VỤ CỦA CÁC BÊN</div>
-      
+      <div class="doc-section-heading">ĐIỀU 5: QUYỀN VÀ NGHĨA VỤ</div>
+
       <div style="font-size: 11.5pt; line-height: 1.5; text-align: justify; margin-bottom: 1rem;">
         <strong>5.1. Quyền và nghĩa vụ của Bên A:</strong><br>
-        a. Cung cấp xe đúng chủng loại, cấu hình, tiêu chuẩn kỹ thuật và số khung (VIN) như đã thỏa thuận tại Điều 1 của Hợp đồng.<br>
-        b. Bàn giao đầy đủ giấy tờ xe hợp lệ để Bên B thực hiện thủ tục nộp thuế trước bạ và đăng ký biển số đúng quy định pháp luật.<br>
-        c. Có quyền tạm ngừng giao xe nếu Bên B chưa hoàn tất 100% nghĩa vụ thanh toán hoặc Ngân hàng chưa phát hành thông báo giải ngân/chuyển tiền hợp lệ.<br>
-        d. Hướng dẫn Bên B sử dụng xe an toàn, cung cấp dịch vụ bảo hành, bảo dưỡng theo đúng tiêu chuẩn toàn cầu của Ford.
+        a. Cung cấp xe đúng chủng loại, cấu hình và số VIN (khi đã phân bổ hợp lệ) theo thỏa thuận.<br>
+        b. Bàn giao đầy đủ giấy tờ xe hợp lệ để Bên B thực hiện thủ tục đăng ký xe.<br>
+        c. Chỉ thực hiện giao xe khi Bên B hoàn tất đủ nghĩa vụ thanh toán và hồ sơ theo quy trình được duyệt.
       </div>
 
       <div style="font-size: 11.5pt; line-height: 1.5; text-align: justify;">
         <strong>5.2. Quyền và nghĩa vụ của Bên B:</strong><br>
-        a. Thanh toán đầy đủ, đúng hạn toàn bộ giá trị hợp đồng theo phương thức quy định tại Điều 2.<br>
-        b. Tiếp nhận xe đúng thời gian và địa điểm đã thỏa thuận; kiểm tra kỹ tình trạng xe, phụ kiện trước khi ký Biên bản bàn giao.<br>
-        c. Chịu trách nhiệm cung cấp đầy đủ hồ sơ pháp lý cá nhân/doanh nghiệp phục vụ đăng ký xe và thủ tục vay vốn ngân hàng.<br>
-        d. Kể từ thời điểm ký nhận bàn giao xe, Bên B chịu hoàn toàn trách nhiệm pháp lý đối với việc vận hành xe trên đường giao thông.
+        a. Thanh toán đầy đủ, đúng hạn toàn bộ giá trị hợp đồng.<br>
+        b. Cung cấp hồ sơ pháp lý hợp lệ phục vụ đăng ký xe và thẩm định vay ngân hàng (nếu có).<br>
+        c. Kiểm tra thực tế xe, hồ sơ và ký xác nhận trên Biên bản bàn giao xe.
       </div>
 
       <!-- Footer trang 3 -->
       <div class="doc-page-footer">
         <span>Hợp đồng mua bán xe ô tô &bull; Phú Mỹ Ford</span>
         <span>Trang 3 / 4</span>
-        <span>HĐMB-2026/0312-PMF</span>
+        <span><%= contractNo %></span>
       </div>
     </div>
 
     <!-- #################### TRANG 4 / 4 #################### -->
     <div class="pmf-paper-page" id="contract-page-4">
       <!-- ĐIỀU 6 -->
-      <div class="doc-section-heading">ĐIỀU 6: GIẢI QUYẾT TRANH CHẤP VÀ SỰ KIỆN BẤT KHẢ KHÁNG</div>
+      <div class="doc-section-heading">ĐIỀU 6: GIẢI QUYẾT TRANH CHẤP</div>
       <div style="font-size: 11.5pt; line-height: 1.5; text-align: justify; margin-bottom: 1.5rem;">
-        <strong>6.1. Sự kiện bất khả kháng:</strong> Các sự kiện thiên tai, dịch bệnh, chiến tranh hoặc sự thay đổi đột ngột về chính sách nhập khẩu/thuế của Nhà nước khiến việc thực hiện hợp đồng bị đình trệ được coi là sự kiện bất khả kháng. Hai bên cùng thỏa thuận để tìm biện pháp khắc phục hợp lý nhất.<br>
-        <strong>6.2. Giải quyết tranh chấp:</strong> Mọi tranh chấp phát sinh trong quá trình thực hiện Hợp đồng trước hết sẽ được giải quyết thông qua thương lượng hòa giải thiện chí. Trường hợp không tự thỏa thuận được, tranh chấp sẽ được đưa ra Tòa án nhân dân có thẩm quyền tại TP. Hồ Chí Minh để giải quyết theo quy định của pháp luật Việt Nam. Án phí do bên có lỗi chịu.
+        Mọi tranh chấp phát sinh trong quá trình thực hiện Hợp đồng trước hết được giải quyết thông qua thương lượng thiện chí. Trường hợp không thỏa thuận được, tranh chấp được đưa ra Tòa án nhân dân có thẩm quyền giải quyết theo quy định của pháp luật Việt Nam.
       </div>
 
       <!-- ĐIỀU 7 -->
-      <div class="doc-section-heading">ĐIỀU 7: HIỆU LỰC HỢP ĐỒNG VÀ CAM KẾT CHUNG</div>
+      <div class="doc-section-heading">ĐIỀU 7: HIỆU LỰC HỢP ĐỒNG</div>
       <div style="font-size: 11.5pt; line-height: 1.5; text-align: justify; margin-bottom: 2rem;">
-        <strong>7.1.</strong> Hợp đồng này có hiệu lực kể từ ngày ký và tự động thanh lý sau khi Bên B nhận xe, hồ sơ và Bên A nhận đủ 100% tiền thanh toán.<br>
-        <strong>7.2.</strong> Mọi sửa đổi, bổ sung đối với Hợp đồng này chỉ có giá trị khi được lập thành văn bản (Phụ lục hợp đồng) có chữ ký xác nhận của đại diện hợp pháp hai bên.<br>
-        <strong>7.3.</strong> Hợp đồng này được lập thành 04 (bốn) bản gốc bằng tiếng Việt có giá trị pháp lý như nhau; Bên B giữ 01 bản, Bên A giữ 03 bản để làm thủ tục thuế, ngân hàng và lưu trữ hồ sơ.
+        Hợp đồng chỉ có giá trị pháp lý chính thức khi sử dụng mẫu đã được phê duyệt và có chữ ký xác nhận của đại diện có thẩm quyền hai bên.
       </div>
 
       <!-- Phần Ký Tên Đóng Dấu Đại Diện 2 Bên -->
@@ -324,7 +363,7 @@
           <div class="doc-sign-role" id="buyer-sign-role">ĐẠI DIỆN BÊN MUA (BÊN B)</div>
           <div class="doc-sign-note" id="buyer-sign-note">(Ký và ghi rõ họ tên)</div>
           <div class="doc-sign-space" style="height: 95px;"></div>
-          <div class="doc-sign-name" id="buyer-sign-name">NGUYỄN THÀNH LONG</div>
+          <div class="doc-sign-name" id="buyer-sign-name"><%= custName %></div>
         </div>
 
         <div>
@@ -332,7 +371,7 @@
           <div class="doc-sign-role" style="font-size: 10pt; color: #475569;">CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
           <div class="doc-sign-note">(Ký, ghi rõ họ tên và đóng dấu)</div>
           <div class="doc-sign-space" style="height: 95px;"></div>
-          <div class="doc-sign-name">TỔNG GIÁM ĐỐC: NGUYỄN VĂN AN</div>
+          <div class="doc-sign-name"><%= sellerRep %></div>
         </div>
       </div>
 
@@ -340,30 +379,34 @@
       <div class="doc-page-footer">
         <span>Hợp đồng mua bán xe ô tô &bull; Phú Mỹ Ford</span>
         <span>Trang 4 / 4</span>
-        <span>HĐMB-2026/0312-PMF</span>
+        <span><%= contractNo %></span>
       </div>
     </div>
 
   </div>
 
 <script>
-  /**
-   * Chuyển đổi giữa 4 loại hợp đồng:
-   * 1. INDIVIDUAL_CASH: Khách cá nhân - Trả thẳng tiền mặt
-   * 2. COMPANY_CASH: Khách doanh nghiệp - Trả thẳng tiền mặt
-   * 3. INDIVIDUAL_LOAN: Khách cá nhân - Vay ngân hàng
-   * 4. COMPANY_LOAN: Khách doanh nghiệp - Vay ngân hàng
-   */
+  const CONTRACT_DATA = <%- clientPrintPayload %>;
+
+  function escHtml(v) {
+    if (v === null || v === undefined) return '';
+    return String(v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function switchContractMode(mode) {
-    // Update pills active state
     document.querySelectorAll('.contract-type-pill').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
     });
 
     const isCompany = mode.startsWith('COMPANY');
     const isLoan = mode.endsWith('LOAN');
+    const d = CONTRACT_DATA;
 
-    // 1. Cập nhật thông tin Bên B (Trang 1)
     const buyerTitle = document.getElementById('buyer-section-title');
     const buyerContainer = document.getElementById('buyer-info-container');
     const signRole = document.getElementById('buyer-sign-role');
@@ -371,89 +414,78 @@
     const signName = document.getElementById('buyer-sign-name');
 
     if (isCompany) {
-      buyerTitle.textContent = 'BÊN MUA (BÊN B): CÔNG TY CỔ PHẦN VẬN TẢI & XÂY DỰNG AN PHÁT';
+      buyerTitle.textContent = `BÊN MUA (BÊN B): ${d.custName}`;
       buyerContainer.innerHTML = `
         <ul class="doc-info-list" style="font-size: 11.5pt;">
           <li class="doc-info-row">
             <span class="doc-info-label">Trụ sở công ty:</span>
-            <span class="doc-info-value">Tòa nhà Landmark 81, Phường 22, Quận Bình Thạnh, TP. Hồ Chí Minh</span>
+            <span class="doc-info-value">${escHtml(d.custAddr)}</span>
           </li>
           <li class="doc-info-row">
             <span class="doc-info-label">Mã số thuế:</span>
-            <span class="doc-info-value"><strong>0315892341</strong> &bull; Điện thoại: <strong>0918 765 432</strong></span>
+            <span class="doc-info-value"><strong>${escHtml(d.custTax)}</strong> &bull; Điện thoại: <strong>${escHtml(d.custPhone)}</strong></span>
           </li>
           <li class="doc-info-row">
             <span class="doc-info-label">Đại diện pháp luật:</span>
-            <span class="doc-info-value"><strong>Ông TRẦN QUỐC DŨNG</strong> &bull; Chức vụ: <strong>Giám Đốc</strong></span>
+            <span class="doc-info-value"><strong>${escHtml(d.custRep)}</strong> (${escHtml(d.custRepTitle)})</span>
           </li>
           <li class="doc-info-row">
-            <span class="doc-info-label">Email kế toán:</span>
-            <span class="doc-info-value">kinhdoanh@anphatgroup.vn</span>
+            <span class="doc-info-label">Email:</span>
+            <span class="doc-info-value">${escHtml(d.custEmail)}</span>
           </li>
         </ul>
       `;
       signRole.textContent = 'ĐẠI DIỆN BÊN MUA (BÊN B)';
       signNote.textContent = '(Ký tên, ghi rõ họ tên & đóng dấu công ty)';
-      signName.textContent = 'GIÁM ĐỐC: TRẦN QUỐC DŨNG';
+      signName.textContent = d.custRep !== d.placeholder ? d.custRep : d.custName;
     } else {
-      buyerTitle.textContent = 'BÊN MUA (BÊN B): ÔNG NGUYỄN THÀNH LONG';
+      buyerTitle.textContent = `BÊN MUA (BÊN B): ${d.custName}`;
       buyerContainer.innerHTML = `
         <ul class="doc-info-list" style="font-size: 11.5pt;">
           <li class="doc-info-row">
             <span class="doc-info-label">Họ và tên:</span>
-            <span class="doc-info-value"><strong style="font-size: 12.5pt;">ÔNG NGUYỄN THÀNH LONG</strong></span>
+            <span class="doc-info-value"><strong>${escHtml(d.custName)}</strong></span>
           </li>
           <li class="doc-info-row">
             <span class="doc-info-label">Số CCCD:</span>
-            <span class="doc-info-value"><strong>079088001234</strong> &bull; Cấp ngày: 15/04/2021 &bull; Nơi cấp: Cục Cảnh sát QLHC về TTXH</span>
+            <span class="doc-info-value"><strong>${escHtml(d.custId)}</strong></span>
           </li>
           <li class="doc-info-row">
             <span class="doc-info-label">Số điện thoại:</span>
-            <span class="doc-info-value"><strong>0903 123 456</strong> &bull; Email: thanhlong.nguyen@gmail.com</span>
+            <span class="doc-info-value"><strong>${escHtml(d.custPhone)}</strong> &bull; Email: ${escHtml(d.custEmail)}</span>
           </li>
           <li class="doc-info-row">
             <span class="doc-info-label">Địa chỉ thường trú:</span>
-            <span class="doc-info-value">124 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP. Hồ Chí Minh</span>
+            <span class="doc-info-value">${escHtml(d.custAddr)}</span>
           </li>
         </ul>
       `;
       signRole.textContent = 'ĐẠI DIỆN BÊN MUA (BÊN B)';
       signNote.textContent = '(Ký và ghi rõ họ tên)';
-      signName.textContent = 'NGUYỄN THÀNH LONG';
+      signName.textContent = d.custName;
     }
 
-    // 2. Cập nhật tiến độ thanh toán (Trang 2)
     const scheduleContainer = document.getElementById('payment-schedule-container');
     if (isLoan) {
       scheduleContainer.innerHTML = `
         <div style="margin-bottom: 0.5rem;">
-          <strong>- Đợt 1 (Đặt cọc giữ xe):</strong> Bên B thanh toán cho Bên A số tiền <strong>50.000.000 VNĐ</strong> <em>(Năm mươi triệu đồng)</em> ngay sau khi ký Biên nhận đặt cọc hoặc ký Hợp đồng này để Bên A khóa số VIN và tiến hành các thủ tục xe.
-        </div>
-        <div style="margin-bottom: 0.5rem;">
-          <strong>- Đợt 2 (Vốn tự có đối ứng):</strong> Trong vòng 03 ngày làm việc sau khi Bên A xuất hóa đơn VAT và có thông báo cho vay từ Ngân hàng, Bên B thanh toán cho Bên A số tiền <strong>179.000.000 VNĐ</strong> <em>(Một trăm bảy mươi chín triệu đồng)</em> để Bên A tiến hành nộp lệ phí trước bạ và đăng ký bấm biển số xe.
+          <strong>- Thanh toán trả trước & đối ứng:</strong> Bên B thanh toán tiền đặt cọc và phần đối ứng theo xác nhận thực thu của Kế toán.
         </div>
         <div>
-          <strong>- Đợt 3 (Ngân hàng giải ngân):</strong> Số tiền còn lại là <strong>750.000.000 VNĐ</strong> <em>(Bảy trăm năm mươi triệu đồng)</em> sẽ do Ngân hàng TMCP Ngoại Thương Việt Nam (Vietcombank) - Chi nhánh Nam Sài Gòn trực tiếp giải ngân chuyển khoản vào tài khoản của Bên A theo Thông báo cấp tín dụng/Cam kết thanh toán trước khi Bên A chính thức bàn giao xe và giấy hẹn đăng ký cho Bên B.
+          <strong>- Phần dự kiến vay ngân hàng:</strong> Ngân hàng: <strong>${escHtml(d.loanBankText)}</strong> &bull; Số tiền dự kiến vay: <strong>${escHtml(d.loanAmountText)}</strong> (Thông báo cho vay không thay thế giải ngân thực tế).
         </div>
       `;
     } else {
       scheduleContainer.innerHTML = `
-        <div style="margin-bottom: 0.5rem;">
-          <strong>- Đợt 1 (Đặt cọc giữ xe):</strong> Bên B thanh toán cho Bên A số tiền <strong>50.000.000 VNĐ</strong> <em>(Năm mươi triệu đồng)</em> ngay sau khi ký Hợp đồng này để Bên A khóa số VIN và xuất hồ sơ xe.
-        </div>
-        <div style="margin-bottom: 0.5rem;">
-          <strong>- Đợt 2 (Thanh toán làm thủ tục xe):</strong> Trong vòng 03 ngày kể từ khi Bên A thông báo xe đã sẵn sàng tại kho, Bên B thanh toán tiếp số tiền <strong>700.000.000 VNĐ</strong> <em>(Bảy trăm triệu đồng)</em> để Bên A xuất hóa đơn GTGT điện tử và hỗ trợ thủ tục đăng ký xe.
-        </div>
         <div>
-          <strong>- Đợt 3 (Thanh toán đủ 100% trước nhận xe):</strong> Số tiền còn lại là <strong>229.000.000 VNĐ</strong> <em>(Hai trăm hai mươi chín triệu đồng)</em> được Bên B thanh toán dứt điểm cho Bên A trước khi ký Biên bản bàn giao và nhận xe rời khỏi Showroom.
+          <strong>- Thanh toán trả thẳng:</strong> Bên B thanh toán đủ 100% giá trị hợp đồng (<strong>${escHtml(d.totalPriceText)}</strong>) theo tiến độ xác nhận thực thu trước khi bàn giao xe.
         </div>
       `;
     }
   }
 
-  // Khởi tạo mặc định loại 3: Cá nhân - Vay Ngân Hàng
   document.addEventListener('DOMContentLoaded', function () {
-    switchContractMode('INDIVIDUAL_LOAN');
+    switchContractMode('<%= initialMode %>');
   });
 </script>
 

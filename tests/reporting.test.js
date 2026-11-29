@@ -69,6 +69,10 @@ function makePolicies(overrides = {}) {
       if (actor.role === 'manager') return { kind: 'all' };
       return null;
     },
+    personalSalesStatsScope: async (actor) => {
+      if (actor.role === 'sale') return { kind: 'sale', userId: actor.id };
+      return null;
+    },
     canViewOperationsReport: async (actor) => actor.role === 'manager',
     ...overrides,
   };

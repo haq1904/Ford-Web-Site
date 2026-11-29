@@ -16,10 +16,10 @@
           <span style="color: var(--pmf-ford-blue); font-weight: 600;">Tạo đơn hàng mới</span>
         </nav>
         <h1 class="pmf-page-title">
-          Khởi Tạo Đơn Hàng Mới (Wizard 4 Bước)
+          Tạo Đơn Hàng Mới
         </h1>
         <p class="pmf-page-subtitle">
-          Quy trình tạo đơn chuẩn: Xác thực khách hàng LMS &rarr; Chọn xe & số VIN &rarr; Phương án tài chính &rarr; Phê duyệt.
+          Chọn khách hàng, chọn xe & số VIN, phương án thanh toán và gửi duyệt.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -85,17 +85,17 @@
         <div class="pmf-card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
           <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
             <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); font-size: 0.85rem; flex-shrink: 0;">1</span>
-            <span>Thông Tin Khách Hàng & Kiểm Tra Trùng Deal (LMS Duplicate Check)</span>
+            <span>Khách Hàng & Kiểm Tra Trùng Khách</span>
           </h2>
 
           <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.5rem;">
             <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
               <span style="font-size: 0.875rem; font-weight: 600; color: var(--pmf-gray-700);">Nguồn khách hàng:</span>
-              <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
+              <label class="pmf-radio-label" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 16px; cursor: pointer; min-height: 44px;">
                 <input type="radio" name="customer-source" value="NEW" checked onchange="toggleCustomerSource(this.value)"> Nhập khách hàng mới
               </label>
-              <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
-                <input type="radio" name="customer-source" value="EXISTING" onchange="toggleCustomerSource(this.value)"> Chọn từ CRM Phú Mỹ Ford
+              <label class="pmf-radio-label" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 16px; cursor: pointer; min-height: 44px;">
+                <input type="radio" name="customer-source" value="EXISTING" onchange="toggleCustomerSource(this.value)"> Chọn từ danh sách khách hàng
               </label>
             </div>
 
@@ -103,7 +103,7 @@
             <div id="existing-customer-block" style="display: none; margin-top: 1rem;">
               <label class="form-label" for="existing-customer-select">Chọn khách hàng có sẵn:</label>
               <select id="existing-customer-select" class="form-control" onchange="selectCrmCustomer(this.value)">
-                <option value="">-- Chọn hồ sơ khách hàng từ CRM --</option>
+                <option value="">-- Chọn hồ sơ khách hàng --</option>
                 <option value="CUST-001">Nguyễn Thành Long - 0903123456 (Cá nhân - Q.7, TP.HCM)</option>
                 <option value="CUST-002">Công ty Cổ phần Vận tải & Xây dựng An Phát - 0918765432 (Doanh nghiệp)</option>
                 <option value="CUST-003">Phạm Minh Tuấn - 0989345678 (Cá nhân - KDC Him Lam)</option>
@@ -117,11 +117,11 @@
             <div class="form-group" style="grid-column: span 2;">
               <label class="form-label" style="font-weight: 600;">Loại đối tượng khách hàng <span style="color: var(--pmf-error);">*</span></label>
               <div style="display: flex; gap: 1.25rem; flex-wrap: wrap; margin-top: 0.25rem;">
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
+                <label class="pmf-radio-label" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 16px; cursor: pointer; min-height: 44px;">
                   <input type="radio" name="cust-type" value="INDIVIDUAL" checked onchange="handleCustTypeChange('INDIVIDUAL')">
                   <strong>Khách hàng Cá nhân</strong>
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
+                <label class="pmf-radio-label" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 16px; cursor: pointer; min-height: 44px;">
                   <input type="radio" name="cust-type" value="COMPANY" onchange="handleCustTypeChange('COMPANY')">
                   <strong>Khách hàng Doanh nghiệp / Tổ chức</strong>
                 </label>
@@ -260,11 +260,11 @@
             <div class="form-group" style="grid-column: span 2;">
               <label class="form-label" style="font-weight: 600;">Hình thức thanh toán <span style="color: var(--pmf-error);">*</span></label>
               <div style="display: flex; gap: 1.25rem; flex-wrap: wrap; margin-top: 0.25rem;">
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
+                <label class="pmf-radio-label" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 16px; cursor: pointer; min-height: 44px;">
                   <input type="radio" name="payment-type" value="TIEN_MAT" checked onchange="togglePaymentType('TIEN_MAT')">
                   <strong>Trả thẳng (Tiền mặt / Chuyển khoản Ủy nhiệm chi 100%)</strong>
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; min-height: 44px;">
+                <label class="pmf-radio-label" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 16px; cursor: pointer; min-height: 44px;">
                   <input type="radio" name="payment-type" value="VAY_NGAN_HANG" onchange="togglePaymentType('VAY_NGAN_HANG')">
                   <strong>Vay trả góp Ngân hàng liên kết</strong>
                 </label>
@@ -392,12 +392,12 @@
 
           <!-- Cam kết & Phụ trách -->
           <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: 1rem; font-size: 0.85rem; color: #92400e; margin-bottom: 1.5rem;">
-            <strong>Lưu ý nghiệp vụ Phú Mỹ Ford:</strong> Sau khi tạo đơn hàng, yêu cầu duyệt cọc sẽ được chuyển tức thời sang phòng Kế toán. Khi Kế toán xác nhận nhận đủ tiền, số VIN tương ứng sẽ được tự động khóa giữ (Lock Allocation) để chuẩn bị tiến hành thủ tục ký hợp đồng và bấm biển.
+            <strong>Lưu ý nghiệp vụ:</strong> Sau khi tạo đơn hàng, yêu cầu duyệt cọc sẽ được chuyển ngay sang Kế toán. Khi xác nhận nhận đủ tiền, số VIN sẽ được khóa giữ để ký hợp đồng và bấm biển.
           </div>
 
           <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
             <div style="font-size: 0.85rem; color: var(--pmf-gray-600);">
-              Tư vấn bán hàng phụ trách: <strong id="sum-sale-name">Nguyễn Văn Hùng (Sale 01)</strong>
+              Tư vấn bán hàng phụ trách: <strong id="sum-sale-name">Nguyễn Văn Hùng</strong>
             </div>
           </div>
         </div>
@@ -608,8 +608,8 @@
       price: 1468000000,
       colors: ['Trắng Tuyết', 'Đen Absolute', 'Nâu Equinox', 'Xanh Dương'],
       vins: [
-        { vin: 'VNPMF2026EV00234', color: 'Trắng Tuyết', location: 'Showroom Phú Mỹ Ford - Trưng Bày', status: 'Sẵn sàng bán (OK XE)' },
-        { vin: 'VNPMF2026EV00238', color: 'Đen Absolute', location: 'Kho Phú Mỹ Quận 7 - Ô B02', status: 'Sẵn sàng bán (OK)' }
+        { vin: 'VNPMF2026EV00234', color: 'Trắng Tuyết', location: 'Khu trưng bày Phú Mỹ Ford', status: 'Sẵn sàng bán' },
+        { vin: 'VNPMF2026EV00238', color: 'Đen Absolute', location: 'Kho Phú Mỹ Quận 7 - Ô B02', status: 'Sẵn sàng bán' }
       ]
     },
     'territory-titanium-x': {
@@ -617,7 +617,7 @@
       price: 929000000,
       colors: ['Trắng Kim Cương', 'Đen Panther', 'Đỏ Ruby', 'Nâu Ánh Kim'],
       vins: [
-        { vin: 'VNPMF2026TR00551', color: 'Trắng Kim Cương', location: 'Kho Phú Mỹ Quận 7 - Ô B04', status: 'Sẵn sàng bán (OK)' }
+        { vin: 'VNPMF2026TR00551', color: 'Trắng Kim Cương', location: 'Kho Phú Mỹ Quận 7 - Ô B04', status: 'Sẵn sàng bán' }
       ]
     },
     'explorer-limited': {
@@ -625,7 +625,7 @@
       price: 2099000000,
       colors: ['Trắng Star White', 'Đen Agate', 'Xanh Stone Blue'],
       vins: [
-        { vin: 'VNPMF2026EX00095', color: 'Trắng Star White', location: 'Showroom Phú Mỹ Ford - VIP', status: 'Sẵn sàng bán (OK)' }
+        { vin: 'VNPMF2026EX00095', color: 'Trắng Star White', location: 'Khu trưng bày Phú Mỹ Ford', status: 'Sẵn sàng bán' }
       ]
     },
     'transit-trend': {
@@ -649,6 +649,42 @@
     const num = Number(amount);
     if (!num || isNaN(num)) return '0đ';
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
+  }
+
+  function translateMatchTypeVi(type) {
+    if (window.pmfApi && typeof window.pmfApi.translateMatchType === 'function') {
+      return window.pmfApi.translateMatchType(type);
+    }
+    const map = {
+      phone: 'Số điện thoại',
+      email: 'Email',
+      identity_number: 'CCCD',
+      tax_code: 'Mã số thuế'
+    };
+    const k = String(type || '').trim().toLowerCase();
+    return map[k] || String(type || '');
+  }
+
+  function translateStatusVi(status) {
+    if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+      return window.pmfApi.translateStatus(status);
+    }
+    const map = {
+      available: 'Sẵn sàng',
+      in_stock: 'Có sẵn tại kho',
+      ok: 'Sẵn sàng',
+      held: 'Đang giữ',
+      reserved: 'Đã giữ',
+      incoming: 'Đang về',
+      in_transit: 'Đang vận chuyển',
+      allocated: 'Đã phân bổ',
+      delivered: 'Đã bàn giao',
+      sold: 'Đã bán',
+      new: 'Mới tạo',
+      pending: 'Chờ xử lý'
+    };
+    const k = String(status || '').trim().toLowerCase();
+    return map[k] || status || 'Sẵn sàng';
   }
 
   function handleCustTypeChange(type) {
@@ -732,18 +768,19 @@
     feedback.style.display = 'block';
 
     if (isAuthenticated && window.pmfApi) {
-      feedback.innerHTML = '<span style="color: var(--pmf-gray-600);">Đang kiểm tra trùng lặp LMS...</span>';
+      feedback.innerHTML = '<span style="color: var(--pmf-gray-600);">Đang kiểm tra trùng lặp...</span>';
       try {
         const res = await window.pmfApi.checkCustomerDuplicate({ phone: cleanPhone });
         const result = res && res.data ? res.data : {};
         if (result.hasPossibleDuplicate) {
-          const types = Array.isArray(result.matchTypes) ? result.matchTypes.join(', ') : 'phone';
+          const rawTypes = Array.isArray(result.matchTypes) && result.matchTypes.length > 0 ? result.matchTypes : ['phone'];
+          const types = rawTypes.map(translateMatchTypeVi).join(', ');
           const openMsg = result.canOpenCustomer && result.customerId
             ? ` (Hồ sơ #${esc(result.customerId.slice(0, 8))} thuộc quyền quản lý của bạn)`
             : ' (Thuộc hồ sơ khác - vui lòng kiểm tra quy trình chuyển nhượng)';
           feedback.innerHTML = `<span style="color: #b45309; font-weight: 600;">&#9888; Phát hiện trùng SĐT trên hệ thống (${esc(types)})${openMsg}.</span>`;
         } else {
-          feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng mới: Số điện thoại chưa tồn tại trong hệ thống LMS Phú Mỹ Ford. Hợp lệ 100%.</span>';
+          feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng mới: Số điện thoại chưa tồn tại trên hệ thống. Hợp lệ 100%.</span>';
         }
       } catch (err) {
         feedback.innerHTML = `<span style="color: #b91c1c; font-weight: 600;">&#9888; ${esc(window.pmfApi.formatApiError(err))}</span>`;
@@ -752,11 +789,11 @@
     }
 
     if (cleanPhone === '0903123456') {
-      feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng hợp lệ: Đã có trên LMS của bạn (Nguyễn Văn Hùng). Được phép tạo đơn.</span>';
+      feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng hợp lệ: Đã có trong danh sách của bạn (Nguyễn Văn Hùng). Được phép tạo đơn.</span>';
     } else if (cleanPhone === '0918765432') {
-      feedback.innerHTML = '<span style="color: #b45309; font-weight: 600;">&#9888; Cảnh báo LMS: Số điện thoại đang trong thời gian chăm sóc của Sale Trần Thị Thu. Cần duyệt nếu chuyển nhượng deal.</span>';
+      feedback.innerHTML = '<span style="color: #b45309; font-weight: 600;">&#9888; Cảnh báo trùng: Số điện thoại đang được chăm sóc bởi Trần Thị Thu. Cần duyệt chuyển nhượng.</span>';
     } else {
-      feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng mới: Số điện thoại chưa tồn tại trong hệ thống LMS Phú Mỹ Ford. Hợp lệ 100%.</span>';
+      feedback.innerHTML = '<span style="color: #047857; font-weight: 600;">&#10004; Khách hàng mới: Số điện thoại chưa tồn tại trên hệ thống. Hợp lệ 100%.</span>';
     }
   }
 
@@ -843,7 +880,8 @@
       if (s.vin) {
         const opt = document.createElement('option');
         opt.value = s.vin;
-        opt.textContent = `${s.vin} (${s.availabilityStatus || s.sourceStatus || 'Sẵn sàng'})`;
+        const statusLabel = (s.availabilityStatus || s.sourceStatus) ? translateStatusVi(s.availabilityStatus || s.sourceStatus) : 'Sẵn sàng';
+        opt.textContent = `${s.vin} (${statusLabel})`;
         vinSelect.appendChild(opt);
       }
     });
@@ -865,7 +903,8 @@
       if (sItem) {
         box.style.display = 'block';
         title.textContent = `Số VIN: ${sItem.vin}`;
-        desc.textContent = `Vị trí: ${sItem.location || 'Kho Phú Mỹ Ford'} • Tình trạng: ${sItem.availabilityStatus || sItem.sourceStatus || 'OK'}`;
+        const statusLabel = (sItem.availabilityStatus || sItem.sourceStatus) ? translateStatusVi(sItem.availabilityStatus || sItem.sourceStatus) : 'Sẵn sàng';
+        desc.textContent = `Vị trí: ${sItem.location || 'Kho Phú Mỹ Ford'} • Tình trạng: ${statusLabel}`;
       } else {
         box.style.display = 'none';
       }
@@ -1118,7 +1157,7 @@
     // Populate CRM customer dropdown
     const custSelect = document.getElementById('existing-customer-select');
     if (custSelect) {
-      custSelect.innerHTML = '<option value="">-- Chọn hồ sơ khách hàng từ CRM --</option>';
+      custSelect.innerHTML = '<option value="">-- Chọn hồ sơ khách hàng --</option>';
       apiCustomers.forEach(c => {
         const opt = document.createElement('option');
         opt.value = c.id;

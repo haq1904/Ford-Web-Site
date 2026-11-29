@@ -1,18 +1,25 @@
 const Busboy = require('busboy');
 const { ApiError, invalid } = require('../../shared/errors');
 
-/** Parse a single bounded multipart file and accessScope. Runs only after auth and CSRF. */
-function parseMultipart({ maxBytes }) {
+/**
+ * Parse one bounded multipart file.  General uploads supply `accessScope`; a
+ * caller with a fixed server-owned scope can pass fixedAccessScope so the
+ * browser cannot choose or escalate that scope.
+ */
+function parseMultipart({ maxBytes, fixedAccessScope } = {}) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 20 * 1024 * 1024) throw new TypeError('Invalid upload size');
+  if (fixedAccessScope !== undefined && (typeof fixedAccessScope !== 'string' || !/^[a-zA-Z0-9._-]{1,50}$/.test(fixedAccessScope))) throw new TypeError('Invalid fixed access scope');
   return (req, _res, next) => {
     let parser;
     // Busboy signals partsLimit at the boundary, so allow one extra part and reject it explicitly.
-    try { parser = Busboy({ headers: req.headers, limits: { files: 2, fields: 2, parts: 3, fileSize: maxBytes, fieldSize: 100 } }); }
+    const requiresScope = fixedAccessScope === undefined;
+    try { parser = Busboy({ headers: req.headers, limits: { files: 2, fields: requiresScope ? 2 : 1, parts: requiresScope ? 3 : 2, fileSize: maxBytes, fieldSize: 100 } }); }
     catch { return next(invalid('file', 'Can multipart/form-data hop le.')); }
     let error; let file; let scope; let files = 0; let finished = false;
     const fail = err => { if (!error) error = err; };
     const done = err => { if (finished) return; finished = true; next(err); };
     parser.on('field', (name, value, info) => {
+      if (!requiresScope) return fail(invalid(name, 'Truong khong hop le.'));
       if (name !== 'accessScope' || scope !== undefined || info.valueTruncated) return fail(invalid(name, 'Truong khong hop le.'));
       scope = value;
     });
@@ -33,8 +40,8 @@ function parseMultipart({ maxBytes }) {
     req.on('aborted', () => done(invalid('file', 'Tai tep bi gian doan.')));
     parser.on('close', () => {
       if (error) return done(error);
-      if (files !== 1 || !file?.buffer || scope === undefined) return done(invalid('file', 'Can tep va accessScope.'));
-      req.upload = { ...file, accessScope: scope }; done();
+      if (files !== 1 || !file?.buffer || (requiresScope && scope === undefined)) return done(invalid('file', requiresScope ? 'Can tep va accessScope.' : 'Can tep.'));
+      req.upload = { ...file, accessScope: fixedAccessScope ?? scope }; done();
     });
     req.pipe(parser);
   };

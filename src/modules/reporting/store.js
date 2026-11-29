@@ -415,6 +415,69 @@ function createReportingStore(db) {
       }));
     },
 
+    /**
+     * Descriptive statistics for exactly one Sale account. `from` is inclusive
+     * and `toExclusive` is exclusive, both interpreted at midnight in
+     * Asia/Ho_Chi_Minh by PostgreSQL so the server's own timezone cannot shift
+     * calendar-boundary records.
+     */
+    async personalSalesStats(client, { saleId, from, toExclusive }) {
+      const runner = resolveClient(client, db);
+      if (typeof saleId !== 'string' || !saleId) {
+        throw new TypeError('saleId is required');
+      }
+      if (
+        typeof from !== 'string' ||
+        typeof toExclusive !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(from) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(toExclusive)
+      ) {
+        throw new TypeError('from and toExclusive must be ISO calendar dates');
+      }
+
+      const res = await runner.query(
+        `WITH bounds AS (
+           SELECT
+             ($2::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') AS starts_at,
+             ($3::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') AS ends_at
+         )
+         SELECT
+           (
+             SELECT COUNT(*)::int
+             FROM public.sales_orders o
+             CROSS JOIN bounds b
+             WHERE o.sale_id = $1::uuid
+               AND o.created_at >= b.starts_at
+               AND o.created_at < b.ends_at
+           ) AS orders_created,
+           (
+             SELECT COALESCE(SUM(o.sale_price), 0)::numeric(18,2)::text
+             FROM public.sales_orders o
+             CROSS JOIN bounds b
+             WHERE o.sale_id = $1::uuid
+               AND o.created_at >= b.starts_at
+               AND o.created_at < b.ends_at
+           ) AS listed_order_amount,
+           (
+             SELECT COUNT(*)::int
+             FROM public.handovers h
+             CROSS JOIN bounds b
+             WHERE h.sale_id = $1::uuid
+               AND h.status = 'delivered'
+               AND h.handover_at >= b.starts_at
+               AND h.handover_at < b.ends_at
+           ) AS handovers_delivered
+         `,
+        [saleId, from, toExclusive]
+      );
+      const row = res.rows[0] || {};
+      return {
+        ordersCreated: Number(row.orders_created ?? 0),
+        listedOrderAmount: String(row.listed_order_amount ?? '0.00'),
+        handoversDelivered: Number(row.handovers_delivered ?? 0),
+      };
+    },
+
     async stockByStatus(client) {
       const runner = resolveClient(client, db);
       const res = await runner.query(

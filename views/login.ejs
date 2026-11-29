@@ -84,7 +84,9 @@
             </svg>
           </button>
         </div>
-        <a href="/change-password" class="ford-forgot-link">Quên mật khẩu?</a>
+        <div style="display: flex; justify-content: flex-end;">
+          <a href="/change-password" class="ford-forgot-link" style="display: inline-flex; align-items: center; min-height: 44px;">Quên mật khẩu?</a>
+        </div>
       </div>
 
       <!-- Nút Đăng nhập dạng Pill chuẩn Ford -->
@@ -96,7 +98,7 @@
       <!-- Dòng tạo tài khoản -->
       <div class="ford-create-account">
         <span>Bạn chưa có tài khoản? </span>
-        <a href="javascript:void(0)" onclick="alert('Vui lòng liên hệ Admin hệ thống Phú Mỹ Ford để được cấp tài khoản theo đúng vai trò nghiệp vụ.')">Tạo tài khoản</a>
+        <a href="javascript:void(0)" style="display: inline-flex; align-items: center; min-height: 44px;" onclick="alert('Vui lòng liên hệ Quản trị hệ thống Phú Mỹ Ford để được cấp tài khoản theo đúng vai trò nghiệp vụ.')">Tạo tài khoản</a>
       </div>
     </form>
 
@@ -107,12 +109,12 @@
         <span>Tài khoản thử nghiệm nhanh (MK: <code>PhuMyFord@2026!</code>):</span>
       </div>
       <div class="ford-demo-chips">
-        <span class="ford-demo-chip" data-user="sale" title="Sale - NVKD">sale</span>
+        <span class="ford-demo-chip" data-user="sale" title="Nhân viên bán hàng">sale</span>
         <span class="ford-demo-chip" data-user="ketoan" title="Kế toán">ketoan</span>
-        <span class="ford-demo-chip" data-user="admin" title="Admin nghiệp vụ">admin</span>
+        <span class="ford-demo-chip" data-user="admin" title="Quản trị hệ thống">admin</span>
         <span class="ford-demo-chip" data-user="quanly" title="Quản lý">quanly</span>
         <span class="ford-demo-chip" data-user="dangky" title="Đăng ký xe">dangky</span>
-        <span class="ford-demo-chip" data-user="sale_new" title="Sale mới (Yêu cầu đổi MK lần đầu)">sale_new</span>
+        <span class="ford-demo-chip" data-user="sale_new" title="Nhân viên bán hàng mới (Yêu cầu đổi mật khẩu lần đầu)">sale_new</span>
         <span class="ford-demo-chip" data-user="user_locked" title="Tài khoản bị khóa">user_locked</span>
       </div>
     </div>

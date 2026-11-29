@@ -9,6 +9,25 @@ const { createAuditService } = require('../modules/notifications/audit-service')
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SENSITIVE_KEY_RE = /password|passwd|secret|token|authorization|cookie|credential|cccd|identity/i;
+const ROLE_MAP = {
+  admin: 'admin',
+  sale: 'sale',
+  accountant: 'accountant',
+  ketoan: 'accountant',
+  manager: 'manager',
+  quanly: 'manager',
+  registration: 'registration',
+  dangky: 'registration',
+};
+
+function sanitizeNotificationText(value, maxLength = 300) {
+  if (value === null || value === undefined) return '';
+  let str = String(value);
+  str = str.replace(/\b\d{9,12}\b/g, '***');
+  str = str.replace(/(password|passwd|secret|token|cookie|cccd|identityNumber)\s*[:=]\s*\S+/gi, '$1:[redacted]');
+  str = str.replace(/\s+/g, ' ').trim();
+  return str.slice(0, maxLength);
+}
 
 function sanitizeObject(value, depth = 0) {
   if (value === null || value === undefined) return null;
@@ -49,9 +68,11 @@ function decodeIdempotentValue(value) {
 function canonicalJson(value) {
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
   if (typeof value === 'number' && Number.isFinite(value)) return JSON.stringify(value);
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? JSON.stringify(value.toISOString()) : 'null';
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+    const keys = Object.keys(value).sort().filter(k => value[k] !== undefined);
+    return `{${keys.map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
   }
   return 'null';
 }
@@ -205,8 +226,65 @@ function createFailClosedStorage() {
   };
 }
 
-function createSharedAdapters({ db, config, auditPolicy, overrides = {} }) {
+function createSharedAdapters({ db, config, auditPolicy, notificationStream, overrides = {} }) {
   const sharedIdempotency = createIdempotency({ db, secret: config.idempotencySecret });
+
+  async function activeUsersByRoles(client, roles) {
+    const codes = [...new Set(roles.map(r => String(r).toLowerCase()))];
+    const { rows } = await client.query(
+      `SELECT DISTINCT u.id
+       FROM public.users u
+       JOIN public.user_roles ur ON ur.user_id = u.id
+       JOIN public.roles r ON r.id = ur.role_id
+       WHERE u.is_active = true AND LOWER(r.code) = ANY($1::text[])`,
+      [codes]
+    );
+    return rows.map(r => r.id).filter(id => UUID_RE.test(id));
+  }
+
+  async function userRoles(client, userId) {
+    const { rows } = await client.query(
+      `SELECT u.is_active, LOWER(r.code) AS role_code
+       FROM public.users u
+       LEFT JOIN public.user_roles ur ON ur.user_id = u.id
+       LEFT JOIN public.roles r ON r.id = ur.role_id
+       WHERE u.id = $1`,
+      [userId]
+    );
+    if (!rows.length || rows[0].is_active !== true) return null;
+    const set = new Set();
+    for (const row of rows) {
+      if (row.role_code && ROLE_MAP[row.role_code]) set.add(ROLE_MAP[row.role_code]);
+    }
+    return set;
+  }
+
+  const defaultCanReceive = async (client, recipientId, event) => {
+    const roles = await userRoles(client, recipientId);
+    if (!roles || roles.size === 0) return false;
+    if (event.targetType === 'order' && event.targetId) {
+      const { rows } = await client.query('SELECT sale_id FROM public.sales_orders WHERE id = $1', [event.targetId]);
+      const order = rows[0];
+      if (!order) return false;
+      if (order.sale_id === recipientId) return true;
+      if (['admin', 'accountant', 'manager'].some(r => roles.has(r))) return true;
+      if (roles.has('registration')) {
+        const reg = await client.query(
+          'SELECT 1 FROM public.registration_cases WHERE order_id = $1 AND assigned_to = $2 LIMIT 1',
+          [event.targetId, recipientId]
+        );
+        return reg.rowCount > 0;
+      }
+      return false;
+    }
+    if (event.targetType === 'approval' && event.targetId) {
+      const { rows } = await client.query('SELECT requested_by FROM public.approval_requests WHERE id = $1', [event.targetId]);
+      const appRow = rows[0];
+      if (!appRow) return false;
+      return roles.has('manager') || appRow.requested_by === recipientId;
+    }
+    return event.targetType === null && event.targetId === null;
+  };
 
   const notificationStore = createNotificationStore(db);
   const notificationService = createNotificationService({
@@ -215,12 +293,19 @@ function createSharedAdapters({ db, config, auditPolicy, overrides = {} }) {
       eventType: String(event?.eventType || 'system.event').slice(0, 100),
       eventKey: String(event?.eventKey || randomUUID()).slice(0, 150),
       recipients: Array.isArray(event?.recipients) ? event.recipients : [],
-      title: String(event?.title || 'Thong bao he thong').slice(0, 255),
-      body: event?.body ?? null,
+      title: sanitizeNotificationText(event?.title || 'Thong bao he thong', 255) || 'Thong bao he thong',
+      body: event?.body !== undefined && event?.body !== null ? sanitizeNotificationText(event.body, 1000) : null,
       targetType: event?.targetType ?? null,
       targetId: event?.targetId ?? null,
     })),
-    canReceive: overrides.canReceiveNotification || (async () => false),
+    canReceive: overrides.canReceiveNotification || defaultCanReceive,
+    onInserted: (client, payload) => {
+      if (notificationStream && typeof notificationStream.emitToRecipients === 'function') {
+        const emit = () => notificationStream.emitToRecipients([payload]);
+        if (typeof client?.onCommit === 'function') client.onCommit(emit);
+        else emit();
+      }
+    },
   });
 
   const auditStore = createAuditStore(db);
@@ -248,6 +333,194 @@ function createSharedAdapters({ db, config, auditPolicy, overrides = {} }) {
     });
   };
 
+  async function buildDomainNotification(client, event) {
+    const kind = event?.type || event?.event || '';
+    const actorId = typeof event?.actor === 'string' ? event.actor : event?.actorId ?? event?.actor?.id ?? null;
+
+    const loadOrder = async orderId => {
+      if (!orderId || !UUID_RE.test(orderId)) return null;
+      const { rows } = await client.query('SELECT id, order_code, sale_id FROM public.sales_orders WHERE id = $1', [orderId]);
+      return rows[0] || null;
+    };
+
+    if (kind === 'payment.requested') {
+      const order = await loadOrder(event.orderId);
+      const recipients = await activeUsersByRoles(client, ['accountant', 'ketoan']);
+      if (!order || !recipients.length) return null;
+      return {
+        eventType: 'payment.requested',
+        eventKey: `payment.requested:${event.paymentId || randomUUID()}`,
+        recipients,
+        title: `Yeu cau thu tien moi (${order.order_code})`,
+        body: `Don ${order.order_code} co yeu cau thu tien cho Ke toan xac nhan.`,
+        targetType: 'order',
+        targetId: order.id,
+      };
+    }
+
+    if (kind === 'payment.confirm' || kind === 'payment.reject') {
+      const order = await loadOrder(event.orderId);
+      if (!order || !order.sale_id) return null;
+      let reasonText = event.reason || null;
+      if (kind === 'payment.reject' && !reasonText && event.paymentId && UUID_RE.test(event.paymentId)) {
+        const { rows } = await client.query(
+          `SELECT reason FROM public.payment_confirmations WHERE payment_request_id = $1 AND decision = 'rejected' ORDER BY created_at DESC LIMIT 1`,
+          [event.paymentId]
+        );
+        reasonText = rows[0]?.reason || null;
+      }
+      return {
+        eventType: kind,
+        eventKey: `${kind}:${event.paymentId || randomUUID()}`,
+        recipients: [order.sale_id],
+        title: kind === 'payment.confirm' ? `Da xac nhan thu tien (${order.order_code})` : `Tu choi yeu cau thu tien (${order.order_code})`,
+        body: kind === 'payment.confirm'
+          ? `Don ${order.order_code}: Ke toan da xac nhan khoan thu.`
+          : `Don ${order.order_code}: Ke toan da tu choi${reasonText ? ` — Ly do: ${sanitizeNotificationText(reasonText, 400)}` : '.'}`,
+        targetType: 'order',
+        targetId: order.id,
+      };
+    }
+
+    if (kind === 'allocation_request.created' || kind === 'allocation_request.cancelled') {
+      const orderId = event.order?.id || event.request?.order_id;
+      const order = await loadOrder(orderId);
+      const recipients = await activeUsersByRoles(client, ['admin']);
+      if (!order || !recipients.length) return null;
+      const reqId = event.request?.id || randomUUID();
+      return {
+        eventType: kind,
+        eventKey: `${kind}:${reqId}`,
+        recipients,
+        title: kind === 'allocation_request.created' ? `Yeu cau giu xe moi (${order.order_code})` : `Huy yeu cau giu xe (${order.order_code})`,
+        body: kind === 'allocation_request.created'
+          ? `Don ${order.order_code} gui yeu cau giu xe / phan bo VIN.`
+          : `Don ${order.order_code} da huy yeu cau giu xe.`,
+        targetType: 'order',
+        targetId: order.id,
+      };
+    }
+
+    if (kind === 'allocation_request.approved' || kind === 'allocation_request.rejected') {
+      const orderId = event.order?.id || event.request?.order_id;
+      const order = await loadOrder(orderId);
+      if (!order) return null;
+      const recipients = [...new Set([order.sale_id, event.request?.requested_by].filter(x => x && UUID_RE.test(x)))];
+      if (!recipients.length) return null;
+      const reqId = event.request?.id || randomUUID();
+      const vin = event.vehicle?.vin ? sanitizeNotificationText(event.vehicle.vin, 50) : '';
+      const reason = event.request?.reason || event.reason || null;
+      return {
+        eventType: kind,
+        eventKey: `${kind}:${reqId}`,
+        recipients,
+        title: kind === 'allocation_request.approved' ? `Da phan bo VIN (${order.order_code})` : `Tu choi giu xe (${order.order_code})`,
+        body: kind === 'allocation_request.approved'
+          ? `Don ${order.order_code} da duoc phan bo xe${vin ? ` VIN ${vin}` : ''}.`
+          : `Don ${order.order_code} bi tu choi giu xe${reason ? ` — Ly do: ${sanitizeNotificationText(reason, 400)}` : '.'}`,
+        targetType: 'order',
+        targetId: order.id,
+      };
+    }
+
+    if (kind === 'approval.requested' || kind === 'approval.approve' || kind === 'approval.reject') {
+      const approvalId = event.approvalId || event.entityId;
+      if (!approvalId || !UUID_RE.test(approvalId)) return null;
+      const { rows } = await client.query(
+        'SELECT id, request_type, order_id, deal_id, requested_by, decision_reason, reason FROM public.approval_requests WHERE id = $1',
+        [approvalId]
+      );
+      const appRow = rows[0];
+      if (!appRow) return null;
+      const targetType = appRow.order_id ? 'order' : 'approval';
+      const targetId = appRow.order_id || appRow.id;
+      if (kind === 'approval.requested') {
+        const recipients = await activeUsersByRoles(client, ['manager', 'quanly']);
+        if (!recipients.length) return null;
+        return {
+          eventType: 'approval.requested',
+          eventKey: `approval.requested:${appRow.id}`,
+          recipients,
+          title: `Yeu cau phe duyet ngoai le (${appRow.request_type})`,
+          body: sanitizeNotificationText(appRow.reason || 'Co yeu cau ngoai le moi cho Quan ly xu ly.', 400),
+          targetType,
+          targetId,
+        };
+      }
+      if (!appRow.requested_by || !UUID_RE.test(appRow.requested_by)) return null;
+      const approved = kind === 'approval.approve';
+      return {
+        eventType: kind,
+        eventKey: `${kind}:${appRow.id}`,
+        recipients: [appRow.requested_by],
+        title: approved ? `Da duyet ngoai le (${appRow.request_type})` : `Tu choi ngoai le (${appRow.request_type})`,
+        body: appRow.decision_reason
+          ? sanitizeNotificationText(appRow.decision_reason, 400)
+          : (approved ? 'Quan ly da phe duyet yeu cau ngoai le.' : 'Quan ly da tu choi yeu cau ngoai le.'),
+        targetType,
+        targetId,
+      };
+    }
+
+    if (kind.startsWith('invoice.')) {
+      const order = await loadOrder(event.orderId);
+      if (!order) return null;
+      if (kind === 'invoice.requested') {
+        const recipients = await activeUsersByRoles(client, ['accountant', 'ketoan']);
+        if (!recipients.length) return null;
+        return {
+          eventType: 'invoice.requested',
+          eventKey: `invoice.requested:${event.entityId || randomUUID()}`,
+          recipients,
+          title: `De nghi xuat hoa don moi (${order.order_code})`,
+          body: `Don ${order.order_code} co de nghi ghi nhan hoa don GTGT.`,
+          targetType: 'order',
+          targetId: order.id,
+        };
+      }
+      if (['invoice.complete', 'invoice.reject', 'invoice.request-more'].includes(kind) && order.sale_id) {
+        let noteReason = event.reason || null;
+        if (!noteReason && event.entityId && UUID_RE.test(event.entityId)) {
+          const { rows } = await client.query('SELECT note FROM public.invoice_requests WHERE id = $1', [event.entityId]);
+          noteReason = rows[0]?.note || null;
+        }
+        return {
+          eventType: kind,
+          eventKey: `${kind}:${event.entityId || randomUUID()}`,
+          recipients: [order.sale_id],
+          title: kind === 'invoice.complete'
+            ? `Da ghi nhan hoa don GTGT (${order.order_code})`
+            : kind === 'invoice.request-more'
+              ? `Hoa don can bo sung (${order.order_code})`
+              : `Tu choi de nghi hoa don (${order.order_code})`,
+          body: noteReason
+            ? sanitizeNotificationText(noteReason, 400)
+            : `Cap nhat de nghi hoa don cho don ${order.order_code}.`,
+          targetType: 'order',
+          targetId: order.id,
+        };
+      }
+    }
+
+    if (kind === 'registration.assigned' && event.assignedTo && event.orderId) {
+      const order = await loadOrder(event.orderId);
+      if (!order) return null;
+      const recipients = [...new Set([event.assignedTo, order.sale_id].filter(x => x && UUID_RE.test(x) && x !== actorId))];
+      if (!recipients.length) return null;
+      return {
+        eventType: 'registration.assigned',
+        eventKey: `registration.assigned:${event.entityId || order.id}`,
+        recipients,
+        title: `Phan cong ho so dang ky (${order.order_code})`,
+        body: `Ho so dang ky xe cho don ${order.order_code} da duoc phan cong.`,
+        targetType: 'order',
+        targetId: order.id,
+      };
+    }
+
+    return null;
+  }
+
   const recordEvents = async (client, event) => {
     if (!client || typeof client.query !== 'function') return;
     const entityId =
@@ -259,6 +532,7 @@ function createSharedAdapters({ db, config, auditPolicy, overrides = {} }) {
       event?.order?.id ||
       event?.allocation?.id ||
       event?.paymentId ||
+      event?.approvalId ||
       null;
     if (entityId && UUID_RE.test(entityId)) {
       await recordAudit(client, {
@@ -268,6 +542,10 @@ function createSharedAdapters({ db, config, auditPolicy, overrides = {} }) {
         entityId,
         reason: event.reason ?? null,
       });
+    }
+    const notif = await buildDomainNotification(client, event);
+    if (notif && Array.isArray(notif.recipients) && notif.recipients.length > 0) {
+      await notificationService.publish(client, notif);
     }
   };
 

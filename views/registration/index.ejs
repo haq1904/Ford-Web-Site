@@ -14,13 +14,13 @@
           <span>&rsaquo;</span>
           <span style="color: var(--pmf-gray-700); font-weight: 600;">Đăng Ký & Bàn Giao</span>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Tiến Độ Đăng Ký Biển Số</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Đăng Ký Biển Số</span>
         </nav>
         <h1 class="pmf-page-title">
-          QUẢN LÝ TIẾN ĐỘ ĐĂNG KÝ BIỂN SỐ & GIẤY HẸN
+          Đăng Ký Biển Số
         </h1>
         <p class="pmf-page-subtitle">
-          Điều phối quy trình nộp thuế trước bạ điện tử, dẫn khách bấm biển số, cập nhật biển số mới và theo dõi đăng kiểm lưu hành.
+          Điều phối nộp thuế trước bạ, bấm biển số và đăng kiểm lưu hành.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -29,7 +29,7 @@
             <polyline points="9 11 12 14 22 4"></polyline>
             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
           </svg>
-          <span>Checklist Hồ Sơ ĐK</span>
+          <span>Danh Mục Hồ Sơ</span>
         </a>
         <button type="button" class="btn btn-outline" id="btn-toggle-view">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -38,19 +38,19 @@
             <rect x="14" y="14" width="7" height="7"></rect>
             <rect x="3" y="14" width="7" height="7"></rect>
           </svg>
-          <span id="view-mode-label">Xem Dạng Kanban</span>
+          <span id="view-mode-label">Xem Dạng Bảng Cột</span>
         </button>
       </div>
     </div>
 
     <div id="reg-api-banner" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-error-border); background: var(--pmf-error-bg); color: var(--pmf-error); font-size: 0.875rem; font-weight: 600;"></div>
 
-    <!-- 1. LƯỚI CHỈ SỐ KPI ĐĂNG KÝ XE -->
+    <!-- 1. LƯỚI CHỈ SỐ ĐĂNG KÝ XE -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tổng xe đang làm thủ tục</span>
+            <span class="pmf-kpi-title">Đang Làm Thủ Tục</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="7" y1="8" x2="17" y2="8"></line><line x1="7" y1="12" x2="17" y2="12"></line><line x1="7" y1="16" x2="13" y2="16"></line></svg>
             </div>
@@ -59,14 +59,14 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đúng tiến độ</span>
-          <span id="kpi-reg-total-sub">Đang tải dữ liệu...</span>
+          <span id="kpi-reg-total-sub">Đang tải...</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Chờ bấm biển số</span>
+            <span class="pmf-kpi-title">Chờ Bấm Biển</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
@@ -75,14 +75,14 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Đang xử lý</span>
-          <span>Theo dõi tại phòng CSGT</span>
+          <span>Tại phòng đăng ký</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đã có biển số & Đăng kiểm</span>
+            <span class="pmf-kpi-title">Đã Có Biển Số</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
@@ -91,14 +91,14 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Sẵn sàng giao</span>
-          <span>Có tem lưu hành</span>
+          <span>Có đăng kiểm</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Chờ nộp trước bạ</span>
+            <span class="pmf-kpi-title">Chờ Nộp Trước Bạ</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
             </div>
@@ -106,8 +106,8 @@
           <div class="pmf-kpi-value" id="kpi-reg-step1"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend down">Chờ xuất HĐ GTGT</span>
-          <span id="kpi-reg-step1-sub">Đang tải dữ liệu...</span>
+          <span class="pmf-kpi-trend down">Chờ hóa đơn</span>
+          <span id="kpi-reg-step1-sub">Đang tải...</span>
         </div>
       </div>
     </div>
@@ -256,6 +256,52 @@
         .replace(/'/g, '&#39;');
     }
 
+    function trStatus(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
+      }
+      const key = String(status || '').trim().toLowerCase();
+      const map = {
+        pending: 'Chờ nộp thuế trước bạ',
+        draft: 'Bản nháp',
+        accepted: 'Đã tiếp nhận',
+        assigned: 'Đã phân công',
+        in_progress: 'Đang xử lý',
+        waiting_plate: 'Chờ bấm biển số',
+        tax_paid: 'Đã nộp trước bạ',
+        plate_issued: 'Đã có biển số',
+        has_plate: 'Đã có biển số',
+        completed: 'Đã có giấy hẹn & Đăng kiểm',
+        done: 'Đã có giấy hẹn & Đăng kiểm',
+        inspection_done: 'Đã đăng kiểm',
+        rejected: 'Đã từ chối'
+      };
+      return map[key] || (status ? String(status) : 'Chờ nộp thuế trước bạ');
+    }
+
+    function formatDateVi(val, includeTime) {
+      if (window.pmfApi && typeof window.pmfApi.formatDateVi === 'function') {
+        return window.pmfApi.formatDateVi(val, includeTime);
+      }
+      if (!val) return '-';
+      const str = String(val).trim();
+      const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+      if (dateOnlyMatch && !includeTime) {
+        return `${dateOnlyMatch[3]}/${dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
+      }
+      const dt = new Date(str);
+      if (Number.isNaN(dt.getTime())) return str;
+      const dd = String(dt.getDate()).padStart(2, '0');
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const yyyy = dt.getFullYear();
+      if (includeTime) {
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const min = String(dt.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+      }
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
     function showBanner(message, variant) {
       const banner = document.getElementById('reg-api-banner');
       if (!banner) return;
@@ -309,7 +355,7 @@
       if (['accepted', 'assigned', 'in_progress', 'waiting_plate', 'tax_paid'].includes(st)) {
         return { step: 2, label: 'Chờ bấm biển số' };
       }
-      return { step: 1, label: rawStatus ? ('Chờ xử lý (' + rawStatus + ')') : 'Chờ nộp thuế trước bạ' };
+      return { step: 1, label: rawStatus ? trStatus(rawStatus) : 'Chờ nộp thuế trước bạ' };
     }
 
     function normalizeApiCase(row, ordersMap) {
@@ -524,7 +570,7 @@
               Bấm Biển Số
             </button>
             <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.75rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
-              Checklist
+              Hồ sơ
             </a>
           `;
         } else if (item.step === 3) {
@@ -533,13 +579,13 @@
               Đăng Kiểm & Giấy Hẹn
             </button>
             <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.75rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
-              Checklist
+              Hồ sơ
             </a>
           `;
         } else {
           actionBtnHtml = `
             <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
-              Checklist
+              Hồ sơ
             </a>
           `;
         }
@@ -547,7 +593,7 @@
         const displayId = item.isApi ? escapeHtml(String(item.id).slice(0, 8)) : escapeHtml(item.id);
         const clCount = activeChecklistCountByCase[item.id];
         const clHint = typeof clCount === 'number'
-          ? `<div style="font-size: 0.7rem; color: var(--pmf-ford-blue); margin-top: 0.2rem;">Checklist: ${clCount} mục</div>`
+          ? `<div style="font-size: 0.7rem; color: var(--pmf-ford-blue); margin-top: 0.2rem;">Hạng mục: ${clCount} mục</div>`
           : '';
 
         tr.innerHTML = `
@@ -572,7 +618,7 @@
           </td>
           <td data-label="Điểm ĐK & Lịch">
             <div style="font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-800);">${escapeHtml(item.location)}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Lịch: ${escapeHtml(item.appointmentDate)}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Lịch: ${escapeHtml(item.appointmentDate && item.appointmentDate !== 'Chưa hẹn' ? formatDateVi(item.appointmentDate, false) : 'Chưa hẹn')}</div>
           </td>
           <td data-label="Nhân Viên">
             <div style="font-weight: 600; font-size: 0.8rem;">${escapeHtml(item.assignedStaff)}</div>
@@ -619,7 +665,7 @@
             ${plateHtml}
             <div style="font-size: 0.725rem; color: var(--pmf-gray-500); margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed var(--pmf-gray-200); display: flex; justify-content: space-between;">
               <span>NV: ${escapeHtml(item.assignedStaff)}</span>
-              <span style="color: var(--pmf-ford-blue); font-weight: 600; font-variant-numeric: tabular-nums;">${escapeHtml(String(item.appointmentDate).slice(0, 10))}</span>
+              <span style="color: var(--pmf-ford-blue); font-weight: 600; font-variant-numeric: tabular-nums;">${escapeHtml(item.appointmentDate && item.appointmentDate !== 'Chưa hẹn' ? formatDateVi(item.appointmentDate, false) : 'Chưa hẹn')}</span>
             </div>
           `;
 
@@ -819,7 +865,7 @@
           } else {
             tableContainer.style.display = 'block';
             kanbanContainer.style.display = 'none';
-            viewLabel.textContent = 'Xem Dạng Kanban';
+            viewLabel.textContent = 'Xem Dạng Thẻ';
           }
         });
       }

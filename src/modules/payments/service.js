@@ -10,10 +10,23 @@ function dt(v,k){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.
 function pagination(q,filters=[]){object(q,['page','pageSize',...filters]);function num(key,def,max){const v=q[key];if(v===undefined)return def;if(typeof v!=='string'||!/^[1-9]\d*$/.test(v)||!Number.isSafeInteger(+v)||+v>max)throw invalid(key,'Phan trang khong hop le.');return +v;}const page=num('page',1,1000000),pageSize=num('pageSize',20,100);return {page,pageSize,offset:(page-1)*pageSize};}
 function tag(row){return `"${row.id}:${row.version}"`;}
 function version(header,paymentId){if(!header)throw new ApiError(428,'PRECONDITION_REQUIRED','Can If-Match.');const m=/^"([0-9a-f-]+):([1-9]\d*)"$/i.exec(header);if(!m||m[1].toLowerCase()!==paymentId.toLowerCase())throw new ApiError(412,'VERSION_CONFLICT','Phien ban khong hop le.');return m[2];}
-function dto(row,showEvidence){const out={id:row.id,createdAt:row.created_at,updatedAt:row.updated_at,orderId:row.order_id,paymentType:row.payment_type,amount:row.amount,paymentDate:row.payment_date,method:row.method,requestedBy:row.requested_by,status:row.status,note:row.note};if(showEvidence)out.evidenceFileId=row.evidence_file_id;return out;}
-function confirmation(row){return {id:row.id,createdAt:row.created_at,paymentRequestId:row.payment_request_id,decision:row.decision,confirmedAmount:row.confirmed_amount,actorId:row.actor_id,reason:row.reason,evidenceNote:row.evidence_note,decidedAt:row.decided_at};}
+function isoDateTime(v){return v instanceof Date?v.toISOString():v;}
+function isoDateOnly(v){
+ if(v===null||v===undefined)return v??null;
+ if(v instanceof Date){
+  if(v.getUTCHours()===0&&v.getUTCMinutes()===0&&v.getUTCSeconds()===0&&v.getUTCMilliseconds()===0){
+   return v.toISOString().slice(0,10);
+  }
+  return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+ }
+ if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v))return v.slice(0,10);
+ return v;
+}
+function dto(row,showEvidence){const out={id:row.id,createdAt:isoDateTime(row.created_at),updatedAt:isoDateTime(row.updated_at),orderId:row.order_id,paymentType:row.payment_type,amount:row.amount,paymentDate:isoDateOnly(row.payment_date),method:row.method,requestedBy:row.requested_by,status:row.status,note:row.note};if(showEvidence)out.evidenceFileId=row.evidence_file_id;return out;}
+function confirmation(row){return {id:row.id,createdAt:isoDateTime(row.created_at),paymentRequestId:row.payment_request_id,decision:row.decision,confirmedAmount:row.confirmed_amount,actorId:row.actor_id,reason:row.reason,evidenceNote:row.evidence_note,decidedAt:isoDateTime(row.decided_at)};}
+function adjustmentDto(row){return {id:row.id,createdAt:isoDateTime(row.created_at),updatedAt:isoDateTime(row.updated_at),paymentRequestId:row.payment_request_id,orderId:row.order_id,amount:row.amount,adjustmentType:row.adjustment_type,reason:row.reason,approvedBy:row.approved_by,accountantId:row.accountant_id,status:row.status};}
 /** idempotency.run(context, callback) must invoke callback(tx) and persist its result atomically in that same tx. */
-function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempotency,recordAudit,recordEvent,canViewEvidence,applyDisbursement}){
+function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempotency,recordAudit,recordEvent,canViewEvidence,applyDisbursement,adjustmentWorkflow}){
  if(!store||[authorize,authorizeOrder,verifyFile,recordAudit,recordEvent,canViewEvidence].some(x=>typeof x!=='function')||typeof idempotency?.run!=='function')throw new Error('Payments require authorization, reference, audit, event and atomic idempotency dependencies');
  async function scope(actor,action){id(actor,'actor');const s=await authorize(actor,action);if(!['own','all'].includes(s))throw new ApiError(403,'FORBIDDEN','Khong du quyen.');return s;}
  async function evidence(actor,row){return await canViewEvidence(actor,row)===true;}
@@ -58,6 +71,40 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
    });
    await orderCheck(null,actor,'read',stored.request.order_id);
    return {data:{request:dto(stored.request,await evidence(actor,stored.request)),confirmation:confirmation(stored.confirmation)},etag:tag(stored.request)};
+  },
+  async listAdjustments(actor,q={}){
+   const s=await scope(actor,'read');
+   const p=pagination(q,['paymentRequestId','orderId','status']);
+   if(q.paymentRequestId!==undefined)id(q.paymentRequestId,'paymentRequestId');
+   if(q.orderId!==undefined)id(q.orderId,'orderId');
+   if(q.status!==undefined)text(q.status,'status',40);
+   const out=await store.listAdjustments(actor,s,{...p,paymentRequestId:q.paymentRequestId,orderId:q.orderId,status:q.status});
+   return {data:out.rows.map(adjustmentDto),meta:{page:p.page,pageSize:p.pageSize,total:out.total,totalPages:Math.ceil(out.total/p.pageSize)}};
+  },
+  async createAdjustment(actor,paymentRequestId,body,idemKey){
+   await scope(actor,'adjust.create');
+   id(paymentRequestId);
+   if(typeof adjustmentWorkflow?.create!=='function'){
+    throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan/huy/dieu chinh thanh toan chua duoc phe duyet.');
+   }
+   return adjustmentWorkflow.create({actor,paymentRequestId,body,idemKey});
+  },
+  async decideAdjustment(actor,adjustmentId,decision,body,header,idemKey){
+   await scope(actor,'adjust.decide');
+   id(adjustmentId);
+   if(!['approve','reject'].includes(decision))throw invalid('decision','Quyet dinh khong hop le.');
+   if(typeof adjustmentWorkflow?.decide!=='function'){
+    throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan/huy/dieu chinh thanh toan chua duoc phe duyet.');
+   }
+   return adjustmentWorkflow.decide({actor,adjustmentId,decision,body,header,idemKey});
+  },
+  async settleAdjustment(actor,adjustmentId,body,header,idemKey){
+   await scope(actor,'adjust.settle');
+   id(adjustmentId);
+   if(typeof adjustmentWorkflow?.settle!=='function'){
+    throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan/huy/dieu chinh thanh toan chua duoc phe duyet.');
+   }
+   return adjustmentWorkflow.settle({actor,adjustmentId,body,header,idemKey});
   },
  };
 }

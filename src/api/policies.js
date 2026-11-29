@@ -150,13 +150,32 @@ function createPolicies({ db, authStore, overrides = {} }) {
     },
 
     vehicles: {
-      canRead: async (actor, _resource, _row) => {
+      canRead: async (actor, resource, row) => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin', 'manager', 'accountant', 'registration']);
+        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant'])) return true;
+        if (resource === 'vehicles' && row?.id && ctx.roleSet.has('registration')) {
+          const { rowCount } = await db.query(
+            `SELECT 1 FROM public.vehicle_allocations va
+             JOIN public.registration_cases rc ON rc.order_id = va.order_id
+             WHERE va.vehicle_id = $1 AND va.released_at IS NULL AND rc.assigned_to = $2::uuid
+             LIMIT 1`,
+            [row.id, ctx.userId]
+          );
+          return rowCount > 0;
+        }
+        return false;
       },
       canListAll: async (actor, _resource) => {
         const ctx = await ctxLoader.forActor(actor);
         return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
+      },
+      listScope: async (actor, resource) => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant'])) return { kind: 'all' };
+        if (resource === 'vehicles' && ctx.roleSet.has('registration')) {
+          return { kind: 'assignedRegistration', userId: ctx.userId };
+        }
+        throw forbidden();
       },
       canCreate: async (actor, _resource, _input) => {
         const ctx = await ctxLoader.forActor(actor);
@@ -176,6 +195,10 @@ function createPolicies({ db, authStore, overrides = {} }) {
         const ctx = await ctxLoader.forActor(actor);
         return hasAnyRole(ctx, ['admin', 'sale', 'manager', 'accountant', 'registration']);
       },
+      canExportStock: async (actor, _query) => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'sale', 'manager']);
+      },
     },
 
     customers: {
@@ -183,9 +206,12 @@ function createPolicies({ db, authStore, overrides = {} }) {
         const ctx = await ctxLoader.forRequest(req);
         if (hasAnyRole(ctx, ['manager', 'accountant', 'admin'])) {
           const canWrite = hasAnyRole(ctx, ['admin']) && ['create', 'update'].includes(action);
+          const visibleFields = ctx.permSet.has('customers.view_sensitive')
+            ? CUSTOMER_SENSITIVE_FIELDS
+            : ['phone', 'email', 'address', 'representativeName', 'representativeTitle'];
           return {
             scope: { kind: 'all' },
-            visibleFields: CUSTOMER_SENSITIVE_FIELDS,
+            visibleFields,
             writeFields: canWrite ? CUSTOMER_WRITE_FIELDS : [],
           };
         }
@@ -196,6 +222,13 @@ function createPolicies({ db, authStore, overrides = {} }) {
             writeFields: CUSTOMER_WRITE_FIELDS,
           };
         }
+        if (ctx.roleSet.has('registration') && ['list', 'get', 'duplicate'].includes(action)) {
+          return {
+            scope: { kind: 'assignedRegistration', userId: ctx.userId },
+            visibleFields: ['phone', 'address'],
+            writeFields: [],
+          };
+        }
         throw forbidden();
       },
     },
@@ -204,6 +237,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
       authorize: async (actorId, action) => {
         const ctx = await ctxLoader.forActor(actorId);
         if (hasAnyRole(ctx, ['manager', 'admin']) && action === 'read') return 'all';
+        if (hasAnyRole(ctx, ['manager']) && action === 'transfer') return 'all';
         if (ctx.roleSet.has('sale') && ['read', 'create', 'update', 'close'].includes(action)) return 'own';
         return null;
       },
@@ -217,21 +251,80 @@ function createPolicies({ db, authStore, overrides = {} }) {
       },
       activeDealStatuses: overrides.activeDealStatuses,
       canClose: overrides.canClose || (async () => false),
+      canTransfer: overrides.canTransfer,
     },
 
     orders: {
       resolvePolicy: async (req, action) => {
         const ctx = await ctxLoader.forRequest(req);
-        const writeActions = ['create', 'update', 'addItem', 'updateItem', 'cancel', 'transfer'];
+        if (action === 'transfer') {
+          if (hasAnyRole(ctx, ['manager'])) {
+            return { scope: { kind: 'all' }, canViewPrice: true, canEditPrice: false };
+          }
+          throw forbidden();
+        }
+        if (action === 'paymentSummary') {
+          if (hasAnyRole(ctx, ['manager', 'accountant'])) {
+            return { scope: { kind: 'all' }, canViewPrice: true, canEditPrice: false };
+          }
+          if (ctx.roleSet.has('sale')) {
+            return { scope: { kind: 'sale', userId: ctx.userId }, canViewPrice: true, canEditPrice: false };
+          }
+          throw forbidden();
+        }
+        if (action === 'summary') {
+          if (hasAnyRole(ctx, ['manager'])) {
+            return {
+              scope: { kind: 'all' },
+              canViewPrice: true,
+              canEditPrice: false,
+              sections: { items: true, allocation: true, paymentSummary: true, loan: true, documents: true, registration: true, handover: true },
+            };
+          }
+          if (hasAnyRole(ctx, ['accountant'])) {
+            return {
+              scope: { kind: 'all' },
+              canViewPrice: true,
+              canEditPrice: false,
+              sections: { items: true, allocation: false, paymentSummary: true, loan: true, documents: true, registration: false, handover: false },
+            };
+          }
+          if (hasAnyRole(ctx, ['admin'])) {
+            return {
+              scope: { kind: 'all' },
+              canViewPrice: true,
+              canEditPrice: false,
+              sections: { items: true, allocation: true, paymentSummary: false, loan: false, documents: true, registration: true, handover: true },
+            };
+          }
+          if (ctx.roleSet.has('sale')) {
+            return {
+              scope: { kind: 'sale', userId: ctx.userId },
+              canViewPrice: true,
+              canEditPrice: false,
+              sections: { items: true, allocation: true, paymentSummary: true, loan: true, documents: true, registration: { saleId: ctx.userId }, handover: true },
+            };
+          }
+          if (ctx.roleSet.has('registration')) {
+            return {
+              scope: { kind: 'all' },
+              canViewPrice: false,
+              canEditPrice: false,
+              sections: { items: false, allocation: true, paymentSummary: false, loan: false, documents: false, registration: { assignedTo: ctx.userId }, handover: false },
+            };
+          }
+          throw forbidden();
+        }
+        const saleWriteActions = ['create', 'update', 'addItem', 'updateItem', 'cancel'];
         if (ctx.roleSet.has('sale')) {
           return { scope: { kind: 'sale', userId: ctx.userId }, canViewPrice: true, canEditPrice: true };
         }
         if (hasAnyRole(ctx, ['manager', 'accountant', 'admin'])) {
-          if (writeActions.includes(action)) throw forbidden();
+          if (saleWriteActions.includes(action)) throw forbidden();
           return { scope: { kind: 'all' }, canViewPrice: true, canEditPrice: false };
         }
         if (ctx.roleSet.has('registration')) {
-          if (writeActions.includes(action)) throw forbidden();
+          if (saleWriteActions.includes(action)) throw forbidden();
           return { scope: { kind: 'all' }, canViewPrice: false, canEditPrice: false };
         }
         throw forbidden();
@@ -308,9 +401,9 @@ function createPolicies({ db, authStore, overrides = {} }) {
     payments: {
       authorize: async (actorId, action) => {
         const ctx = await ctxLoader.forActor(actorId);
-        if (ctx.roleSet.has('accountant') && ['read', 'confirm', 'reject'].includes(action)) return 'all';
-        if (ctx.roleSet.has('manager') && action === 'read') return 'all';
-        if (ctx.roleSet.has('sale') && ['read', 'create'].includes(action)) return 'own';
+        if (ctx.roleSet.has('accountant') && ['read', 'confirm', 'reject', 'adjust.create', 'adjust.settle'].includes(action)) return 'all';
+        if (ctx.roleSet.has('manager') && ['read', 'adjust.decide'].includes(action)) return 'all';
+        if (ctx.roleSet.has('sale') && ['read', 'create', 'adjust.create'].includes(action)) return 'own';
         return null;
       },
       authorizeOrder: canAccessOrder,
@@ -487,11 +580,17 @@ function createPolicies({ db, authStore, overrides = {} }) {
         } catch (err) { next(err); }
       },
       policy: {
-        canUpload: async (actor, _accessScope) => {
+        canUpload: async (actor, accessScope) => {
+          // Profile avatars have a dedicated self-service endpoint.  Never let
+          // the generic file API create a guessed or unowned avatar object.
+          if (accessScope === 'profile-avatar') return false;
           const ctx = await ctxLoader.forActor(actor);
           return hasAnyRole(ctx, ['admin', 'sale', 'accountant', 'manager', 'registration']);
         },
         canRead: async (actor, row) => {
+          // Only GET /profile/avatar may read this scope, after it verifies
+          // the pointer belongs to the authenticated user.
+          if (row.access_scope === 'profile-avatar') return false;
           const ctx = await ctxLoader.forActor(actor);
           if (row.access_scope === 'vehicle-image') return hasAnyRole(ctx, ['admin', 'sale', 'accountant', 'manager', 'registration']);
           if (row.uploaded_by === ctx.userId) return true;
@@ -561,13 +660,21 @@ function createPolicies({ db, authStore, overrides = {} }) {
           return { order: false, customer: false, vehicle: 'all', model: 'all' };
         }
         if (ctx.roleSet.has('sale')) {
-          return { order: 'sale', customer: 'createdBy', vehicle: 'all', model: 'all' };
+          return { order: 'sale', customer: { kind: 'createdBy', userId: ctx.userId }, vehicle: 'all', model: 'all' };
         }
         throw forbidden();
       },
       salesReportScope: async actor => {
         const ctx = await ctxLoader.forActor(actor);
         if (hasAnyRole(ctx, ['manager'])) return { kind: 'all' };
+        if (ctx.roleSet.has('sale')) return { kind: 'sale', userId: ctx.userId };
+        throw forbidden();
+      },
+      personalSalesStatsScope: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        // Do not reuse salesReportScope here. A manager who is also a Sale
+        // retains the manager's dealer-wide report scope, but may only read
+        // their own data through the personal Sales endpoint.
         if (ctx.roleSet.has('sale')) return { kind: 'sale', userId: ctx.userId };
         throw forbidden();
       },

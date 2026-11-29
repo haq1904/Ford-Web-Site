@@ -17,10 +17,10 @@
           <span style="color: var(--pmf-ford-blue); font-weight: 700;">Báo Cáo Doanh Số & Hoa Hồng</span>
         </nav>
         <h1 class="pmf-page-title">
-          BÁO CÁO DOANH SỐ & HOA HỒNG TƯ VẤN BÁN HÀNG
+          Báo Cáo Doanh Số
         </h1>
         <p class="pmf-page-subtitle">
-          Thống kê doanh số đại lý, phân bổ doanh số theo model xe và bảng xếp hạng thành tích hoa hồng tư vấn bán hàng.
+          Thống kê doanh số đại lý, cơ cấu dòng xe và thành tích tư vấn bán hàng.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -30,7 +30,7 @@
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
-          <span>Xuất Excel Báo Cáo</span>
+          <span>Xuất Excel</span>
         </button>
       </div>
     </div>
@@ -47,7 +47,7 @@
             <button type="button" class="pmf-period-pill" data-period="q1_2026">Quý 1/2026</button>
             <button type="button" class="pmf-period-pill" data-period="year_2026">Cả Năm 2026</button>
           </div>
-          <select id="select-time-period" class="pmf-filter-select" style="min-width: 170px;" aria-label="Kỳ báo cáo">
+          <select id="select-time-period" class="pmf-filter-select" style="display: none;" aria-hidden="true" tabindex="-1">
             <option value="current_month" selected>Tháng Hiện Tại</option>
             <option value="q1_2026">Quý 1/2026</option>
             <option value="year_2026">Cả Năm 2026</option>
@@ -58,24 +58,24 @@
 
           <select id="select-team" class="pmf-filter-select" style="min-width: 170px;" aria-label="Phòng kinh doanh">
             <option value="all">Toàn bộ Đại lý Phú Mỹ Ford</option>
-            <option value="team_1">Nhóm Kinh Doanh 1 (Khu Vực Nam Sài Gòn)</option>
-            <option value="team_2">Nhóm Kinh Doanh 2 (Khách Hàng Doanh Nghiệp)</option>
+            <option value="team_1">Nhóm Kinh Doanh 1 (Nam Sài Gòn)</option>
+            <option value="team_2">Nhóm Kinh Doanh 2 (Doanh Nghiệp)</option>
           </select>
         </div>
 
         <div style="display: flex; align-items: center; gap: 0.4rem; background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); color: var(--pmf-ford-blue); padding: 0.4rem 0.85rem; border-radius: var(--radius-full); font-size: 0.8rem; font-weight: 600;">
           <span class="user-status-dot" style="background: var(--pmf-success);"></span>
-          <span id="reports-realtime-label">Dữ liệu thời gian thực (Cập nhật 5 phút trước)</span>
+          <span id="reports-realtime-label">Dữ liệu trực tiếp</span>
         </div>
       </div>
     </div>
 
-    <!-- 2. LƯỚI CHỈ SỐ KPI DOANH SỐ ĐẠI LÝ -->
+    <!-- 2. LƯỚI CHỈ SỐ DOANH SỐ ĐẠI LÝ -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tổng Doanh Thu Đại Lý</span>
+            <span class="pmf-kpi-title">Doanh Thu</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
@@ -83,15 +83,14 @@
           <div class="pmf-kpi-value" id="kpi-sales-revenue" style="color: var(--pmf-ford-blue);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Doanh số</span>
-          <span>Tổng hợp theo kỳ lọc</span>
+          <span class="pmf-kpi-trend up">Trong kỳ</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Số Lượng Xe Giao</span>
+            <span class="pmf-kpi-title">Xe Đã Giao</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path></svg>
             </div>
@@ -100,14 +99,13 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Hoàn tất</span>
-          <span>Xe đã bàn giao khách hàng</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title" id="kpi-sales-third-title">Tổng Số Đơn Hàng</span>
+            <span class="pmf-kpi-title" id="kpi-sales-third-title">Tổng Đơn Hàng</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-purple-bg); color: var(--pmf-purple);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             </div>
@@ -116,14 +114,13 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Hợp đồng</span>
-          <span>Theo phạm vi phân quyền</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tổng Quỹ Hoa Hồng</span>
+            <span class="pmf-kpi-title">Quỹ Hoa Hồng</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
             </div>
@@ -132,7 +129,7 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Hoa hồng</span>
-          <span id="kpi-sales-commission-sub">Đang tải cấu hình...</span>
+          <span id="kpi-sales-commission-sub">Đang tải...</span>
         </div>
       </div>
     </div>
@@ -143,7 +140,7 @@
         <div class="pmf-chart-header">
           <div>
             <h2 class="pmf-chart-title">Doanh Thu Theo Tư Vấn Bán Hàng</h2>
-            <div class="pmf-chart-sub">So sánh doanh thu và số lượng xe giao theo nhân sự</div>
+            <div class="pmf-chart-sub">Doanh thu và số xe đã giao</div>
           </div>
         </div>
         <div class="pmf-chart-body" id="chart-sales-by-rep">
@@ -157,8 +154,8 @@
       <div class="pmf-chart-card">
         <div class="pmf-chart-header">
           <div>
-            <h2 class="pmf-chart-title" id="chart-sales-mix-title">Tỷ Trọng Xe Đã Giao &amp; Đơn Đang Xử Lý</h2>
-            <div class="pmf-chart-sub">Tỷ lệ hoàn tất giao xe trên tổng hợp đồng trong kỳ</div>
+            <h2 class="pmf-chart-title" id="chart-sales-mix-title">Tỷ Trọng Xe Đã Giao &amp; Đang Xử Lý</h2>
+            <div class="pmf-chart-sub">Tỷ lệ hoàn tất giao xe trong kỳ</div>
           </div>
         </div>
         <div class="pmf-chart-body" id="chart-sales-mix">
@@ -173,7 +170,7 @@
     <!-- 3. BIỂU ĐỒ PHÂN BỔ DOANH SỐ THEO DÒNG XE -->
     <div class="pmf-card" style="margin-bottom: 2rem; padding: 1.5rem;">
       <h2 style="font-size: 1.1rem; font-weight: 800; color: var(--pmf-ford-blue); margin-bottom: 1.25rem;">
-        CƠ CẤU DOANH SỐ THEO DÒNG XE (MODEL DISTRIBUTION)
+        Cơ Cấu Doanh Số Theo Dòng Xe
       </h2>
       <div id="model-distribution-container" style="display: flex; flex-direction: column; gap: 1rem;">
         <div class="pmf-loading-inline">
@@ -187,9 +184,9 @@
     <div class="pmf-card" style="margin-bottom: 2rem;">
       <div class="card-header" style="padding: 1.25rem; border-bottom: 1px solid var(--pmf-gray-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <h2 style="font-size: 1.1rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0;">
-          BẢNG XẾP HẠNG THÀNH TÍCH TƯ VẤN BÁN HÀNG (LEADERBOARD)
+          Bảng Xếp Hạng Tư Vấn Bán Hàng
         </h2>
-        <span class="pmf-badge badge-ok">Top Doanh Số Tháng 2/2026</span>
+        <span class="pmf-badge badge-ok">Doanh Số Tháng</span>
       </div>
 
       <div class="pmf-table-container">
@@ -202,7 +199,7 @@
               <th style="width: 140px; text-align: center;">Xe Đã Giao</th>
               <th style="width: 170px; text-align: right;">Doanh Thu Mang Về</th>
               <th style="width: 170px; text-align: right;">Hoa Hồng Tạm Tính</th>
-              <th style="width: 140px; text-align: center;">% Hoàn Thành KPI</th>
+              <th style="width: 140px; text-align: center;">Đạt Chỉ Tiêu</th>
             </tr>
           </thead>
           <tbody id="leaderboard-table-body">
@@ -542,7 +539,7 @@
           const isMe = currentSession?.user?.id && item.saleId === currentSession.user.id;
           const saleLabel = isMe
             ? `${currentSession.user.fullName || currentSession.user.username} (${item.saleId.slice(0, 8)})`
-            : `Sale ID: ${item.saleId}`;
+            : `Mã nhân viên: ${item.saleId.slice(0, 8)}`;
           const row = document.createElement('div');
           row.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.35rem; font-size: 0.85rem;">
@@ -625,7 +622,7 @@
             <td data-label="Hoa Hồng" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 0.9rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
               ${commissionHtml}
             </td>
-            <td data-label="% KPI" style="text-align: center;">
+            <td data-label="Đạt Chỉ Tiêu" style="text-align: center;">
               <span class="pmf-badge badge-ok" style="font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
                 —
               </span>
@@ -659,7 +656,7 @@
           <td data-label="Hoa Hồng" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             ${escapeHtml(formatMoneySafe(item.commission))}
           </td>
-          <td data-label="% KPI" style="text-align: center;">
+          <td data-label="Đạt Chỉ Tiêu" style="text-align: center;">
             <span class="pmf-badge ${item.kpiPercent >= 100 ? 'badge-ok' : 'badge-cho-coc'}" style="font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
               ${escapeHtml(item.kpiPercent)}%
             </span>

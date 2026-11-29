@@ -133,7 +133,7 @@ async function run() {
   const defaultHash = await hashPassword('PhuMyFord@2026!');
   const testUsers = [
     { username: 'admin', fullName: 'Quản Trị Viên', role: 'admin', mustChange: false, active: true },
-    { username: 'sale', fullName: 'Nguyễn Văn Sale', role: 'sale', mustChange: false, active: true },
+    { username: 'sale', fullName: 'Nguyễn Văn Hùng', role: 'sale', mustChange: false, active: true },
     { username: 'ketoan', fullName: 'Trần Thị Kế Toán', role: 'ketoan', mustChange: false, active: true },
     { username: 'quanly', fullName: 'Lê Văn Quản Lý', role: 'quanly', mustChange: false, active: true },
     { username: 'dangky', fullName: 'Phạm Văn Đăng Ký', role: 'dangky', mustChange: false, active: true },

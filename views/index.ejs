@@ -19,7 +19,7 @@
     <!-- Banner nhắc đăng nhập khi đang ở chế độ xem trước (chưa xác thực) -->
     <div id="guest-login-banner" class="alert" style="display: none; margin-bottom: 1.25rem; background: var(--pmf-ford-blue-50); border: 1px solid #C9D6F2; color: var(--pmf-ford-blue);">
       <div>
-        <strong>Chế độ xem trước (Demo):</strong> Bạn chưa đăng nhập — dữ liệu hiển thị bên dưới là dữ liệu mẫu.
+        <strong>Chế độ xem trước:</strong> Bạn chưa đăng nhập — dữ liệu hiển thị bên dưới là dữ liệu mẫu.
         <a href="/login" style="font-weight: 700; color: inherit; text-decoration: underline; margin-left: 0.5rem;">Đăng nhập hệ thống &rarr;</a>
       </div>
     </div>
@@ -32,7 +32,7 @@
             Chào mừng, <span id="hero-user-name"><%= (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.authenticated && ssrAuth.displayName) ? ssrAuth.displayName : 'Đang tải...' %></span>
           </h1>
           <p class="pmf-ford-hero-sub">
-            Cổng vận hành đại lý Phú Mỹ Ford. Theo dõi kho xe, quản lý hợp đồng, kiểm tra trùng deal và điều phối liên phòng ban.
+            Theo dõi kho xe, đơn hàng, khách hàng và công việc liên phòng ban.
           </p>
         </div>
 
@@ -43,10 +43,10 @@
             Chế độ xem theo vai trò
           </div>
           <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;" id="role-switcher-container">
-            <button type="button" class="btn-role-tab active" data-switch-role="sale">Sale</button>
+            <button type="button" class="btn-role-tab active" data-switch-role="sale">Bán hàng</button>
             <button type="button" class="btn-role-tab" data-switch-role="ketoan">Kế toán</button>
             <button type="button" class="btn-role-tab" data-switch-role="quanly">Quản lý</button>
-            <button type="button" class="btn-role-tab" data-switch-role="admin">Admin</button>
+            <button type="button" class="btn-role-tab" data-switch-role="admin">Quản trị</button>
             <button type="button" class="btn-role-tab" data-switch-role="dangky">Đăng ký</button>
           </div>
         </div>
@@ -54,38 +54,38 @@
       </div>
     </div>
 
-    <!-- 2. LƯỚI CHỈ SỐ KPI THEO VAI TRÒ (4 cột trên PC, 2 cột trên Tablet, 1-2 cột trên Mobile) -->
+    <!-- 2. LƯỚI CHỈ SỐ THEO VAI TRÒ -->
     <section aria-labelledby="kpi-heading" style="margin-bottom: 1.5rem;">
       <h2 id="kpi-heading" style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--pmf-gray-500); margin-bottom: 0.75rem;">
-        CHỈ SỐ HOẠT ĐỘNG CHỦ CHỐT (KPIs)
+        CHỈ SỐ CHÍNH
       </h2>
       <div class="pmf-kpi-grid" id="kpi-grid-container">
         <%
           const _dashRole = (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.authenticated && ssrAuth.role) ? ssrAuth.role : 'sale';
           const _kpiDefs = _dashRole === 'ketoan'
             ? [
-                { title: 'Đơn Hàng Theo Trạng Thái', sub: 'Số liệu hệ thống' },
-                { title: 'Thu Tiền / Cọc Chờ Duyệt', sub: 'Chờ kế toán xác nhận' },
-                { title: 'Công Việc Cần Xử Lý', sub: 'Tổng tác vụ ưu tiên được giao' },
+                { title: 'Đơn Hàng', sub: 'Theo trạng thái' },
+                { title: 'Thu Tiền Chờ Duyệt', sub: 'Chờ kế toán duyệt' },
+                { title: 'Việc Cần Xử Lý', sub: 'Tác vụ ưu tiên' },
               ]
             : _dashRole === 'dangky'
             ? [
-                { title: 'Đơn Hàng Theo Trạng Thái', sub: 'Số liệu hệ thống' },
-                { title: 'Hồ Sơ Đăng Ký Quá Hạn', sub: 'Quá hạn ngày hoàn thành dự kiến' },
-                { title: 'Công Việc Cần Xử Lý', sub: 'Tổng tác vụ ưu tiên được giao' },
+                { title: 'Đơn Hàng', sub: 'Theo trạng thái' },
+                { title: 'Hồ Sơ Quá Hạn', sub: 'Quá hạn dự kiến' },
+                { title: 'Việc Cần Xử Lý', sub: 'Tác vụ ưu tiên' },
               ]
             : _dashRole === 'sale'
             ? [
-                { title: 'Xe Sẵn Sàng (Available)', sub: 'Đang giữ & đang về kho' },
-                { title: 'Xe Đã Bàn Giao (Delivered)', sub: 'Số liệu hệ thống' },
-                { title: 'Đơn Hàng Theo Trạng Thái', sub: 'Trong phạm vi phụ trách' },
-                { title: 'Công Việc Cần Xử Lý', sub: 'Tổng tác vụ ưu tiên được giao' },
+                { title: 'Xe Sẵn Sàng', sub: 'Đang giữ & đang về' },
+                { title: 'Xe Đã Bàn Giao', sub: 'Toàn hệ thống' },
+                { title: 'Đơn Hàng', sub: 'Phạm vi phụ trách' },
+                { title: 'Việc Cần Xử Lý', sub: 'Tác vụ ưu tiên' },
               ]
             : [
-                { title: 'Xe Sẵn Sàng (Available)', sub: 'Đang giữ & đang về kho' },
-                { title: 'Xe Đã Bàn Giao (Delivered)', sub: 'Số liệu hệ thống' },
-                { title: 'Đơn Hàng Theo Trạng Thái', sub: 'Toàn hệ thống' },
-                { title: 'Thu Tiền / Cọc Chờ Duyệt', sub: 'Chờ kế toán xác nhận' },
+                { title: 'Xe Sẵn Sàng', sub: 'Đang giữ & đang về' },
+                { title: 'Xe Đã Bàn Giao', sub: 'Toàn hệ thống' },
+                { title: 'Đơn Hàng', sub: 'Toàn hệ thống' },
+                { title: 'Thu Tiền Chờ Duyệt', sub: 'Chờ kế toán duyệt' },
               ];
         %>
         <% _kpiDefs.forEach(function (k) { %>
@@ -159,7 +159,7 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <span>Kiểm Tra Trùng Deal</span>
+            <span>Chống Trùng Khách</span>
           </button>
           <button type="button" id="qa-btn-quick-deposit" class="btn btn-outline" style="min-height: 44px;">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -180,7 +180,7 @@
       </div>
     </div>
 
-    <!-- 4. HÀNG CHỜ ƯU TIÊN CẦN XỬ LÝ (Action Queue) -->
+    <!-- 4. HÀNG CHỜ ƯU TIÊN CẦN XỬ LÝ -->
     <div class="pmf-card" style="margin-bottom: 1.5rem;">
       <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--pmf-gray-200);">
         <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -189,7 +189,7 @@
           </h2>
           <span class="pmf-badge badge-huy" id="priority-queue-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></span>
         </div>
-        <span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Tự động cảnh báo theo SLA</span>
+        <span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Tự động cập nhật</span>
       </div>
       <div class="card-body" style="padding: 1rem 1.25rem;">
         <div id="priority-queue-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
@@ -302,7 +302,7 @@
     font-weight: 600;
     border-radius: 9999px;
     cursor: pointer;
-    min-height: 36px;
+    min-height: 44px;
     transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
   }
   @media (hover: hover) and (pointer: fine) {
@@ -361,6 +361,84 @@
         : (err && err.message ? err.message : 'Đã xảy ra lỗi.');
       showToast(msg, 'error');
       return msg;
+    }
+
+    const ROLE_LABELS = {
+      sale: 'Bán hàng',
+      admin: 'Quản trị',
+      ketoan: 'Kế toán',
+      quanly: 'Quản lý',
+      dangky: 'Đăng ký'
+    };
+
+    function translateStatusVi(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
+      }
+      const map = {
+        new: 'Mới tạo',
+        pending_deposit: 'Chờ đặt cọc',
+        deposited: 'Đã đặt cọc',
+        allocated: 'Đã khóa xe',
+        ready_for_handover: 'Sẵn sàng giao xe',
+        pending_approval: 'Chờ duyệt',
+        delivered: 'Đã bàn giao',
+        completed: 'Hoàn tất',
+        cancelled: 'Đã hủy',
+        canceled: 'Đã hủy',
+        pending: 'Chờ xử lý',
+        draft: 'Nháp',
+        active: 'Đang hoạt động',
+        inactive: 'Ngưng hoạt động',
+        confirmed: 'Đã xác nhận',
+        approved: 'Đã duyệt',
+        rejected: 'Từ chối',
+        reserved: 'Đang giữ',
+        waiting: 'Đang chờ',
+        overdue: 'Quá hạn'
+      };
+      const k = String(status || '').trim().toLowerCase();
+      return map[k] || status || 'Đang xử lý';
+    }
+
+    function translateEntityTypeVi(type) {
+      if (window.pmfApi && typeof window.pmfApi.translateEntityType === 'function') {
+        return window.pmfApi.translateEntityType(type);
+      }
+      const map = {
+        order: 'Đơn hàng',
+        customer: 'Khách hàng',
+        vehicle: 'Xe / VIN',
+        model: 'Dòng xe',
+        stock: 'Tồn kho',
+        payment: 'Thanh toán',
+        registration: 'Đăng ký xe',
+        handover: 'Bàn giao xe',
+        approval: 'Phê duyệt'
+      };
+      const k = String(type || '').trim().toLowerCase();
+      return map[k] || type || 'Hồ sơ';
+    }
+
+    function translateTaskTitleVi(title) {
+      if (window.pmfApi && typeof window.pmfApi.translateTaskTitle === 'function') {
+        return window.pmfApi.translateTaskTitle(title);
+      }
+      if (!title) return '';
+      const tokenMap = {
+        deposit: 'Đặt cọc',
+        installment: 'Thanh toán đợt',
+        customer_equity: 'Đối ứng khách hàng',
+        bank_disbursement: 'Giải ngân ngân hàng',
+        draft: 'Nháp',
+        pending: 'Chờ xử lý',
+        allocated: 'Đã khóa xe',
+        new: 'Mới tạo'
+      };
+      return String(title).replace(/\(([^)]+)\)/g, function (full, inner) {
+        const key = inner.trim().toLowerCase();
+        return tokenMap[key] ? `(${tokenMap[key]})` : full;
+      });
     }
 
     // Các icon cho KPI
@@ -450,14 +528,14 @@
           : String(dash.stock.incoming);
 
         cards.push({
-          title: 'Xe Sẵn Sàng (Available)',
+          title: 'Xe Sẵn Sàng',
           value: availableText,
           sub: `Đang giữ: ${heldText} · Đang về: ${incomingText}`,
           icon: 'car'
         });
 
         cards.push({
-          title: 'Xe Đã Bàn Giao (Delivered)',
+          title: 'Xe Đã Bàn Giao',
           value: String(dash.stock.delivered ?? 0),
           sub: dash.stock.asOf ? `Cập nhật: ${new Date(dash.stock.asOf).toLocaleString('vi-VN')}` : 'Số liệu hệ thống',
           icon: 'check-circle'
@@ -466,7 +544,7 @@
 
       if (dash && Array.isArray(dash.ordersByStatus)) {
         const totalOrders = dash.ordersByStatus.reduce((sum, item) => sum + Number(item.count || 0), 0);
-        const breakdown = dash.ordersByStatus.slice(0, 3).map(item => `${item.status}: ${item.count}`).join(' · ');
+        const breakdown = dash.ordersByStatus.slice(0, 3).map(item => `${translateStatusVi(item.status)}: ${item.count}`).join(' · ');
         cards.push({
           title: 'Đơn Hàng Theo Trạng Thái',
           value: String(totalOrders),
@@ -543,7 +621,7 @@
             </div>
           </div>
           <div>
-            <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.8rem; min-height: 38px;">
+            <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.8rem; min-height: 44px;">
               Xử Lý Ngay
             </button>
           </div>
@@ -596,14 +674,14 @@
             <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
               <span class="pmf-badge ${badgeClass}" style="font-size: 0.675rem;">${escapeHtml(meta.priority)}</span>
               <span class="pmf-badge" style="background: #e2e8f0; color: #334155; font-size: 0.675rem;">${escapeHtml(meta.badge)}</span>
-              <span style="font-size: 0.75rem; color: var(--pmf-gray-500);">Trạng thái: ${escapeHtml(task.status || 'pending')}</span>
+              <span style="font-size: 0.75rem; color: var(--pmf-gray-500);">Trạng thái: ${escapeHtml(translateStatusVi(task.status || 'pending'))}</span>
             </div>
             <div style="font-size: 0.875rem; font-weight: 600; color: var(--pmf-gray-900); line-height: 1.4;">
-              ${escapeHtml(task.title || task.id)}
+              ${escapeHtml(translateTaskTitleVi(task.title || task.id))}
             </div>
           </div>
           <div>
-            <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.8rem; min-height: 38px;">
+            <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.8rem; min-height: 44px;">
               Xử Lý Ngay
             </button>
           </div>
@@ -678,7 +756,7 @@
             <span class="pmf-badge ${escapeHtml(item.statusClass)}">${escapeHtml(item.status)}</span>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
-            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 34px;">
+            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 44px;">
               Xem
             </button>
           </td>
@@ -720,12 +798,12 @@
           <td data-label="Thời Gian" style="font-weight: 600; color: var(--pmf-gray-600);">Hiện tại</td>
           <td data-label="Nhân Sự" style="font-weight: 600; color: var(--pmf-gray-900);">${escapeHtml(currentUser ? (currentUser.fullName || currentUser.username) : 'Hệ thống')}</td>
           <td data-label="Nghiệp Vụ">${escapeHtml(meta.badge)}</td>
-          <td data-label="Chi Tiết">${escapeHtml(task.title || task.id)}</td>
+          <td data-label="Chi Tiết">${escapeHtml(translateTaskTitleVi(task.title || task.id))}</td>
           <td data-label="Trạng Thái">
-            <span class="pmf-badge ${mapStatusBadgeClass(task.status)}">${escapeHtml(task.status || 'pending')}</span>
+            <span class="pmf-badge ${mapStatusBadgeClass(task.status)}">${escapeHtml(translateStatusVi(task.status || 'pending'))}</span>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
-            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 34px;">
+            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 44px;">
               Xem
             </button>
           </td>
@@ -760,8 +838,10 @@
       }
 
       filtered.forEach(item => {
-        const meta = SEARCH_TYPE_META[item.type] || { label: item.type || 'Hồ sơ', route: '/' };
+        const typeLabel = translateEntityTypeVi(item.type);
+        const meta = SEARCH_TYPE_META[item.type] || { label: typeLabel || 'Hồ sơ', route: '/' };
         const statusText = item.status || 'active';
+        const statusLabel = translateStatusVi(statusText);
         const targetHref = meta.routePrefix
           ? meta.routePrefix + encodeURIComponent(item.id)
           : (meta.route || '/');
@@ -770,13 +850,13 @@
         tr.innerHTML = `
           <td data-label="Thời Gian" style="font-weight: 600; color: var(--pmf-gray-600);">Tìm kiếm</td>
           <td data-label="Nhân Sự" style="font-weight: 600; color: var(--pmf-gray-900);">${escapeHtml(meta.label)}</td>
-          <td data-label="Nghiệp Vụ">${escapeHtml(item.type)}</td>
+          <td data-label="Nghiệp Vụ">${escapeHtml(typeLabel)}</td>
           <td data-label="Chi Tiết">${escapeHtml(item.label || item.id)}</td>
           <td data-label="Trạng Thái">
-            <span class="pmf-badge ${mapStatusBadgeClass(statusText)}">${escapeHtml(statusText)}</span>
+            <span class="pmf-badge ${mapStatusBadgeClass(statusText)}">${escapeHtml(statusLabel)}</span>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
-            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 34px;">
+            <button type="button" class="btn btn-outline btn-table-action" style="padding: 0.3rem 0.85rem; font-size: 0.775rem; min-height: 44px;">
               Xem
             </button>
           </td>
@@ -806,9 +886,13 @@
 
     const ORDER_STATUS_META = {
       new: { label: 'Mới tạo', color: '#003478' },
+      pending_deposit: { label: 'Chờ đặt cọc', color: '#7C3AED' },
       deposited: { label: 'Đã đặt cọc', color: '#D97706' },
       allocated: { label: 'Đã khóa xe', color: '#1D5FBF' },
+      ready_for_handover: { label: 'Sẵn sàng giao xe', color: '#0891B2' },
+      pending_approval: { label: 'Chờ duyệt', color: '#EA580C' },
       delivered: { label: 'Đã bàn giao', color: '#059669' },
+      completed: { label: 'Hoàn tất', color: '#059669' },
       cancelled: { label: 'Đã hủy', color: '#DC2626' }
     };
     const CHART_PALETTE = ['#003478', '#1D5FBF', '#D97706', '#059669', '#7C3AED', '#DC2626'];
@@ -826,7 +910,7 @@
         const segments = orderRows.map((row, idx) => {
           const key = String(row.status || '').toLowerCase();
           const meta = ORDER_STATUS_META[key] || {
-            label: row.status || 'Khác',
+            label: row.status ? translateStatusVi(row.status) : 'Khác',
             color: CHART_PALETTE[idx % CHART_PALETTE.length]
           };
           return {
@@ -964,7 +1048,8 @@
       }
 
       if (!options.silent) {
-        showToast(`Đã chuyển không gian làm việc sang vai trò: ${activeRole.toUpperCase()}`, 'info', null, 2500);
+        const roleLabel = ROLE_LABELS[activeRole] || activeRole;
+        showToast(`Đã chuyển không gian làm việc sang vai trò: ${roleLabel}`, 'info', null, 2500);
       }
     }
 
@@ -1023,13 +1108,13 @@
       btnNewOrder.addEventListener('click', function () {
         if (window.pmfModal) {
           window.pmfModal({
-            title: 'Tạo Đơn Hàng Mới (Wizard 4 Bước)',
+            title: 'Tạo Đơn Hàng Mới',
             bodyHtml: `
               <div style="font-size: 0.9rem; line-height: 1.5;">
-                <p>Khởi tạo hợp đồng bán xe Phú Mỹ Ford với quy trình 4 bước chuẩn:</p>
+                <p>Khởi tạo hợp đồng bán xe Phú Mỹ Ford với quy trình 4 bước:</p>
                 <ol style="margin: 0.75rem 0 0 1.25rem; color: var(--pmf-gray-700);">
-                  <li><strong>Chọn dòng xe & số VIN</strong> (Ranger, Everest, Territory...)</li>
-                  <li><strong>Thông tin khách hàng & check trùng LMS</strong></li>
+                  <li><strong>Chọn dòng xe & số VIN</strong></li>
+                  <li><strong>Thông tin & chống trùng khách hàng</strong></li>
                   <li><strong>Hình thức thanh toán & phụ kiện</strong> (Tiền mặt / Vay ngân hàng)</li>
                   <li><strong>Xác nhận đặt cọc & in phiếu thu</strong></li>
                 </ol>
@@ -1049,7 +1134,7 @@
       btnCheckDeal.addEventListener('click', function () {
         if (window.pmfModal) {
           window.pmfModal({
-            title: 'Kiểm Tra Chống Trùng Deal (LMS Duplicate Check)',
+            title: 'Kiểm Tra Chống Trùng Khách Hàng',
             bodyHtml: `
               <div style="margin-bottom: 0.75rem;">
                 <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">
@@ -1069,9 +1154,9 @@
                   const res = await window.pmfApi.checkDealDuplicate(phone);
                   const d = res && res.data ? res.data : {};
                   if (d.hasConflict || d.conflict) {
-                    showToast(d.message || 'Phát hiện trùng Deal khách hàng trên hệ thống!', 'warning', 'Trùng Deal Khách Hàng', 5000);
+                    showToast(d.message || 'Phát hiện khách hàng bị trùng trên hệ thống!', 'warning', 'Trùng Khách Hàng', 5000);
                   } else {
-                    showToast(d.message || 'Số điện thoại hợp lệ, chưa phát hiện trùng Deal.', 'success', 'Deal Hợp Lệ');
+                    showToast(d.message || 'Số điện thoại hợp lệ, chưa phát hiện trùng.', 'success', 'Hợp Lệ');
                   }
                 } catch (err) {
                   showApiError(err);
@@ -1081,9 +1166,9 @@
               if (window.mockData) {
                 const res = window.mockData.checkDealConflict(phone);
                 if (res.conflict) {
-                  showToast(`Cảnh báo: ${res.message}`, 'warning', 'Trùng Deal Khách Hàng', 5000);
+                  showToast(`Cảnh báo: ${res.message}`, 'warning', 'Trùng Khách Hàng', 5000);
                 } else {
-                  showToast(res.message, 'success', 'Deal Hợp Lệ');
+                  showToast(res.message, 'success', 'Hợp Lệ');
                 }
               }
             }
@@ -1127,16 +1212,16 @@
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
                 <div style="background: var(--pmf-success-bg); padding: 0.75rem; border-radius: var(--radius-md); text-align: center;">
                   <div style="font-size: 1.25rem; font-weight: 800; color: var(--pmf-success);">${escapeHtml(availText)}</div>
-                  <div style="font-size: 0.75rem; font-weight: 600; color: var(--pmf-success);">Sẵn sàng (Available)</div>
+                  <div style="font-size: 0.75rem; font-weight: 600; color: var(--pmf-success);">Sẵn sàng giao</div>
                 </div>
                 <div style="background: var(--pmf-warning-bg); padding: 0.75rem; border-radius: var(--radius-md); text-align: center;">
                   <div style="font-size: 1.25rem; font-weight: 800; color: var(--pmf-warning);">${escapeHtml(heldText)}</div>
-                  <div style="font-size: 0.75rem; font-weight: 600; color: var(--pmf-warning);">Đang giữ (Held)</div>
+                  <div style="font-size: 0.75rem; font-weight: 600; color: var(--pmf-warning);">Đang giữ xe</div>
                 </div>
               </div>
               <p style="font-size: 0.85rem; color: var(--pmf-gray-600);">Số xe đã giao: <strong>${escapeHtml(String(st.delivered ?? 0))} xe</strong>.</p>
             `,
-            confirmText: 'Mở Bảng Stock Chi Tiết',
+            confirmText: 'Mở Bảng Tồn Kho',
             onConfirm: () => {
               window.location.href = '/stock';
             }
@@ -1153,7 +1238,7 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
                   <div style="background: var(--pmf-success-bg); padding: 0.75rem; border-radius: var(--radius-md); text-align: center;">
                     <div style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-success);">${stock.ready} Xe</div>
-                    <div style="font-size: 0.75rem; font-weight: 600; color: var(--pmf-success);">Sẵn sàng giao (OK XE)</div>
+                    <div style="font-size: 0.75rem; font-weight: 600; color: var(--pmf-success);">Sẵn sàng giao</div>
                   </div>
                   <div style="background: var(--pmf-warning-bg); padding: 0.75rem; border-radius: var(--radius-md); text-align: center;">
                     <div style="font-size: 1.5rem; font-weight: 800; color: var(--pmf-warning);">${stock.reserved} Xe</div>
@@ -1162,7 +1247,7 @@
                 </div>
                 <p style="font-size: 0.85rem; color: var(--pmf-gray-600);">Tổng số xe đang quản lý trong hệ thống kho: <strong>${stock.total} xe</strong>.</p>
               `,
-              confirmText: 'Mở Bảng Stock Chi Tiết',
+              confirmText: 'Mở Bảng Tồn Kho',
               onConfirm: () => {
                 window.location.href = '/stock';
               }

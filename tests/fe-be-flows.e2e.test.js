@@ -325,6 +325,10 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       state.order_items.push(row);
       return { rows: [structuredClone(row)], rowCount: 1 };
     }
+    if (/^SELECT id, order_code, sale_id FROM public\.sales_orders WHERE id = \$1$/i.test(sql)) {
+      const row = state.sales_orders.find(o => o.id === params[0]);
+      return { rows: row ? [{ id: row.id, order_code: row.order_code, sale_id: row.sale_id }] : [], rowCount: row ? 1 : 0 };
+    }
     if (/^SELECT id, sale_id FROM public\.sales_orders WHERE id = \$1$/i.test(sql)) {
       const row = state.sales_orders.find(o => o.id === params[0]);
       return { rows: row ? [{ id: row.id, sale_id: row.sale_id }] : [], rowCount: row ? 1 : 0 };
@@ -587,6 +591,46 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 9. notifications & audit_logs
+    if (/^SELECT DISTINCT u\.id FROM public\.users u JOIN public\.user_roles ur/i.test(sql)) {
+      const roleCodes = Array.isArray(params[0]) ? params[0].map(c => String(c).toLowerCase()) : [];
+      const matchingRoleIds = new Set(state.roles.filter(r => roleCodes.includes(String(r.code).toLowerCase())).map(r => r.id));
+      const userIds = [...new Set(
+        state.user_roles.filter(ur => matchingRoleIds.has(ur.role_id)).map(ur => ur.user_id)
+      )].filter(uid => state.users.some(u => u.id === uid && u.is_active));
+      return { rows: userIds.map(id => ({ id })), rowCount: userIds.length };
+    }
+    if (/^SELECT u\.is_active, LOWER\(r\.code\) AS role_code FROM public\.users u/i.test(sql)) {
+      const user = state.users.find(u => u.id === params[0]);
+      if (!user) return { rows: [], rowCount: 0 };
+      const urIds = state.user_roles.filter(ur => ur.user_id === user.id).map(ur => ur.role_id);
+      const roleRows = state.roles.filter(r => urIds.includes(r.id));
+      const rows = roleRows.length
+        ? roleRows.map(r => ({ is_active: user.is_active, role_code: r.code.toLowerCase() }))
+        : [{ is_active: user.is_active, role_code: null }];
+      return { rows, rowCount: rows.length };
+    }
+    if (/^INSERT INTO public\.notifications\(/i.test(sql)) {
+      const exists = state.notifications.some(
+        n => n.recipient_id === params[0] && n.event_type === params[1] && n.event_key === params[2]
+      );
+      if (exists) return { rows: [], rowCount: 0 };
+      const ts = nowIso();
+      const row = {
+        id: randomUUID(),
+        created_at: ts,
+        updated_at: ts,
+        recipient_id: params[0],
+        event_type: params[1],
+        event_key: params[2],
+        title: params[3],
+        body: params[4],
+        target_type: params[5],
+        target_id: params[6],
+        read_at: null,
+      };
+      state.notifications.push(row);
+      return { rows: [structuredClone(row)], rowCount: 1 };
+    }
     if (/^SELECT count\(\*\)::integer AS total FROM public\.notifications WHERE recipient_id=\$1/i.test(sql)) {
       const unreadOnly = /AND read_at IS NULL/.test(sql);
       const count = state.notifications.filter(n => n.recipient_id === params[0] && (!unreadOnly || n.read_at === null)).length;
@@ -931,9 +975,18 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
       assert.equal(readAllOk.status, 200);
       assert.equal(readAllOk.body.data.updatedCount, 2);
 
-      const sseRes = await apiFetch(sale, 'GET', '/api/v1/notifications/events');
-      assert.equal(sseRes.status, 422);
-      assert.equal(sseRes.body.error.code, 'BUSINESS_RULE_UNCONFIGURED');
+      const sseAc = new AbortController();
+      const sseRes = await fetch(`${baseUrl}/api/v1/notifications/events`, {
+        headers: { Cookie: sale.cookie },
+        signal: sseAc.signal,
+      });
+      assert.equal(sseRes.status, 200);
+      assert.match(sseRes.headers.get('content-type') || '', /text\/event-stream/i);
+      const reader = sseRes.body.getReader();
+      const firstChunk = await reader.read();
+      const decoded = new TextDecoder().decode(firstChunk.value || new Uint8Array());
+      assert.match(decoded, /: connected/);
+      sseAc.abort();
     });
 
     await t.test('Flow 2: Customer -> Order -> Idempotency Replay -> Allocation -> Duplicate VIN Block', async () => {
@@ -1239,13 +1292,16 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
 
       const printPaths = ['/print/receipt', '/print/contract', '/print/handover', '/print/ford-order'];
       for (const printPath of printPaths) {
-        const printRes = await fetch(`${baseUrl}${printPath}`);
-        assert.equal(printRes.status, 200, `Expected 200 for ${printPath}`);
-        const html = await printRes.text();
+        const unauthRes = await fetch(`${baseUrl}${printPath}`, { redirect: 'manual' });
+        assert.equal(unauthRes.status, 302, `Expected 302 redirect when unauthenticated for ${printPath}`);
+        const authRes = await fetch(`${baseUrl}${printPath}`, { headers: { Cookie: admin.cookie } });
+        assert.equal(authRes.status, 200, `Expected 200 for authenticated ${printPath}`);
+        const html = await authRes.text();
         assert.match(html, /<!DOCTYPE html>/i, `Expected HTML document for ${printPath}`);
       }
     });
   } finally {
+    apiRouter.close?.();
     await new Promise(resolve => server.close(resolve));
   }
 });

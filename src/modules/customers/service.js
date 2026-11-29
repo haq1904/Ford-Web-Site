@@ -5,7 +5,7 @@ const restricted = ['phone','email','address','identityNumber','taxCode','repres
 const uuid = x => typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 function requireId(value, field='id') { if (!uuid(value)) throw invalid(field,'UUID khong hop le.'); }
 function checkPolicy(policy) {
-  if (!policy || !['all','createdBy'].includes(policy.scope?.kind) || (policy.scope.kind === 'createdBy' && !uuid(policy.scope.userId)) || !Array.isArray(policy.visibleFields) || !Array.isArray(policy.writeFields)) throw new ApiError(403,'FORBIDDEN','Chinh sach quyen khong hop le.');
+  if (!policy || !['all','createdBy','assignedRegistration'].includes(policy.scope?.kind) || (['createdBy','assignedRegistration'].includes(policy.scope.kind) && !uuid(policy.scope.userId)) || !Array.isArray(policy.visibleFields) || !Array.isArray(policy.writeFields)) throw new ApiError(403,'FORBIDDEN','Chinh sach quyen khong hop le.');
   if (policy.visibleFields.some(x => !restricted.includes(x)) || policy.writeFields.some(x => !Object.hasOwn(fields,x))) throw new Error('Invalid customer policy field');
   return policy;
 }

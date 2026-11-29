@@ -9,12 +9,78 @@ function date(v,field){if(v===null)return;if(typeof v!=='string'||!/^\d{4}-\d{2}
 function text(v,field,max=32000,nullable=false){if(v===null&&nullable)return;if(typeof v!=='string'||!v.trim()||v.includes('\0')||Buffer.byteLength(v)>max)throw invalid(field,'Chuoi khong hop le.')}
 function etag(row,p){return `"${row.id}:${row.version}:${p.canViewPrice?'price':'basic'}"`}
 function version(idValue,header,p){if(!header)throw new ApiError(428,'PRECONDITION_REQUIRED','Can If-Match.');const m=/^"([0-9a-f-]{36}):([1-9]\d*):(price|basic)"$/i.exec(header);if(!m||m[1].toLowerCase()!==idValue.toLowerCase()||m[3]!== (p.canViewPrice?'price':'basic'))throw new ApiError(412,'VERSION_CONFLICT','Phien ban khong khop.');return m[2]}
-function dto(r,p){return {id:r.id,createdAt:r.created_at,updatedAt:r.updated_at,orderCode:r.order_code,customerId:r.customer_id,dealId:r.deal_id,saleId:r.sale_id,purchaseType:r.purchase_type,variantId:r.variant_id,colorId:r.color_id,...(p.canViewPrice?{salePrice:r.sale_price}:{}),status:r.status,estimatedDeliveryDate:r.estimated_delivery_date,note:r.note}}
-function itemDto(r,p){return {id:r.id,createdAt:r.created_at,updatedAt:r.updated_at,orderId:r.order_id,itemType:r.item_type,description:r.description,quantity:r.quantity,...(p.canViewPrice?{unitPrice:r.unit_price,amount:r.amount}:{}),note:r.note}}
+function isoDateTime(v){return v instanceof Date?v.toISOString():v}
+function isoDateOnly(v){
+  if(v===null||v===undefined)return v??null;
+  if(v instanceof Date){
+    if(v.getUTCHours()===0&&v.getUTCMinutes()===0&&v.getUTCSeconds()===0&&v.getUTCMilliseconds()===0){
+      return v.toISOString().slice(0,10);
+    }
+    return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+  }
+  if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v))return v.slice(0,10);
+  return v;
+}
+function dto(r,p){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderCode:r.order_code,customerId:r.customer_id,dealId:r.deal_id,saleId:r.sale_id,purchaseType:r.purchase_type,variantId:r.variant_id,colorId:r.color_id,...(p.canViewPrice?{salePrice:r.sale_price}:{}),status:r.status,estimatedDeliveryDate:isoDateOnly(r.estimated_delivery_date),note:r.note}}
+function itemDto(r,p){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderId:r.order_id,itemType:r.item_type,description:r.description,quantity:r.quantity,...(p.canViewPrice?{unitPrice:r.unit_price,amount:r.amount}:{}),note:r.note}}
+function allocationDto(r){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),requestId:r.request_id,orderId:r.order_id,vehicleId:r.vehicle_id,status:r.status,allocatedBy:r.allocated_by,allocatedAt:isoDateTime(r.allocated_at),releasedAt:isoDateTime(r.released_at),releaseReason:r.release_reason}}
+function loanDto(r,p){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderId:r.order_id,bankName:r.bank_name,status:r.status,approvalNoticeFileId:r.approval_notice_file_id,approvalNoticeDate:isoDateOnly(r.approval_notice_date),...(p.canViewPrice?{expectedFinancedAmount:r.expected_financed_amount}:{}),note:r.note}}
+function documentDto(r){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderId:r.order_id,documentType:r.document_type,documentNumber:r.document_number,status:r.status,createdBy:r.created_by}}
+function registrationDto(r){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderId:r.order_id,assignedTo:r.assigned_to,status:r.status,estimatedCompletionDate:isoDateOnly(r.estimated_completion_date),licensePlate:r.license_plate,resultFileId:r.result_file_id,note:r.note}}
+function handoverDto(r){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderId:r.order_id,vehicleId:r.vehicle_id,saleId:r.sale_id,status:r.status,handoverAt:isoDateTime(r.handover_at),signedDocumentId:r.signed_document_id,note:r.note}}
+function resolveSummarySections(p){
+  const s=p.sections&&typeof p.sections==='object'?p.sections:null;
+  if(!s){
+    const viewFinancial=Boolean(p.canViewPrice);
+    return {
+      items:viewFinancial,
+      allocation:true,
+      paymentSummary:viewFinancial,
+      loan:viewFinancial,
+      documents:viewFinancial,
+      registration:viewFinancial,
+      handover:viewFinancial,
+    };
+  }
+  return {
+    items:Boolean(s.items),
+    allocation:Boolean(s.allocation),
+    paymentSummary:Boolean(s.paymentSummary)&&p.canViewPrice===true,
+    loan:Boolean(s.loan)&&p.canViewPrice===true,
+    documents:Boolean(s.documents),
+    registration:typeof s.registration==='object'&&s.registration!==null?s.registration:Boolean(s.registration),
+    handover:Boolean(s.handover),
+  };
+}
 function item(body){object(body,['itemType','description','quantity','unitPrice','note'],['itemType','description','quantity','unitPrice']);text(body.itemType,'itemType',50);text(body.description,'description');if(Object.hasOwn(body,'note'))text(body.note,'note',32000,true);return {...body,quantity:normalize(body.quantity,'quantity',10,true),unitPrice:normalize(body.unitPrice,'unitPrice',16),amount:amount(body.quantity,body.unitPrice)}}
 function orderBody(body,create){const permitted=['customerId','dealId','purchaseType','variantId','colorId','salePrice','estimatedDeliveryDate','note',...(create?['items']:[])];if(!create){permitted.splice(permitted.indexOf('customerId'),1);permitted.splice(permitted.indexOf('dealId'),1)}object(body,permitted,create?['customerId','purchaseType','variantId','colorId','salePrice']:[]);for(const k of ['customerId','dealId','variantId','colorId'])if(Object.hasOwn(body,k)&&body[k]!==null)id(body[k],k);if(body.dealId===null&&!create)throw invalid('dealId','Truong khong duoc sua.');for(const k of ['customerId','variantId','colorId'])if(body[k]===null)throw invalid(k,'UUID khong hop le.');if(Object.hasOwn(body,'purchaseType')&&!['cash','bank_loan'].includes(body.purchaseType))throw invalid('purchaseType','Loai mua khong hop le.');if(Object.hasOwn(body,'salePrice'))normalize(body.salePrice,'salePrice',16);if(Object.hasOwn(body,'note'))text(body.note,'note',32000,true);if(Object.hasOwn(body,'estimatedDeliveryDate'))date(body.estimatedDeliveryDate,'estimatedDeliveryDate');if(Object.hasOwn(body,'items')&&(!Array.isArray(body.items)||body.items.length>100))throw invalid('items','Can danh sach toi da 100 dong.');return {...body,...(body.items?{items:body.items.map(item)}:{})}}
-function createOrderService({store,db,assertDependencies,assertOrderChange,executeIdempotent}){
+function createOrderService({store,db,assertDependencies,assertOrderChange,executeIdempotent,calculateAdjustments}){
   if(!store||!db||typeof assertDependencies!=='function'||typeof assertOrderChange!=='function'||typeof executeIdempotent!=='function')throw new TypeError('Order dependencies required');
+  async function resolveOrderBalance(row,{scope,orderId,throwOnUnconfigured}){
+    if(!row)return null;
+    if(Number(row.adjustment_count)>0){
+      if(typeof calculateAdjustments!=='function'){
+        if(throwOnUnconfigured)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy tac doi tru dieu chinh/hoan tien chua duoc phe duyet.');
+        return null;
+      }
+      const adjusted=await calculateAdjustments({scope,orderId,row});
+      if(!adjusted){
+        if(throwOnUnconfigured)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy tac doi tru dieu chinh/hoan tien chua duoc phe duyet.');
+        return null;
+      }
+      return adjusted;
+    }
+    return {
+      currency:'VND',
+      vehicleAmount:row.vehicle_amount,
+      itemsAmount:row.items_amount,
+      totalDue:row.total_due,
+      confirmedPaid:row.confirmed_paid,
+      approvedAdjustments:'0.00',
+      balance:row.balance_without_adjustments,
+      asOf:isoDateTime(row.as_of),
+    };
+  }
   return {
     async list(p,q){policy(p);const allowed=['page','pageSize','sort','q','status','saleId','variantId','from','to'];for(const [k,v] of Object.entries(q))if(!allowed.includes(k)||typeof v!=='string')throw invalid(k,'Bo loc khong hop le.');const num=(k,def,max)=>{const v=q[k];if(v===undefined)return def;if(!/^[1-9]\d*$/.test(v)||Number(v)>max)throw invalid(k,'Gia tri khong hop le.');return Number(v)};const page=num('page',1,1000000),pageSize=num('pageSize',20,100),sort=q.sort??'-createdAt',desc=sort.startsWith('-'),key=desc?sort.slice(1):sort;if(!['createdAt','orderCode','status'].includes(key))throw invalid('sort','Sap xep khong ho tro.');for(const k of ['saleId','variantId'])if(q[k])id(q[k],k);for(const k of ['from','to'])if(q[k])date(q[k],k);for(const k of ['q','status'])if(q[k]!==undefined)text(q[k],k,200);const {rows,total}=await store.list(p.scope,{...q,page,pageSize,sort:key,desc});return {data:rows.map(r=>dto(r,p)),meta:{page,pageSize,total,totalPages:Math.ceil(total/pageSize)}}},
     async get(p,orderId){policy(p);id(orderId);const row=await store.get(p.scope,orderId);if(!row)throw new ApiError(404,'NOT_FOUND','Khong tim thay don.');return {data:dto(row,p),etag:etag(row,p)}},
@@ -24,6 +90,32 @@ function createOrderService({store,db,assertDependencies,assertOrderChange,execu
     async getItem(p,itemId){policy(p);id(itemId);const row=await store.getItem(p.scope,itemId);if(!row)throw new ApiError(404,'NOT_FOUND','Khong tim thay muc don.');return {data:itemDto(row,p),etag:etag(row,p)}},
     async addItem(p,actor,key,orderId,header,body){policy(p);id(actor,'actor');id(key,'Idempotency-Key');id(orderId);if(!p.canEditPrice)throw new ApiError(403,'FORBIDDEN','Khong du quyen ghi gia.');const expected=version(orderId,header,p),input=item(body);return executeIdempotent({actor,key,operation:`orders.${orderId}.items.create`,payload:{body,ifMatch:header},run:async client=>{const order=await store.get(p.scope,orderId,client,true);if(!order)throw new ApiError(404,'NOT_FOUND','Khong tim thay don.');if(String(order.version)!==expected)throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.');await assertOrderChange(client,{actor,order,changes:{addItem:input}});const row=await store.insertItem(client,orderId,input);return {data:itemDto(row,p),etag:etag(row,p)}}})},
     async updateItem(p,actor,itemId,header,body){policy(p);id(actor,'actor');id(itemId);if(!p.canEditPrice)throw new ApiError(403,'FORBIDDEN','Khong du quyen ghi gia.');object(body,['description','quantity','unitPrice','note']);for(const key of ['description','quantity','unitPrice'])if(Object.hasOwn(body,key)&&body[key]===null)throw invalid(key,'Truong khong duoc null.');const expected=version(itemId,header,p);return db.transaction(async client=>{const previous=await store.getItem(p.scope,itemId,client);if(!previous)throw new ApiError(404,'NOT_FOUND','Khong tim thay muc don.');const order=await store.get(p.scope,previous.order_id,client,true);if(!order)throw new ApiError(404,'NOT_FOUND','Khong tim thay don.');const data=item({itemType:previous.item_type,description:body.description??previous.description,quantity:body.quantity??previous.quantity,unitPrice:body.unitPrice??previous.unit_price,note:Object.hasOwn(body,'note')?body.note:previous.note});await assertOrderChange(client,{actor,order,changes:{updateItem:data}});const row=await store.updateItem(client,itemId,expected,data);if(!row)throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.');return {data:itemDto(row,p),etag:etag(row,p)}})},
+    async paymentSummary(p,orderId){
+      policy(p);id(orderId);
+      if(!p.canViewPrice)throw new ApiError(403,'FORBIDDEN','Khong du quyen xem cong no.');
+      const row=await store.paymentSummary(p.scope,orderId);
+      if(!row)throw new ApiError(404,'NOT_FOUND','Khong tim thay don.');
+      return resolveOrderBalance(row,{scope:p.scope,orderId,throwOnUnconfigured:true});
+    },
+    async summary(p,orderId){
+      policy(p);id(orderId);
+      const orderRow=await store.get(p.scope,orderId);
+      if(!orderRow)throw new ApiError(404,'NOT_FOUND','Khong tim thay don.');
+      const sections=resolveSummarySections(p);
+      const out={order:dto(orderRow,p)};
+      const loaded=typeof store.summarySections==='function'?await store.summarySections(p.scope,orderId,sections):{};
+      if(sections.items)out.items=(loaded.items||[]).map(r=>itemDto(r,p));
+      if(sections.allocation)out.allocation=loaded.allocation?allocationDto(loaded.allocation):null;
+      if(sections.paymentSummary&&p.canViewPrice){
+        const balRow=typeof store.paymentSummary==='function'?await store.paymentSummary(p.scope,orderId):null;
+        out.paymentSummary=await resolveOrderBalance(balRow,{scope:p.scope,orderId,throwOnUnconfigured:false});
+      }
+      if(sections.loan)out.loan=loaded.loan?loanDto(loaded.loan,p):null;
+      if(sections.documents)out.documents=(loaded.documents||[]).map(documentDto);
+      if(sections.registration)out.registration=loaded.registration?registrationDto(loaded.registration):null;
+      if(sections.handover)out.handover=loaded.handover?handoverDto(loaded.handover):null;
+      return out;
+    },
   };
 }
 module.exports={createOrderService};

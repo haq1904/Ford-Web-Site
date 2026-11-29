@@ -25,11 +25,13 @@ function defaultRequestNumber({ requestDate }) {
   return `FORD-${requestDate.replace(/-/g, '')}-${randomUUID().slice(0, 8).toUpperCase()}`;
 }
 
+const formatTimestamp = value => (value instanceof Date ? value.toISOString() : value);
+
 function toHeaderDto(row, { canViewBankDetails }) {
   const dto = {
     id: row.id,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    createdAt: formatTimestamp(row.created_at),
+    updatedAt: formatTimestamp(row.updated_at),
     requestNumber: row.request_number,
     shipTo: row.ship_to ?? null,
     documentSendTo: row.document_send_to ?? null,
@@ -39,7 +41,7 @@ function toHeaderDto(row, { canViewBankDetails }) {
     requestDate: v.formatDateValue(row.request_date),
     status: row.status,
     createdBy: row.created_by,
-    exportedAt: row.exported_at ?? null,
+    exportedAt: row.exported_at == null ? null : formatTimestamp(row.exported_at),
     note: row.note ?? null,
   };
   if (canViewBankDetails === true) {
@@ -51,8 +53,8 @@ function toHeaderDto(row, { canViewBankDetails }) {
 function toItemDto(item, { canViewWsPrice }) {
   const dto = {
     id: item.id,
-    createdAt: item.created_at,
-    updatedAt: item.updated_at,
+    createdAt: formatTimestamp(item.created_at),
+    updatedAt: formatTimestamp(item.updated_at),
     requestId: item.request_id,
     variantId: item.variant_id,
     colorId: item.color_id,
@@ -182,8 +184,9 @@ function createFordOrderService({
     async create(actor, key, input) {
       v.validateActor(actor);
       v.validateUuid(key, 'Idempotency-Key');
-      const validated = v.validateBody(input, { isCreate: true });
+      // Authorize before validating request body so unauthorized callers fail with 403 rather than 422.
       if ((await policy.canCreate(actor, input)) !== true) throw forbidden();
+      const validated = v.validateBody(input, { isCreate: true });
 
       return executeIdempotent({
         actor,
@@ -244,7 +247,6 @@ function createFordOrderService({
       v.validateActor(actor);
       v.validateUuid(id, 'id');
       v.assertPreconditionHeader(ifMatch, { required: true });
-      const validated = v.validateBody(input, { isCreate: false });
 
       return db.transaction(async client => {
         const row = await store.get(client, id, true);
@@ -253,6 +255,7 @@ function createFordOrderService({
 
         const beforeVisibility = await resolveVisibility(actor, row);
         v.assertRowEtag(ifMatch, row, beforeVisibility);
+        const validated = v.validateBody(input, { isCreate: false });
 
         if (row.exported_at !== null && (await policy.allowEditAfterExport(actor, row)) !== true) {
           throw unconfiguredEditAfterExport();

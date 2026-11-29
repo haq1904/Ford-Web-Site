@@ -20,6 +20,76 @@ function createOrderStore(db) {
     async items(scope,id) {const v=[id],clause=whereScope(scope,v);return (await db.query(`SELECT i.* FROM public.order_items i JOIN public.sales_orders o ON o.id=i.order_id WHERE o.id=$1 AND ${clause} ORDER BY i.created_at,i.id`,v)).rows;},
     async getItem(scope,itemId,client=db) {const v=[itemId],clause=whereScope(scope,v);return (await client.query(`SELECT i.* FROM public.order_items i JOIN public.sales_orders o ON o.id=i.order_id WHERE i.id=$1 AND ${clause}`,v)).rows[0];},
     async updateItem(client,itemId,version,item) {return (await client.query('UPDATE public.order_items SET description=$3,quantity=$4,unit_price=$5,amount=$6,note=$7 WHERE id=$1 AND version=$2 RETURNING *',[itemId,version,item.description,item.quantity,item.unitPrice,item.amount,item.note])).rows[0];},
+    async paymentSummary(scope,orderId,client=db) {
+      const v=[orderId],scopeSql=whereScope(scope,v);
+      const result=await client.query(
+        `SELECT
+          o.id,
+          o.sale_price::numeric(18,2)::text AS vehicle_amount,
+          COALESCE((SELECT SUM(i.amount) FROM public.order_items i WHERE i.order_id = o.id), 0)::numeric(18,2)::text AS items_amount,
+          (o.sale_price + COALESCE((SELECT SUM(i.amount) FROM public.order_items i WHERE i.order_id = o.id), 0))::numeric(18,2)::text AS total_due,
+          COALESCE((
+            SELECT SUM(pc.confirmed_amount)
+            FROM public.payment_confirmations pc
+            JOIN public.payment_requests pr ON pr.id = pc.payment_request_id
+            WHERE pr.order_id = o.id
+              AND pr.status = 'confirmed'
+              AND pc.decision = 'confirmed'
+          ), 0)::numeric(18,2)::text AS confirmed_paid,
+          (
+            o.sale_price
+            + COALESCE((SELECT SUM(i.amount) FROM public.order_items i WHERE i.order_id = o.id), 0)
+            - COALESCE((
+                SELECT SUM(pc.confirmed_amount)
+                FROM public.payment_confirmations pc
+                JOIN public.payment_requests pr ON pr.id = pc.payment_request_id
+                WHERE pr.order_id = o.id
+                  AND pr.status = 'confirmed'
+                  AND pc.decision = 'confirmed'
+              ), 0)
+          )::numeric(18,2)::text AS balance_without_adjustments,
+          (SELECT COUNT(*)::int FROM public.payment_adjustments pa JOIN public.payment_requests pr ON pr.id = pa.payment_request_id WHERE pr.order_id = o.id) AS adjustment_count,
+          now() AS as_of
+        FROM public.sales_orders o
+        WHERE o.id = $1 AND ${scopeSql}`,
+        v
+      );
+      return result.rows[0]??null;
+    },
+    async summarySections(scope,orderId,sections={},client=db) {
+      const out={};
+      if(sections.items) {
+        const v=[orderId],scopeSql=whereScope(scope,v);
+        out.items=(await client.query(`SELECT i.* FROM public.order_items i JOIN public.sales_orders o ON o.id=i.order_id WHERE o.id=$1 AND ${scopeSql} ORDER BY i.created_at, i.id`,v)).rows;
+      }
+      if(sections.allocation) {
+        const v=[orderId],scopeSql=whereScope(scope,v);
+        out.allocation=(await client.query(`SELECT va.* FROM public.vehicle_allocations va JOIN public.sales_orders o ON o.id=va.order_id WHERE va.order_id=$1 AND ${scopeSql} AND va.released_at IS NULL ORDER BY va.allocated_at DESC, va.created_at DESC, va.id DESC LIMIT 1`,v)).rows[0]??null;
+      }
+      if(sections.loan) {
+        const v=[orderId],scopeSql=whereScope(scope,v);
+        out.loan=(await client.query(`SELECT l.id,l.created_at,l.updated_at,l.order_id,l.bank_name,l.status,l.approval_notice_file_id,l.approval_notice_date,l.expected_financed_amount::numeric(18,2)::text AS expected_financed_amount,l.note FROM public.bank_loans l JOIN public.sales_orders o ON o.id=l.order_id WHERE l.order_id=$1 AND ${scopeSql} LIMIT 1`,v)).rows[0]??null;
+      }
+      if(sections.documents) {
+        const v=[orderId],scopeSql=whereScope(scope,v);
+        out.documents=(await client.query(`SELECT d.* FROM public.documents d JOIN public.sales_orders o ON o.id=d.order_id WHERE d.order_id=$1 AND ${scopeSql} ORDER BY d.created_at, d.id`,v)).rows;
+      }
+      if(sections.registration) {
+        const v=[orderId],scopeSql=whereScope(scope,v);
+        const extra=[];
+        if(typeof sections.registration==='object'&&sections.registration!==null) {
+          if(sections.registration.assignedTo){v.push(sections.registration.assignedTo);extra.push(`rc.assigned_to = $${v.length}::uuid`);}
+          if(sections.registration.saleId){v.push(sections.registration.saleId);extra.push(`o.sale_id = $${v.length}::uuid`);}
+        }
+        const extraSql=extra.length?` AND ${extra.join(' AND ')}`:'';
+        out.registration=(await client.query(`SELECT rc.* FROM public.registration_cases rc JOIN public.sales_orders o ON o.id=rc.order_id WHERE rc.order_id=$1 AND ${scopeSql}${extraSql} LIMIT 1`,v)).rows[0]??null;
+      }
+      if(sections.handover) {
+        const v=[orderId],scopeSql=whereScope(scope,v);
+        out.handover=(await client.query(`SELECT h.* FROM public.handovers h JOIN public.sales_orders o ON o.id=h.order_id WHERE h.order_id=$1 AND ${scopeSql} LIMIT 1`,v)).rows[0]??null;
+      }
+      return out;
+    },
   };
 }
 module.exports={createOrderStore};

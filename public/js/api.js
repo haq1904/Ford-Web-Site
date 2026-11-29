@@ -46,15 +46,194 @@
     return `${neg ? '-' : ''}${grouped}${frac} ₫`;
   }
 
+  const STATUS_MAP = {
+    new: 'Mới tạo',
+    pending_deposit: 'Chờ đặt cọc',
+    deposited: 'Đã đặt cọc',
+    allocated: 'Đã khóa xe',
+    ready_for_handover: 'Sẵn sàng giao xe',
+    ready_delivery: 'Sẵn sàng giao xe',
+    delivered: 'Đã bàn giao',
+    cancelled: 'Đã hủy',
+    canceled: 'Đã hủy',
+    pending_approval: 'Chờ duyệt',
+    draft: 'Bản nháp',
+    pending: 'Chờ duyệt',
+    submitted: 'Đã gửi',
+    confirmed: 'Đã xác nhận',
+    approved: 'Đã duyệt',
+    rejected: 'Từ chối',
+    completed: 'Hoàn tất',
+    closed: 'Đã đóng',
+    active: 'Đang hoạt động',
+    inactive: 'Ngưng hoạt động',
+    locked: 'Đã khóa',
+    accepted: 'Đã tiếp nhận',
+    in_progress: 'Đang xử lý',
+    request_more: 'Cần bổ sung',
+    more_info_required: 'Cần bổ sung',
+    issued: 'Đã phát hành',
+    pending_appraisal: 'Đang thẩm định',
+    tbct_issued: 'Đã có thông báo cho vay',
+    disbursed: 'Đã giải ngân',
+    available: 'Sẵn sàng bán',
+    held: 'Đang giữ cọc',
+    incoming: 'Đang về kho',
+    in_stock: 'Tại kho',
+    in_transit: 'Đang vận chuyển',
+    sold: 'Đã bán',
+    pass: 'Đạt',
+    passed: 'Đạt',
+    ok: 'Đạt',
+    fail: 'Không đạt',
+    failed: 'Không đạt',
+    verified: 'Đã xác minh',
+    overdue: 'Quá hạn',
+    open: 'Đang mở',
+    won: 'Thành công',
+    lost: 'Đã hủy',
+  };
+
+  const PAYMENT_TYPE_MAP = {
+    deposit: 'Đặt cọc',
+    counterpart: 'Đối ứng',
+    remaining: 'Thanh toán còn lại',
+    final: 'Thanh toán còn lại',
+    full: 'Thanh toán 100%',
+    bank_disbursement: 'Giải ngân ngân hàng',
+    registration_fee: 'Phí đăng ký',
+  };
+
+  const PAYMENT_METHOD_MAP = {
+    bank_transfer: 'Chuyển khoản',
+    transfer: 'Chuyển khoản',
+    cash: 'Tiền mặt',
+    card: 'Thẻ ngân hàng',
+    pos: 'Thẻ ngân hàng',
+    bank_loan: 'Giải ngân ngân hàng',
+  };
+
+  const MATCH_TYPE_MAP = {
+    phone: 'Số điện thoại',
+    email: 'Email',
+    identity_number: 'CCCD',
+    tax_code: 'Mã số thuế',
+  };
+
+  const ENTITY_TYPE_MAP = {
+    order: 'Đơn hàng',
+    customer: 'Khách hàng',
+    vehicle: 'Xe kho',
+    model: 'Dòng xe',
+    payment: 'Phiếu thu',
+    invoice: 'Hóa đơn',
+    registration: 'Đăng ký',
+    handover: 'Bàn giao',
+    approval: 'Duyệt ngoại lệ',
+    ford_order: 'Đặt xe nhà máy',
+  };
+
+  const TASK_TITLE_REPLACEMENTS = [
+    [/\(deposit\)/gi, '(Đặt cọc)'],
+    [/\(remaining\)/gi, '(Thanh toán còn lại)'],
+    [/\(final\)/gi, '(Thanh toán còn lại)'],
+    [/\(counterpart\)/gi, '(Đối ứng)'],
+    [/\(full\)/gi, '(Thanh toán 100%)'],
+    [/\(bank_disbursement\)/gi, '(Giải ngân ngân hàng)'],
+    [/\bdiscount_exception\b/gi, 'Hỗ trợ giảm giá'],
+    [/\bdeposit_extension\b/gi, 'Gia hạn tiền cọc'],
+    [/\bprice_override\b/gi, 'Điều chỉnh giá bán'],
+    [/\btransfer_customer\b/gi, 'Chuyển nhượng khách hàng'],
+    [/\bvin_hold_extension\b/gi, 'Gia hạn giữ xe'],
+  ];
+
+  function translateFromMap(map, val) {
+    const raw = String(val || '').trim();
+    if (!raw) return 'Chưa rõ';
+    return map[raw.toLowerCase()] || raw;
+  }
+
+  function translateStatus(status) {
+    return translateFromMap(STATUS_MAP, status);
+  }
+
+  function translatePaymentType(type) {
+    return translateFromMap(PAYMENT_TYPE_MAP, type);
+  }
+
+  function translatePaymentMethod(method) {
+    return translateFromMap(PAYMENT_METHOD_MAP, method);
+  }
+
+  function translateMatchType(type) {
+    return translateFromMap(MATCH_TYPE_MAP, type);
+  }
+
+  function translateEntityType(type) {
+    return translateFromMap(ENTITY_TYPE_MAP, type);
+  }
+
+  function translateTaskTitle(title) {
+    if (title === null || title === undefined) return '';
+    let result = String(title);
+    for (const [pattern, replacement] of TASK_TITLE_REPLACEMENTS) {
+      result = result.replace(pattern, replacement);
+    }
+    return result;
+  }
+
+  function formatDateParts(dateObj, includeTime) {
+    const pad = n => String(n).padStart(2, '0');
+    const dd = pad(dateObj.getDate());
+    const mm = pad(dateObj.getMonth() + 1);
+    const yyyy = dateObj.getFullYear();
+    if (!includeTime) return `${dd}/${mm}/${yyyy}`;
+    return `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())} ${dd}/${mm}/${yyyy}`;
+  }
+
+  function formatDateVi(val, includeTime = false) {
+    if (val === null || val === undefined) return '—';
+    if (val instanceof Date) {
+      return Number.isNaN(val.getTime()) ? '—' : formatDateParts(val, includeTime);
+    }
+    const raw = String(val).trim();
+    if (!raw) return '—';
+
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (dateOnlyMatch) {
+      const yyyy = dateOnlyMatch[1];
+      const mm = dateOnlyMatch[2];
+      const dd = dateOnlyMatch[3];
+      const yNum = Number(yyyy);
+      const mNum = Number(mm);
+      const dNum = Number(dd);
+      const check = new Date(Date.UTC(yNum, mNum - 1, dNum));
+      if (
+        check.getUTCFullYear() !== yNum ||
+        check.getUTCMonth() + 1 !== mNum ||
+        check.getUTCDate() !== dNum
+      ) {
+        return raw;
+      }
+      return includeTime ? `00:00 ${dd}/${mm}/${yyyy}` : `${dd}/${mm}/${yyyy}`;
+    }
+
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) {
+      return raw;
+    }
+    return formatDateParts(parsed, includeTime);
+  }
+
   function formatApiError(err) {
     if (!err) return 'Đã xảy ra lỗi không xác định.';
     const codeMap = {
       UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn hoặc chưa đăng nhập. Vui lòng đăng nhập lại.',
       FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
-      BUSINESS_RULE_UNCONFIGURED: 'Quy tắc nghiệp vụ này chưa được doanh nghiệp phê duyệt/cấu hình.',
+      BUSINESS_RULE_UNCONFIGURED: 'Chưa có thông tin quy tắc nghiệp vụ cho thao tác này.',
       BUSINESS_RULE_UNMET: 'Chưa đủ điều kiện nghiệp vụ để thực hiện thao tác.',
       VERSION_CONFLICT: 'Dữ liệu đã được cập nhật bởi người khác. Vui lòng tải lại trước khi lưu.',
-      PRECONDITION_REQUIRED: 'Thiếu phiên bản dữ liệu (If-Match). Vui lòng tải lại bản ghi.',
+      PRECONDITION_REQUIRED: 'Thiếu phiên bản dữ liệu. Vui lòng tải lại bản ghi.',
       VIN_ALREADY_ALLOCATED: 'Số VIN này đã được phân bổ cho đơn hàng khác.',
       DUPLICATE_VIN: 'Số VIN đã tồn tại trong hệ thống.',
       IDEMPOTENCY_CONFLICT: 'Yêu cầu bị trùng khóa giao dịch với nội dung khác.',
@@ -292,6 +471,13 @@
     buildQuery,
     formatMoney,
     formatApiError,
+    translateStatus,
+    translatePaymentType,
+    translatePaymentMethod,
+    translateMatchType,
+    translateEntityType,
+    translateTaskTitle,
+    formatDateVi,
 
     async ensureSession() {
       try {
@@ -369,6 +555,8 @@
     // Orders & Allocations
     getOrders: q => authClient.requestRaw(`/api/v1/orders${buildQuery(q)}`),
     getOrder: id => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(id)}`),
+    getOrderSummary: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/summary`),
+    getOrderPaymentSummary: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/payment-summary`),
     createOrder: body => authClient.requestRaw('/api/v1/orders', { method: 'POST', body, idempotent: true }),
     updateOrder: (id, body, ifMatch) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
@@ -407,6 +595,7 @@
     // Payments & Finance
     getPaymentRequests: q => authClient.requestRaw(`/api/v1/payment-requests${buildQuery(q)}`),
     getPaymentRequest: id => authClient.requestRaw(`/api/v1/payment-requests/${encodeURIComponent(id)}`),
+    getPaymentAdjustments: (params = {}) => authClient.requestRaw(`/api/v1/payment-adjustments${buildQuery(params)}`),
     createPaymentRequest: (orderId, body) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/payment-requests`, {
         method: 'POST',

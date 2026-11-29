@@ -11,14 +11,14 @@
         <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
           <a href="/">Trang chủ</a>
           <span>/</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Đề nghị đặt xe Ford Việt Nam</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Đặt xe nhà máy</span>
         </nav>
 
         <h1 class="pmf-page-title">
-          Đề Nghị Đặt Xe Ford Việt Nam
+          Đặt Xe Nhà Máy
         </h1>
         <p class="pmf-page-subtitle">
-          Theo dõi kế hoạch đặt xe sỉ (Wholesale) với Ford Việt Nam, quản lý hạn mức thanh toán Dealer Payment Form Request và tiến độ giao lô xe từ nhà máy.
+          Theo dõi kế hoạch đặt xe với Ford Việt Nam, phiếu thanh toán hãng và tiến độ giao lô xe.
         </p>
       </div>
 
@@ -29,14 +29,14 @@
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
-          <span>Xuất Dealer Payment Request</span>
+          <span>Xuất Phiếu Thanh Toán</span>
         </button>
         <button type="button" id="btn-open-create-ford-order" class="btn btn-primary">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          <span>+ Tạo Phiếu Đặt Xe Mới</span>
+          <span>Tạo Phiếu Đặt Xe</span>
         </button>
       </div>
     </div>
@@ -45,7 +45,7 @@
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Tổng Đợt Đặt Năm 2026</span>
+          <span class="pmf-kpi-title">Tổng Đợt Đặt Xe</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-subtle); color: var(--pmf-ford-blue);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"></path><path d="M18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4"></path><circle cx="8" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>
           </div>
@@ -53,49 +53,49 @@
         <div class="pmf-kpi-value" id="ford-kpi-total-batches"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Đạt kế hoạch</span>
-          <span>Phân bổ theo chỉ tiêu quý 1 & 2</span>
+          <span>Theo chỉ tiêu năm</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Xe Chờ Nhà Máy Bàn Giao</span>
+          <span class="pmf-kpi-title">Xe Chờ Giao</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           </div>
         </div>
         <div class="pmf-kpi-value" id="ford-kpi-total-qty" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Hải Dương & Nhập Thái</span>
-          <span>Dự kiến cập kho trong tháng 3</span>
+          <span class="pmf-kpi-trend neutral">Từ nhà máy</span>
+          <span>Đang vận chuyển</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Tổng Giá Trị Wholesale</span>
+          <span class="pmf-kpi-title">Giá Trị Nhập Hàng</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
           </div>
         </div>
         <div class="pmf-kpi-value" id="ford-kpi-total-value" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Wholesale</span>
-          <span>Giá trị các đợt đặt xe</span>
+          <span class="pmf-kpi-trend up">Giá nhập hãng</span>
+          <span>Tổng các đợt đặt</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Hạn Mức Tín Dụng Đại Lý</span>
+          <span class="pmf-kpi-title">Phiếu Đã Xuất</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-ford-blue-light);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
           </div>
         </div>
         <div class="pmf-kpi-value" id="ford-kpi-exported" style="color: var(--pmf-ford-blue);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Trạng thái xuất</span>
-          <span>Theo dõi xuất Excel Dealer Payment</span>
+          <span class="pmf-kpi-trend up">Biểu mẫu Excel</span>
+          <span>Đã xuất đề nghị</span>
         </div>
       </div>
     </div>
@@ -148,7 +148,7 @@
             <th style="width: 170px;">Mã Đợt Đặt</th>
             <th style="width: 140px;">Ngày Tạo</th>
             <th>Cơ Cấu Xe & Số Lượng</th>
-            <th style="width: 150px; text-align: right;">Tổng Wholesale</th>
+            <th style="width: 150px; text-align: right;">Tổng Giá Nhập</th>
             <th style="width: 160px; text-align: center;">Trạng Thái Duyệt</th>
             <th style="width: 150px; text-align: center;">Thao Tác</th>
           </tr>
@@ -203,6 +203,7 @@
         </label>
         
         <div style="border: 1px solid var(--pmf-gray-200); border-radius: 12px; overflow: hidden;">
+          <div style="overflow-x: auto;">
           <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
             <thead style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border-bottom: 1px solid var(--pmf-gray-200);">
               <tr>
@@ -247,6 +248,7 @@
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
 
@@ -257,7 +259,7 @@
           <strong id="modal-total-qty" style="font-size: 1.15rem; color: var(--pmf-ford-blue); margin-left: 0.35rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">14 Xe</strong>
         </div>
         <div>
-          <span style="font-size: 0.85rem; color: var(--pmf-ford-blue);">Tổng Wholesale dự kiến:</span>
+          <span style="font-size: 0.85rem; color: var(--pmf-ford-blue);">Tổng giá trị nhập dự kiến:</span>
           <strong id="modal-total-wholesale" style="font-size: 1.2rem; color: var(--pmf-ford-blue); margin-left: 0.35rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">13.965.000.000 đ</strong>
         </div>
       </div>
@@ -310,7 +312,7 @@
         status: 'DELIVERING',
         statusLabel: 'Đang Vận Chuyển Về',
         statusClass: 'badge-ok-xe',
-        creator: 'Nguyễn Văn Hùng (Admin)'
+        creator: 'Nguyễn Văn Hùng (Quản trị)'
       },
       {
         code: 'PMF-FORD-2026-01',
@@ -334,20 +336,39 @@
         status: 'WAITING_DIRECTOR',
         statusLabel: 'Chờ Giám Đốc Duyệt',
         statusClass: 'badge-dang-giu',
-        creator: 'Nguyễn Văn Hùng (Admin)'
+        creator: 'Nguyễn Văn Hùng (Quản trị)'
       }
     ];
 
     const STATUS_MAP = {
-      'draft': { label: 'Bản nháp (draft)', class: 'badge-dang-giu' },
-      'submitted': { label: 'Đã gửi (submitted)', class: 'badge-ok-xe' },
-      'approved': { label: 'Đã duyệt (approved)', class: 'badge-ok' },
+      'draft': { label: 'Bản nháp', class: 'badge-dang-giu' },
+      'submitted': { label: 'Đã gửi', class: 'badge-ok-xe' },
+      'approved': { label: 'Đã duyệt', class: 'badge-ok' },
       'exported': { label: 'Đã xuất biểu mẫu', class: 'badge-da-giao' },
       'APPROVED_FORD': { label: 'Ford VN Đã Xác Nhận', class: 'badge-ok' },
       'WAITING_DIRECTOR': { label: 'Chờ Giám Đốc Duyệt', class: 'badge-dang-giu' },
       'DELIVERING': { label: 'Đang Vận Chuyển Về', class: 'badge-ok-xe' },
       'COMPLETED': { label: 'Đã Hoàn Tất Nhập Kho', class: 'badge-da-giao' }
     };
+
+    function translateStatus(rawStatus) {
+      const val = String(rawStatus || '').trim();
+      if (!val) return 'Chưa rõ';
+      if (STATUS_MAP[val]) return STATUS_MAP[val].label;
+      const lower = val.toLowerCase();
+      if (STATUS_MAP[lower]) return STATUS_MAP[lower].label;
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        const translated = window.pmfApi.translateStatus(val);
+        if (translated && translated !== val) return translated;
+      }
+      const extraMap = {
+        pending: 'Chờ duyệt',
+        cancelled: 'Đã hủy',
+        rejected: 'Từ chối',
+        completed: 'Hoàn tất'
+      };
+      return extraMap[lower] || val;
+    }
 
     let isAuthenticated = false;
     let batches = [];
@@ -549,7 +570,7 @@
         const dynamicStatuses = [...new Set(['draft', 'submitted', 'approved', 'exported', ...batches.map(b => b.status).filter(Boolean)])];
         const prev = statusFilter.value;
         statusFilter.innerHTML = '<option value="">Tất cả trạng thái duyệt</option>' +
-          dynamicStatuses.map(st => `<option value="${escapeHtml(st)}">${escapeHtml((STATUS_MAP[st] || { label: st }).label)}</option>`).join('');
+          dynamicStatuses.map(st => `<option value="${escapeHtml(st)}">${escapeHtml((STATUS_MAP[st] || { label: translateStatus(st) }).label)}</option>`).join('');
         statusFilter.value = prev;
       }
 
@@ -602,7 +623,7 @@
       }
 
       tbody.innerHTML = filtered.map(b => {
-        const stInfo = STATUS_MAP[b.status] || { label: b.statusLabel || b.status, class: 'badge-ok-xe' };
+        const stInfo = STATUS_MAP[b.status] || { label: b.statusLabel || translateStatus(b.status), class: 'badge-ok-xe' };
         let wholesaleText = 'Ẩn theo quyền';
         if (isAuthenticated) {
           wholesaleText = (b.total !== undefined && b.total !== null)
@@ -631,7 +652,7 @@
               <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${escapeHtml(b.breakdown)}</div>
             </td>
 
-            <td data-label="Tổng Wholesale" style="text-align: right;">
+            <td data-label="Tổng Giá Trị" style="text-align: right;">
               <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1rem;">${escapeHtml(wholesaleText)}</strong>
             </td>
 
@@ -683,8 +704,8 @@
                 bodyHtml: `
                   <div style="font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.5rem;">
                     <div><strong>Ngày đề nghị:</strong> ${escapeHtml(d.requestDate)}</div>
-                    <div><strong>Trạng thái:</strong> ${escapeHtml(d.status)}</div>
-                    <div><strong>Tổng Wholesale:</strong> ${escapeHtml(totalText)}</div>
+                    <div><strong>Trạng thái:</strong> ${escapeHtml(STATUS_MAP[d.status]?.label || translateStatus(d.status))}</div>
+                    <div><strong>Tổng giá trị nhập:</strong> ${escapeHtml(totalText)}</div>
                     <div><strong>Ngân hàng:</strong> ${escapeHtml(bankText)}</div>
                     <div><strong>Ghi chú:</strong> ${escapeHtml(d.note || '---')}</div>
                     <div><strong>Danh sách xe:</strong><ul style="margin: 0.35rem 0 0 1.25rem;">${itemsHtml}</ul></div>
@@ -710,7 +731,7 @@
 
     async function handleExportBatch(id, code, triggerBtn) {
       if (!isAuthenticated) {
-        showToast(`Đang xuất Dealer Payment Form Request cho ${code}...`, 'info');
+        showToast(`Đang xuất Phiếu Đề Nghị Đặt Xe cho ${code}...`, 'info');
         setTimeout(() => {
           showToast(`Tải xuống thành công Dealer_Payment_Request_${code}.xlsx!`, 'success');
         }, 600);
@@ -860,7 +881,7 @@
 
     exportBtn?.addEventListener('click', async function () {
       if (!isAuthenticated) {
-        showToast('Đang kết xuất biểu mẫu Dealer Payment Request (Ford VN) chuẩn định dạng Excel...', 'info');
+        showToast('Đang kết xuất biểu mẫu Phiếu Đề Nghị Đặt Xe (Ford VN) chuẩn định dạng Excel...', 'info');
         setTimeout(() => {
           showToast('Đã tải xuống file Dealer_Payment_Request_PMF_2026.xlsx thành công!', 'success');
         }, 700);
@@ -869,7 +890,7 @@
 
       const firstBatch = batches[0];
       if (!firstBatch) {
-        showToast('Chưa có đợt đặt xe nào để xuất biểu mẫu Dealer Payment Request.', 'warning');
+        showToast('Chưa có đợt đặt xe nào để xuất biểu mẫu Phiếu Đề Nghị Đặt Xe.', 'warning');
         return;
       }
       await handleExportBatch(firstBatch.id, firstBatch.code, this);

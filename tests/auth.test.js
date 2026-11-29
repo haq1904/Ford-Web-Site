@@ -43,20 +43,47 @@ function request(app, method, url, body, headers = {}) {
   });
 }
 
-async function fixture() {
+async function fixture(extraUsernames = []) {
   let hash = await hashPassword('InitialPassword123!');
-  const user = { id: 'user-1', username: 'sale', full_name: 'Sale', is_active: true, password_hash: hash,
-    must_change_password: true, last_login_at: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+  const makeUser = (id, username, fullName) => ({
+    id, username, full_name: fullName, is_active: true, password_hash: hash,
+    must_change_password: true, last_login_at: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+  });
+  const user = makeUser('user-1', 'sale', 'Sale');
+  const usersByName = new Map([[user.username, user]]);
+  const usersById = new Map([[user.id, user]]);
+  extraUsernames.forEach((name, idx) => {
+    const extra = makeUser(`user-${idx + 2}`, name, name);
+    usersByName.set(extra.username, extra);
+    usersById.set(extra.id, extra);
+  });
   const sessions = new Map();
   const limits = new Map();
   const store = {
-    async consumeLimit(key, max) { const n = (limits.get(key) || 0) + 1; limits.set(key, n); return { allowed: n <= max, retryAfter: 60 }; },
-    async findUser(username) { return username === user.username ? { ...user, password_hash: hash } : null; },
-    async createSession(id, expected, tokenHash) {
-      if (!user.is_active || expected !== hash) return false;
-      sessions.set(tokenHash, { expires_at: new Date(Date.now() + 3600000).toISOString() }); return true;
+    async checkLimit(key, max) {
+      const n = limits.get(key) || 0;
+      return { allowed: n < max, retryAfter: n > 0 ? 60 : 0 };
     },
-    async getSession(tokenHash) { const s = sessions.get(tokenHash); return s && user.is_active && Date.parse(s.expires_at) > Date.now() ? { ...user, ...s } : null; },
+    async clearLimit(key) { limits.delete(key); },
+    async consumeLimit(key, max) { const n = (limits.get(key) || 0) + 1; limits.set(key, n); return { allowed: n <= max, retryAfter: 60 }; },
+    async findUser(username) {
+      const found = usersByName.get(username);
+      if (!found) return null;
+      return found.id === user.id ? { ...found, password_hash: hash } : { ...found };
+    },
+    async createSession(id, expected, tokenHash) {
+      const found = usersById.get(id);
+      const currentHash = found?.id === user.id ? hash : found?.password_hash;
+      if (!found?.is_active || expected !== currentHash) return false;
+      sessions.set(tokenHash, { userId: found.id, expires_at: new Date(Date.now() + 3600000).toISOString() });
+      return true;
+    },
+    async getSession(tokenHash) {
+      const s = sessions.get(tokenHash);
+      if (!s || Date.parse(s.expires_at) <= Date.now()) return null;
+      const found = usersById.get(s.userId);
+      return found?.is_active ? { ...found, ...s } : null;
+    },
     async getRolesAndPermissions() { return { roles: ['sale'], permissions: ['orders.read'] }; },
     async revokeSession(tokenHash) { sessions.delete(tokenHash); },
     async changePassword(_id, tokenHash, old, next) {
@@ -145,4 +172,21 @@ test('authorization denies missing permissions and requires a password change', 
   assert.equal((await check({ id: '1', must_change_password: true }, 'orders.read')).status, 403);
   assert.equal((await check({ id: '1', must_change_password: false }, 'payments.confirm')).status, 403);
   assert.equal(await check({ id: '1', must_change_password: false }, 'orders.read'), null);
+});
+
+test('valid logins from shared IP never trigger rate limit while failed logins per IP+username throttle', async () => {
+  const { app } = await fixture(['sale2']);
+  for (let i = 0; i < 20; i++) {
+    const username = i % 2 === 0 ? 'sale' : 'sale2';
+    const r = await request(app, 'POST', '/api/v1/auth/login', { username, password: 'InitialPassword123!' }, origin);
+    assert.equal(r.status, 200);
+  }
+  for (let i = 0; i < 10; i++) {
+    const r = await request(app, 'POST', '/api/v1/auth/login', { username: 'sale', password: 'wrong' }, origin);
+    assert.equal(r.status, 401);
+  }
+  const blocked = await request(app, 'POST', '/api/v1/auth/login', { username: 'sale', password: 'wrong' }, origin);
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.body.error.code, 'RATE_LIMITED');
+  assert.equal(blocked.headers['retry-after'], '60');
 });

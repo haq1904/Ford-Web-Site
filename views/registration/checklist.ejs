@@ -14,13 +14,13 @@
           <span>&rsaquo;</span>
           <a href="/registration">Đăng ký xe</a>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Checklist Hồ Sơ Đăng Ký</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hồ Sơ Đăng Ký Xe</span>
         </nav>
         <h1 class="pmf-page-title">
-          CHECKLIST HỒ SƠ ĐĂNG KÝ XE
+          Hồ Sơ Đăng Ký Xe
         </h1>
         <p class="pmf-page-subtitle">
-          Bộ công cụ kiểm tra giấy tờ pháp lý của khách hàng và hồ sơ kỹ thuật xe gốc trước khi xuất quân đi nộp trước bạ & bấm biển số.
+          Kiểm tra giấy tờ pháp lý khách hàng và hồ sơ xe trước khi nộp trước bạ.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -91,7 +91,7 @@
       <div class="pmf-card" style="padding: 1.25rem; margin-bottom: 1.25rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200);">
           <div>
-            <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">Thông Tin Hồ Sơ Đăng Ký (API)</h2>
+            <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">Thông Tin Hồ Sơ Đăng Ký</h2>
             <div id="api-case-meta" style="font-size: 0.8rem; color: var(--pmf-gray-600); margin-top: 0.25rem;">Đang tải...</div>
           </div>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
@@ -117,7 +117,7 @@
 
       <div class="pmf-card" style="padding: 1.25rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200);">
-          <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">Danh Sách Hạng Mục Checklist Hồ Sơ</h2>
+          <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">Danh Sách Hạng Mục Hồ Sơ</h2>
           <span class="pmf-badge badge-ok" id="api-checklist-badge">0 hạng mục</span>
         </div>
         <div id="api-checklist-items" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
@@ -209,7 +209,7 @@
           <label class="pmf-checkbox-card">
             <input type="checkbox" class="checklist-item">
             <div class="checkbox-content">
-              <div class="checkbox-title">Chữ ký số / USB Token nộp thuế điện tử</div>
+              <div class="checkbox-title">Chữ ký số / USB ký điện tử nộp thuế</div>
               <div class="checkbox-desc">Dùng để xác thực nộp tiền trước bạ qua cổng Thuế điện tử eTax</div>
             </div>
           </label>
@@ -400,6 +400,31 @@
         .replace(/'/g, '&#39;');
     }
 
+    function trStatus(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
+      }
+      const key = String(status || '').trim().toLowerCase();
+      const map = {
+        pending: 'Chờ xử lý',
+        draft: 'Bản nháp',
+        accepted: 'Đã tiếp nhận',
+        assigned: 'Đã phân công',
+        in_progress: 'Đang xử lý',
+        waiting_plate: 'Chờ bấm biển số',
+        tax_paid: 'Đã nộp trước bạ',
+        plate_issued: 'Đã có biển số',
+        has_plate: 'Đã có biển số',
+        completed: 'Hoàn tất',
+        done: 'Hoàn tất',
+        approved: 'Đã đạt',
+        verified: 'Đã xác minh',
+        submitted: 'Đã nộp',
+        rejected: 'Đã từ chối'
+      };
+      return map[key] || (status ? String(status) : 'Chờ xử lý');
+    }
+
     function showBanner(message, variant) {
       const banner = document.getElementById('reg-checklist-api-banner');
       if (!banner) return;
@@ -485,10 +510,10 @@
 
       if (activeCaseData) {
         if (metaEl) {
-          metaEl.textContent = `Mã hồ sơ: ${activeCaseData.id} • Trạng thái: ${activeCaseData.status} • Đơn hàng: ${activeCaseData.orderId || '-'}`;
+          metaEl.textContent = `Mã hồ sơ: ${activeCaseData.id} • Trạng thái: ${trStatus(activeCaseData.status)} • Đơn hàng: ${activeCaseData.orderId || '-'}`;
         }
         if (plateInput) plateInput.value = activeCaseData.licensePlate || '';
-        if (estDateInput) estDateInput.value = activeCaseData.estimatedCompletionDate || '';
+        if (estDateInput) estDateInput.value = activeCaseData.estimatedCompletionDate ? String(activeCaseData.estimatedCompletionDate).slice(0, 10) : '';
         if (noteInput) noteInput.value = activeCaseData.note || '';
       } else {
         if (metaEl) metaEl.textContent = 'Chưa chọn hồ sơ đăng ký.';
@@ -501,7 +526,7 @@
       if (apiChecklistItems.length === 0) {
         container.innerHTML = `
           <div style="padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); background: var(--pmf-gray-50); border-radius: var(--radius-md); border: 1px dashed var(--pmf-gray-300);">
-            Hồ sơ đăng ký này chưa có hạng mục checklist nào trên hệ thống. Bạn vẫn có thể cập nhật thông tin hồ sơ ở trên và bấm "Lưu Trạng Thái Hồ Sơ".
+            Hồ sơ đăng ký này chưa có hạng mục kiểm tra nào. Bạn vẫn có thể cập nhật thông tin ở trên và bấm "Lưu Trạng Thái Hồ Sơ".
           </div>
         `;
         updateProgress();
@@ -520,7 +545,7 @@
             <input type="checkbox" class="api-checklist-toggle" data-item-id="${escapeHtml(item.id)}" ${isDone ? 'checked' : ''} aria-label="${escapeHtml(item.documentType)}">
             <div class="checkbox-content">
               <div class="checkbox-title">${escapeHtml(item.documentType)}</div>
-              <div class="checkbox-desc">Trạng thái: <strong>${escapeHtml(item.status)}</strong>${item.note ? ' • ' + escapeHtml(item.note) : ''}</div>
+              <div class="checkbox-desc">Trạng thái: <strong>${escapeHtml(trStatus(item.status))}</strong>${item.note ? ' • ' + escapeHtml(item.note) : ''}</div>
             </div>
           </div>
           <div style="display: flex; gap: 0.4rem;">
@@ -545,11 +570,11 @@
               ifMatch: itemRes.etag,
               idempotent: true,
             });
-            notifySuccess('Đã cập nhật trạng thái hạng mục checklist.', 'Cập Nhật Thành Công');
+            notifySuccess('Đã cập nhật trạng thái hạng mục hồ sơ.', 'Cập Nhật Thành Công');
             await loadSelectedCase(activeCaseId);
           } catch (err) {
             if (el.tagName === 'INPUT') el.checked = !el.checked;
-            notifyError(err, 'Không thể cập nhật hạng mục checklist');
+            notifyError(err, 'Không thể cập nhật hạng mục hồ sơ');
           }
         });
       });
@@ -577,7 +602,7 @@
         apiChecklistItems = Array.isArray(clRes?.data) ? clRes.data : [];
         renderApiChecklist();
       } catch (err) {
-        notifyError(err, 'Không thể tải checklist hồ sơ');
+        notifyError(err, 'Không thể tải danh mục hồ sơ');
       }
     }
 
@@ -622,7 +647,7 @@
             apiCases.forEach(c => {
               const opt = document.createElement('option');
               opt.value = c.id;
-              opt.textContent = `${c.id.slice(0, 8)} - Đơn ${(c.orderId || '').slice(0, 8)} (${c.status})${c.licensePlate ? ' - ' + c.licensePlate : ''}`;
+              opt.textContent = `${c.id.slice(0, 8)} - Đơn ${(c.orderId || '').slice(0, 8)} (${trStatus(c.status)})${c.licensePlate ? ' - ' + c.licensePlate : ''}`;
               orderSelect.appendChild(opt);
             });
           }
@@ -719,7 +744,7 @@
           const type = selectedOption ? selectedOption.getAttribute('data-type') : null;
           if (type) setClientType(type);
           if (typeof window.pmfToast === 'function') {
-            window.pmfToast(escapeHtml('Đã tải bộ checklist hồ sơ của đơn: ' + selectedOption.text.split(' - ')[0]), 'info');
+            window.pmfToast(escapeHtml('Đã tải hồ sơ của đơn: ' + selectedOption.text.split(' - ')[0]), 'info');
           }
         });
       }
@@ -734,13 +759,13 @@
             const payload = {};
             if (plateVal) payload.licensePlate = plateVal;
             if (estDateVal) payload.estimatedCompletionDate = estDateVal;
-            payload.note = noteVal || 'Đã kiểm tra checklist hồ sơ đăng ký';
+            payload.note = noteVal || 'Đã kiểm tra danh mục hồ sơ đăng ký';
             await handleCaseUpdate(payload, 'Đã lưu thông tin hồ sơ đăng ký lên hệ thống!');
             return;
           }
 
           if (typeof window.pmfToast === 'function') {
-            window.pmfToast('Đã lưu thành công trạng thái kiểm tra hồ sơ đăng ký. Dữ liệu đã đồng bộ sang phòng kế toán và tư vấn bán hàng!', 'success', 'Lưu Checklist Thành Công');
+            window.pmfToast('Đã lưu trạng thái kiểm tra hồ sơ đăng ký!', 'success', 'Lưu Hồ Sơ Thành Công');
           }
         });
       }

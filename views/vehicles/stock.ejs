@@ -79,14 +79,14 @@
         <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
           <a href="/">Trang chủ</a>
           <span>/</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Tra cứu Stock bán hàng đa chiều</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Tồn kho bán hàng</span>
         </nav>
 
         <h1 class="pmf-page-title">
-          Tra Cứu Stock Bán Hàng Đa Chiều
+          Tồn Kho Bán Hàng
         </h1>
         <p class="pmf-page-subtitle">
-          Công cụ hỗ trợ Tư Vấn Bán Hàng (Sale) &amp; Quản lý kiểm tra nhanh lượng xe sẵn sàng, xe đang về theo từng dòng xe, phiên bản và màu sắc để chốt hợp đồng tức thì.
+          Kiểm tra nhanh lượng xe sẵn sàng và xe đang về theo từng dòng xe, phiên bản và màu sắc.
         </p>
       </div>
 
@@ -105,7 +105,7 @@
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Tồn Khả Dụng Bán</span>
+          <span class="pmf-kpi-title">Tồn Khả Dụng</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
           </div>
@@ -113,27 +113,27 @@
         <div class="pmf-kpi-value" id="stock-kpi-available" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Có thể ráp đơn</span>
-          <span>Sẵn sàng khóa VIN nhận cọc</span>
+          <span>Sẵn sàng khóa VIN</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Sẵn Sàng Giao 24H (OK XE)</span>
+          <span class="pmf-kpi-title">Sẵn Giao 24H</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-subtle); color: var(--pmf-ford-blue);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
           </div>
         </div>
         <div class="pmf-kpi-value" id="stock-kpi-ready" style="color: var(--pmf-ford-blue);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Đạt chuẩn PDI</span>
-          <span>Bàn giao xe trong ngày</span>
+          <span class="pmf-kpi-trend up">Đạt kiểm tra</span>
+          <span>Giao trong ngày</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Dự Kiến Về Trong Tháng</span>
+          <span class="pmf-kpi-title">Dự Kiến Về Kho</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-ford-blue-light);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           </div>
@@ -141,21 +141,21 @@
         <div class="pmf-kpi-value" id="stock-kpi-incoming"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Xe đang về</span>
-          <span>Nhận cọc chờ xe theo hợp đồng</span>
+          <span>Nhận cọc chờ xe</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Đã Khóa Giữ Cọc</span>
+          <span class="pmf-kpi-title">Đang Giữ Cọc</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           </div>
         </div>
         <div class="pmf-kpi-value" id="stock-kpi-held" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend down">Tạm giữ 48h</span>
-          <span>Đang đợi kế toán duyệt cọc</span>
+          <span class="pmf-kpi-trend down">Tạm giữ 48 giờ</span>
+          <span>Đợi duyệt cọc</span>
         </div>
       </div>
     </div>
@@ -256,7 +256,7 @@
             Số Khung (VIN) Sẵn Sàng Giao Ngay Cho Cấu Hình Đang Chọn
           </h3>
           <p style="font-size: 0.825rem; color: var(--pmf-gray-500); margin: 0.25rem 0 0 0;">
-            Các xe đã hoàn tất kiểm tra kỹ thuật PDI, có sẵn tại kho Phú Mỹ Ford, có thể ký hợp đồng và hẹn ngày bàn giao xe trong 24h.
+            Các xe đã hoàn tất kiểm tra kỹ thuật, có sẵn tại kho Phú Mỹ Ford, có thể ký hợp đồng và hẹn giao trong 24 giờ.
           </p>
         </div>
         <span class="pmf-badge badge-ok pmf-num-display" id="badge-ready-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></span>
@@ -285,12 +285,12 @@
       <div id="veh-img-error-banner" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.825rem;"></div>
       <div class="pmf-vehicle-thumb" id="veh-img-preview-box" style="margin-bottom: 0;"></div>
       <div>
-        <label for="veh-img-file" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Tải ảnh mới từ máy (PNG/JPEG, tối đa 5MB)</label>
+        <label for="veh-img-file" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Tải ảnh mới từ máy (tối đa 5MB)</label>
         <input type="file" id="veh-img-file" accept="image/png,image/jpeg" style="width: 100%; font-size: 16px; min-height: 44px; padding: 0.4rem 0;">
-        <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Lưu trực tiếp lên Supabase Storage private bucket và gắn preview vào phiên bản đang chọn.</div>
+        <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Lưu trực tiếp trên hệ thống và áp dụng cho phiên bản đang chọn.</div>
       </div>
       <div>
-        <label for="veh-img-url" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Hoặc nhập URL ảnh (https://, /images/... hoặc /api/v1/files/...)</label>
+        <label for="veh-img-url" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Hoặc dán đường dẫn ảnh</label>
         <input type="text" id="veh-img-url" class="pmf-search-input" placeholder="/images/vehicles/ranger.jpg" style="width: 100%; padding: 0 0.9rem; font-size: 16px;">
       </div>
     </div>
@@ -575,7 +575,7 @@
         } else {
           stockItems = [];
           stockError = stockRes.reason;
-          showToast(window.pmfApi.formatApiError(stockRes.reason), 'error', 'Không thể tải dữ liệu Stock');
+          showToast(window.pmfApi.formatApiError(stockRes.reason), 'error', 'Không thể tải dữ liệu tồn kho');
         }
 
         models = buildApiModels();
@@ -922,12 +922,30 @@
           container.innerHTML = readyList.map(v => {
             const colorObj = apiColors.find(c => c.id === v.colorId);
             const colorName = colorObj ? colorObj.name : v.colorId;
+            const statusFallbackMap = {
+              available: 'Sẵn sàng bán',
+              OK: 'Sẵn sàng bán',
+              OK_XE: 'Sẵn sàng bán',
+              ready: 'Sẵn sàng bán',
+              held: 'Đang giữ cọc',
+              allocated: 'Đã khóa xe',
+              incoming: 'Đang về kho',
+              delivered: 'Đã bàn giao',
+              sold: 'Đã bàn giao'
+            };
+            const rawStatus = v.availabilityStatus || '';
+            const apiTranslated = (window.pmfApi && typeof window.pmfApi.translateStatus === 'function')
+              ? window.pmfApi.translateStatus(rawStatus)
+              : '';
+            const statusLabel = (apiTranslated && apiTranslated !== rawStatus)
+              ? apiTranslated
+              : (statusFallbackMap[rawStatus] || statusFallbackMap[String(rawStatus).toLowerCase()] || rawStatus || 'Chưa rõ');
             return `
               <div class="pmf-ready-vin-item">
                 <div>
                   <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
                     <span class="pmf-num-display" style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 1rem; letter-spacing: 0.02em;">${escapeHtml(v.vin || '(Chưa có VIN)')}</span>
-                    <span class="pmf-badge badge-ok">${escapeHtml(v.availabilityStatus)}</span>
+                    <span class="pmf-badge badge-ok">${escapeHtml(statusLabel)}</span>
                   </div>
                   <div style="font-size: 0.825rem; color: var(--pmf-gray-600); margin-top: 0.3rem;">
                     Màu: <strong>${escapeHtml(colorName)}</strong> | Vị trí: <strong>${escapeHtml(v.location || 'Chưa cập nhật')}</strong> | Số máy: <span class="pmf-num-display" style="font-weight: 600;">${escapeHtml(v.engineNumber || '---')}</span>
@@ -971,7 +989,7 @@
             <div>
               <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
                 <span class="pmf-num-display" style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 1rem; letter-spacing: 0.02em;">${escapeHtml(v.vin)}</span>
-                <span class="pmf-badge badge-ok">${escapeHtml(v.statusLabel || 'OK XE')}</span>
+                <span class="pmf-badge badge-ok">${escapeHtml(v.statusLabel || 'Sẵn giao')}</span>
               </div>
               <div style="font-size: 0.825rem; color: var(--pmf-gray-600); margin-top: 0.3rem;">
                 Màu: <strong>${escapeHtml(v.color)}</strong> | Vị trí: <strong>${escapeHtml(v.location || 'Kho Quận 7')}</strong> | Số máy: <span class="pmf-num-display" style="font-weight: 600;">${escapeHtml(v.engineNo || 'EN-WT26-9881')}</span>

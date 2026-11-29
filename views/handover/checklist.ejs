@@ -14,13 +14,13 @@
           <span>&rsaquo;</span>
           <a href="/handover">Bàn giao xe</a>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Checklist PDI & Phụ Kiện</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Kiểm Tra Xe Trước Giao</span>
         </nav>
         <h1 class="pmf-page-title">
-          CHECKLIST KIỂM TRA XE PDI & PHỤ KIỆN
+          Kiểm Tra Xe Trước Giao
         </h1>
         <p class="pmf-page-subtitle">
-          Quy trình kiểm tra 50 hạng mục tiêu chuẩn Ford Việt Nam dành cho Kỹ thuật viên & Sale cầm điện thoại kiểm tra quanh xe trước khi khách nhận.
+          Kiểm tra các hạng mục kỹ thuật và phụ kiện trước khi bàn giao xe cho khách.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -31,7 +31,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
-          <span>Tất Cả ĐẠT (Pass All)</span>
+          <span>Tất Cả Đạt</span>
         </button>
         <button type="button" class="btn btn-primary" id="btn-sign-pdi">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -40,7 +40,7 @@
             <line x1="16" y1="13" x2="8" y2="13"></line>
             <line x1="16" y1="17" x2="8" y2="17"></line>
           </svg>
-          <span>Ký Hoàn Tất PDI (OK XE)</span>
+          <span>Ký Hoàn Tất Kiểm Tra</span>
         </button>
       </div>
     </div>
@@ -63,31 +63,31 @@
         <div>
           <div style="font-size: 0.75rem; text-transform: uppercase; color: #DCE5F9; font-weight: 700;">Nhân sự thực hiện:</div>
           <div style="font-size: 0.95rem; font-weight: 700;" id="pdi-banner-ktv">KTV: Nguyễn Văn Minh</div>
-          <div style="font-size: 0.8rem; color: #DCE5F9;" id="pdi-banner-sale">Sale phụ trách: Nguyễn Văn Hùng</div>
+          <div style="font-size: 0.8rem; color: #DCE5F9;" id="pdi-banner-sale">Nhân viên phụ trách: Nguyễn Văn Hùng</div>
         </div>
         <div class="pmf-pdi-banner-status">
           <div style="font-size: 0.75rem; text-transform: uppercase; color: #DCE5F9; font-weight: 700;">Trạng thái kiểm tra:</div>
           <div style="display: inline-block; background: #16a34a; color: #fff; padding: 0.3rem 0.85rem; border-radius: var(--radius-full); font-weight: 800; font-size: 0.85rem; margin-top: 0.25rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="pdi-header-badge">
-            ĐẠT 100% (OK XE)
+            ĐẠT 100%
           </div>
         </div>
       </div>
     </div>
 
-    <!-- KHỐI ĐIỀU KIỆN BÀN GIAO THỰC TẾ (API READINESS & BLOCKERS) -->
+    <!-- KHỐI ĐIỀU KIỆN BÀN GIAO -->
     <div class="pmf-card" id="handover-readiness-panel" style="display: none; margin-bottom: 1.5rem; padding: 1.25rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.85rem;">
         <div style="flex: 1; min-width: min(100%, 260px);">
-          <label for="select-handover-target" style="display: block; font-size: 0.825rem; font-weight: 700; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Chọn hồ sơ bàn giao (API):</label>
+          <label for="select-handover-target" style="display: block; font-size: 0.825rem; font-weight: 700; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Chọn hồ sơ bàn giao:</label>
           <select id="select-handover-target" class="pmf-filter-select" style="width: 100%;"></select>
         </div>
         <div id="handover-readiness-status-badge"></div>
       </div>
-      <div style="font-size: 0.825rem; font-weight: 700; color: var(--pmf-gray-700); margin-bottom: 0.45rem;">Điều kiện & Cảnh báo chặn bàn giao (Readiness Blockers):</div>
+      <div style="font-size: 0.825rem; font-weight: 700; color: var(--pmf-gray-700); margin-bottom: 0.45rem;">Điều kiện & Cảnh báo trước bàn giao:</div>
       <div id="handover-readiness-blockers" style="display: flex; flex-wrap: wrap; gap: 0.5rem;"></div>
     </div>
 
-    <!-- 2. THANH TIẾN ĐỘ KIỂM TRA (PDI Progress) -->
+    <!-- 2. THANH TIẾN ĐỘ KIỂM TRA -->
     <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
         <span style="font-weight: 700; font-size: 0.9rem; color: var(--pmf-gray-800);">Tiến độ kiểm tra các hạng mục:</span>
@@ -102,10 +102,10 @@
       </div>
     </div>
 
-    <!-- 3. CÁC NHÓM HẠNG MỤC PDI CHI TIẾT (4 Cột/Thẻ) -->
+    <!-- 3. CÁC NHÓM HẠNG MỤC KIỂM TRA -->
     <div id="api-pdi-checklist-section" class="pmf-card" style="display: none; padding: 1.25rem; margin-bottom: 2rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--pmf-gray-200);">
-        <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">Hạng Mục Kiểm Tra Bàn Giao (Handover Checklist API)</h2>
+        <h2 style="font-size: 1rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">Hạng Mục Kiểm Tra Bàn Giao</h2>
         <span class="pmf-badge badge-ok" id="api-pdi-count-badge">0 hạng mục</span>
       </div>
       <div id="api-pdi-checklist-list" style="display: flex; flex-direction: column; gap: 0.65rem;"></div>
@@ -390,6 +390,38 @@
         .replace(/'/g, '&#39;');
     }
 
+    function trStatus(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
+      }
+      const key = String(status || '').trim().toLowerCase();
+      const map = {
+        pending: 'Chờ kiểm tra',
+        in_progress: 'Đang kiểm tra',
+        ready: 'Sẵn sàng giao',
+        completed: 'Hoàn tất',
+        delivered: 'Đã bàn giao',
+        pass: 'Đạt',
+        passed: 'Đạt',
+        ok: 'Đạt',
+        fail: 'Không đạt',
+        failed: 'Không đạt'
+      };
+      return map[key] || (status ? String(status) : 'Chờ kiểm tra');
+    }
+
+    function normalizeBlockerMessage(msg) {
+      if (!msg) return 'Chưa đạt';
+      const raw = String(msg).trim();
+      const map = {
+        'Dieu kien ban giao chua duoc cau hinh.': 'Chưa có thông tin điều kiện bàn giao',
+        'Dieu kien ban giao chua duoc cau hinh': 'Chưa có thông tin điều kiện bàn giao',
+        'Dieu kien ban giao chua dat.': 'Điều kiện bàn giao chưa đạt',
+        'Dieu kien ban giao chua dat': 'Điều kiện bàn giao chưa đạt'
+      };
+      return map[raw] || raw;
+    }
+
     function showBanner(message) {
       const banner = document.getElementById('handover-checklist-api-banner');
       if (!banner) return;
@@ -459,7 +491,7 @@
 
       if (headerBadge) {
         if (percent === 100) {
-          headerBadge.textContent = 'ĐẠT 100% (OK XE)';
+          headerBadge.textContent = 'ĐẠT 100% CHUẨN';
           headerBadge.style.background = '#16a34a';
         } else {
           headerBadge.textContent = `ĐẠT ${percent}% (ĐANG KIỂM TRA)`;
@@ -486,11 +518,11 @@
         const saleEl = document.getElementById('pdi-banner-sale');
 
         if (vehEl) vehEl.textContent = activeHandover.note || 'Hồ sơ bàn giao xe';
-        if (ordEl) ordEl.textContent = `Đơn: ${activeHandover.orderCode || activeHandover.orderId || '-'} • Trạng thái: ${activeHandover.status}`;
+        if (ordEl) ordEl.textContent = `Đơn: ${activeHandover.orderCode || activeHandover.orderId || '-'} • Trạng thái: ${trStatus(activeHandover.status)}`;
         if (vinEl) vinEl.textContent = activeHandover.vehicleId || 'Chưa phân bổ VIN';
         if (engEl) engEl.textContent = `Mã bàn giao: ${activeHandover.id.slice(0, 8)}`;
-        if (ktvEl) ktvEl.textContent = `Phụ trách kiểm tra: Hệ thống PDI`;
-        if (saleEl) saleEl.textContent = `Sale ID: ${(activeHandover.saleId || '').slice(0, 8)}`;
+        if (ktvEl) ktvEl.textContent = `Phụ trách kiểm tra: Bộ phận kỹ thuật`;
+        if (saleEl) saleEl.textContent = `Mã nhân viên: ${(activeHandover.saleId || '').slice(0, 8)}`;
       }
 
       if (statusBadgeEl) {
@@ -504,10 +536,10 @@
       if (blockersEl) {
         const blockers = (activeReadiness && Array.isArray(activeReadiness.blockers)) ? activeReadiness.blockers : [];
         if (activeReadiness && activeReadiness.ready) {
-          blockersEl.innerHTML = '<span class="pmf-badge badge-ok">Không có điều kiện chặn (Ready = true)</span>';
+          blockersEl.innerHTML = '<span class="pmf-badge badge-ok">Đủ điều kiện bàn giao</span>';
         } else if (blockers.length > 0) {
           blockersEl.innerHTML = blockers.map(b =>
-            `<span class="pmf-badge badge-cho-coc">${escapeHtml(b.message || 'Chưa đạt')} (${escapeHtml(b.code || 'BLOCKER')})</span>`
+            `<span class="pmf-badge badge-cho-coc">${escapeHtml(normalizeBlockerMessage(b.message))}</span>`
           ).join('');
         } else {
           blockersEl.innerHTML = '<span style="color: var(--pmf-gray-500); font-size: 0.825rem;">Chưa có dữ liệu điều kiện bàn giao.</span>';
@@ -520,7 +552,7 @@
         if (activeChecklist.length === 0) {
           listEl.innerHTML = `
             <div style="padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); background: var(--pmf-gray-50); border-radius: var(--radius-md); border: 1px dashed var(--pmf-gray-300);">
-              Chưa có hạng mục checklist PDI nào cho hồ sơ bàn giao này trên hệ thống.
+              Chưa có hạng mục kiểm tra kỹ thuật nào cho hồ sơ bàn giao này.
             </div>
           `;
         } else {
@@ -532,7 +564,7 @@
               <input type="checkbox" class="api-pdi-item-checkbox" data-item-id="${escapeHtml(item.id)}" ${isPassed ? 'checked' : ''}>
               <div>
                 <div class="pdi-title">[${escapeHtml(item.itemCode)}] ${escapeHtml(item.description)}</div>
-                <div class="pdi-desc">Kết quả: <strong>${escapeHtml(item.result || 'pending')}</strong>${item.note ? ' • ' + escapeHtml(item.note) : ''}</div>
+                <div class="pdi-desc">Kết quả: <strong>${escapeHtml(item.result ? trStatus(item.result) : 'Chờ kiểm tra')}</strong>${item.note ? ' • ' + escapeHtml(item.note) : ''}</div>
               </div>
             `;
             listEl.appendChild(row);
@@ -549,11 +581,11 @@
                   body: { result: nextResult },
                   ifMatch: itemRes.etag,
                 });
-                notifySuccess('Đã cập nhật hạng mục PDI.', 'Cập Nhật Thành Công');
+                notifySuccess('Đã cập nhật hạng mục kiểm tra.', 'Cập Nhật Thành Công');
                 await selectHandover(activeHandover.id);
               } catch (err) {
                 this.checked = !this.checked;
-                notifyError(err, 'Không thể cập nhật hạng mục PDI');
+                notifyError(err, 'Không thể cập nhật hạng mục kiểm tra');
               }
             });
           });
@@ -682,7 +714,7 @@
             apiHandovers.forEach(h => {
               const opt = document.createElement('option');
               opt.value = h.id;
-              opt.textContent = `${h.orderCode || h.orderId.slice(0, 8)} - ${h.id.slice(0, 8)} (${h.status})`;
+              opt.textContent = `${h.orderCode || h.orderId.slice(0, 8)} - ${h.id.slice(0, 8)} (${trStatus(h.status)})`;
               selectEl.appendChild(opt);
             });
           }
@@ -725,7 +757,7 @@
             if (firstCheckbox) {
               firstCheckbox.click();
             } else if (typeof window.pmfToast === 'function') {
-              window.pmfToast('Chưa có hạng mục PDI nào từ API để đánh dấu.', 'info');
+              window.pmfToast('Chưa có hạng mục kiểm tra nào để đánh dấu.', 'info');
             }
             return;
           }
@@ -734,7 +766,7 @@
           });
           updatePdiProgress();
           if (typeof window.pmfToast === 'function') {
-            window.pmfToast('Đã đánh dấu ĐẠT cho toàn bộ 20 tiêu chuẩn kiểm tra xe PDI!', 'success', 'Pass All Thành Công');
+            window.pmfToast('Đã đánh dấu ĐẠT cho toàn bộ 20 tiêu chuẩn kiểm tra xe!', 'success', 'Đánh Dấu Đạt Tất Cả');
           }
         });
       }
@@ -752,25 +784,25 @@
             const nowIso = new Date().toISOString();
             if (window.pmfModal) {
               window.pmfModal({
-                title: 'Ký Hoàn Tất PDI & Bàn Giao Xe',
+                title: 'Ký Hoàn Tất Kiểm Tra & Bàn Giao Xe',
                 bodyHtml: `
                   <div style="font-size: 0.875rem;">
                     <div style="background: var(--pmf-ford-blue-50); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
                       <div><strong>Mã bàn giao:</strong> ${escapeHtml(activeHandover.id)}</div>
                       <div><strong>Đơn hàng:</strong> ${escapeHtml(activeHandover.orderCode || activeHandover.orderId)}</div>
-                      <div><strong>Trạng thái Readiness:</strong> ${activeReadiness && activeReadiness.ready ? 'Đủ điều kiện' : 'Chưa đủ điều kiện'}</div>
+                      <div><strong>Điều kiện bàn giao:</strong> ${activeReadiness && activeReadiness.ready ? 'Đủ điều kiện' : 'Chưa đủ điều kiện'}</div>
                     </div>
                     <div style="margin-bottom: 0.75rem;">
-                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Mã tài liệu biên bản đã ký (signedDocumentId - UUID):</label>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Mã tài liệu biên bản đã ký:</label>
                       <input type="text" id="pdi-modal-signed-doc-id" class="form-input" value="${escapeHtml(defaultDocUuid)}" placeholder="00000000-0000-0000-0000-000000000000" style="width: 100%; min-height: 44px; font-size: 16px; font-family: monospace;">
                     </div>
                     <div style="margin-bottom: 0.75rem;">
-                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Thời điểm bàn giao (ISO 8601):</label>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Thời điểm bàn giao:</label>
                       <input type="text" id="pdi-modal-handover-at" class="form-input" value="${escapeHtml(nowIso)}" style="width: 100%; min-height: 44px; font-size: 16px; font-family: monospace;">
                     </div>
                     <div>
-                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú hoàn tất PDI & bàn giao:</label>
-                      <textarea id="pdi-modal-note" class="form-input" style="width: 100%; height: 68px; font-size: 16px; resize: none;">Đã kiểm tra PDI đạt chuẩn, sẵn sàng bàn giao xe.</textarea>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú hoàn tất kiểm tra & bàn giao:</label>
+                      <textarea id="pdi-modal-note" class="form-input" style="width: 100%; height: 68px; font-size: 16px; resize: none;">Đã kiểm tra đạt chuẩn, sẵn sàng bàn giao xe.</textarea>
                     </div>
                   </div>
                 `,
@@ -780,7 +812,7 @@
                   const handoverAt = (document.getElementById('pdi-modal-handover-at')?.value || nowIso).trim();
                   const note = (document.getElementById('pdi-modal-note')?.value || '').trim();
                   if (!signedDocumentId) {
-                    notifyError({ code: 'VALIDATION_ERROR', message: 'Vui lòng nhập UUID tài liệu biên bản đã ký (signedDocumentId).' }, 'Thiếu biên bản đã ký');
+                    notifyError({ code: 'VALIDATION_ERROR', message: 'Vui lòng nhập mã tài liệu biên bản đã ký.' }, 'Thiếu biên bản đã ký');
                     return;
                   }
                   try {
@@ -790,7 +822,7 @@
                       { handoverAt, signedDocumentId, note },
                       fresh.etag
                     );
-                    notifySuccess('Đã ký hoàn tất PDI & bàn giao xe thành công!', 'Hoàn Tất Bàn Giao');
+                    notifySuccess('Đã ký hoàn tất kiểm tra & bàn giao xe!', 'Hoàn Tất Bàn Giao');
                     await selectHandover(activeHandover.id);
                   } catch (err) {
                     notifyError(err, 'Không thể hoàn tất bàn giao xe');
@@ -803,7 +835,7 @@
 
           if (window.pmfModal) {
             window.pmfModal({
-              title: 'Ký Xác Nhận Hoàn Tất PDI (OK XE)',
+              title: 'Ký Xác Nhận Kiểm Tra Trước Giao',
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
                   <div style="background: var(--pmf-success-bg); padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-success-border);">
@@ -813,7 +845,7 @@
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Họ tên Kỹ thuật viên PDI ký xác nhận:</label>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Họ tên Kỹ thuật viên ký xác nhận:</label>
                     <input type="text" class="form-input" value="Nguyễn Văn Minh (KTV Trưởng)" style="width: 100%; min-height: 44px; font-size: 16px;">
                   </div>
 
@@ -823,10 +855,10 @@
                   </div>
                 </div>
               `,
-              confirmText: 'Ký Xác Nhận PDI',
+              confirmText: 'Ký Xác Nhận Hoàn Tất',
               onConfirm: () => {
                 if (typeof window.pmfToast === 'function') {
-                  window.pmfToast('Biên bản PDI đã được ký xác nhận điện tử! Xe chuyển sang trạng thái "SẴN SÀNG GIAO" trên hệ thống toàn đại lý.', 'success', 'Hoàn Tất PDI Xe', 5000);
+                  window.pmfToast('Biên bản đã được ký xác nhận điện tử! Xe chuyển sang trạng thái "Sẵn sàng giao".', 'success', 'Hoàn Tất Kiểm Tra Xe', 5000);
                 }
               }
             });

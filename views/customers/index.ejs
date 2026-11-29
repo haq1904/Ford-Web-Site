@@ -11,14 +11,14 @@
         <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
           <a href="/">Trang chủ</a>
           <span>/</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Hồ sơ khách hàng CRM</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Khách hàng</span>
         </nav>
 
         <h1 class="pmf-page-title">
-          Quản Lý Khách Hàng & Hồ Sơ CRM
+          Khách Hàng
         </h1>
         <p class="pmf-page-subtitle">
-          Quản lý tập trung dữ liệu khách hàng cá nhân và doanh nghiệp, lịch sử mua xe, giấy tờ pháp lý và phân công Sale chăm sóc.
+          Quản lý khách hàng cá nhân, doanh nghiệp, lịch sử mua xe và nhân viên phụ trách.
         </p>
       </div>
 
@@ -28,37 +28,37 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <span>Kiểm Tra Trùng Deal (LMS)</span>
+          <span>Chống Trùng Khách</span>
         </a>
         <button type="button" id="btn-open-create-customer" class="btn btn-primary">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          <span>+ Thêm Khách Hàng Mới</span>
+          <span>Thêm Khách Hàng</span>
         </button>
       </div>
     </div>
 
-    <!-- 1. KPI THỐNG KÊ CRM (4 Cards) -->
+    <!-- 1. KPI KHÁCH HÀNG (4 Cards) -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Tổng Khách Hàng CRM</span>
+          <span class="pmf-kpi-title">Tổng Khách Hàng</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-subtle); color: var(--pmf-ford-blue);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           </div>
         </div>
         <div class="pmf-kpi-value" id="kpi-total-cust"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">CRM</span>
-          <span>Được quản lý trên hệ thống LMS Phú Mỹ Ford</span>
+          <span class="pmf-kpi-trend up">Toàn đại lý</span>
+          <span>Hồ sơ hệ thống</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Khách Hàng Doanh Nghiệp</span>
+          <span class="pmf-kpi-title">Doanh Nghiệp</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-purple-bg); color: var(--pmf-purple);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
           </div>
@@ -66,21 +66,21 @@
         <div class="pmf-kpi-value" id="kpi-company-cust" style="color: var(--pmf-purple);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Có MST</span>
-          <span>Khách hàng dự án và mua xe theo lô</span>
+          <span>Khách doanh nghiệp</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div class="pmf-kpi-header">
-          <span class="pmf-kpi-title">Khách Hàng Cá Nhân</span>
+          <span class="pmf-kpi-title">Khách Cá Nhân</span>
           <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
           </div>
         </div>
         <div class="pmf-kpi-value" id="kpi-deal-cust" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Hồ sơ cá nhân</span>
-          <span>Khách hàng mua xe tiêu dùng</span>
+          <span class="pmf-kpi-trend neutral">Cá nhân</span>
+          <span>Khách tiêu dùng</span>
         </div>
       </div>
 
@@ -93,8 +93,8 @@
         </div>
         <div class="pmf-kpi-value" id="kpi-won-cust" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Closed Won</span>
-          <span>Đã nhận bàn giao xe thành công</span>
+          <span class="pmf-kpi-trend up">Đã giao xe</span>
+          <span>Theo bộ lọc</span>
         </div>
       </div>
     </div>
@@ -110,7 +110,7 @@
             type="text" 
             id="cust-search-input" 
             class="pmf-search-input" 
-            placeholder="Tìm theo tên, SĐT, CCCD, MST, Sale..."
+            placeholder="Tìm theo tên, SĐT, CCCD, MST..."
             aria-label="Tìm kiếm khách hàng"
           >
         </div>
@@ -121,9 +121,9 @@
           <option value="COMPANY">Khách hàng Doanh nghiệp</option>
         </select>
 
-        <select id="cust-filter-status" class="pmf-filter-select" aria-label="Lọc theo trạng thái deal">
+        <select id="cust-filter-status" class="pmf-filter-select" aria-label="Lọc theo trạng thái">
           <option value="">Tất cả trạng thái</option>
-          <option value="ACTIVE_DEAL">Đang có Deal mở</option>
+          <option value="ACTIVE_DEAL">Đang có cơ hội mở</option>
           <option value="PROSPECT">Khách tiềm năng</option>
           <option value="CLOSED_WON">Đã bàn giao xe</option>
         </select>
@@ -146,7 +146,7 @@
             <th style="width: 140px;">Loại Khách</th>
             <th style="width: 150px;">Số Điện Thoại</th>
             <th>Địa Chỉ Liên Hệ</th>
-            <th style="width: 150px;">Sale Phụ Trách</th>
+            <th style="width: 150px;">Nhân Viên Phụ Trách</th>
             <th style="width: 130px; text-align: center;">Trạng Thái</th>
             <th style="width: 150px; text-align: center;">Thao Tác</th>
           </tr>
@@ -196,7 +196,7 @@
 <div class="pmf-modal-backdrop" id="modal-create-customer" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="pmf-modal-dialog" style="max-width: 580px;">
     <div class="pmf-modal-header">
-      <h3 class="pmf-modal-title">Thêm Khách Hàng Mới Vào CRM</h3>
+      <h3 class="pmf-modal-title">Thêm Khách Hàng Mới</h3>
       <button type="button" class="pmf-modal-close" id="btn-close-create-cust" aria-label="Đóng">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
       </button>
@@ -207,11 +207,11 @@
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Loại Khách Hàng</label>
-        <div style="display: flex; gap: 1.5rem;">
-          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.9rem; min-height: 44px;">
+        <div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
+          <label class="pmf-radio-label" style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 16px; min-height: 44px;">
             <input type="radio" name="new-cust-type" value="INDIVIDUAL" checked> Cá Nhân
           </label>
-          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.9rem; min-height: 44px;">
+          <label class="pmf-radio-label" style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 16px; min-height: 44px;">
             <input type="radio" name="new-cust-type" value="COMPANY"> Doanh Nghiệp (Có MST)
           </label>
         </div>
@@ -244,11 +244,11 @@
       </div>
 
       <div>
-        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Sale Phụ Trách</label>
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Nhân Viên Phụ Trách</label>
         <select id="new-cust-sale" class="pmf-filter-select" style="width: 100%;">
-          <option value="Nguyễn Văn Hùng">Nguyễn Văn Hùng (Sale 01)</option>
-          <option value="Trần Thị Thu">Trần Thị Thu (Sale 02)</option>
-          <option value="Lê Hoàng Nam">Lê Hoàng Nam (Sale 03)</option>
+          <option value="Nguyễn Văn Hùng">Nguyễn Văn Hùng (NV 01)</option>
+          <option value="Trần Thị Thu">Trần Thị Thu (NV 02)</option>
+          <option value="Lê Hoàng Nam">Lê Hoàng Nam (NV 03)</option>
         </select>
       </div>
     </div>
@@ -289,11 +289,27 @@
     const openCreateBtn = document.getElementById('btn-open-create-customer');
 
     const STATUS_MAP = {
-      'ACTIVE_DEAL': { label: 'Đang có Deal', class: 'badge-dang-giu' },
-      'PROSPECT': { label: 'Tiềm Năng', class: 'badge-ok-xe' },
-      'CLOSED_WON': { label: 'Đã Bàn Giao', class: 'badge-ok' },
-      'CRM_ACTIVE': { label: 'Hồ sơ CRM', class: 'badge-ok-xe' }
+      'ACTIVE_DEAL': { label: 'Đang theo dõi', class: 'badge-dang-giu' },
+      'PROSPECT': { label: 'Tiềm năng', class: 'badge-ok-xe' },
+      'CLOSED_WON': { label: 'Đã bàn giao', class: 'badge-ok' },
+      'CRM_ACTIVE': { label: 'Đang lưu hồ sơ', class: 'badge-ok-xe' }
     };
+
+    function translateStatusVi(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
+      }
+      const map = {
+        active: 'Đang hoạt động',
+        inactive: 'Ngưng hoạt động',
+        new: 'Mới tạo',
+        pending: 'Chờ xử lý',
+        completed: 'Hoàn tất',
+        cancelled: 'Đã hủy'
+      };
+      const k = String(status || '').trim().toLowerCase();
+      return map[k] || status || 'Đang hoạt động';
+    }
 
     function escapeHtml(val) {
       if (val === null || val === undefined) return '';
@@ -458,7 +474,7 @@
 
       tbody.innerHTML = filtered.map(c => {
         const isCompany = c.type === 'COMPANY';
-        const st = STATUS_MAP[c.status] || { label: c.status, class: 'badge-ok' };
+        const st = STATUS_MAP[c.status] || { label: translateStatusVi(c.status), class: 'badge-ok' };
         const idNumDisplay = isCompany
           ? (c.taxCode === null ? 'Ẩn theo quyền' : (c.taxCode || '---'))
           : (c.idCard === null ? 'Ẩn theo quyền' : (c.idCard || '---'));
@@ -496,7 +512,7 @@
               <div style="font-size: 0.85rem; color: var(--pmf-gray-700); line-height: 1.4;">${escapeHtml(addressDisplay)}</div>
             </td>
 
-            <td data-label="Sale Phụ Trách">
+            <td data-label="Nhân Viên Phụ Trách">
               <div style="font-weight: 600; color: var(--pmf-gray-800);">${escapeHtml(c.assignedSale || 'Chưa gán')}</div>
               <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">Tư vấn bán hàng</div>
             </td>
@@ -551,7 +567,7 @@
       currentCustomer = c;
 
       document.getElementById('cust-modal-name').textContent = c.name;
-      document.getElementById('cust-modal-id').textContent = `Mã CRM: ${c.id}`;
+      document.getElementById('cust-modal-id').textContent = `Mã hồ sơ: ${c.id}`;
 
       const isCompany = c.type === 'COMPANY';
       const body = document.getElementById('cust-modal-body');
@@ -747,7 +763,7 @@
         if (window.pmfMock && typeof window.pmfMock.checkDealConflict === 'function') {
           const check = window.pmfMock.checkDealConflict(phone);
           if (check.conflict) {
-            showToast(`Số điện thoại ${phone} đã được phụ trách bởi ${check.customer.assignedSale}. Vui lòng kiểm tra lại trên công cụ Chống Trùng Deal!`, 'error', 'Trùng Deal LMS');
+            showToast(`Số điện thoại ${phone} đã được phụ trách bởi ${check.customer.assignedSale}. Vui lòng kiểm tra trùng khách trước!`, 'error', 'Trùng khách hàng');
             return;
           }
         }
@@ -769,7 +785,7 @@
         customers.unshift(newCust);
         closeCreateModal();
         renderTable();
-        showToast(`Đã thêm thành công khách hàng "${name}" vào hệ thống CRM!`, 'success');
+        showToast(`Đã thêm khách hàng "${name}".`, 'success');
         return;
       }
 
@@ -797,7 +813,7 @@
         document.getElementById('new-cust-idcard').value = '';
         document.getElementById('new-cust-email').value = '';
         document.getElementById('new-cust-address').value = '';
-        showToast(`Đã thêm thành công khách hàng "${name}" vào hệ thống CRM!`, 'success');
+        showToast(`Đã thêm khách hàng "${name}".`, 'success');
         await loadCustomers();
       } catch (err) {
         const msg = window.pmfApi.formatApiError(err);

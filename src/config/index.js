@@ -5,8 +5,20 @@ function loadConfig(env = process.env) {
   const ttl = Number(env.SESSION_TTL_SECONDS || 28800);
   const limit = Number(env.LOGIN_LIMIT || 10);
   const windowSeconds = Number(env.LOGIN_WINDOW_SECONDS || 900);
+  const ipFailLimit = Number(env.LOGIN_IP_FAIL_LIMIT || Math.max(limit * 5, 50));
+  const dbPoolMax = Number(env.DB_POOL_MAX || 10);
+  const dbConnectionTimeoutMs = Number(env.DB_CONNECTION_TIMEOUT_MS || 10000);
+  const dbStatementTimeoutMs = Number(env.DB_STATEMENT_TIMEOUT_MS || 15000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT is invalid');
-  for (const [name, value] of [['SESSION_TTL_SECONDS', ttl], ['LOGIN_LIMIT', limit], ['LOGIN_WINDOW_SECONDS', windowSeconds]]) {
+  for (const [name, value] of [
+    ['SESSION_TTL_SECONDS', ttl],
+    ['LOGIN_LIMIT', limit],
+    ['LOGIN_WINDOW_SECONDS', windowSeconds],
+    ['LOGIN_IP_FAIL_LIMIT', ipFailLimit],
+    ['DB_POOL_MAX', dbPoolMax],
+    ['DB_CONNECTION_TIMEOUT_MS', dbConnectionTimeoutMs],
+    ['DB_STATEMENT_TIMEOUT_MS', dbStatementTimeoutMs],
+  ]) {
     if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${name} must be a positive integer`);
   }
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -33,6 +45,14 @@ function loadConfig(env = process.env) {
   if (!/^[a-z0-9][a-z0-9._-]{0,99}$/.test(bucket)) {
     throw new Error('SUPABASE_PRIVATE_BUCKET is invalid');
   }
+  const avatarMaxBytes = Number(env.PROFILE_AVATAR_MAX_BYTES || 2 * 1024 * 1024);
+  if (!Number.isSafeInteger(avatarMaxBytes) || avatarMaxBytes < 1 || avatarMaxBytes > 5 * 1024 * 1024) {
+    throw new Error('PROFILE_AVATAR_MAX_BYTES must be between 1 and 5242880');
+  }
+  const avatarBucket = env.SUPABASE_PROFILE_AVATAR_BUCKET || bucket;
+  if (!/^[a-z0-9][a-z0-9._-]{0,99}$/.test(avatarBucket)) {
+    throw new Error('SUPABASE_PROFILE_AVATAR_BUCKET is invalid');
+  }
 
   return {
     port,
@@ -44,12 +64,22 @@ function loadConfig(env = process.env) {
     ttl,
     limit,
     windowSeconds,
+    ipFailLimit,
+    db: {
+      max: dbPoolMax,
+      connectionTimeoutMillis: dbConnectionTimeoutMs,
+      statementTimeoutMs: dbStatementTimeoutMs,
+    },
     storage: {
       url: env.SUPABASE_URL || '',
       key: env.SUPABASE_SERVICE_ROLE_KEY || '',
       bucket,
       maxBytes,
       allowedTypes: ['application/pdf', 'image/png', 'image/jpeg'],
+    },
+    profile: {
+      avatarBucket,
+      avatarMaxBytes,
     },
   };
 }

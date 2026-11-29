@@ -25,8 +25,10 @@ All SQL files reside in `supabase/migrations/` and must be applied in strict tim
 | 15 | `20261128059000_approval_revision.sql` | Alters `approval_requests` | Adds `approval_requests.version`; function `approval_increment_version()`; trigger `approval_version`; indexes `approval_requests_requested_created_idx`, `approval_requests_order_idx`, `approval_requests_deal_idx` |
 | 16 | `20261128060000_handover_revision.sql` | Alters `handovers`, `handover_checklist_items` | Adds `version` to both tables; function `handover_increment_version()`; triggers `handover_revision`, `handover_checklist_revision` |
 | 17 | `20261128061000_ford_orders_revision.sql` | Alters `ford_order_requests` | Adds `version bigint not null default 1`; function `ford_order_requests_increment_version()`; trigger `ford_order_requests_revision` |
+| 18 | `20261128070000_vehicle_images.sql` | Alters `vehicle_models`, `vehicle_variants` | Adds nullable `image_url` and `image_file_id` references to `stored_files` |
+| 19 | `20261128071000_profile_avatar.sql` | Alters `users`; creates `profile_avatar_cleanup` | Adds nullable `users.avatar_file_id` reference and partial index; queues detached private avatar objects for server-only retry; RLS enabled and public/anon/authenticated privileges revoked |
 
-## Cross-Migration Audit Results (`20261128000000` .. `20261128061000`)
+## Cross-Migration Audit Results (`20261128000000` .. `20261128071000`)
 
 1. **Function names**: All 20 `public.*` functions across `000000`–`061000` have distinct names (`set_updated_at`, `prevent_history_modification`, `prevent_signed_version_modification`, `revoke_disabled_user_sessions`, `vehicle_catalog_increment_version`, `account_increment_version`, `account_role_changed`, `account_role_code_changed`, `customer_increment_version`, `deal_increment_version`, `orders_increment_version`, `payment_increment_version`, `vehicle_increment_version`, `allocation_request_increment_version`, `finance_increment_version`, `document_increment_version`, `registration_increment_version`, `approval_increment_version`, `handover_increment_version`, `ford_order_requests_increment_version`). No collisions.
 2. **Column additions**: Every `ALTER TABLE ... ADD COLUMN` adds each column (`version`, `must_change_password`, `draft_clauses`, `draft_note`) to each target table at most once. No duplicate column errors.

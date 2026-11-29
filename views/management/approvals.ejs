@@ -14,31 +14,31 @@
           <span>&rsaquo;</span>
           <span style="color: var(--pmf-gray-700); font-weight: 600;">Ban Giám Đốc</span>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Trung Tâm Duyệt Ngoại Lệ</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Duyệt Ngoại Lệ</span>
         </nav>
         <h1 class="pmf-page-title">
-          TRUNG TÂM DUYỆT NGOẠI LỆ CHO QUẢN LÝ
+          Duyệt Ngoại Lệ
         </h1>
         <p class="pmf-page-subtitle">
-          Thẩm định và phê duyệt các đề xuất đặc biệt ngoài chính sách: Tranh chấp deal LMS, giữ VIN chưa đủ cọc, giảm giá vượt khung và hủy đơn hoàn cọc.
+          Thẩm định và phê duyệt các đề xuất đặc biệt ngoài chính sách bán hàng đại lý.
         </p>
       </div>
       <div class="pmf-page-actions">
         <button type="button" class="btn btn-primary" id="btn-create-approval" style="min-height: 44px;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-          <span>Tạo Đề Xuất Ngoại Lệ</span>
+          <span>Tạo Đề Xuất</span>
         </button>
       </div>
     </div>
 
     <div id="approvals-api-banner" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-error-border); background: var(--pmf-error-bg); color: var(--pmf-error); font-size: 0.875rem; font-weight: 600;"></div>
 
-    <!-- 1. LƯỚI CHỈ SỐ KPI DUYỆT NGOẠI LỆ -->
+    <!-- 1. LƯỚI CHỈ SỐ DUYỆT NGOẠI LỆ -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Yêu cầu chờ duyệt</span>
+            <span class="pmf-kpi-title">Chờ Duyệt</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-error-bg); color: var(--pmf-error);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
             </div>
@@ -47,14 +47,13 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend down">Ưu tiên cao</span>
-          <span>Đề xuất đang chờ ban giám đốc duyệt</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đã phê duyệt</span>
+            <span class="pmf-kpi-title">Đã Duyệt</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
@@ -63,14 +62,13 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Chấp thuận</span>
-          <span>Hỗ trợ Sale chốt deal</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tỷ lệ từ chối / Bác bỏ</span>
+            <span class="pmf-kpi-title">Đã Từ Chối</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
             </div>
@@ -78,15 +76,14 @@
           <div class="pmf-kpi-value" id="kpi-approvals-rejected"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Kiểm soát rủi ro</span>
-          <span>Bảo vệ biên lợi nhuận</span>
+          <span class="pmf-kpi-trend neutral">Ngoài chính sách</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tổng đề xuất ngoại lệ</span>
+            <span class="pmf-kpi-title">Tổng Đề Xuất</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
@@ -95,12 +92,11 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend neutral">Toàn hệ thống</span>
-          <span>Theo dõi phê duyệt</span>
         </div>
       </div>
     </div>
 
-    <!-- 2. BỘ LỌC TÌM KIẾM & TAB TRẠNG THÁI PILL -->
+    <!-- 2. BỘ LỌC TÌM KIẾM & TAB TRẠNG THÁI -->
     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.9rem;" id="approval-status-pills" role="tablist" aria-label="Lọc nhanh trạng thái phê duyệt">
       <button type="button" class="pmf-pill-tab active" data-status="">Tất cả đề xuất</button>
       <button type="button" class="pmf-pill-tab" data-status="CHO_DUYET">Chờ phê duyệt</button>
@@ -114,12 +110,12 @@
           <span class="pmf-search-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           </span>
-          <input type="text" id="approval-search" class="pmf-search-input" placeholder="Tìm theo tiêu đề, nhân sự đề xuất, nội dung ngoại lệ...">
+          <input type="text" id="approval-search" class="pmf-search-input" placeholder="Tìm theo tiêu đề, nhân sự đề xuất, nội dung...">
         </div>
 
         <select id="filter-approval-type" class="pmf-filter-select" aria-label="Loại ngoại lệ">
           <option value="">Tất cả 4 nhóm ngoại lệ</option>
-          <option value="TRUNG_DEAL_LMS">Tranh chấp trùng Deal LMS</option>
+          <option value="TRUNG_DEAL_LMS">Tranh chấp trùng khách hàng</option>
           <option value="GIU_VIN_NGOAI_LE">Giữ số VIN chưa đủ cọc</option>
           <option value="CHIET_KHAU_DAC_BIET">Chiết khấu / Giảm giá ngoài chính sách</option>
           <option value="HUY_DON_HOAN_COC">Hủy đơn hàng & Hoàn tiền cọc</option>
@@ -222,10 +218,16 @@
     let isAuthenticatedMode = false;
 
     const TYPE_LABELS = {
-      TRUNG_DEAL_LMS: 'Tranh chấp trùng Deal LMS',
+      TRUNG_DEAL_LMS: 'Tranh chấp trùng khách hàng',
       GIU_VIN_NGOAI_LE: 'Giữ số VIN chưa đủ cọc',
       CHIET_KHAU_DAC_BIET: 'Chiết khấu ngoài chính sách',
       HUY_DON_HOAN_COC: 'Hủy đơn & Hoàn tiền cọc',
+      discount_exception: 'Chiết khấu ngoài chính sách',
+      deposit_extension: 'Gia hạn thời gian giữ cọc',
+      price_override: 'Điều chỉnh giá bán đặc biệt',
+      transfer_customer: 'Chuyển nhượng hồ sơ khách hàng',
+      vin_hold_extension: 'Gia hạn giữ số khung (VIN)',
+      discount: 'Đề xuất giảm giá',
     };
 
     function escapeHtml(val) {
@@ -282,13 +284,15 @@
       const uiStatus = mapStatus(row.status);
       const refText = row.orderId
         ? ('Đơn hàng: ' + row.orderId.slice(0, 8))
-        : (row.dealId ? ('Deal: ' + row.dealId.slice(0, 8)) : 'Hồ sơ ngoại lệ');
+        : (row.dealId ? ('Cơ hội: ' + row.dealId.slice(0, 8)) : 'Hồ sơ ngoại lệ');
+      const typeKey = row.requestType || 'NGOAI_LE';
+      const resolvedTypeLabel = TYPE_LABELS[typeKey] || TYPE_LABELS[String(typeKey).toLowerCase()] || 'Đề xuất ngoại lệ';
       return {
         id: row.id,
         isApi: true,
-        type: row.requestType || 'NGOAI_LE',
-        typeLabel: TYPE_LABELS[row.requestType] || row.requestType || 'Ngoại lệ',
-        title: `${TYPE_LABELS[row.requestType] || row.requestType || 'Đề xuất'} (${refText})`,
+        type: typeKey,
+        typeLabel: resolvedTypeLabel,
+        title: `${resolvedTypeLabel} (${refText})`,
         description: row.reason || 'Không có mô tả',
         requester: row.requestedBy ? row.requestedBy.slice(0, 8) : '—',
         createdAt: row.createdAt ? new Date(row.createdAt).toLocaleString('vi-VN') : '—',
@@ -514,7 +518,7 @@
 
                 updateKpis();
                 renderTable();
-                notifySuccess(`Đã phê duyệt chấp thuận đề xuất ${item.id} (${item.typeLabel}). Hệ thống đã gửi thông báo xác nhận tới Sale ${item.requester}!`, 'Phê Duyệt Thành Công');
+                notifySuccess(`Đã phê duyệt đề xuất ${item.id} (${item.typeLabel}). Hệ thống đã gửi thông báo xác nhận tới ${item.requester}!`, 'Phê Duyệt Thành Công');
               }
             });
           }
@@ -543,7 +547,7 @@
                     <select id="modal-reject-reason" class="pmf-filter-select" style="width: 100%;">
                       <option>Mức chiết khấu vượt quá biên lợi nhuận cho phép</option>
                       <option>Không đủ căn cứ bảo lãnh giữ xe khi chưa đủ cọc</option>
-                      <option>Tranh chấp deal phân xử theo quy tắc Sale nhập LMS đầu tiên</option>
+                      <option>Tranh chấp cơ hội phân xử theo quy tắc nhập liệu đầu tiên</option>
                       <option>Chính sách hủy đơn yêu cầu trừ phí lưu kho</option>
                     </select>
                   </div>
@@ -552,7 +556,7 @@
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Ghi chú phản hồi cho nhân sự:
                     </label>
-                    <textarea id="modal-reject-note" class="form-input" style="width: 100%; height: 68px; font-size: 16px; resize: none;" placeholder="Giải thích thêm cho Sale..."></textarea>
+                    <textarea id="modal-reject-note" class="form-input" style="width: 100%; height: 68px; font-size: 16px; resize: none;" placeholder="Giải thích thêm cho nhân viên bán hàng..."></textarea>
                   </div>
                 </div>
               `,
@@ -610,9 +614,9 @@
           }
 
           const orderOptions = ['<option value="">-- Không gắn đơn hàng --</option>']
-            .concat(orders.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.orderCode)} (${escapeHtml(o.status)})</option>`)).join('');
-          const dealOptions = ['<option value="">-- Không gắn Deal --</option>']
-            .concat(deals.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.id.slice(0, 8))} - ${escapeHtml(d.status || 'deal')}</option>`)).join('');
+            .concat(orders.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.orderCode)}</option>`)).join('');
+          const dealOptions = ['<option value="">-- Không gắn hồ sơ cơ hội --</option>']
+            .concat(deals.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.id.slice(0, 8))}</option>`)).join('');
 
           if (window.pmfModal) {
             window.pmfModal({
@@ -620,9 +624,9 @@
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
                   <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Nhóm ngoại lệ (requestType):</label>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Nhóm ngoại lệ:</label>
                     <select id="create-approval-type" class="pmf-filter-select" style="width: 100%;">
-                      <option value="TRUNG_DEAL_LMS">Tranh chấp trùng Deal LMS</option>
+                      <option value="TRUNG_DEAL_LMS">Tranh chấp trùng khách hàng</option>
                       <option value="GIU_VIN_NGOAI_LE">Giữ số VIN chưa đủ cọc</option>
                       <option value="CHIET_KHAU_DAC_BIET">Chiết khấu / Giảm giá ngoài chính sách</option>
                       <option value="HUY_DON_HOAN_COC">Hủy đơn hàng & Hoàn tiền cọc</option>
@@ -630,11 +634,11 @@
                   </div>
                   ${isAuthenticatedMode ? `
                   <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Đơn hàng liên quan (orderId):</label>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Đơn hàng liên quan:</label>
                     <select id="create-approval-order" class="pmf-filter-select" style="width: 100%;">${orderOptions}</select>
                   </div>
                   <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Hoặc Deal liên quan (dealId):</label>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Hoặc hồ sơ cơ hội liên quan:</label>
                     <select id="create-approval-deal" class="pmf-filter-select" style="width: 100%;">${dealOptions}</select>
                   </div>
                   ` : ''}
@@ -675,7 +679,7 @@
                   typeLabel: TYPE_LABELS[requestType] || requestType,
                   title: 'Đề xuất mới (' + (TYPE_LABELS[requestType] || requestType) + ')',
                   description: reason,
-                  requester: 'Nhân viên Sale',
+                  requester: 'Nhân viên bán hàng',
                   createdAt: new Date().toLocaleString('vi-VN'),
                   priority: 'Cao',
                   status: 'CHO_DUYET',

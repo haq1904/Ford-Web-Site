@@ -10,6 +10,7 @@ function createDealRouter({service,authenticate,verifyCsrf,idempotency}){
  r.post('/deals',verifyCsrf,idempotency,async(req,res)=>{const x=await service.create(req.auth.user.id,req.body);res.set('ETag',x.etag).location(`/api/v1/deals/${x.data.id}`).status(201).json({data:x.data});});
  r.patch('/deals/:id',verifyCsrf,async(req,res)=>{const x=await service.update(req.auth.user.id,req.params.id,req.body,req.get('If-Match'));res.set('ETag',x.etag).json({data:x.data});});
  r.post('/deals/:id/close',verifyCsrf,async(req,res)=>{const x=await service.close(req.auth.user.id,req.params.id,req.body,req.get('If-Match'));res.set('ETag',x.etag).json({data:x.data});});
+ r.post('/deals/:id/transfer',verifyCsrf,idempotency,async(req,res)=>{const x=await service.transfer(req.auth.user.id,req.params.id,req.body,req.get('If-Match'));res.set('ETag',x.etag).json({data:x.data});});
  return r;
 }
 module.exports={createDealRouter};

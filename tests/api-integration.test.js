@@ -243,10 +243,34 @@ test('CSRF protection and unconfigured business rules fail closed across mounted
   });
   assert.equal(noCsrfFord.status, 403);
 
-  // Unconfigured SSE -> 422 BUSINESS_RULE_UNCONFIGURED
-  const sse = await request(app, 'GET', '/api/v1/notifications/events', undefined, { cookie: saleSession.cookie });
-  assert.equal(sse.status, 422);
-  assert.equal(sse.body.error.code, 'BUSINESS_RULE_UNCONFIGURED');
+  // SSE stream connects with text/event-stream and closes cleanly on abort
+  const sseChunk = await new Promise((resolve, reject) => {
+    const chunks = [];
+    const req = new http.IncomingMessage(new Duplex({
+      read() {},
+      write(chunk, _enc, cb) {
+        chunks.push(Buffer.from(chunk));
+        const s = Buffer.concat(chunks).toString();
+        if (s.includes(': connected')) {
+          req.emit('close');
+          resolve(s);
+        }
+        cb();
+      },
+    }));
+    req.method = 'GET';
+    req.url = '/api/v1/notifications/events';
+    req.headers = { cookie: saleSession.cookie };
+    const res = new http.ServerResponse(req);
+    res.assignSocket(req.socket);
+    res.on('error', reject);
+    app(req, res);
+    req.complete = true;
+    req.push(null);
+  });
+  assert.match(sseChunk, /^HTTP\/1\.1 200 /);
+  assert.match(sseChunk, /text\/event-stream/i);
+  assert.match(sseChunk, /: connected/);
 
   // Unconfigured Ford export template -> 422 BUSINESS_RULE_UNCONFIGURED
   const fordExport = await request(app, 'POST', `/api/v1/ford-order-requests/${UUID_2}/export`, {}, {

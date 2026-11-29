@@ -14,13 +14,13 @@
           <span>&rsaquo;</span>
           <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hóa Đơn Điện Tử VAT</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hóa Đơn GTGT</span>
         </nav>
         <h1 class="pmf-page-title">
-          QUẢN LÝ ĐỀ NGHỊ XUẤT HÓA ĐƠN VAT
+          Hóa Đơn GTGT
         </h1>
         <p class="pmf-page-subtitle">
-          Tiếp nhận các đơn hàng đã thu đủ 100% tiền, kiểm tra thông tin xuất hóa đơn doanh nghiệp / cá nhân và phát hành HĐĐT hợp chuẩn cơ quan thuế.
+          Kiểm tra thông tin xuất hóa đơn và ghi nhận thông tin hóa đơn phát hành từ hệ thống ngoài.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -30,17 +30,17 @@
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
-          <span>Bảng Kê Hóa Đơn VAT</span>
+          <span>Bảng Kê Hóa Đơn</span>
         </button>
       </div>
     </div>
 
-    <!-- 1. LƯỚI CHỈ SỐ KPI HÓA ĐƠN ĐIỆN TỬ -->
+    <!-- 1. LƯỚI CHỈ SỐ HÓA ĐƠN ĐIỆN TỬ -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đề nghị chờ xuất HĐ</span>
+            <span class="pmf-kpi-title">Chờ Xuất Hóa Đơn</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
             </div>
@@ -48,15 +48,15 @@
           <div class="pmf-kpi-value" id="kpi-invoices-pending-count" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Chờ phát hành</span>
-          <span>Sẵn sàng ký số điện tử</span>
+          <span class="pmf-kpi-trend up">Chờ ghi nhận</span>
+          <span>Chờ ghi nhận HĐ ngoài</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tổng giá trị chờ xuất</span>
+            <span class="pmf-kpi-title">Giá Trị Chờ Xuất</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
@@ -64,15 +64,15 @@
           <div class="pmf-kpi-value" id="kpi-invoices-pending-amount"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">VAT 10%</span>
-          <span>Theo HĐ mua bán</span>
+          <span class="pmf-kpi-trend neutral">Thuế 10%</span>
+          <span>Theo hợp đồng</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">HĐĐT đã phát hành</span>
+            <span class="pmf-kpi-title">Đã Phát Hành</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
@@ -81,14 +81,14 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Hoàn tất</span>
-          <span>Hóa đơn điện tử đã xuất</span>
+          <span>Đã xuất hóa đơn</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tổng đề nghị hóa đơn</span>
+            <span class="pmf-kpi-title">Tổng Đề Nghị</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
@@ -96,8 +96,8 @@
           <div class="pmf-kpi-value" id="kpi-invoices-total-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Đạt chuẩn ISO</span>
-          <span>Theo dõi xuất hóa đơn VAT</span>
+          <span class="pmf-kpi-trend up">Toàn hệ thống</span>
+          <span>Theo dõi hóa đơn</span>
         </div>
       </div>
     </div>
@@ -120,8 +120,8 @@
 
         <select id="filter-invoice-status" class="pmf-filter-select" aria-label="Tình trạng hóa đơn">
           <option value="">Tất cả tình trạng</option>
-          <option value="CHO_XUAT">Chờ xuất hóa đơn VAT</option>
-          <option value="DA_XUAT">Đã phát hành HĐĐT</option>
+          <option value="CHO_XUAT">Chờ xuất hóa đơn GTGT</option>
+          <option value="DA_XUAT">Đã phát hành hóa đơn</option>
         </select>
       </div>
 
@@ -159,7 +159,7 @@
               <td colspan="9">
                 <div class="pmf-loading-state">
                   <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
-                  <span>Đang tải danh sách đề nghị xuất hóa đơn VAT...</span>
+                  <span>Đang tải danh sách hóa đơn GTGT...</span>
                 </div>
               </td>
             </tr>
@@ -194,15 +194,72 @@
         .replace(/'/g, '&#39;');
     }
 
+    function toCentsBigInt(val) {
+      if (val === null || val === undefined || val === '') return 0n;
+      const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(val).trim());
+      if (!m) return 0n;
+      const sign = m[1] === '-' ? -1n : 1n;
+      const whole = BigInt(m[2]);
+      const frac = BigInt((m[3] || '').padEnd(2, '0').slice(0, 2));
+      return sign * (whole * 100n + frac);
+    }
+
+    function centsToDecimalStr(cents) {
+      const neg = cents < 0n;
+      const abs = neg ? -cents : cents;
+      const whole = abs / 100n;
+      const frac = String(abs % 100n).padStart(2, '0');
+      return `${neg ? '-' : ''}${whole}.${frac}`;
+    }
+
     function formatMoney(amount) {
       if (window.pmfApi && typeof window.pmfApi.formatMoney === 'function') {
         return window.pmfApi.formatMoney(amount);
       }
-      if (window.mockData && typeof window.mockData.formatCurrency === 'function') {
-        return window.mockData.formatCurrency(Number(amount) || 0);
+      if (amount === null || amount === undefined || amount === '') return '0 ₫';
+      return String(amount);
+    }
+
+    function trStatus(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
       }
-      const num = Number(amount) || 0;
-      return num.toLocaleString('vi-VN') + 'đ';
+      const key = String(status || '').trim().toLowerCase();
+      const map = {
+        pending: 'Chờ xuất hóa đơn',
+        submitted: 'Đã gửi đề nghị',
+        completed: 'Đã phát hành',
+        issued: 'Đã phát hành',
+        rejected: 'Đã từ chối',
+        request_more: 'Chờ bổ sung',
+        more_info_requested: 'Chờ bổ sung',
+        cho_xuat: 'Chờ xuất hóa đơn',
+        da_xuat: 'Đã phát hành'
+      };
+      return map[key] || (status ? String(status) : 'Chờ xuất hóa đơn');
+    }
+
+    function formatDateVi(val, includeTime) {
+      if (window.pmfApi && typeof window.pmfApi.formatDateVi === 'function') {
+        return window.pmfApi.formatDateVi(val, includeTime);
+      }
+      if (!val) return '-';
+      const str = String(val).trim();
+      const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+      if (dateOnlyMatch && !includeTime) {
+        return `${dateOnlyMatch[3]}/${dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
+      }
+      const dt = new Date(str);
+      if (Number.isNaN(dt.getTime())) return str;
+      const dd = String(dt.getDate()).padStart(2, '0');
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const yyyy = dt.getFullYear();
+      if (includeTime) {
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const min = String(dt.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+      }
+      return `${dd}/${mm}/${yyyy}`;
     }
 
     function showToast(msg, type, title, duration) {
@@ -224,9 +281,9 @@
       const order = orderMap.get(req.orderId);
       const cust = order ? customerMap.get(order.customerId) : null;
       const variant = order ? variantMap.get(order.variantId) : null;
-      const totalAmt = order && order.salePrice ? Number(order.salePrice) : 0;
-      const netAmt = totalAmt > 0 ? Math.round(totalAmt / 1.1) : 0;
-      const vatAmt = totalAmt - netAmt;
+      const totalCents = order && order.salePrice ? toCentsBigInt(order.salePrice) : 0n;
+      const netCents = totalCents > 0n ? ((totalCents * 100n + 55n) / 110n) : 0n;
+      const vatCents = totalCents - netCents;
 
       return {
         id: req.id,
@@ -239,14 +296,14 @@
         vehicleName: variant ? variant.name : (order ? 'Xe theo đơn' : '-'),
         vin: '-',
         engineNo: '-',
-        netAmount: netAmt,
-        vatAmount: vatAmt,
-        totalAmount: totalAmt,
+        netAmount: centsToDecimalStr(netCents),
+        vatAmount: centsToDecimalStr(vatCents),
+        totalAmount: centsToDecimalStr(totalCents),
         paidRatio: req.note || 'Theo hồ sơ đơn',
         status: req.status,
         rawStatus: req.status,
-        invoiceNo: '',
-        requestedAt: req.requestedAt ? new Date(req.requestedAt).toLocaleString('vi-VN') : '-'
+        invoiceNo: req.invoiceNumber || '',
+        requestedAt: req.requestedAt ? formatDateVi(req.requestedAt, true) : '-'
       };
     }
 
@@ -256,15 +313,23 @@
       const issuedCntEl = document.getElementById('kpi-invoices-issued-count');
       const totalCntEl = document.getElementById('kpi-invoices-total-count');
 
+      if (!isAuthenticated) {
+        if (pendingCntEl) pendingCntEl.textContent = '—';
+        if (pendingAmtEl) pendingAmtEl.textContent = '—';
+        if (issuedCntEl) issuedCntEl.textContent = '—';
+        if (totalCntEl) totalCntEl.textContent = '—';
+        return;
+      }
+
       const isIssued = s => ['completed', 'issued', 'DA_XUAT'].includes(String(s || ''));
       const isPending = s => !isIssued(s) && String(s || '') !== 'rejected';
 
       const pendingItems = list.filter(i => isPending(i.status));
       const issuedItems = list.filter(i => isIssued(i.status));
-      const pendingSum = pendingItems.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
+      const pendingSumCents = pendingItems.reduce((s, i) => s + toCentsBigInt(i.totalAmount), 0n);
 
       if (pendingCntEl) pendingCntEl.textContent = `${pendingItems.length} Đơn`;
-      if (pendingAmtEl) pendingAmtEl.textContent = formatMoney(pendingSum);
+      if (pendingAmtEl) pendingAmtEl.textContent = formatMoney(centsToDecimalStr(pendingSumCents));
       if (issuedCntEl) issuedCntEl.textContent = `${issuedItems.length} HĐ`;
       if (totalCntEl) totalCntEl.textContent = `${list.length} Đề nghị`;
     }
@@ -296,9 +361,7 @@
         return;
       }
 
-      if (window.mockData) {
-        invoicesData = window.mockData.getInvoices();
-      }
+      invoicesData = [];
       updateInvoiceKpis(invoicesData);
       renderInvoicesTable();
     }
@@ -309,7 +372,7 @@
         const etag = fresh.etag;
         await window.pmfApi.decideInvoiceRequest(item.id, action, body, etag);
         const labelMap = {
-          complete: 'Đã phát hành hóa đơn VAT thành công!',
+          complete: 'Đã lưu thông tin hóa đơn đã phát hành!',
           reject: 'Đã từ chối đề nghị xuất hóa đơn.',
           'request-more': 'Đã gửi yêu cầu bổ sung hồ sơ hóa đơn.'
         };
@@ -323,6 +386,19 @@
     function renderInvoicesTable() {
       const tbody = document.getElementById('invoices-table-body');
       if (!tbody) return;
+
+      if (!isAuthenticated) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              <div style="font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">Vui lòng đăng nhập để xem và ghi nhận hóa đơn GTGT</div>
+              <p style="font-size: 0.875rem; color: var(--pmf-gray-500); margin-bottom: 1rem;">Hệ thống chỉ ghi nhận thông tin hóa đơn phát hành từ hệ thống ngoài sau khi xác thực tài khoản.</p>
+              <a href="/login" class="btn btn-primary" style="min-height: 44px;">Đăng Nhập Hệ Thống</a>
+            </td>
+          </tr>
+        `;
+        return;
+      }
 
       const q = (document.getElementById('invoice-search').value || '').trim().toLowerCase();
       const typeFilter = document.getElementById('filter-customer-type').value;
@@ -358,13 +434,22 @@
       list.forEach(item => {
         const tr = document.createElement('tr');
 
-        let statusBadge = `<span class="pmf-badge badge-cho-coc">${esc(item.rawStatus || 'Chờ xuất HĐ')}</span>`;
-        if (item.status === 'DA_XUAT' || item.status === 'completed' || item.status === 'issued') {
+        const stKey = String(item.rawStatus || item.status || '').toLowerCase();
+        const stLabel = item.status === 'CHO_XUAT'
+          ? 'Chờ xuất hóa đơn'
+          : item.status === 'DA_XUAT'
+            ? 'Đã phát hành'
+            : trStatus(item.rawStatus || item.status);
+
+        let statusBadge = `<span class="pmf-badge badge-cho-coc">${esc(stLabel)}</span>`;
+        if (['da_xuat', 'completed', 'issued'].includes(stKey)) {
           statusBadge = '<span class="pmf-badge badge-ok">Đã phát hành</span>';
-        } else if (item.status === 'rejected') {
+        } else if (stKey === 'rejected') {
           statusBadge = '<span class="pmf-badge badge-huy">Đã từ chối</span>';
-        } else if (item.status === 'more_info_requested') {
+        } else if (['more_info_requested', 'request_more'].includes(stKey)) {
           statusBadge = '<span class="pmf-badge badge-cho-duyet">Chờ bổ sung</span>';
+        } else if (stKey === 'submitted') {
+          statusBadge = '<span class="pmf-badge badge-dang-giu">Đã gửi đề nghị</span>';
         }
 
         const typeBadge = item.customerType === 'COMPANY'
@@ -381,7 +466,7 @@
         if (isActionable) {
           actionsHtml = `
             <button type="button" class="btn btn-primary btn-issue-invoice" data-id="${esc(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
-              Xuất Hóa Đơn
+              Ghi Nhận Hóa Đơn
             </button>
             ${isAuthenticated ? `
               <button type="button" class="btn btn-outline btn-request-more-invoice" data-id="${esc(item.id)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px;">
@@ -424,7 +509,7 @@
           </td>
           <td data-label="Giá Chưa Thuế" style="text-align: right; font-size: 0.875rem; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             ${esc(formattedNet)}
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-400);">VAT 10%: ${esc(formatMoney(item.vatAmount))}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-400);">GTGT 10%: ${esc(formatMoney(item.vatAmount))}</div>
           </td>
           <td data-label="Tổng Thanh Toán" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             ${esc(formattedTotal)}
@@ -446,31 +531,39 @@
         tbody.appendChild(tr);
       });
 
-      // Bind Phát hành HĐ (complete)
+      // Bind Ghi nhận HĐ phát hành ngoài (complete)
       document.querySelectorAll('.btn-issue-invoice').forEach(btn => {
         btn.addEventListener('click', function () {
           const id = this.getAttribute('data-id');
           const item = invoicesData.find(i => i.id === id);
           if (!item) return;
 
-          const defaultInvNo = '000' + Math.floor(1000 + Math.random() * 9000);
+          if (!isAuthenticated || !window.pmfApi) {
+            showToast('Vui lòng đăng nhập để ghi nhận thông tin hóa đơn.', 'error');
+            return;
+          }
+
           const today = new Date().toISOString().slice(0, 10);
 
           if (window.pmfModal) {
             window.pmfModal({
-              title: `Phát Hành Hóa Đơn Điện Tử VAT - ${item.orderNumber}`,
+              title: `Ghi Nhận Hóa Đơn GTGT (Phát Hành Ngoài) - ${item.orderNumber}`,
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
+                  <div style="background: var(--pmf-warning-bg); border: 1px solid var(--pmf-warning-border); color: var(--pmf-warning); padding: 0.75rem 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; font-size: 0.825rem;">
+                    Hệ thống chỉ ghi nhận thông tin hóa đơn phát hành từ hệ thống ngoài, không tự ký số hay phát hành HĐĐT.
+                  </div>
+
                   <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
                     <div><strong>Tên người mua:</strong> ${esc(item.buyerName)}</div>
                     <div><strong>Mã số thuế / CCCD:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(item.taxCode)}</span></div>
                     <div><strong>Địa chỉ:</strong> ${esc(item.address)}</div>
-                    <div><strong>Tổng thanh toán (đã gồm VAT):</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(formatMoney(item.totalAmount))}</span></div>
+                    <div><strong>Tổng thanh toán (gồm thuế GTGT):</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(formatMoney(item.totalAmount))}</span></div>
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số Hóa Đơn Điện Tử:</label>
-                    <input type="text" id="modal-invoice-no" class="form-input" value="${esc(defaultInvNo)}" style="width: 100%; min-height: 44px; font-size: 16px;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số Hóa Đơn (Phát Hành Ngoài):</label>
+                    <input type="text" id="modal-invoice-no" class="form-input" value="" placeholder="Nhập số hóa đơn đã phát hành (VD: 0001234)" style="width: 100%; min-height: 44px; font-size: 16px;">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
@@ -479,33 +572,31 @@
                   </div>
 
                   <div>
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú phát hành:</label>
-                    <textarea id="modal-invoice-note" class="form-input" rows="2" style="width: 100%; font-size: 16px;" placeholder="Đã đối chiếu đủ 100% tiền và thông tin MST..."></textarea>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú hóa đơn ngoài:</label>
+                    <textarea id="modal-invoice-note" class="form-input" rows="2" style="width: 100%; font-size: 16px;" placeholder="Ghi nhận số ký hiệu, mẫu số hóa đơn phát hành từ hệ thống ngoài..."></textarea>
                   </div>
                 </div>
               `,
-              confirmText: 'Ký Số & Phát Hành Hóa Đơn',
+              confirmText: 'Lưu Thông Tin Hóa Đơn Đã Phát Hành',
               onConfirm: async () => {
-                const invNo = (document.getElementById('modal-invoice-no').value || defaultInvNo).trim();
+                if (!isAuthenticated || !window.pmfApi) {
+                  showToast('Vui lòng đăng nhập để ghi nhận thông tin hóa đơn.', 'error');
+                  return;
+                }
+                const invNo = (document.getElementById('modal-invoice-no').value || '').trim();
                 const invDate = document.getElementById('modal-invoice-date').value || today;
                 const invNote = (document.getElementById('modal-invoice-note').value || '').trim();
 
-                if (isAuthenticated && window.pmfApi) {
-                  await runInvoiceDecision(item, 'complete', {
-                    invoiceNumber: invNo,
-                    issuedDate: invDate,
-                    ...(invNote ? { note: invNote } : {})
-                  });
+                if (!invNo) {
+                  showToast('Vui lòng nhập số hóa đơn đã phát hành.', 'error');
                   return;
                 }
 
-                item.status = 'DA_XUAT';
-                item.statusLabel = 'Đã phát hành';
-                item.invoiceNo = 'C26MPF-' + invNo;
-                item.invoiceDate = invDate;
-
-                renderInvoicesTable();
-                showToast(`Đã ký số và phát hành thành công HĐĐT số C26MPF-${invNo} cho đơn ${item.orderNumber}.`, 'success', 'Phát Hành HĐĐT Thành Công', 5000);
+                await runInvoiceDecision(item, 'complete', {
+                  invoiceNumber: invNo,
+                  issuedDate: invDate,
+                  ...(invNote ? { note: invNote } : {})
+                });
               }
             });
           }
@@ -523,7 +614,7 @@
             title: `Yêu Cầu Bổ Sung Thông Tin HĐ - ${item.orderNumber}`,
             bodyHtml: `
               <div style="font-size: 0.875rem;">
-                <p>Nhập nội dung cần Sale / Khách hàng bổ sung để xuất hóa đơn VAT:</p>
+                <p>Nhập nội dung cần nhân viên bán hàng / khách hàng bổ sung để xuất hóa đơn GTGT:</p>
                 <textarea id="modal-inv-more-reason" class="form-input" rows="3" style="width: 100%; font-size: 16px;" placeholder="VD: Thiếu mã số thuế doanh nghiệp hoặc giấy ủy quyền..."></textarea>
               </div>
             `,
@@ -552,7 +643,7 @@
             variant: 'danger',
             bodyHtml: `
               <div style="font-size: 0.875rem;">
-                <p>Nhập lý do từ chối đề nghị xuất hóa đơn VAT:</p>
+                <p>Nhập lý do từ chối đề nghị xuất hóa đơn GTGT:</p>
                 <textarea id="modal-inv-reject-reason" class="form-input" rows="3" style="width: 100%; font-size: 16px;" placeholder="VD: Đơn hàng chưa đủ điều kiện thanh toán 100%..."></textarea>
               </div>
             `,
@@ -588,8 +679,8 @@
                   <div><strong>Dòng xe:</strong> ${esc(item.vehicleName)}</div>
                   <div><strong>Số khung (VIN):</strong> ${esc(item.vin)}</div>
                   <div><strong>Số máy:</strong> ${esc(item.engineNo)}</div>
-                  <div><strong>Giá bán trước VAT:</strong> ${esc(formatMoney(item.netAmount))}</div>
-                  <div><strong>Thuế suất VAT:</strong> 10% (${esc(formatMoney(item.vatAmount))})</div>
+                  <div><strong>Giá bán trước thuế:</strong> ${esc(formatMoney(item.netAmount))}</div>
+                  <div><strong>Thuế GTGT:</strong> 10% (${esc(formatMoney(item.vatAmount))})</div>
                   <div><strong>Tổng thanh toán:</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue); font-size: 1.05rem;">${esc(formatMoney(item.totalAmount))}</span></div>
                 </div>
               `,
@@ -605,7 +696,7 @@
           const id = this.getAttribute('data-id');
           const item = invoicesData.find(i => i.id === id);
           if (!item) return;
-          showToast(`Đang tải bản thể hiện PDF hóa đơn điện tử ${item.invoiceNo || item.orderNumber}...`, 'info', 'Tải Hóa Đơn VAT');
+          showToast(`Đang tải PDF hóa đơn điện tử ${item.invoiceNo || item.orderNumber}...`, 'info', 'Tải Hóa Đơn GTGT');
         });
       });
     }

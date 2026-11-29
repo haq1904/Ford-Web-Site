@@ -4,6 +4,23 @@ const { invalid } = require('../../shared/errors');
 function createVehiclesRouter({service,authenticate,verifyCsrf}) {
   if (!service || [authenticate,verifyCsrf].some(x=>typeof x!=='function')) throw new TypeError('Vehicles router needs security middleware');
   const router=express.Router(); router.use(authenticate);
+  // Static template route must precede GET /vehicles/:id so "import-template" is never captured as an :id.
+  router.get('/vehicles/import-template',async(req,res)=>{
+    const out=await service.importTemplate(req.auth.user);
+    if (out?.headers && typeof out.headers === 'object') {
+      for (const [k,v] of Object.entries(out.headers)) {
+        if (typeof v === 'string' && !/[\r\n]/.test(v)) res.set(k,v);
+      }
+    }
+    if (Buffer.isBuffer(out) || Buffer.isBuffer(out?.buffer)) {
+      const buffer=Buffer.isBuffer(out)?out:out.buffer;
+      const safeFilename=String((!Buffer.isBuffer(out)&&out?.filename)||'vehicles-import-template.xlsx').replace(/[\r\n"\\/]/g,'_');
+      res.set('Content-Type',(!Buffer.isBuffer(out)&&out?.contentType)||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      if (!res.getHeader('Content-Disposition')) res.set('Content-Disposition',`attachment; filename="${safeFilename}"`);
+      return res.send(buffer);
+    }
+    return res.json({data:out});
+  });
   for(const [url,resource] of [['vehicles','vehicles'],['vehicle-batches','batches']]) {
     router.get(`/${url}`,async(req,res)=>res.json(await service.list(req.auth.user,resource,req.query)));
     router.get(`/${url}/:id`,async(req,res)=>{const r=await service.get(req.auth.user,resource,req.params.id);res.set('ETag',r.etag).json({data:r.data});});
@@ -20,7 +37,16 @@ function createVehiclesRouter({service,authenticate,verifyCsrf}) {
     res.set('ETag',r.etag).json({data:r.data});
   });
   router.post('/vehicle-batches/:id/materialize',verifyCsrf,async(req,res)=>res.json({data:await service.materialize(req.auth.user,req.params.id)}));
+  router.post('/vehicle-imports/preview',verifyCsrf,async(req,res)=>res.json({data:await service.previewImport(req.auth.user,req.body)}));
+  router.post('/vehicle-imports/:id/commit',verifyCsrf,async(req,res)=>res.json({data:await service.commitImport(req.auth.user,req.params.id,req.get('Idempotency-Key'),req.body)}));
   router.get('/stock',async(req,res)=>res.json({data:await service.stock(req.auth.user,req.query)}));
+  router.get('/stock/export',async(req,res)=>{
+    const out=await service.exportStock(req.auth.user,req.query);
+    const safeFilename=String(out.filename||'stock.xlsx').replace(/[\r\n"\\/]/g,'_');
+    res.set('Content-Type',out.contentType||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.set('Content-Disposition',`attachment; filename="${safeFilename}"`);
+    res.send(out.buffer);
+  });
   return router;
 }
 module.exports={createVehiclesRouter};

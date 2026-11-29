@@ -28,7 +28,7 @@
         <p class="pmf-page-subtitle" id="header-order-meta" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
           <span>Ngày tạo: <strong id="detail-created-at">26/02/2026 14:30</strong></span>
           <span>&bull;</span>
-          <span>Sale phụ trách: <strong id="detail-sale-name">Nguyễn Văn Hùng</strong></span>
+          <span>Nhân viên phụ trách: <strong id="detail-sale-name">Nguyễn Văn Hùng</strong></span>
           <span>&bull;</span>
           <span>Hợp đồng: <strong id="detail-contract-no">HĐMB-2026/0312-PMF</strong></span>
         </p>
@@ -121,7 +121,7 @@
           </div>
           <div class="step-content">
             <div class="step-title">5. Bàn Giao Xe</div>
-            <div class="step-sub">PDI Checklist & Giao xe</div>
+            <div class="step-sub">Kiểm tra & Giao xe</div>
             <div class="step-time">Dự kiến 03/03</div>
           </div>
         </div>
@@ -184,7 +184,7 @@
             </h2>
             <span class="pmf-badge badge-dang-giu" id="detail-vin-badge">
               <span class="pmf-badge-dot"></span>
-              Đang giữ deal (Locked)
+              Đang giữ xe
             </span>
           </div>
 
@@ -204,7 +204,7 @@
               </div>
             </div>
             <div>
-              <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Số máy (Engine No):</span>
+              <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Số máy:</span>
               <div id="detail-vehicle-engine" style="font-family: monospace; font-weight: 600; color: var(--pmf-gray-800);">EN-WT26-9882</div>
             </div>
             <div>
@@ -235,19 +235,19 @@
 
           <div class="pmf-detail-finance-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; background: var(--pmf-ford-blue-50); border: 1px solid #C9D6F2; padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">
             <div>
-              <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Tổng giá trị xe:</span>
+              <span id="detail-total-label" style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Tổng giá trị xe:</span>
               <div id="detail-total-price" style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-gray-900);">979.000.000đ</div>
             </div>
             <div>
-              <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Tiền cọc đợt 1 (Đã thu):</span>
+              <span id="detail-deposit-label" style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Tiền cọc đợt 1 (Đã thu):</span>
               <div id="detail-deposit-paid" style="font-size: 1.15rem; font-weight: 800; color: var(--pmf-ford-blue);">50.000.000đ</div>
             </div>
             <div>
-              <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Ngân hàng giải ngân:</span>
+              <span id="detail-loan-label" style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Ngân hàng giải ngân:</span>
               <div id="detail-loan-amount" style="font-size: 1.15rem; font-weight: 800; color: #047857;">750.000.000đ</div>
             </div>
             <div>
-              <span style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Số dư cần thu đối ứng:</span>
+              <span id="detail-remaining-label" style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Số dư cần thu đối ứng:</span>
               <div id="detail-remaining-amount" style="font-size: 1.15rem; font-weight: 800; color: #b91c1c;">179.000.000đ</div>
             </div>
           </div>
@@ -417,7 +417,7 @@
               <div style="flex: 1;">
                 <div style="font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-900);">Tạo đơn hàng & gửi duyệt cọc</div>
                 <div style="font-size: 0.8rem; color: var(--pmf-gray-600); margin: 2px 0;">Khởi tạo hợp đồng đặt mua xe Ranger Wildtrak Vàng Luxe.</div>
-                <div style="font-size: 0.725rem; color: var(--pmf-gray-400);">Nguyễn Văn Hùng (Sale) &bull; 26/02/2026 14:30</div>
+                <div style="font-size: 0.725rem; color: var(--pmf-gray-400);">Nguyễn Văn Hùng (Bán hàng) &bull; 26/02/2026 14:30</div>
               </div>
             </div>
           </div>
@@ -605,9 +605,79 @@
   }
 
   function formatMoney(amount) {
-    const num = Number(amount);
-    if (!num || isNaN(num)) return '0đ';
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
+    if (window.pmfApi && typeof window.pmfApi.formatMoney === 'function') {
+      return window.pmfApi.formatMoney(amount);
+    }
+    if (amount === null || amount === undefined || amount === '') return '0 ₫';
+    return String(amount);
+  }
+
+  function toCentsBigInt(val) {
+    if (val === null || val === undefined || val === '') return null;
+    const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(val).trim());
+    if (!m) return null;
+    const sign = m[1] === '-' ? -1n : 1n;
+    const whole = BigInt(m[2]);
+    const frac = BigInt((m[3] || '').padEnd(2, '0').slice(0, 2));
+    return sign * (whole * 100n + frac);
+  }
+
+  function computeBigIntPercentage(paidVal, totalVal) {
+    const paid = toCentsBigInt(paidVal);
+    const total = toCentsBigInt(totalVal);
+    if (paid === null || total === null || total <= 0n) return null;
+    const clampedPaid = paid < 0n ? 0n : paid;
+    const tenths = (clampedPaid * 1000n) / total;
+    const intPart = tenths / 10n;
+    const decPart = tenths % 10n;
+    return `${intPart}.${decPart}%`;
+  }
+
+  function getRoleFlags(session) {
+    const raw = Array.isArray(session && session.roles) ? session.roles : [];
+    const set = new Set(raw.map(r => {
+      const s = String(r || '').trim().toLowerCase();
+      if (s === 'accountant' || s === 'ketoan') return 'ketoan';
+      if (s === 'manager' || s === 'quanly') return 'quanly';
+      if (s === 'registration' || s === 'dangky') return 'dangky';
+      return s;
+    }).filter(Boolean));
+    return {
+      isSale: set.has('sale'),
+      isAccountant: set.has('ketoan'),
+      isManager: set.has('quanly'),
+      isAdmin: set.has('admin'),
+      isRegistration: set.has('dangky'),
+      hasAnyRole: set.size > 0
+    };
+  }
+
+  function renderMainNotice({ title, message, ctaHref, ctaLabel, secondaryHref, secondaryLabel }) {
+    const mainEl = document.getElementById('order-detail-main');
+    if (!mainEl) return;
+    mainEl.innerHTML = `
+      <div class="pmf-page-header">
+        <div>
+          <nav aria-label="Breadcrumb" class="pmf-breadcrumb">
+            <a href="/">Trang chủ</a>
+            <span>/</span>
+            <a href="/orders">Đơn hàng</a>
+            <span>/</span>
+            <span style="color: var(--pmf-ford-blue); font-weight: 600;">Chi tiết đơn hàng</span>
+          </nav>
+          <h1 class="pmf-page-title">${esc(title)}</h1>
+        </div>
+      </div>
+      <div class="pmf-card" style="padding: 2rem; text-align: center; max-width: 640px; margin: 1.5rem auto;">
+        <p style="font-size: 1rem; color: var(--pmf-gray-700); margin-bottom: 1.25rem; line-height: 1.6;">
+          ${esc(message)}
+        </p>
+        <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+          <a href="${esc(ctaHref)}" class="btn btn-primary" style="min-height: 44px;">${esc(ctaLabel)}</a>
+          ${secondaryHref ? `<a href="${esc(secondaryHref)}" class="btn btn-outline" style="min-height: 44px;">${esc(secondaryLabel)}</a>` : ''}
+        </div>
+      </div>
+    `;
   }
 
   function formatDateTime(val) {
@@ -617,45 +687,158 @@
     return d.toLocaleString('vi-VN');
   }
 
+  function translateStatusVi(status) {
+    if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+      return window.pmfApi.translateStatus(status);
+    }
+    const map = {
+      new: 'Mới tạo',
+      pending_deposit: 'Chờ đặt cọc',
+      deposited: 'Đã đặt cọc',
+      allocated: 'Đã khóa xe',
+      ready_for_handover: 'Sẵn sàng giao xe',
+      pending_approval: 'Chờ duyệt',
+      delivered: 'Đã bàn giao',
+      completed: 'Hoàn tất',
+      cancelled: 'Đã hủy',
+      canceled: 'Đã hủy',
+      active: 'Đang hiệu lực',
+      held: 'Đang giữ',
+      released: 'Đã giải phóng',
+      draft: 'Nháp',
+      scheduled: 'Đã hẹn giao',
+      submitted: 'Đã nộp hồ sơ',
+      approved: 'Đã duyệt',
+      rejected: 'Từ chối',
+      disbursed: 'Đã giải ngân',
+      pending: 'Chờ xử lý'
+    };
+    const k = String(status || '').trim().toLowerCase();
+    return map[k] || status || 'Đang xử lý';
+  }
+
+  function translatePaymentMethodVi(method) {
+    if (window.pmfApi && typeof window.pmfApi.translatePaymentMethod === 'function') {
+      return window.pmfApi.translatePaymentMethod(method);
+    }
+    const map = {
+      bank_transfer: 'Chuyển khoản',
+      cash: 'Tiền mặt',
+      card: 'Thẻ',
+      pos: 'Quẹt thẻ POS',
+      loan: 'Vay ngân hàng',
+      bank_loan: 'Vay ngân hàng',
+      other: 'Khác'
+    };
+    const k = String(method || '').trim().toLowerCase();
+    return map[k] || method || 'Chuyển khoản';
+  }
+
   function getStatusLabel(status) {
     const map = {
       new: 'Mới tạo / Chờ cọc',
       deposited: 'Đã đặt cọc',
       allocated: 'Đã khóa VIN',
-      ready_for_handover: 'Sẵn sàng giao PDI',
+      ready_for_handover: 'Sẵn sàng giao xe',
       delivered: 'Đã bàn giao',
       cancelled: 'Đã hủy'
     };
-    return map[status] || status || 'Đang xử lý';
+    return map[status] || translateStatusVi(status) || 'Đang xử lý';
   }
 
-  function renderPaymentsTable(payments, salePrice, loanData) {
+  function renderPaymentsTable({
+    paymentSummaryState = 'loading',
+    paymentSummaryData = null,
+    payments = [],
+    order = null,
+    loanData = null
+  }) {
     const tbody = document.getElementById('detail-payments-tbody');
-    if (!tbody) return;
-
-    const confirmedTotal = payments
-      .filter(p => p.status === 'confirmed')
-      .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
-    const depositPaid = payments
-      .filter(p => p.status === 'confirmed' && p.paymentType === 'deposit')
-      .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
-    const loanAmt = loanData && loanData.expectedFinancedAmount ? Number(loanData.expectedFinancedAmount) : 0;
-    const totalNum = Number(salePrice) || 0;
-    const remaining = Math.max(0, totalNum - confirmedTotal - loanAmt);
-    const pct = totalNum > 0 ? ((confirmedTotal / totalNum) * 100).toFixed(1) : '0.0';
-
     const paidSummaryEl = document.getElementById('detail-paid-summary');
     const totalEl = document.getElementById('detail-total-price');
     const depEl = document.getElementById('detail-deposit-paid');
     const loanEl = document.getElementById('detail-loan-amount');
     const remEl = document.getElementById('detail-remaining-amount');
+    const depLabelEl = document.getElementById('detail-deposit-label');
+    const loanLabelEl = document.getElementById('detail-loan-label');
+    const remLabelEl = document.getElementById('detail-remaining-label');
 
-    if (paidSummaryEl) paidSummaryEl.textContent = totalNum > 0 ? `Đã thu: ${formatMoney(confirmedTotal)} (${pct}%)` : `Đã thu: ${formatMoney(confirmedTotal)}`;
-    if (totalEl) totalEl.textContent = totalNum > 0 ? formatMoney(totalNum) : 'Theo quyền xem giá';
-    if (depEl) depEl.textContent = formatMoney(depositPaid);
-    if (loanEl) loanEl.textContent = formatMoney(loanAmt);
-    if (remEl) remEl.textContent = totalNum > 0 ? formatMoney(remaining) : '-';
+    if (depLabelEl) depLabelEl.textContent = 'Đã thực thu (Xác nhận):';
+    if (remLabelEl) remLabelEl.textContent = 'Công nợ còn lại:';
 
+    if (loanData && loanData.expectedFinancedAmount) {
+      if (loanLabelEl) loanLabelEl.textContent = 'Dự kiến vay ngân hàng (chưa giải ngân — không trừ vào công nợ):';
+      if (loanEl) loanEl.textContent = formatMoney(loanData.expectedFinancedAmount);
+    } else if (paymentSummaryState === 'forbidden') {
+      if (loanLabelEl) loanLabelEl.textContent = 'Dự kiến vay ngân hàng:';
+      if (loanEl) loanEl.textContent = 'Không có quyền xem công nợ';
+    } else {
+      if (loanLabelEl) loanLabelEl.textContent = 'Dự kiến vay ngân hàng:';
+      if (loanEl) loanEl.textContent = 'Không có';
+    }
+
+    if (paymentSummaryState === 'loading') {
+      if (paidSummaryEl) paidSummaryEl.textContent = 'Đang tải...';
+      if (totalEl) totalEl.textContent = 'Đang tải...';
+      if (depEl) depEl.textContent = 'Đang tải...';
+      if (remEl) remEl.textContent = 'Đang tải...';
+      if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="6" style="padding: 1rem; text-align: center; color: var(--pmf-gray-500);">Đang tải...</td></tr>';
+      }
+      return;
+    }
+
+    if (paymentSummaryState === 'forbidden') {
+      const msg = 'Không có quyền xem công nợ';
+      if (paidSummaryEl) {
+        paidSummaryEl.style.color = 'var(--pmf-gray-500)';
+        paidSummaryEl.textContent = msg;
+      }
+      if (totalEl) totalEl.textContent = msg;
+      if (depEl) depEl.textContent = msg;
+      if (remEl) remEl.textContent = msg;
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="6" style="padding: 1rem; text-align: center; color: var(--pmf-gray-500);">${msg}</td></tr>`;
+      }
+      return;
+    }
+
+    if (paymentSummaryState === 'unconfigured') {
+      const msg = 'Chưa xác định (chờ quy tắc điều chỉnh/hoàn tiền)';
+      if (paidSummaryEl) {
+        paidSummaryEl.style.color = 'var(--pmf-warning)';
+        paidSummaryEl.textContent = msg;
+      }
+      if (totalEl) totalEl.textContent = order && order.salePrice ? formatMoney(order.salePrice) : msg;
+      if (depEl) depEl.textContent = msg;
+      if (remEl) remEl.textContent = msg;
+    } else if (paymentSummaryState === 'error') {
+      const msg = 'Lỗi tải công nợ';
+      if (paidSummaryEl) {
+        paidSummaryEl.style.color = 'var(--pmf-error)';
+        paidSummaryEl.textContent = msg;
+      }
+      if (totalEl) totalEl.textContent = order && order.salePrice ? formatMoney(order.salePrice) : msg;
+      if (depEl) depEl.textContent = msg;
+      if (remEl) remEl.textContent = msg;
+    } else if (paymentSummaryState === 'ok' && paymentSummaryData) {
+      const totalDue = paymentSummaryData.totalDue ?? (order ? order.salePrice : null);
+      const confirmedPaid = paymentSummaryData.confirmedPaid;
+      const balance = paymentSummaryData.balance;
+      const pct = computeBigIntPercentage(confirmedPaid, totalDue);
+
+      if (paidSummaryEl) {
+        paidSummaryEl.style.color = 'var(--pmf-success)';
+        paidSummaryEl.textContent = confirmedPaid !== undefined && confirmedPaid !== null
+          ? (pct ? `Đã thu: ${formatMoney(confirmedPaid)} (${pct})` : `Đã thu: ${formatMoney(confirmedPaid)}`)
+          : 'Đang cập nhật';
+      }
+      if (totalEl) totalEl.textContent = totalDue !== undefined && totalDue !== null ? formatMoney(totalDue) : 'Theo quyền xem giá';
+      if (depEl) depEl.textContent = confirmedPaid !== undefined && confirmedPaid !== null ? formatMoney(confirmedPaid) : '-';
+      if (remEl) remEl.textContent = balance !== undefined && balance !== null ? formatMoney(balance) : '-';
+    }
+
+    if (!tbody) return;
     tbody.innerHTML = '';
     if (!payments.length) {
       tbody.innerHTML = '<tr><td colspan="6" style="padding: 1rem; text-align: center; color: var(--pmf-gray-500);">Chưa có yêu cầu thanh toán nào cho đơn hàng này.</td></tr>';
@@ -680,12 +863,30 @@
         <td style="padding: 0.65rem 0.85rem; font-weight: 600; color: var(--pmf-ford-blue);">${esc(p.id.slice(0, 8).toUpperCase())}</td>
         <td style="padding: 0.65rem 0.85rem;">${esc(typeMap[p.paymentType] || p.paymentType)}${p.note ? `<div style="font-size:0.75rem;color:var(--pmf-gray-500);">${esc(p.note)}</div>` : ''}</td>
         <td style="padding: 0.65rem 0.85rem; font-weight: 700;">${esc(formatMoney(p.amount))}</td>
-        <td style="padding: 0.65rem 0.85rem;">${esc(p.method || 'Chuyển khoản')}</td>
+        <td style="padding: 0.65rem 0.85rem;">${esc(p.method ? translatePaymentMethodVi(p.method) : 'Chuyển khoản')}</td>
         <td style="padding: 0.65rem 0.85rem;">${esc(p.paymentDate || '-')}</td>
         <td style="padding: 0.65rem 0.85rem; text-align: right;">${badge}</td>
       `;
       tbody.appendChild(tr);
     });
+  }
+
+  function updateLiveStepper(order, activeAlloc, loanData, handoverData) {
+    const stepperCard = document.querySelector('.pmf-lifecycle-stepper');
+    if (!stepperCard || !order) return;
+    const steps = stepperCard.querySelectorAll('.pmf-lifecycle-step');
+    const subs = Array.from(steps).map(s => s.querySelector('.step-sub'));
+    const times = Array.from(steps).map(s => s.querySelector('.step-time'));
+    if (subs[0]) subs[0].textContent = translateStatusVi(order.status);
+    if (times[0]) times[0].textContent = formatDateTime(order.createdAt);
+    if (subs[1]) subs[1].textContent = activeAlloc ? (activeAlloc.vin || activeAlloc.vehicleId || 'Đã khóa VIN') : 'Chưa giữ VIN';
+    if (times[1]) times[1].textContent = activeAlloc ? formatDateTime(activeAlloc.allocatedAt) : 'Chờ phân bổ';
+    if (subs[2]) subs[2].textContent = loanData ? `${loanData.bankName || 'Ngân hàng'} (${translateStatusVi(loanData.status)})` : (order.purchaseType === 'bank_loan' ? 'Vay ngân hàng' : 'Trả thẳng');
+    if (times[2]) times[2].textContent = loanData ? formatDateTime(loanData.updatedAt) : '-';
+    if (subs[3]) subs[3].textContent = 'Theo hồ sơ đăng ký';
+    if (times[3]) times[3].textContent = '-';
+    if (subs[4]) subs[4].textContent = handoverData ? translateStatusVi(handoverData.status) : 'Chờ bàn giao';
+    if (times[4]) times[4].textContent = handoverData ? formatDateTime(handoverData.updatedAt) : '-';
   }
 
   async function loadOrderDetail() {
@@ -699,12 +900,38 @@
       session = null;
     }
 
-    // CRITICAL: preserve demo preview when unauthenticated OR when orderId is 'ORD-2026-0312' (or non-UUID)
-    if (!session || orderId === 'ORD-2026-0312' || !UUID_REGEX.test(orderId)) {
+    if (!session || !session.user) {
+      renderMainNotice({
+        title: 'Chi Tiết Đơn Hàng',
+        message: 'Vui lòng đăng nhập để xem chi tiết đơn hàng thực tế.',
+        ctaHref: '/login',
+        ctaLabel: 'Đăng Nhập Hệ Thống',
+        secondaryHref: '/orders',
+        secondaryLabel: 'Danh sách Đơn'
+      });
+      return;
+    }
+
+    if (!UUID_REGEX.test(orderId)) {
+      renderMainNotice({
+        title: 'Chi Tiết Đơn Hàng',
+        message: 'Mã đơn hàng không hợp lệ hoặc không tồn tại trên hệ thống.',
+        ctaHref: '/orders',
+        ctaLabel: 'Quay lại Danh sách Đơn'
+      });
       return;
     }
 
     isLiveUuidOrder = true;
+    const roles = getRoleFlags(session);
+    const canViewItems = roles.isSale || roles.isAccountant || roles.isManager || roles.isAdmin;
+    const canViewAllocations = roles.isSale || roles.isAdmin || roles.isManager;
+    const canViewDocuments = roles.isSale || roles.isAdmin || roles.isAccountant || roles.isManager;
+    const canViewHandover = roles.isSale || roles.isAdmin || roles.isManager;
+    const canViewPaymentsAndLoan = roles.isSale || roles.isAccountant || roles.isManager;
+    const canViewCustomer = roles.hasAnyRole;
+
+    renderPaymentsTable({ paymentSummaryState: 'loading' });
 
     try {
       const orderRes = await window.pmfApi.getOrder(orderId);
@@ -712,14 +939,38 @@
       currentOrder = order;
       currentOrderEtag = orderRes.etag;
 
-      const [itemsRes, allocRes, docsRes, handoverRes, loanRes, payRes, custRes, varRes, colRes] = await Promise.all([
-        window.pmfApi.getOrderItems(orderId).catch(() => null),
-        window.pmfApi.getOrderAllocations(orderId).catch(() => null),
-        window.pmfApi.getOrderDocuments(orderId).catch(() => null),
-        window.pmfApi.getOrderHandover(orderId).catch(() => null),
-        window.pmfApi.getBankLoan(orderId).catch(() => null),
-        window.pmfApi.getPaymentRequests({ orderId: orderId, pageSize: 50 }).catch(() => null),
-        order.customerId ? window.pmfApi.getCustomer(order.customerId).catch(() => null) : Promise.resolve(null),
+      const summaryPromise = canViewPaymentsAndLoan
+        ? window.pmfApi.getOrderPaymentSummary(orderId)
+            .then(res => ({ state: 'ok', data: res ? res.data : null }))
+            .catch(err => {
+              if (err && err.status === 403) return { state: 'forbidden', data: null };
+              if (err && err.status === 422 && err.code === 'BUSINESS_RULE_UNCONFIGURED') {
+                return { state: 'unconfigured', data: null };
+              }
+              return { state: 'error', data: null };
+            })
+        : Promise.resolve({ state: 'forbidden', data: null });
+
+      const [
+        itemsRes,
+        allocRes,
+        docsRes,
+        handoverRes,
+        loanRes,
+        payRes,
+        summaryResult,
+        custRes,
+        varRes,
+        colRes
+      ] = await Promise.all([
+        canViewItems ? window.pmfApi.getOrderItems(orderId).catch(() => null) : Promise.resolve(null),
+        canViewAllocations ? window.pmfApi.getOrderAllocations(orderId).catch(() => null) : Promise.resolve(null),
+        canViewDocuments ? window.pmfApi.getOrderDocuments(orderId).catch(() => null) : Promise.resolve(null),
+        canViewHandover ? window.pmfApi.getOrderHandover(orderId).catch(() => null) : Promise.resolve(null),
+        canViewPaymentsAndLoan ? window.pmfApi.getBankLoan(orderId).catch(() => null) : Promise.resolve(null),
+        canViewPaymentsAndLoan ? window.pmfApi.getPaymentRequests({ orderId: orderId, pageSize: 50 }).catch(() => null) : Promise.resolve(null),
+        summaryPromise,
+        (canViewCustomer && order.customerId) ? window.pmfApi.getCustomer(order.customerId).catch(() => null) : Promise.resolve(null),
         window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null),
         window.pmfApi.getColors({ pageSize: 100 }).catch(() => null)
       ]);
@@ -736,7 +987,7 @@
       const saleEl = document.getElementById('detail-sale-name');
       const contractNoEl = document.getElementById('detail-contract-no');
       if (createdEl) createdEl.textContent = formatDateTime(order.createdAt);
-      if (saleEl) saleEl.textContent = order.saleId ? order.saleId.slice(0, 8) : '-';
+      if (saleEl) saleEl.textContent = order.saleName || (order.saleId ? order.saleId.slice(0, 8) : '-');
       if (contractNoEl) {
         const docs = docsRes && Array.isArray(docsRes.data) ? docsRes.data : [];
         const contractDoc = docs.find(d => d.documentType === 'contract') || docs[0];
@@ -754,12 +1005,12 @@
 
       // Customer section
       const cust = custRes && custRes.data ? custRes.data : null;
+      const cName = document.getElementById('detail-cust-name');
+      const cPhone = document.getElementById('detail-cust-phone');
+      const cId = document.getElementById('detail-cust-idcard');
+      const cEmail = document.getElementById('detail-cust-email');
+      const cAddr = document.getElementById('detail-cust-address');
       if (cust) {
-        const cName = document.getElementById('detail-cust-name');
-        const cPhone = document.getElementById('detail-cust-phone');
-        const cId = document.getElementById('detail-cust-idcard');
-        const cEmail = document.getElementById('detail-cust-email');
-        const cAddr = document.getElementById('detail-cust-address');
         if (cName) cName.textContent = cust.legalName || '-';
         if (cPhone) {
           cPhone.innerHTML = cust.phone
@@ -769,6 +1020,12 @@
         if (cId) cId.textContent = cust.identityNumber || cust.taxCode || '-';
         if (cEmail) cEmail.textContent = cust.email || '-';
         if (cAddr) cAddr.textContent = cust.address || '-';
+      } else {
+        if (cName) cName.textContent = 'Không có quyền xem hoặc chưa có dữ liệu';
+        if (cPhone) cPhone.textContent = '-';
+        if (cId) cId.textContent = '-';
+        if (cEmail) cEmail.textContent = '-';
+        if (cAddr) cAddr.textContent = '-';
       }
 
       // Vehicle & Allocation section
@@ -784,26 +1041,40 @@
       const vVinEl = document.getElementById('detail-vehicle-vin');
       const vBadgeEl = document.getElementById('detail-vin-badge');
       const vLocEl = document.getElementById('detail-vehicle-location');
+      const vEngEl = document.getElementById('detail-vehicle-engine');
+      const vOrgEl = document.getElementById('detail-vehicle-origin');
       if (vNameEl) vNameEl.textContent = variant ? variant.name : (order.variantId || '-');
       if (vColorEl) vColorEl.textContent = color ? color.name : (order.colorId || '-');
-      if (vVinEl) vVinEl.textContent = activeAlloc ? (activeAlloc.vehicleId || 'Đã phân bổ') : 'Chưa phân bổ VIN';
+      if (vVinEl) vVinEl.textContent = activeAlloc ? (activeAlloc.vin || activeAlloc.vehicleId || 'Đã phân bổ') : (canViewAllocations ? 'Chưa phân bổ VIN' : 'Ẩn theo quyền');
       if (vBadgeEl) {
         vBadgeEl.innerHTML = activeAlloc
-          ? `<span class="pmf-badge-dot"></span>Đã phân bổ (${esc(activeAlloc.status)})`
-          : '<span class="pmf-badge-dot"></span>Chưa giữ VIN';
+          ? `<span class="pmf-badge-dot"></span>Đã phân bổ (${esc(translateStatusVi(activeAlloc.status))})`
+          : (canViewAllocations ? '<span class="pmf-badge-dot"></span>Chưa giữ VIN' : '<span class="pmf-badge-dot"></span>Theo phân quyền');
       }
-      if (vLocEl) vLocEl.textContent = activeAlloc ? `Allocated: ${formatDateTime(activeAlloc.allocatedAt)}` : 'Chờ yêu cầu giữ xe từ Sale / Kho';
+      if (vLocEl) vLocEl.textContent = activeAlloc ? `Đã phân bổ: ${formatDateTime(activeAlloc.allocatedAt)}` : 'Chờ yêu cầu giữ xe';
+      if (vEngEl) vEngEl.textContent = (activeAlloc && activeAlloc.engineNumber) ? activeAlloc.engineNumber : '-';
+      if (vOrgEl) vOrgEl.textContent = variant && variant.origin ? variant.origin : '-';
 
-      // Payments & Bank Loan section
+      // Payments & Bank Loan section (use server payment-summary, never Number addition or loan subtraction)
       const payments = payRes && Array.isArray(payRes.data) ? payRes.data : [];
       const loanData = loanRes && loanRes.data ? loanRes.data : null;
-      renderPaymentsTable(payments, order.salePrice, loanData);
+      renderPaymentsTable({
+        paymentSummaryState: summaryResult.state,
+        paymentSummaryData: summaryResult.data,
+        payments,
+        order,
+        loanData
+      });
+
+      updateLiveStepper(order, activeAlloc, loanData, handoverRes ? handoverRes.data : null);
 
       // Order Items section
       const items = itemsRes && Array.isArray(itemsRes.data) ? itemsRes.data : [];
       const itemsGrid = document.getElementById('detail-items-grid');
       if (itemsGrid) {
-        if (items.length > 0) {
+        if (!canViewItems) {
+          itemsGrid.innerHTML = '<div style="color: var(--pmf-gray-500); font-size: 0.85rem;">Không có quyền xem hạng mục phụ kiện.</div>';
+        } else if (items.length > 0) {
           itemsGrid.innerHTML = items.map(it => `
             <div style="display: flex; align-items: center; gap: 0.5rem; background: var(--pmf-gray-50); padding: 0.65rem; border-radius: 6px;">
               <span style="color: var(--pmf-success); font-weight: 700;">&#10004;</span>
@@ -820,10 +1091,10 @@
       if (timelineEl) {
         const events = [];
         if (handoverRes && handoverRes.data) {
-          events.push({ title: `Hồ sơ bàn giao (${handoverRes.data.status})`, desc: handoverRes.data.note || 'Đã khởi tạo hồ sơ bàn giao PDI', time: formatDateTime(handoverRes.data.updatedAt), color: 'var(--pmf-success)' });
+          events.push({ title: `Hồ sơ bàn giao (${translateStatusVi(handoverRes.data.status)})`, desc: handoverRes.data.note || 'Đã khởi tạo hồ sơ bàn giao', time: formatDateTime(handoverRes.data.updatedAt), color: 'var(--pmf-success)' });
         }
         if (loanData) {
-          events.push({ title: `Hồ sơ vay ${loanData.bankName || 'Ngân hàng'} (${loanData.status})`, desc: loanData.expectedFinancedAmount ? `Số tiền dự kiến: ${formatMoney(loanData.expectedFinancedAmount)}` : 'Đang theo dõi hồ sơ vay', time: formatDateTime(loanData.updatedAt), color: 'var(--pmf-info)' });
+          events.push({ title: `Hồ sơ vay ${loanData.bankName || 'Ngân hàng'} (${translateStatusVi(loanData.status)})`, desc: loanData.expectedFinancedAmount ? `Số tiền dự kiến: ${formatMoney(loanData.expectedFinancedAmount)}` : 'Đang theo dõi hồ sơ vay', time: formatDateTime(loanData.updatedAt), color: 'var(--pmf-info)' });
         }
         events.push({ title: `Đơn hàng ${orderCode} (${getStatusLabel(order.status)})`, desc: order.note || 'Khởi tạo đơn hàng trên hệ thống', time: formatDateTime(order.createdAt), color: 'var(--pmf-ford-blue)' });
         timelineEl.innerHTML = events.map(ev => `
@@ -879,18 +1150,22 @@
         confirmText: 'Gửi yêu cầu ngay',
         onConfirm: async function () {
           const paymentType = document.getElementById('pay-req-type').value;
-          const amountVal = Number(document.getElementById('pay-req-amount').value);
+          const rawAmount = String(document.getElementById('pay-req-amount').value || '').trim();
           const paymentDate = document.getElementById('pay-req-date').value;
           const method = document.getElementById('pay-req-method').value.trim();
           const note = document.getElementById('pay-req-note').value.trim();
 
-          if (!amountVal || amountVal <= 0) {
-            showToast('Số tiền phải lớn hơn 0.', 'error');
+          const amtMatch = /^(?:0|[1-9]\d{0,15})(?:\.(\d{1,2}))?$/.exec(rawAmount);
+          const cents = toCentsBigInt(rawAmount);
+          if (!amtMatch || cents === null || cents <= 0n) {
+            showToast('Số tiền phải là số dương hợp lệ.', 'error');
             return;
           }
+          const [whole, frac = ''] = rawAmount.split('.');
+          const normalizedAmount = `${whole}.${frac.padEnd(2, '0')}`;
           const payload = {
             paymentType: paymentType,
-            amount: amountVal.toFixed(2),
+            amount: normalizedAmount,
             ...(paymentDate ? { paymentDate } : {}),
             ...(method ? { method } : {}),
             ...(note ? { note } : {})

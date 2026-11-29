@@ -14,13 +14,13 @@
           <span>&rsaquo;</span>
           <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hồ sơ Vay & Theo dõi Giải ngân</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Vay & Giải Ngân</span>
         </nav>
         <h1 class="pmf-page-title">
-          THEO DÕI VAY & GIẢI NGÂN NGÂN HÀNG
+          Vay & Giải Ngân Ngân Hàng
         </h1>
         <p class="pmf-page-subtitle">
-          Quản lý tiến độ các gói vay trả góp mua xe, theo dõi Thông báo cho vay (TBCT) và ghi nhận tiền giải ngân về tài khoản đại lý.
+          Quản lý hồ sơ vay trả góp, thông báo cho vay và giải ngân về đại lý.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -37,17 +37,17 @@
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          <span>Liên Kết Ngân Hàng Mới</span>
+          <span>Liên Kết Ngân Hàng</span>
         </button>
       </div>
     </div>
 
-    <!-- 1. LƯỚI CHỈ SỐ KPI VAY & GIẢI NGÂN -->
+    <!-- 1. LƯỚI CHỈ SỐ VAY & GIẢI NGÂN -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Dư nợ chờ giải ngân</span>
+            <span class="pmf-kpi-title">Chờ Giải Ngân</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6l7-3 7 3"></path><path d="M4 10v11"></path><path d="M20 10v11"></path></svg>
             </div>
@@ -55,15 +55,15 @@
           <div class="pmf-kpi-value" id="kpi-loans-pending-amount" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Chờ giải ngân</span>
-          <span>Theo dõi hồ sơ vay ngân hàng</span>
+          <span class="pmf-kpi-trend neutral">Dư nợ</span>
+          <span>Đang xử lý</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đã có Thông báo cho vay</span>
+            <span class="pmf-kpi-title">Đã Duyệt Cho Vay</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
             </div>
@@ -71,15 +71,15 @@
           <div class="pmf-kpi-value" id="kpi-loans-approved-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Đủ điều kiện bấm biển</span>
-          <span>Bảo lãnh hợp lệ</span>
+          <span class="pmf-kpi-trend up">Đủ điều kiện</span>
+          <span>Có thể bấm biển</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đã thực nhận về đại lý</span>
+            <span class="pmf-kpi-title">Đã Giải Ngân</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
@@ -87,15 +87,15 @@
           <div class="pmf-kpi-value" id="kpi-loans-disbursed-amount" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Giải ngân</span>
-          <span>Tổng tiền ngân hàng đã giải ngân</span>
+          <span class="pmf-kpi-trend up">Thực nhận</span>
+          <span>Về tài khoản</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tổng hồ sơ vay NH</span>
+            <span class="pmf-kpi-title">Tổng Hồ Sơ Vay</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
@@ -103,7 +103,7 @@
           <div class="pmf-kpi-value" id="kpi-loans-total-count"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Đơn trả góp</span>
+          <span class="pmf-kpi-trend up">Trả góp</span>
           <span>Toàn hệ thống</span>
         </div>
       </div>
@@ -192,7 +192,7 @@
               <th style="width: 150px; text-align: right;">Giá Xe & Tỷ Lệ</th>
               <th style="width: 150px; text-align: right;">Số Tiền Vay</th>
               <th style="width: 160px;">Tình Trạng Tiến Độ</th>
-              <th style="width: 160px;">Số TBCT & Hạn Giải Ngân</th>
+              <th style="width: 160px;">Thông Báo & Hạn Giải Ngân</th>
               <th style="width: 180px; text-align: right;">Thao Tác</th>
             </tr>
           </thead>
@@ -247,6 +247,51 @@
       return num.toLocaleString('vi-VN') + 'đ';
     }
 
+    function trStatus(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
+      }
+      const key = String(status || '').trim().toLowerCase();
+      const map = {
+        pending_appraisal: 'Đang thẩm định',
+        pending: 'Đang thẩm định',
+        tbct_issued: 'Đã có thông báo cho vay',
+        approved: 'Đã phê duyệt',
+        rejected: 'Từ chối',
+        disbursed: 'Đã giải ngân',
+        completed: 'Đã giải ngân',
+        cho_tham_dinh: 'Đang thẩm định',
+        da_co_tbct: 'Đã có thông báo cho vay',
+        co_tbct: 'Đã có thông báo cho vay',
+        da_giai_ngan: 'Đã giải ngân',
+        tu_choi: 'Từ chối'
+      };
+      return map[key] || (status ? String(status) : 'Đang thẩm định');
+    }
+
+    function formatDateVi(val, includeTime) {
+      if (window.pmfApi && typeof window.pmfApi.formatDateVi === 'function') {
+        return window.pmfApi.formatDateVi(val, includeTime);
+      }
+      if (!val) return '-';
+      const str = String(val).trim();
+      const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+      if (dateOnlyMatch && !includeTime) {
+        return `${dateOnlyMatch[3]}/${dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
+      }
+      const dt = new Date(str);
+      if (Number.isNaN(dt.getTime())) return str;
+      const dd = String(dt.getDate()).padStart(2, '0');
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const yyyy = dt.getFullYear();
+      if (includeTime) {
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const min = String(dt.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+      }
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
     function showToast(msg, type, title, duration) {
       if (typeof window.pmfToast === 'function') {
         window.pmfToast(msg, type || 'info', title || null, duration || 4500);
@@ -271,7 +316,7 @@
         orderNumber: order.orderCode || order.id,
         customerName: cust ? cust.legalName : ('KH #' + String(order.customerId || '').slice(0, 8)),
         phone: cust && cust.phone ? cust.phone : '-',
-        saleName: order.saleId ? ('Sale #' + order.saleId.slice(0, 8)) : '-',
+        saleName: order.saleId ? ('Nhân viên #' + order.saleId.slice(0, 8)) : '-',
         vehicle: variant ? variant.name : ('Phiên bản #' + String(order.variantId || '').slice(0, 8)),
         bankName: (loan && loan.bankName) || 'Chưa cập nhật',
         creditOfficer: loan && loan.note ? loan.note : '-',
@@ -281,7 +326,7 @@
         loanRatio: ratio,
         status: status,
         rawStatus: loan ? loan.status : null,
-        tbctNo: loan && loan.approvalNoticeDate ? ('TBCT ' + loan.approvalNoticeDate) : '',
+        tbctNo: loan && loan.approvalNoticeDate ? ('Thông báo ' + formatDateVi(loan.approvalNoticeDate, false)) : '',
         disbursementDeadline: loan && loan.approvalNoticeDate ? loan.approvalNoticeDate : '',
         disbursedAt: '',
         etag: etag,
@@ -441,11 +486,22 @@
       list.forEach(item => {
         const tr = document.createElement('tr');
 
-        let statusBadge = `<span class="pmf-badge badge-cho-coc">${esc(item.rawStatus || 'Chờ thông báo')}</span>`;
-        if (item.status === 'DA_CO_TBCT' || item.status === 'approved' || item.status === 'tbct_issued') {
-          statusBadge = `<span class="pmf-badge badge-dang-giu">${esc(item.rawStatus || 'Đã có TBCT')}</span>`;
-        } else if (item.status === 'DA_GIAI_NGAN' || item.status === 'disbursed') {
-          statusBadge = `<span class="pmf-badge badge-ok">${esc(item.rawStatus || 'Đã giải ngân')}</span>`;
+        const statusKey = String(item.rawStatus || item.status || '').toLowerCase();
+        const statusLabel = (item.rawStatus || (item.status && !['CHO_THAM_DINH', 'DA_CO_TBCT', 'DA_GIAI_NGAN'].includes(item.status)))
+          ? trStatus(item.rawStatus || item.status)
+          : (item.status === 'DA_CO_TBCT'
+            ? 'Đã có thông báo cho vay'
+            : item.status === 'DA_GIAI_NGAN'
+              ? 'Đã giải ngân'
+              : 'Đang thẩm định');
+
+        let statusBadge = `<span class="pmf-badge badge-cho-coc">${esc(statusLabel)}</span>`;
+        if (['da_co_tbct', 'approved', 'tbct_issued', 'co_tbct'].includes(statusKey)) {
+          statusBadge = `<span class="pmf-badge badge-dang-giu">${esc(statusLabel)}</span>`;
+        } else if (['da_giai_ngan', 'disbursed', 'completed'].includes(statusKey)) {
+          statusBadge = `<span class="pmf-badge badge-ok">${esc(statusLabel)}</span>`;
+        } else if (['rejected', 'tu_choi'].includes(statusKey)) {
+          statusBadge = `<span class="pmf-badge badge-huy">${esc(statusLabel)}</span>`;
         }
 
         const formattedLoan = formatMoney(item.rawLoanAmount || item.loanAmount);
@@ -461,7 +517,7 @@
         } else if (item.status === 'CHO_THAM_DINH') {
           actionsHtml = `
             <button type="button" class="btn btn-outline btn-update-tbct" data-id="${esc(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
-              Cập nhật TBCT
+              Cập nhật thông báo
             </button>
           `;
         } else if (item.status === 'DA_CO_TBCT') {
@@ -483,7 +539,7 @@
           </td>
           <td data-label="Khách Hàng & Dòng Xe">
             <div style="font-weight: 700; color: var(--pmf-gray-900);">${esc(item.customerName)}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${esc(item.phone)} &bull; Sale: ${esc(item.saleName)}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${esc(item.phone)} &bull; ${esc(item.saleName && item.saleName.startsWith('Nhân viên') ? item.saleName : ('NV: ' + (item.saleName || '-')))}</div>
             <div style="font-size: 0.8rem; color: var(--pmf-gray-700); margin-top: 0.2rem;">${esc(item.vehicle)}</div>
           </td>
           <td data-label="Ngân Hàng Tài Trợ">
@@ -499,11 +555,11 @@
           </td>
           <td data-label="Tình Trạng Tiến Độ">
             ${statusBadge}
-            ${item.disbursedAt ? `<div style="font-size: 0.7rem; color: var(--pmf-gray-500); margin-top: 0.2rem; font-variant-numeric: tabular-nums;">Ngày: ${esc(item.disbursedAt)}</div>` : ''}
+            ${item.disbursedAt ? `<div style="font-size: 0.7rem; color: var(--pmf-gray-500); margin-top: 0.2rem; font-variant-numeric: tabular-nums;">Ngày: ${esc(formatDateVi(item.disbursedAt, String(item.disbursedAt).includes('T')))}</div>` : ''}
           </td>
-          <td data-label="Số TBCT & Hạn Giải Ngân">
+          <td data-label="Thông Báo & Hạn Giải Ngân">
             ${item.tbctNo ? `<div style="font-weight: 600; font-size: 0.75rem; color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(item.tbctNo)}</div>` : '<span style="color:var(--pmf-gray-400); font-size:0.75rem;">Chưa có văn bản</span>'}
-            ${item.disbursementDeadline ? `<div style="font-size: 0.7rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Ngày TB: ${esc(item.disbursementDeadline)}</div>` : ''}
+            ${item.disbursementDeadline ? `<div style="font-size: 0.7rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Ngày TB: ${esc(formatDateVi(item.disbursementDeadline, false))}</div>` : ''}
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
@@ -549,7 +605,7 @@
                 item.status = 'DA_GIAI_NGAN';
                 item.statusLabel = 'Đã giải ngân về đại lý';
                 item.disbursedAmount = amt;
-                item.disbursedAt = new Date().toLocaleString('vi-VN');
+                item.disbursedAt = formatDateVi(new Date().toISOString(), true);
                 item.disbursementTx = tx;
                 renderLoansTable();
                 showToast(`Đã ghi nhận giải ngân ${formatMoney(amt)} từ ${item.bankName} cho đơn ${item.orderNumber}.`, 'success', 'Ghi Nhận Giải Ngân Thành Công', 5000);
@@ -582,12 +638,12 @@
                       <input type="text" id="modal-loan-bank" class="form-input" value="${esc(currentBank)}" style="width: 100%; min-height: 44px; font-size: 16px;">
                     </div>
                     <div style="margin-bottom: 0.75rem;">
-                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Trạng thái hồ sơ vay (status):</label>
+                      <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Trạng thái hồ sơ vay:</label>
                       <select id="modal-loan-status" class="pmf-filter-select" style="width: 100%;">
-                        <option value="pending_appraisal" ${item.rawStatus === 'pending_appraisal' ? 'selected' : ''}>Đang thẩm định (pending_appraisal)</option>
-                        <option value="tbct_issued" ${item.rawStatus === 'tbct_issued' ? 'selected' : ''}>Đã có TBCT (tbct_issued)</option>
-                        <option value="approved" ${item.rawStatus === 'approved' ? 'selected' : ''}>Đã phê duyệt (approved)</option>
-                        <option value="rejected" ${item.rawStatus === 'rejected' ? 'selected' : ''}>Từ chối (rejected)</option>
+                        <option value="pending_appraisal" ${item.rawStatus === 'pending_appraisal' ? 'selected' : ''}>Đang thẩm định</option>
+                        <option value="tbct_issued" ${item.rawStatus === 'tbct_issued' ? 'selected' : ''}>Đã có thông báo cho vay</option>
+                        <option value="approved" ${item.rawStatus === 'approved' ? 'selected' : ''}>Đã phê duyệt</option>
+                        <option value="rejected" ${item.rawStatus === 'rejected' ? 'selected' : ''}>Từ chối</option>
                       </select>
                     </div>
                     <div style="margin-bottom: 0.75rem;">
@@ -596,11 +652,11 @@
                     </div>
                     <div style="margin-bottom: 0.75rem;">
                       <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ngày phát hành Thông báo cho vay:</label>
-                      <input type="date" id="modal-tbct-date" class="form-input" value="${esc(item.disbursementDeadline || today)}" style="width: 100%; min-height: 44px; font-size: 16px;">
+                      <input type="date" id="modal-tbct-date" class="form-input" value="${esc(String(item.disbursementDeadline || today).slice(0, 10))}" style="width: 100%; min-height: 44px; font-size: 16px;">
                     </div>
                     <div>
                       <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú hồ sơ vay:</label>
-                      <textarea id="modal-loan-note" class="form-input" rows="2" style="width: 100%; font-size: 16px;" placeholder="Số TBCT, tên cán bộ tín dụng...">${esc(item.creditOfficer !== '-' ? item.creditOfficer : '')}</textarea>
+                      <textarea id="modal-loan-note" class="form-input" rows="2" style="width: 100%; font-size: 16px;" placeholder="Số văn bản, tên cán bộ tín dụng...">${esc(item.creditOfficer !== '-' ? item.creditOfficer : '')}</textarea>
                     </div>
                   </div>
                 `,
@@ -633,11 +689,11 @@
             return;
           }
 
-          const defaultTbct = `TBCT/26/${item.bankName.replace(/[^a-zA-Z]/g, '')}/${Math.floor(100 + Math.random() * 900)}`;
+          const defaultTbct = `CV/26/${item.bankName.replace(/[^a-zA-Z]/g, '')}/${Math.floor(100 + Math.random() * 900)}`;
 
           if (window.pmfModal) {
             window.pmfModal({
-              title: `Cập Nhật Thông Báo Cho Vay (TBCT) - ${item.customerName}`,
+              title: `Cập Nhật Thông Báo Cho Vay - ${item.customerName}`,
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
                   <p>Ngân hàng <strong>${esc(item.bankName)}</strong> đã phê duyệt hạn mức bảo lãnh giải ngân cho khách hàng.</p>
@@ -650,7 +706,7 @@
                     <input type="date" id="modal-tbct-date" class="form-input" value="${new Date().toISOString().slice(0, 10)}" style="width: 100%; min-height: 44px; font-size: 16px;">
                   </div>
                   <div>
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Hạn chót giải ngân theo cam kết (Deadline):</label>
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Hạn chót giải ngân theo cam kết:</label>
                     <input type="date" id="modal-tbct-deadline" class="form-input" value="${new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)}" style="width: 100%; min-height: 44px; font-size: 16px;">
                   </div>
                 </div>
@@ -666,7 +722,7 @@
                 item.disbursementDeadline = deadline;
 
                 renderLoansTable();
-                showToast(`Đã lưu TBCT số ${tbctNo} từ ${item.bankName}.`, 'success', 'Cập Nhật TBCT Thành Công');
+                showToast(`Đã lưu thông báo số ${tbctNo} từ ${item.bankName}.`, 'success', 'Cập Nhật Thành Công');
               }
             });
           }
@@ -717,7 +773,7 @@
       if (addBtn) {
         addBtn.addEventListener('click', function () {
           if (isAuthenticated) {
-            showToast('Chọn đơn hàng vay ngân hàng trong bảng bên dưới và bấm "Cập nhật Hồ Sơ Vay" để lưu qua API.', 'info');
+            showToast('Chọn đơn hàng vay ngân hàng trong bảng bên dưới và bấm "Cập nhật Hồ Sơ Vay" để lưu.', 'info');
             return;
           }
           if (window.pmfModal) {

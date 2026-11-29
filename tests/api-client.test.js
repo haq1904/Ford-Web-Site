@@ -126,7 +126,11 @@ test('pmfApi handles 204, blob downloads, error translation, and exact numeric(1
   );
   assert.match(
     win.pmfApi.formatApiError({ code: 'BUSINESS_RULE_UNCONFIGURED', message: 'raw' }),
-    /chưa được doanh nghiệp phê duyệt/i
+    /Chưa có thông tin quy tắc nghiệp vụ cho thao tác này\./
+  );
+  assert.equal(
+    win.pmfApi.formatApiError({ code: 'PRECONDITION_REQUIRED', message: 'raw' }),
+    'Thiếu phiên bản dữ liệu. Vui lòng tải lại bản ghi.'
   );
 
   // Exact string formatting for large VND amounts without JS float precision loss
@@ -168,4 +172,34 @@ test('pmfApi.ensureSession returns null on 401 and memoizes active session', asy
   assert.equal(s1.csrfToken, 't1');
   assert.equal(s2.csrfToken, 't1');
   assert.equal(hits, 2); // 1 for initial 401 + 1 for authenticated getMe(), then cached
+});
+
+test('pmfApi Vietnamese translation helpers and formatDateVi work safely', () => {
+  const win = loadClient({ fetchImpl: async () => ({ ok: true, status: 200, headers: new Map(), async text() { return '{}'; } }) });
+  const api = win.pmfApi;
+
+  assert.equal(api.translateStatus('PENDING_DEPOSIT'), 'Chờ đặt cọc');
+  assert.equal(api.translateStatus('tbct_issued'), 'Đã có thông báo cho vay');
+  assert.equal(api.translateStatus('available'), 'Sẵn sàng bán');
+  assert.equal(api.translateStatus(''), 'Chưa rõ');
+  assert.equal(api.translateStatus('custom_code'), 'custom_code');
+
+  assert.equal(api.translatePaymentType('deposit'), 'Đặt cọc');
+  assert.equal(api.translatePaymentType('registration_fee'), 'Phí đăng ký');
+  assert.equal(api.translatePaymentMethod('bank_transfer'), 'Chuyển khoản');
+  assert.equal(api.translatePaymentMethod('pos'), 'Thẻ ngân hàng');
+  assert.equal(api.translateMatchType('identity_number'), 'CCCD');
+  assert.equal(api.translateEntityType('ford_order'), 'Đặt xe nhà máy');
+
+  assert.equal(
+    api.translateTaskTitle('Thu tiền (deposit) - discount_exception & vin_hold_extension'),
+    'Thu tiền (Đặt cọc) - Hỗ trợ giảm giá & Gia hạn giữ xe'
+  );
+
+  assert.equal(api.formatDateVi('2026-12-02'), '02/12/2026');
+  assert.equal(api.formatDateVi('2026-12-02', true), '00:00 02/12/2026');
+  assert.equal(api.formatDateVi(null), '—');
+  assert.equal(api.formatDateVi('invalid-date'), 'invalid-date');
+  assert.match(api.formatDateVi('2026-12-02T17:00:00.000Z'), /^\d{2}\/\d{2}\/\d{4}$/);
+  assert.match(api.formatDateVi('2026-12-02T17:00:00.000Z', true), /^\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}$/);
 });

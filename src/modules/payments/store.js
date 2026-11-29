@@ -29,6 +29,13 @@ function createPaymentStore(db){
    const result=await tx.query(`INSERT INTO public.payment_confirmations(payment_request_id,decision,confirmed_amount,actor_id,reason,evidence_note,decided_at) VALUES($1,$2,$3,$4,$5,$6,now()) RETURNING id,created_at,payment_request_id,decision,confirmed_amount::text AS confirmed_amount,actor_id,reason,evidence_note,decided_at`,[paymentId,decision,body.confirmedAmount??null,actor,body.reason??null,body.evidenceNote??null]);
    return {request:await this.get(actor,'all',paymentId,tx),confirmation:result.rows[0]};
   },
+  async listAdjustments(actor,scope,p){
+   const args=[actor,p.paymentRequestId??null,p.orderId??null,p.status??null];
+   const where=`WHERE $1::uuid IS NOT NULL AND ($2::uuid IS NULL OR pa.payment_request_id=$2) AND ($3::uuid IS NULL OR pr.order_id=$3) AND ($4::text IS NULL OR pa.status=$4)${owner(scope,'$1')}`;
+   const total=await db.query(`SELECT count(*)::int AS n FROM public.payment_adjustments pa JOIN public.payment_requests pr ON pr.id=pa.payment_request_id JOIN public.sales_orders o ON o.id=pr.order_id ${where}`,args);
+   const result=await db.query(`SELECT pa.id,pa.created_at,pa.updated_at,pa.payment_request_id,pr.order_id,pa.amount::numeric(18,2)::text AS amount,pa.adjustment_type,pa.reason,pa.approved_by,pa.accountant_id,pa.status FROM public.payment_adjustments pa JOIN public.payment_requests pr ON pr.id=pa.payment_request_id JOIN public.sales_orders o ON o.id=pr.order_id ${where} ORDER BY pa.created_at DESC,pa.id LIMIT $5 OFFSET $6`,[...args,p.pageSize,p.offset]);
+   return {rows:result.rows,total:total.rows[0].n};
+  },
  };
 }
 module.exports={createPaymentStore};

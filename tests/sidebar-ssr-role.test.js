@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const path = require('node:path');
+const ejs = require('ejs');
 const { createApp } = require('../src/app');
 
 function digest(token) {
@@ -32,7 +34,7 @@ function makeMockStore(sessionsByToken) {
     async getRolesAndPermissions(userId) {
       for (const entry of byHash.values()) {
         if (entry.id === userId) {
-          return { roles: entry.roles, permissions: [] };
+          return { roles: entry.roles, permissions: entry.permissions || [] };
         }
       }
       return { roles: [], permissions: [] };
@@ -136,9 +138,16 @@ test('Sidebar SSR Role Rendering prevents FOUC across all 5 roles, guest, and ex
         assert.equal(visibleLabels.includes(eng), false, `Sidebar must be pure Vietnamese without "${eng}"`);
       }
 
+      const roleLabelMap = {
+        sale: 'Bán hàng',
+        ketoan: 'Kế toán',
+        quanly: 'Quản lý',
+        admin: 'Quản trị',
+        dangky: 'Đăng ký'
+      };
       assert.match(
         html,
-        new RegExp(`id="nav-user-role-badge"[^>]*class="pmf-badge badge-${tc.expectedRole}"[^>]*>${tc.expectedRole.toUpperCase()}<`)
+        new RegExp(`id="nav-user-role-badge"[^>]*class="pmf-badge badge-${tc.expectedRole}"[^>]*>${roleLabelMap[tc.expectedRole]}<`)
       );
       assert.match(html, new RegExp(`id="nav-user-name">${tc.expectedName}<`));
       assert.match(html, /id="nav-user-menu"[^>]*style="display:\s*inline-flex;"/);
@@ -146,7 +155,7 @@ test('Sidebar SSR Role Rendering prevents FOUC across all 5 roles, guest, and ex
       assert.match(html, /id="pmf-user-dropdown"[\s\S]*id="nav-change-pwd-btn"[\s\S]*id="nav-logout-btn"/);
     }
 
-    // 4. Admin role: all 5 role sections are visible and badge shows ADMIN in header
+    // 4. Admin role WITHOUT user.manage: sees ONLY admin section, /admin/users is hidden, badge shows Quản trị
     const adminRes = await fetch(`${baseUrl}/customers`, {
       headers: { Cookie: `pmf_session=${TOKENS.admin}` },
     });
@@ -154,9 +163,33 @@ test('Sidebar SSR Role Rendering prevents FOUC across all 5 roles, guest, and ex
     assert.equal(adminRes.headers.get('cache-control'), 'private, no-store');
     const adminHtml = await adminRes.text();
     for (const r of allRoles) {
-      assert.equal(getSectionVisibility(adminHtml, r), true, `Admin should see role section "${r}"`);
+      assert.equal(
+        getSectionVisibility(adminHtml, r),
+        r === 'admin',
+        `Admin without extra roles should only see "admin" section, got mismatch on "${r}"`
+      );
     }
-    assert.match(adminHtml, /id="nav-user-role-badge"[^>]*class="pmf-badge badge-admin"[^>]*>ADMIN</);
+    assert.match(adminHtml, /id="pmf-nav-admin-users-item"[^>]*style="display:\s*none;"/);
+    assert.match(adminHtml, /id="nav-user-role-badge"[^>]*class="pmf-badge badge-admin"[^>]*>Quản trị</);
+
+    // 4b. Admin WITH user.manage permission sees /admin/users item
+    const adminWithManageHtml = await ejs.renderFile(
+      path.join(__dirname, '..', 'views', 'partials', 'sidebar.ejs'),
+      {
+        ssrAuth: {
+          authenticated: true,
+          role: 'admin',
+          roles: ['admin'],
+          permissions: ['user.manage'],
+          canManageUsers: true,
+          displayName: 'Quản Trị Viên',
+        },
+      }
+    );
+    assert.equal(getSectionVisibility(adminWithManageHtml, 'admin'), true);
+    assert.equal(getSectionVisibility(adminWithManageHtml, 'sale'), false);
+    assert.match(adminWithManageHtml, /id="pmf-nav-admin-users-item"[^>]*data-requires-permission="user\.manage"/);
+    assert.doesNotMatch(adminWithManageHtml, /id="pmf-nav-admin-users-item"[^>]*display:\s*none/);
 
     // 5. Unknown/expired 43-char session cookie degrades gracefully with no sections visible
     const expiredRes = await fetch(`${baseUrl}/customers`, {

@@ -9,6 +9,10 @@ const { createAccountCatalogStore } = require('../modules/accounts/catalog-store
 const { createAccountCatalogService } = require('../modules/accounts/catalog-service');
 const { createAccountRouter } = require('../modules/accounts/router');
 
+const { createProfileStore } = require('../modules/profile/store');
+const { createProfileService } = require('../modules/profile/service');
+const { createProfileRouter } = require('../modules/profile/router');
+
 const { createCatalogStore } = require('../modules/vehicle-catalog/store');
 const { createCatalogService } = require('../modules/vehicle-catalog/service');
 const { createCatalogRouter } = require('../modules/vehicle-catalog/router');
@@ -59,6 +63,8 @@ const { createApprovalService } = require('../modules/approvals/service');
 const { createApprovalRouter } = require('../modules/approvals/router');
 
 const { createNotificationsRouter } = require('../modules/notifications/router');
+const { createNotificationStore } = require('../modules/notifications/store');
+const { createNotificationStream } = require('../modules/notifications/stream');
 
 const { createFileStore } = require('../modules/files/store');
 const { createFileService } = require('../modules/files/service');
@@ -95,10 +101,14 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   };
 
   const policies = createPolicies({ db, authStore, overrides });
+  const notificationStream = overrides.disableRealtime
+    ? null
+    : (overrides.notificationStream || createNotificationStream({ store: createNotificationStore(db) }));
   const adapters = createSharedAdapters({
     db,
     config,
     auditPolicy: policies.audit,
+    notificationStream,
     overrides,
   });
 
@@ -109,6 +119,21 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     authenticate,
     authorize: requirePermissions(authStore, 'user.manage'),
     verifyCsrf,
+  });
+
+  // Self-service profile: never shares the account-administration router or
+  // generic file permissions, even for privileged users.
+  const profileRouter = createProfileRouter({
+    service: createProfileService({
+      store: createProfileStore(db),
+      storage: overrides.storage || adapters.storage,
+      bucket: config.profile.avatarBucket,
+      maxAvatarBytes: config.profile.avatarMaxBytes,
+      onCleanupFailure: overrides.onProfileAvatarCleanupFailure,
+    }),
+    authenticate,
+    verifyCsrf,
+    maxAvatarBytes: config.profile.avatarMaxBytes,
   });
 
   // 2. Vehicle Catalog
@@ -127,6 +152,8 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     service: createVehicleService({
       store: createVehicleStore(db, adapters.recordAudit),
       policy: policies.vehicles,
+      exportImportTemplate: overrides.vehicleImportTemplate,
+      exportStockXlsx: overrides.stockExportXlsx,
     }),
     authenticate,
     verifyCsrf,
@@ -149,6 +176,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       verifyCustomer: policies.deals.verifyCustomer,
       activeDealStatuses: policies.deals.activeDealStatuses,
       canClose: policies.deals.canClose,
+      canTransfer: policies.deals.canTransfer,
     }),
     authenticate,
     verifyCsrf,
@@ -163,6 +191,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       assertDependencies: policies.orders.assertDependencies,
       assertOrderChange: policies.orders.assertOrderChange,
       executeIdempotent: adapters.executeIdempotent,
+      calculateAdjustments: overrides.calculateAdjustments,
     }),
     authenticate,
     verifyCsrf,
@@ -198,6 +227,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       recordEvent: adapters.recordEvents,
       canViewEvidence: policies.payments.canViewEvidence,
       applyDisbursement: policies.payments.applyDisbursement,
+      adjustmentWorkflow: overrides.paymentAdjustments,
     }),
     authenticate,
     verifyCsrf,
@@ -299,6 +329,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     audit: adapters.auditService,
     authenticate,
     verifyCsrf,
+    stream: notificationStream,
   });
 
   // 15. Private Files
@@ -348,6 +379,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
 
   // Path-guard routers that attach route-wide authorization/policy middleware
   api.use((req, res, next) => (/^\/(users|roles|permissions)(\/|$)/.test(req.path) ? accountRouter(req, res, next) : next()));
+  api.use(profileRouter);
   api.use((req, res, next) => (/^\/(vehicle-models|vehicle-variants|colors|variant-colors)(\/|$)/.test(req.path) ? catalogRouter(req, res, next) : next()));
 
   api.use(reportingRouter);
@@ -365,6 +397,12 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   api.use(notificationsRouter);
   api.use(fileRouter);
   api.use(fordOrderRouter);
+
+  api.close = () => {
+    if (notificationStream && typeof notificationStream.close === 'function') {
+      notificationStream.close();
+    }
+  };
 
   return api;
 }

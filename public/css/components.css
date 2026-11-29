@@ -537,7 +537,24 @@
   border: 1px solid var(--pmf-gray-200);
   border-radius: 12px;
   box-shadow: none;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.pmf-table-container::-webkit-scrollbar {
+  height: 8px;
+}
+
+.pmf-table-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pmf-table-container::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
 }
 
 table.pmf-table-card {
@@ -567,6 +584,10 @@ table.pmf-table-card {
   vertical-align: middle;
 }
 
+.pmf-table-card tbody td:last-child {
+  white-space: nowrap;
+}
+
 .pmf-table-card tbody tr:last-child td {
   border-bottom: none;
 }
@@ -583,6 +604,8 @@ table.pmf-table-card {
     background: transparent;
     border: none;
     box-shadow: none;
+    overflow-x: visible;
+    overflow-y: visible;
   }
 
   table.pmf-table-card,
@@ -630,6 +653,7 @@ table.pmf-table-card {
   .pmf-table-card tbody td:last-child {
     border-bottom: none;
     padding-top: 0.75rem;
+    white-space: normal;
   }
 
   /* Nhãn dữ liệu tự động từ data-label */
@@ -1817,5 +1841,38 @@ table.pmf-table-card {
   .pmf-vehicle-hero-thumb {
     width: 96px;
     height: 60px;
+  }
+}
+
+/* ==========================================================================
+   MOBILE 390x844 RESPONSIVE & TOUCH TARGET HARDENING (AGENTS.md §6.1)
+   ========================================================================== */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea,
+  .form-input,
+  .form-control,
+  .form-select {
+    font-size: 16px !important;
+  }
+
+  .pmf-radio-label,
+  label:has(> input[type="radio"]),
+  label:has(> input[type="checkbox"]) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .btn,
+  button.pmf-modal-close,
+  .pmf-modal-footer .btn,
+  a.btn {
+    min-height: 44px;
+  }
+
+  .pmf-modal-close {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

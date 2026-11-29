@@ -19,7 +19,7 @@
     <!-- Sub-bar: Đánh dấu đã đọc -->
     <div style="padding: 0.75rem 1.5rem; background: var(--pmf-gray-50); border-bottom: 1px solid var(--pmf-gray-200); display: flex; justify-content: space-between; align-items: center;">
       <span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Phân hệ theo vai trò</span>
-      <button type="button" id="pmf-noti-mark-all-btn" class="btn btn-outline" style="padding: 0.25rem 0.65rem; font-size: 0.75rem; min-height: 32px; border-radius: var(--radius-sm);">
+      <button type="button" id="pmf-noti-mark-all-btn" class="btn btn-outline" style="padding: 0.25rem 0.65rem; font-size: 0.75rem; min-height: 44px; border-radius: var(--radius-sm);">
         Đánh dấu đã đọc tất cả
       </button>
     </div>
@@ -32,7 +32,7 @@
     <!-- Footer -->
     <div class="pmf-drawer-footer" style="text-align: center;">
       <span style="font-size: 0.75rem; color: var(--pmf-gray-500);">
-        Hệ thống tự động đồng bộ theo thời gian thực (API v1 Contract)
+        Tự động cập nhật
       </span>
     </div>
   </div>
@@ -285,56 +285,17 @@
         return;
       }
 
-      // Fallback mockData khi chưa đăng nhập (401)
-      if (!window.mockData) return;
-
-      const notis = window.mockData.getNotifications(currentRole);
-      const unreadCount = notis.filter(n => n.unread).length;
-
-      syncUnreadBadges(unreadCount);
-
-      if (!container) return;
-      container.innerHTML = '';
-
-      if (notis.length === 0) {
-        renderEmptyState();
-        return;
-      }
-
-      notis.forEach(noti => {
-        const item = document.createElement('div');
-        item.className = 'pmf-noti-item' + (noti.unread ? ' unread' : '');
-
-        let iconBg = 'var(--pmf-ford-blue-50)';
-        let iconColor = 'var(--pmf-ford-blue)';
-        if (noti.type === 'success') { iconBg = 'var(--pmf-success-bg)'; iconColor = 'var(--pmf-success)'; }
-        if (noti.type === 'warning') { iconBg = 'var(--pmf-warning-bg)'; iconColor = 'var(--pmf-warning)'; }
-        if (noti.type === 'error') { iconBg = 'var(--pmf-error-bg)'; iconColor = 'var(--pmf-error)'; }
-
-        item.innerHTML = `
-          <div class="pmf-noti-icon" style="background: ${iconBg}; color: ${iconColor};">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-            </svg>
-          </div>
-          <div class="pmf-noti-content">
-            <div class="pmf-noti-title">${escapeHtml(noti.title)}</div>
-            <div class="pmf-noti-desc">${escapeHtml(noti.desc)}</div>
-            <div class="pmf-noti-time">${escapeHtml(noti.time)}</div>
+      // Chưa đăng nhập: không hiển thị thông báo demo giả như dữ liệu thật
+      syncUnreadBadges(0);
+      if (container) {
+        container.innerHTML = `
+          <div style="text-align: center; padding: 3rem 1rem; color: var(--pmf-gray-600);">
+            <p style="font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.35rem;">Vui lòng đăng nhập để xem thông báo</p>
+            <p style="font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 1rem;">Thông báo nghiệp vụ chỉ hiển thị theo phiên làm việc hợp lệ.</p>
+            <a href="/login" class="btn btn-primary" style="min-height: 44px;">Đăng Nhập Hệ Thống</a>
           </div>
         `;
-
-        item.addEventListener('click', function () {
-          item.classList.remove('unread');
-          noti.unread = false;
-          const remaining = notis.filter(n => n.unread).length;
-          syncUnreadBadges(remaining);
-          showToast('Đã đọc thông báo: ' + noti.title, 'info', 2000);
-        });
-
-        container.appendChild(item);
-      });
+      }
     };
 
     // Đánh dấu đã đọc tất cả
@@ -364,11 +325,7 @@
           return;
         }
 
-        if (window.mockData) {
-          window.mockData.markAllNotificationsRead(currentRole);
-          await window.pmfRenderNotifications(currentRole);
-          showToast('Đã đánh dấu đọc toàn bộ thông báo', 'success');
-        }
+        showToast('Vui lòng đăng nhập để cập nhật thông báo.', 'error');
       });
     }
 

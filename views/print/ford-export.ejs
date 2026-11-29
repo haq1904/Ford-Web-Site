@@ -1,3 +1,39 @@
+<%
+  const pd = (typeof printData !== 'undefined' && printData) ? printData : null;
+  const placeholder = '[Chưa có dữ liệu phiếu]';
+  const fordOrder = (pd && pd.fordOrder) ? pd.fordOrder : null;
+  const items = (pd && Array.isArray(pd.items)) ? pd.items : [];
+  const fordOrderId = (fordOrder && fordOrder.id) ? String(fordOrder.id) : '';
+  const batchCode = (fordOrder && (fordOrder.requestCode || fordOrder.batchCode || fordOrder.id)) || placeholder;
+  const createdDate = (fordOrder && fordOrder.requestedDate) || (fordOrder && fordOrder.createdAt ? String(fordOrder.createdAt).slice(0, 10) : placeholder);
+  const orderingUser = (pd && pd.orderingSpecialist) || (fordOrder && fordOrder.requestedByName) || placeholder;
+  const bankName = (fordOrder && fordOrder.bankName) || placeholder;
+
+  function fmtMoneyPrint(val) {
+    if (val === null || val === undefined || val === '') return placeholder;
+    const raw = String(val).trim();
+    const m = /^(\d+)(?:\.(\d+))?$/.exec(raw);
+    if (!m) return raw;
+    const whole = m[1].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${whole}đ`;
+  }
+
+  let totalQty = 0n;
+  let totalAmountCents = 0n;
+  for (const it of items) {
+    const qty = BigInt(parseInt(it.quantity || 0, 10) || 0);
+    totalQty += qty;
+    const amtRaw = String(it.totalAmount || it.wsPrice || '0').trim();
+    const m = /^(\d+)(?:\.(\d+))?$/.exec(amtRaw);
+    if (m) {
+      const cents = BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0').slice(0, 2));
+      totalAmountCents += cents;
+    }
+  }
+  const totalAmountDisplay = items.length > 0
+    ? fmtMoneyPrint(`${totalAmountCents / 100n}.${String(totalAmountCents % 100n).padStart(2, '0')}`)
+    : placeholder;
+%>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -5,8 +41,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title><%= typeof title !== 'undefined' ? title : 'Mẫu Đặt Xe Ford - Dealer Payment Request - Phú Mỹ Ford' %></title>
   <link rel="stylesheet" href="/css/print.css">
+  <script src="/js/api.js"></script>
   <style>
-    /* Bảng Excel mô phỏng chính xác form Dealer Payment Request của Ford */
+    /* Bảng Excel mô phỏng form Dealer Payment Request của Ford */
     .excel-grid {
       width: 100%;
       border-collapse: collapse;
@@ -35,13 +72,22 @@
     .excel-grid tr:nth-child(even) {
       background-color: #f8fafc;
     }
-    .excel-grid tr:hover {
-      background-color: #F0F3FA;
-    }
     .excel-total-row td {
       background-color: #EDF1FA !important;
       font-weight: 700;
       border-top: 2px solid #00095B;
+    }
+    .pmf-draft-notice {
+      background: #fef3c7;
+      border: 1.5px solid #d97706;
+      color: #92400e;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-family: var(--print-font-sans);
+      font-size: 9.5pt;
+      font-weight: 700;
+      margin-bottom: 10px;
+      text-align: center;
     }
     @media print {
       @page {
@@ -52,6 +98,9 @@
         width: 100% !important;
         padding: 0 !important;
       }
+      #ford-export-status {
+        display: none !important;
+      }
     }
   </style>
 </head>
@@ -60,7 +109,7 @@
   <!-- ==================== THANH CÔNG CỤ EXCEL & IN ẤN ==================== -->
   <div class="pmf-print-toolbar">
     <div class="pmf-print-toolbar-left">
-      <a href="/orders" class="pmf-print-btn pmf-print-btn-secondary" title="Quay lại">
+      <a href="/ford-orders" class="pmf-print-btn pmf-print-btn-secondary" title="Quay lại">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="19" y1="12" x2="5" y2="12"></line>
           <polyline points="12 19 5 12 12 5"></polyline>
@@ -69,12 +118,12 @@
       </a>
       <div>
         <div class="pmf-print-toolbar-title">MẪU P4: FORD VIETNAM - DEALER PAYMENT REQUEST (DPR)</div>
-        <div class="pmf-print-toolbar-subtitle">Bảng xem trước & Xuất file Excel đặt xe đại lý &bull; Mã đại lý: VN0048</div>
+        <div class="pmf-print-toolbar-subtitle">Bảng xem trước & Xuất file đặt xe đại lý &bull; Mã đại lý: VN0048</div>
       </div>
     </div>
 
     <div class="pmf-print-toolbar-right">
-      <button type="button" class="pmf-print-btn pmf-print-btn-secondary" onclick="exportExcel()">
+      <button type="button" class="pmf-print-btn pmf-print-btn-secondary" id="btn-export-dpr-excel" onclick="exportExcel()">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="7 10 12 15 17 10"></polyline>
@@ -96,7 +145,14 @@
 
   <!-- ==================== KHUNG TRANG IN BIỂU MẪU ĐẶT XE A4 ==================== -->
   <div class="pmf-print-viewport">
+    <div id="ford-export-status" style="display: none; width: 290mm; max-width: 95vw; padding: 10px 14px; border-radius: 6px; font-family: var(--print-font-sans); font-size: 10pt; font-weight: 600;"></div>
+
     <div class="pmf-paper-page" style="width: 290mm; min-height: auto; max-width: 95vw;">
+      <% if (!fordOrder || !fordOrder.exportedAt) { %>
+      <div class="pmf-draft-notice">
+        CHỜ MẪU DEALER PAYMENT FORM REQUEST ĐƯỢC DUYỆT — Biểu mẫu chỉ dùng tham khảo cấu trúc đặt xe theo phiên bản/màu/số lượng (chưa gán VIN trước khi nhà máy giao xe).
+      </div>
+      <% } %>
 
       <!-- Header biểu mẫu Ford VN -->
       <table class="doc-header-table" style="margin-bottom: 0.75rem;">
@@ -115,8 +171,8 @@
               DEALER CODE: VN0048 (PHÚ MỸ FORD)
             </div>
             <div style="font-size: 9.5pt; color: #64748b; margin-top: 4px;">
-              Mã đợt đặt xe: <strong>DPR-2026-Q1-0045</strong><br>
-              Ngày lập đề nghị: <strong>26/02/2026</strong>
+              Mã đợt đặt xe: <strong><%= batchCode %></strong><br>
+              Ngày lập đề nghị: <strong><%= createdDate %></strong>
             </div>
           </td>
         </tr>
@@ -136,97 +192,61 @@
       <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 10px 14px; border-radius: 4px; margin: 12px 0; font-size: 10pt; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
         <div>
           <strong>Tên Đại lý:</strong> CÔNG TY CP PHÚ MỸ FORD<br>
-          <strong>Người phụ trách đặt xe:</strong> Nguyễn Văn Hùng
+          <strong>Người phụ trách đặt xe:</strong> <%= orderingUser %>
         </div>
         <div>
-          <strong>Hạn mức bảo lãnh L/C:</strong> 45.000.000.000 VNĐ<br>
-          <strong>Ngân hàng phát hành bảo lãnh:</strong> Vietcombank
+          <strong>Ngân hàng phát hành bảo lãnh:</strong> <%= bankName %><br>
+          <strong>Trạng thái phiếu:</strong> <%= (fordOrder && fordOrder.status) ? fordOrder.status : placeholder %>
         </div>
         <div>
           <strong>Địa điểm nhận xe:</strong> Kho Phú Mỹ Quận 7<br>
-          <strong>Phương thức vận chuyển:</strong> Xe lồng chuyên dụng Ford
+          <strong>Phương thức đặt xe:</strong> Theo dòng xe, phiên bản, màu sắc & số lượng
         </div>
       </div>
 
-      <!-- Bảng danh sách xe đặt (Excel Matrix) -->
+      <!-- Bảng danh sách xe đặt (Excel Matrix - KHÔNG có cột VIN giả) -->
       <table class="excel-grid">
         <thead>
           <tr>
             <th style="width: 35px;">STT</th>
-            <th>Mã Dòng Xe</th>
+            <th>Mã Phiên Bản</th>
             <th>Tên Chi Tiết Phiên Bản</th>
-            <th style="width: 90px;">Mã Màu</th>
-            <th style="width: 50px;">SL</th>
-            <th style="width: 130px;">Giá Bán Buôn (Net)</th>
-            <th style="width: 110px;">Thuế VAT (10%)</th>
-            <th style="width: 140px;">Tổng Thanh Toán</th>
-            <th style="width: 160px;">Số VIN Dự Kiến Cấp</th>
-            <th style="width: 95px;">Ngày Y/C Giao</th>
-            <th style="width: 110px;">Trạng Thái TT</th>
+            <th style="width: 110px;">Màu Sắc</th>
+            <th style="width: 55px;">SL</th>
+            <th style="width: 140px;">Giá Bán Buôn</th>
+            <th style="width: 150px;">Thành Tiền</th>
+            <th style="width: 110px;">Ngày Y/C Giao</th>
+            <th style="width: 120px;">Ghi Chú</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td style="text-align: center;">01</td>
-            <td style="font-family: monospace; font-weight: 600;">RANGER-WT-4X4</td>
-            <td><strong>Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT</strong></td>
-            <td style="text-align: center;">Vàng Luxe</td>
-            <td style="text-align: center; font-weight: 700;">02</td>
-            <td style="text-align: right;">810.000.000đ</td>
-            <td style="text-align: right;">81.000.000đ</td>
-            <td style="text-align: right; font-weight: 700; color: #00095B;">1.782.000.000đ</td>
-            <td style="font-family: monospace; font-size: 8.5pt;">VNPMF2026WT00188<br>VNPMF2026WT00189</td>
-            <td style="text-align: center;">01/03/2026</td>
-            <td style="text-align: center; color: #16a34a; font-weight: 600;">Đã bảo lãnh</td>
-          </tr>
-          <tr>
-            <td style="text-align: center;">02</td>
-            <td style="font-family: monospace; font-weight: 600;">EVEREST-TIT-4WD</td>
-            <td><strong>Ford Everest Titanium+ 2.0L Bi-Turbo 4x4 AT</strong></td>
-            <td style="text-align: center;">Đen Absolute</td>
-            <td style="text-align: center; font-weight: 700;">01</td>
-            <td style="text-align: right;">1.215.000.000đ</td>
-            <td style="text-align: right;">121.500.000đ</td>
-            <td style="text-align: right; font-weight: 700; color: #00095B;">1.336.500.000đ</td>
-            <td style="font-family: monospace; font-size: 8.5pt;">VNPMF2026EV00235</td>
-            <td style="text-align: center;">02/03/2026</td>
-            <td style="text-align: center; color: #16a34a; font-weight: 600;">Đã bảo lãnh</td>
-          </tr>
-          <tr>
-            <td style="text-align: center;">03</td>
-            <td style="font-family: monospace; font-weight: 600;">TERRITORY-TIT-X</td>
-            <td><strong>Ford Territory Titanium X 1.5L EcoBoost</strong></td>
-            <td style="text-align: center;">Trắng Tuyết</td>
-            <td style="text-align: center; font-weight: 700;">01</td>
-            <td style="text-align: right;">770.000.000đ</td>
-            <td style="text-align: right;">77.000.000đ</td>
-            <td style="text-align: right; font-weight: 700; color: #00095B;">847.000.000đ</td>
-            <td style="font-family: monospace; font-size: 8.5pt;">VNPMF2026TR00551</td>
-            <td style="text-align: center;">05/03/2026</td>
-            <td style="text-align: center; color: #16a34a; font-weight: 600;">Đã bảo lãnh</td>
-          </tr>
-          <tr>
-            <td style="text-align: center;">04</td>
-            <td style="font-family: monospace; font-weight: 600;">TRANSIT-TREND-16</td>
-            <td><strong>Ford Transit Trend 16 Chỗ 2.3L TDCi</strong></td>
-            <td style="text-align: center;">Bạc Nhũ</td>
-            <td style="text-align: center; font-weight: 700;">01</td>
-            <td style="text-align: right;">750.000.000đ</td>
-            <td style="text-align: right;">75.000.000đ</td>
-            <td style="text-align: right; font-weight: 700; color: #00095B;">825.000.000đ</td>
-            <td style="font-family: monospace; font-size: 8.5pt;">VNPMF2026TT00712</td>
-            <td style="text-align: center;">07/03/2026</td>
-            <td style="text-align: center; color: #d97706; font-weight: 600;">Chờ duyệt LC</td>
-          </tr>
+          <% if (items.length > 0) { %>
+            <% items.forEach(function (item, idx) { %>
+              <tr>
+                <td style="text-align: center;"><%= String(idx + 1).padStart(2, '0') %></td>
+                <td style="font-family: monospace; font-weight: 600;"><%= item.variantCode || item.variantId || '-' %></td>
+                <td><strong><%= item.variantName || '-' %></strong></td>
+                <td style="text-align: center;"><%= item.colorName || item.colorCode || '-' %></td>
+                <td style="text-align: center; font-weight: 700;"><%= item.quantity || 0 %></td>
+                <td style="text-align: right;"><%= item.wsPrice ? fmtMoneyPrint(item.wsPrice) : '-' %></td>
+                <td style="text-align: right; font-weight: 700; color: #00095B;"><%= item.totalAmount ? fmtMoneyPrint(item.totalAmount) : '-' %></td>
+                <td style="text-align: center;"><%= item.requestedDeliveryDate || '-' %></td>
+                <td><%= item.note || '-' %></td>
+              </tr>
+            <% }); %>
+          <% } else { %>
+            <tr>
+              <td colspan="9" style="text-align: center; color: #475569; font-style: italic; padding: 14px;"><%= placeholder %></td>
+            </tr>
+          <% } %>
           <!-- Dòng Tổng cộng -->
           <tr class="excel-total-row">
-            <td colspan="4" style="text-align: right; font-weight: 800; font-size: 10.5pt;">TỔNG CỘNG ĐỢT ĐẶT XE (5 CHIẾC):</td>
-            <td style="text-align: center; font-weight: 800; font-size: 11pt; color: #00095B;">05</td>
-            <td style="text-align: right; font-weight: 800;">4.355.000.000đ</td>
-            <td style="text-align: right; font-weight: 800;">435.500.000đ</td>
-            <td style="text-align: right; font-weight: 800; font-size: 11.5pt; color: #b91c1c;">4.790.500.000đ</td>
-            <td colspan="3" style="text-align: center; font-style: italic; color: #334155; font-size: 9pt;">
-              Bốn tỷ bảy trăm chín mươi triệu năm trăm ngàn đồng.
+            <td colspan="4" style="text-align: right; font-weight: 800; font-size: 10.5pt;">TỔNG CỘNG ĐỢT ĐẶT XE:</td>
+            <td style="text-align: center; font-weight: 800; font-size: 11pt; color: #00095B;"><%= items.length > 0 ? String(totalQty) : '0' %></td>
+            <td style="text-align: right;">-</td>
+            <td style="text-align: right; font-weight: 800; font-size: 11.5pt; color: #b91c1c;"><%= totalAmountDisplay %></td>
+            <td colspan="2" style="text-align: center; font-style: italic; color: #334155; font-size: 9pt;">
+              <%= items.length > 0 ? 'Theo đơn giá bán buôn được duyệt' : placeholder %>
             </td>
           </tr>
         </tbody>
@@ -234,9 +254,9 @@
 
       <!-- Ghi chú nghiệp vụ -->
       <div style="font-size: 9.5pt; color: #475569; margin: 10px 0; line-height: 1.45;">
-        <strong>Ghi chú từ Bộ phận Điều phối Bán hàng Ford Việt Nam:</strong><br>
-        1. Đơn đặt xe được xử lý sau khi Bộ phận Ngân quỹ Ford Việt Nam (Treasury) xác nhận thư bảo lãnh thanh toán (L/C) hợp lệ.<br>
-        2. Xe sẽ được phân bổ số VIN chính thức và điều xe lồng xuất kho nhà máy Hải Dương trong vòng 48 giờ làm việc kể từ thời điểm chốt lệnh giải tỏa.
+        <strong>Lưu ý quy trình:</strong><br>
+        1. Phiếu đặt xe nhà máy đặt theo dòng xe, phiên bản, màu sắc và số lượng; số VIN cụ thể chỉ được ghi nhận khi xe được cấp/nhận từ nhà máy.<br>
+        2. Xuất file Excel chính thức chỉ thực hiện khi mẫu DEALER PAYMENT FORM REQUEST đã được phê duyệt.
       </div>
 
       <!-- Chữ ký 3 bên phê duyệt -->
@@ -245,36 +265,100 @@
           <div class="doc-sign-role" style="font-size: 10pt;">NGƯỜI LẬP ĐƠN ĐẶT (ORDERING SPECIALIST)</div>
           <div class="doc-sign-note">(Ký & ghi rõ họ tên)</div>
           <div class="doc-sign-space" style="height: 60px;"></div>
-          <div class="doc-sign-name" style="font-size: 10.5pt;">NGUYỄN VĂN HÙNG</div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;"><%= orderingUser %></div>
         </div>
 
         <div>
           <div class="doc-sign-role" style="font-size: 10pt;">KẾ TOÁN TRƯỞNG ĐẠI LÝ (CHIEF ACCOUNTANT)</div>
           <div class="doc-sign-note">(Ký & ghi rõ họ tên)</div>
           <div class="doc-sign-space" style="height: 60px;"></div>
-          <div class="doc-sign-name" style="font-size: 10.5pt;">LÊ THỊ MAI</div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;"><%= (pd && pd.chiefAccountant) || placeholder %></div>
         </div>
 
         <div>
           <div class="doc-sign-role" style="font-size: 10pt;">TỔNG GIÁM ĐỐC PHÊ DUYỆT (DEALER PRINCIPAL)</div>
           <div class="doc-sign-note">(Ký, đóng dấu đại lý)</div>
           <div class="doc-sign-space" style="height: 60px;"></div>
-          <div class="doc-sign-name" style="font-size: 10.5pt;">NGUYỄN VĂN AN</div>
+          <div class="doc-sign-name" style="font-size: 10.5pt;"><%= (pd && pd.dealerPrincipal) || placeholder %></div>
         </div>
       </div>
 
       <!-- Footer -->
       <div class="doc-page-footer">
-        <span>Phú Mỹ Ford Authorized Dealer &bull; DPR-2026-Q1-0045</span>
-        <span>Ford Vietnam Dealer Portal Export System</span>
+        <span>Phú Mỹ Ford Authorized Dealer &bull; <%= batchCode %></span>
+        <span>Hệ thống đặt xe đại lý Ford Việt Nam</span>
         <span>Trang 1 / 1</span>
       </div>
     </div>
   </div>
 
 <script>
-  function exportExcel() {
-    alert('Đang tạo và tải xuống file Excel: DPR-2026-Q1-0045_PhuMyFord.xlsx');
+  const FORD_ORDER_ID = <%- JSON.stringify(fordOrderId).replace(/</g, '\\u003c') %>;
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  function showExportStatus(message, type) {
+    const el = document.getElementById('ford-export-status');
+    if (!el) return;
+    el.style.display = 'block';
+    if (type === 'error') {
+      el.style.background = '#fee2e2';
+      el.style.border = '1px solid #fecaca';
+      el.style.color = '#991b1b';
+    } else if (type === 'warning') {
+      el.style.background = '#fef3c7';
+      el.style.border = '1px solid #fde68a';
+      el.style.color = '#92400e';
+    } else {
+      el.style.background = '#dcfce7';
+      el.style.border = '1px solid #bbf7d0';
+      el.style.color = '#166534';
+    }
+    el.textContent = message;
+  }
+
+  async function exportExcel() {
+    if (!FORD_ORDER_ID || !UUID_REGEX.test(FORD_ORDER_ID)) {
+      showExportStatus('Cần mở từ mã phiếu đặt xe hợp lệ.', 'warning');
+      return;
+    }
+    if (!window.pmfApi) {
+      showExportStatus('Không tìm thấy kết nối API.', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btn-export-dpr-excel');
+    if (btn) btn.disabled = true;
+    try {
+      await window.pmfApi.ensureSession();
+      const res = await window.pmfApi.requestRaw(
+        '/api/v1/ford-order-requests/' + encodeURIComponent(FORD_ORDER_ID) + '/export',
+        { method: 'POST', body: {}, idempotent: true, responseType: 'blob' }
+      );
+      if (res && res.data instanceof Blob) {
+        const url = URL.createObjectURL(res.data);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `DPR_${FORD_ORDER_ID}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showExportStatus('Đã xuất file Excel thành công.', 'success');
+      } else {
+        showExportStatus('Đã gửi yêu cầu xuất biểu mẫu thành công.', 'success');
+      }
+    } catch (err) {
+      if (err && err.code === 'BUSINESS_RULE_UNCONFIGURED') {
+        showExportStatus('Chưa có mẫu DEALER PAYMENT FORM REQUEST được duyệt.', 'warning');
+      } else {
+        const msg = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
+          ? window.pmfApi.formatApiError(err)
+          : (err && err.message ? err.message : 'Không thể xuất file Excel.');
+        showExportStatus(msg, 'error');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 </script>
 

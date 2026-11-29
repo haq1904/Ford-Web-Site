@@ -1,5 +1,22 @@
 function createAuthStore(db) {
   return {
+    async checkLimit(key, limit, windowSeconds) {
+      const result = await db.query(
+        `SELECT attempts,
+          GREATEST(1, CEIL(EXTRACT(EPOCH FROM (window_started_at + ($2 * interval '1 second') - now()))))::integer AS retry_after
+        FROM public.auth_login_limits
+        WHERE key_hash = $1 AND window_started_at > now() - ($2 * interval '1 second')`,
+        [key, windowSeconds]
+      );
+      const row = result.rows[0];
+      return {
+        allowed: !row || row.attempts < limit,
+        retryAfter: row ? Math.max(1, row.retry_after) : 0,
+      };
+    },
+    async clearLimit(key) {
+      await db.query('DELETE FROM public.auth_login_limits WHERE key_hash = $1', [key]);
+    },
     async consumeLimit(key, limit, windowSeconds) {
       const result = await db.query(`INSERT INTO public.auth_login_limits (key_hash, window_started_at, attempts)
         VALUES ($1, now(), 1)
@@ -30,11 +47,23 @@ function createAuthStore(db) {
       return result.rows[0] || null;
     },
     async getRolesAndPermissions(userId) {
-      const [roles, permissions] = await Promise.all([
-        db.query('SELECT DISTINCT r.code FROM public.roles r JOIN public.user_roles ur ON ur.role_id = r.id WHERE ur.user_id = $1 ORDER BY r.code', [userId]),
-        db.query('SELECT DISTINCT p.code FROM public.permissions p JOIN public.role_permissions rp ON rp.permission_id = p.id JOIN public.user_roles ur ON ur.role_id = rp.role_id WHERE ur.user_id = $1 ORDER BY p.code', [userId]),
-      ]);
-      return { roles: roles.rows.map(x => x.code), permissions: permissions.rows.map(x => x.code) };
+      const result = await db.query(
+        `SELECT
+          COALESCE(ARRAY(
+            SELECT DISTINCT r.code FROM public.roles r
+            JOIN public.user_roles ur ON ur.role_id = r.id
+            WHERE ur.user_id = $1 ORDER BY r.code
+          ), ARRAY[]::text[]) AS roles,
+          COALESCE(ARRAY(
+            SELECT DISTINCT p.code FROM public.permissions p
+            JOIN public.role_permissions rp ON rp.permission_id = p.id
+            JOIN public.user_roles ur ON ur.role_id = rp.role_id
+            WHERE ur.user_id = $1 ORDER BY p.code
+          ), ARRAY[]::text[]) AS permissions`,
+        [userId]
+      );
+      const row = result.rows[0];
+      return { roles: row?.roles || [], permissions: row?.permissions || [] };
     },
     async revokeSession(tokenHash) { await db.query('UPDATE public.auth_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL', [tokenHash]); },
     async changePassword(userId, sessionHash, oldHash, newHash) {

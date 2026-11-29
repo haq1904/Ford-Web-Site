@@ -1,6 +1,222 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
 
+<style>
+  .profile-contact-card {
+    padding: 1.5rem;
+  }
+
+  .profile-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.35rem;
+  }
+
+  .profile-avatar-panel {
+    flex: 0 0 88px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .profile-avatar {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background: linear-gradient(135deg, var(--pmf-ford-blue) 0%, var(--pmf-ford-electric) 100%);
+    color: #fff;
+    box-shadow: var(--shadow-md);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .profile-avatar-initials {
+    font-family: var(--pmf-font-display);
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .profile-avatar-action {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.35rem 0.5rem;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--pmf-ford-blue);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.18s ease, color 0.18s ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .profile-avatar-action:not(:disabled):hover {
+      background: var(--pmf-ford-blue-50);
+      color: var(--pmf-ford-electric);
+    }
+  }
+
+  .profile-avatar-action:focus-visible,
+  .profile-contact-card .form-input:focus-visible {
+    outline: 3px solid rgba(23, 0, 244, 0.22);
+    outline-offset: 2px;
+  }
+
+  .profile-avatar-action:disabled {
+    color: var(--pmf-gray-400);
+    cursor: not-allowed;
+  }
+
+  .profile-identity-details {
+    min-width: 0;
+    padding-top: 0.15rem;
+  }
+
+  .profile-contact-note {
+    margin: 0 0 1rem;
+    color: var(--pmf-gray-600);
+    font-size: 0.825rem;
+    line-height: 1.5;
+  }
+
+  .profile-contact-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .profile-contact-field {
+    min-width: 0;
+  }
+
+  .profile-contact-field label {
+    display: block;
+    margin-bottom: 0.3rem;
+    color: var(--pmf-gray-700);
+    font-size: 0.825rem;
+    font-weight: 700;
+  }
+
+  .profile-contact-card .form-input {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .profile-contact-card .form-input[type='tel'] {
+    font-family: var(--pmf-font-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .profile-contact-card .form-input:disabled {
+    background: var(--pmf-gray-50);
+    color: var(--pmf-gray-500);
+    cursor: wait;
+  }
+
+  .profile-contact-card .form-input[aria-invalid='true'] {
+    border-color: var(--pmf-error);
+    box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
+  }
+
+  .profile-contact-hint,
+  .profile-contact-error,
+  .profile-avatar-help,
+  .profile-save-feedback {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  .profile-contact-hint,
+  .profile-avatar-help {
+    color: var(--pmf-gray-500);
+  }
+
+  .profile-contact-error {
+    color: var(--pmf-error);
+    font-weight: 600;
+  }
+
+  .profile-form-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.3rem;
+  }
+
+  .profile-form-actions .btn-primary {
+    flex: 1 1 180px;
+  }
+
+  .profile-save-feedback {
+    min-height: 1.1rem;
+    margin: 0.15rem 0 0;
+    color: var(--pmf-gray-500);
+  }
+
+  .profile-save-feedback.is-success {
+    color: var(--pmf-success);
+    font-weight: 600;
+  }
+
+  .profile-save-feedback.is-error {
+    color: var(--pmf-error);
+    font-weight: 600;
+  }
+
+  @media (max-width: 520px) {
+    .profile-contact-card {
+      padding: 1.15rem;
+    }
+
+    .profile-identity {
+      gap: 0.75rem;
+    }
+
+    .profile-avatar-panel {
+      flex-basis: 76px;
+    }
+
+    .profile-avatar {
+      width: 64px;
+      height: 64px;
+    }
+
+    .profile-avatar-action {
+      font-size: 0.7rem;
+    }
+
+    .profile-form-actions > * {
+      width: 100%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .profile-avatar-action {
+      transition: none;
+    }
+  }
+</style>
+
 <!-- MASTER SHELL LAYOUT (Sidebar + Main Content) -->
 <div class="pmf-app-layout">
   <%- include('../partials/sidebar') %>
@@ -14,13 +230,13 @@
           <span>&rsaquo;</span>
           <span style="color: var(--pmf-gray-700); font-weight: 600;">Tài Khoản</span>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hồ Sơ Cá Nhân & Phiên Làm Việc</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hồ Sơ Cá Nhân</span>
         </nav>
         <h1 class="pmf-page-title">
-          HỒ SƠ CÁ NHÂN & QUẢN LÝ PHIÊN LÀM VIỆC
+          Hồ Sơ Cá Nhân
         </h1>
         <p class="pmf-page-subtitle">
-          Thông tin nhận diện tài khoản, các vai trò & quyền hạn hiệu lực, quản lý danh sách thiết bị đang đăng nhập và thiết lập an toàn mật khẩu.
+          Thông tin tài khoản và doanh số cá nhân.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -28,7 +244,7 @@
           Đổi Mật Khẩu
         </a>
         <button type="button" class="btn btn-outline" id="btn-profile-logout" style="min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
-          Đăng Xuất Phiên Hiện Tại
+          Đăng Xuất
         </button>
       </div>
     </div>
@@ -38,175 +254,68 @@
     <!-- 1. BẢNG THÔNG TIN HỒ SƠ & PHÂN QUYỀN HIỆU LỰC -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
       <!-- THẺ 1: THÔNG TIN TÀI KHOẢN -->
-      <div class="pmf-card" style="padding: 1.5rem;">
-        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
-          <div style="width: 64px; height: 64px; border-radius: var(--radius-full); background: linear-gradient(135deg, var(--pmf-ford-blue) 0%, var(--pmf-ford-electric) 100%); color: #fff; font-size: 1.5rem; font-weight: 800; font-family: var(--pmf-font-display); display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-md); flex-shrink: 0;">
-            <span id="profile-avatar-char">NV</span>
+      <section class="pmf-card profile-contact-card" aria-labelledby="profile-full-name">
+        <div class="profile-identity">
+          <div class="profile-avatar-panel">
+            <div class="profile-avatar" id="profile-avatar" aria-label="Ảnh đại diện tài khoản">
+              <img id="profile-avatar-image" alt="" hidden>
+              <span class="profile-avatar-initials" id="profile-avatar-char" aria-hidden="true">NV</span>
+            </div>
+            <button type="button" class="profile-avatar-action" id="btn-profile-avatar" disabled aria-controls="profile-avatar-input">
+              Thay ảnh
+            </button>
+            <input type="file" id="profile-avatar-input" accept="image/jpeg,image/png" hidden disabled aria-describedby="profile-avatar-help">
+            <button type="button" class="profile-avatar-action" id="btn-remove-avatar" hidden disabled>Xóa ảnh</button>
           </div>
-          <div style="min-width: 0;">
+          <div class="profile-identity-details">
             <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0;" id="profile-full-name">
               Nguyễn Văn Hùng
             </h2>
             <div style="font-size: 0.85rem; color: var(--pmf-gray-500); margin: 0.15rem 0;">
-              Username: <strong style="color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="profile-username">sale</strong>
+              Tên đăng nhập: <strong style="color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="profile-username">sale</strong>
             </div>
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem;" id="profile-role-badges">
-              <span class="pmf-badge badge-sale">SALE</span>
+              <span class="pmf-badge badge-sale">Bán hàng</span>
               <span class="pmf-badge badge-ok">Đang hoạt động</span>
             </div>
           </div>
         </div>
 
-        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-          <div>
-            <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Email công vụ:</label>
-            <input type="email" id="profile-input-email" class="form-input" value="hung.nv@phumyford.com.vn" style="width: 100%; min-height: 44px; font-size: 16px;">
+        <p class="profile-avatar-help" id="profile-avatar-help">Dùng ảnh PNG hoặc JPG, tối đa 2 MB.</p>
+        <p class="profile-contact-note">Bạn có thể tự cập nhật email và số điện thoại dùng để liên hệ. Tên đăng nhập, vai trò và phòng ban được quản lý riêng.</p>
+
+        <form class="profile-contact-form" id="profile-contact-form" aria-busy="true" novalidate>
+          <div class="profile-contact-field">
+            <label for="profile-input-email">Email công vụ</label>
+            <input type="email" id="profile-input-email" name="email" class="form-input" autocomplete="email" inputmode="email" maxlength="255" placeholder="Đang tải email..." aria-describedby="profile-email-hint profile-email-error" disabled>
+            <span class="profile-contact-hint" id="profile-email-hint">Ví dụ: tenban@phumyford.com.vn</span>
+            <span class="profile-contact-error" id="profile-email-error" role="alert" hidden></span>
           </div>
 
-          <div>
-            <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Số điện thoại:</label>
-            <input type="tel" id="profile-input-phone" class="form-input" value="0903456789" style="width: 100%; min-height: 44px; font-size: 16px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+          <div class="profile-contact-field">
+            <label for="profile-input-phone">Số điện thoại</label>
+            <input type="tel" id="profile-input-phone" name="phone" class="form-input" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="Đang tải số điện thoại..." aria-describedby="profile-phone-hint profile-phone-error" disabled>
+            <span class="profile-contact-hint" id="profile-phone-hint">Dùng số để bộ phận nội bộ có thể liên hệ khi cần.</span>
+            <span class="profile-contact-error" id="profile-phone-error" role="alert" hidden></span>
           </div>
 
-          <div>
-            <label style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Phòng ban công tác:</label>
-            <input type="text" class="form-input" value="Phòng Kinh Doanh Đại Lý - Phú Mỹ Ford Quận 7" readonly style="width: 100%; min-height: 44px; font-size: 16px; background: var(--pmf-gray-50);">
+          <div class="profile-contact-field">
+            <label for="profile-department">Phòng ban công tác</label>
+            <input type="text" id="profile-department" class="form-input" value="Phòng Kinh Doanh Đại Lý - Phú Mỹ Ford Quận 7" readonly aria-readonly="true">
           </div>
 
-          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem;">
-            <button type="button" class="btn btn-primary" id="btn-save-profile" style="flex: 1; min-height: 44px;">
-              Lưu Thông Tin
+          <div class="profile-form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-save-profile" disabled>
+              Lưu thay đổi
             </button>
-            <a href="/change-password" class="btn btn-outline" style="min-height: 44px; text-decoration: none;">
-              Đổi Mật Khẩu &rarr;
-            </a>
+            <button type="button" class="btn btn-outline" id="btn-reset-profile" disabled>Hoàn tác</button>
           </div>
-        </div>
-      </div>
+          <p class="profile-save-feedback" id="profile-save-feedback" role="status" aria-live="polite">Tải hồ sơ liên hệ để bắt đầu chỉnh sửa.</p>
+        </form>
+      </section>
 
-      <!-- THẺ 2: QUYỀN HẠN THỰC THI (PERMISSIONS) & BẢO MẬT -->
-      <div class="pmf-card" style="padding: 1.5rem;">
-        <h3 style="font-size: 1rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0 0 1rem 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--pmf-gray-200);">
-          Quyền Hạn Thực Thi & Tiêu Chuẩn Bảo Mật
-        </h3>
-
-        <div style="margin-bottom: 1.25rem;">
-          <div style="font-size: 0.8rem; font-weight: 700; color: var(--pmf-gray-600); margin-bottom: 0.5rem;">
-            DANH SÁCH QUYỀN ĐƯỢC CẤP (PERMISSIONS):
-          </div>
-          <div style="display: flex; flex-wrap: wrap; gap: 0.4rem;" id="profile-permissions-container">
-            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">vehicles:read</span>
-            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">stock:read</span>
-            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">customers:create</span>
-            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">customers:read</span>
-            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">orders:create</span>
-            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">orders:read</span>
-            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">lms:check_deal</span>
-            <span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">reports:self</span>
-          </div>
-        </div>
-
-        <div>
-          <div style="font-size: 0.8rem; font-weight: 700; color: var(--pmf-gray-600); margin-bottom: 0.5rem;">
-            TIÊU CHUẨN AN TOÀN PHIÊN (API CONTRACT V1):
-          </div>
-          <ul style="list-style: none; padding: 0; margin: 0; font-size: 0.825rem;">
-            <li style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
-              <span style="color: var(--pmf-gray-500);">Cơ chế mã hóa mật khẩu:</span>
-              <span style="font-weight: 600; color: var(--pmf-gray-800);">Scrypt (RFC 7914)</span>
-            </li>
-            <li style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
-              <span style="color: var(--pmf-gray-500);">Chống CSRF:</span>
-              <span style="font-weight: 600; color: var(--pmf-success);">HMAC SHA-256 Token</span>
-            </li>
-            <li style="display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--pmf-gray-200);">
-              <span style="color: var(--pmf-gray-500);">Thời hạn phiên làm việc (TTL):</span>
-              <span id="profile-session-expires" style="font-weight: 600; color: var(--pmf-ford-blue); font-variant-numeric: tabular-nums;">8 Giờ (Tự động gia hạn)</span>
-            </li>
-            <li style="display: flex; justify-content: space-between; padding: 0.4rem 0;">
-              <span style="color: var(--pmf-gray-500);">Chính sách đổi mật khẩu:</span>
-              <span style="font-weight: 600; color: var(--pmf-gray-700);">90 ngày / lần</span>
-            </li>
-          </ul>
-        </div>
-      </div>
     </div>
-
-    <!-- 2. DANH SÁCH CÁC PHIÊN LÀM VIỆC ĐANG HOẠT ĐỘNG (ACTIVE SESSIONS) -->
-    <div class="pmf-card" style="margin-bottom: 2rem;">
-      <div class="card-header" style="padding: 1.25rem; border-bottom: 1px solid var(--pmf-gray-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-        <div>
-          <h2 style="font-size: 1.05rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0 0 0.15rem 0;">
-            CÁC PHIÊN LÀM VIỆC ĐANG HOẠT ĐỘNG (ACTIVE SESSIONS)
-          </h2>
-          <div style="font-size: 0.8rem; color: var(--pmf-gray-500);">
-            Danh sách thiết bị và trình duyệt đang duy trì phiên đăng nhập vào tài khoản của bạn.
-          </div>
-        </div>
-        <button type="button" class="btn btn-outline" id="btn-revoke-other-sessions" style="min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
-          Đăng Xuất Các Thiết Bị Khác
-        </button>
-      </div>
-
-      <div class="pmf-table-container">
-        <table class="pmf-table-card" id="sessions-table">
-          <thead>
-            <tr>
-              <th style="width: 240px;">Thiết Bị & Trình Duyệt</th>
-              <th style="width: 160px;">Địa Chỉ IP</th>
-              <th style="width: 170px;">Thời Điểm Đăng Nhập</th>
-              <th style="width: 170px;">Hạn Phiên (TTL)</th>
-              <th style="width: 140px;">Tình Trạng</th>
-              <th style="width: 140px; text-align: right;">Thao Tác</th>
-            </tr>
-          </thead>
-          <tbody id="sessions-table-body">
-            <tr>
-              <td data-label="Thiết Bị & Trình Duyệt">
-                <div style="display: flex; align-items: center; gap: 0.65rem;">
-                  <span style="font-size: 1.5rem;">💻</span>
-                  <div>
-                    <div style="font-weight: 700; color: var(--pmf-gray-900);">Chrome trên Windows 11</div>
-                    <div style="font-size: 0.725rem; color: var(--pmf-ford-blue); font-weight: 600;">Phiên hiện tại của bạn</div>
-                  </div>
-                </div>
-              </td>
-              <td data-label="Địa Chỉ IP" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">118.69.182.45 (TP.HCM)</td>
-              <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600); font-variant-numeric: tabular-nums;">Hôm nay, 08:30</td>
-              <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-success); font-weight: 600; font-variant-numeric: tabular-nums;">Còn 6 giờ 45 phút</td>
-              <td data-label="Tình Trạng">
-                <span class="pmf-badge badge-ok"><span class="pmf-badge-dot"></span>Đang dùng</span>
-              </td>
-              <td data-label="Thao Tác" style="text-align: right;">
-                <span style="font-size: 0.75rem; color: var(--pmf-gray-400);">Không thể thu hồi</span>
-              </td>
-            </tr>
-            <tr id="session-row-mobile">
-              <td data-label="Thiết Bị & Trình Duyệt">
-                <div style="display: flex; align-items: center; gap: 0.65rem;">
-                  <span style="font-size: 1.5rem;">📱</span>
-                  <div>
-                    <div style="font-weight: 700; color: var(--pmf-gray-900);">Mobile Safari trên iPhone 15 Pro</div>
-                    <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">iOS 18.2</div>
-                  </div>
-                </div>
-              </td>
-              <td data-label="Địa Chỉ IP" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">14.238.102.19 (4G Viettel)</td>
-              <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600); font-variant-numeric: tabular-nums;">Hôm qua, 18:20</td>
-              <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-warning); font-weight: 600; font-variant-numeric: tabular-nums;">Còn 1 giờ 15 phút</td>
-              <td data-label="Tình Trạng">
-                <span class="pmf-badge" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700); border: 1px solid var(--pmf-gray-200);">Thiết bị khác</span>
-              </td>
-              <td data-label="Thao Tác" style="text-align: right;">
-                <button type="button" class="btn btn-outline" id="btn-revoke-mobile-session" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
-                  Thu Hồi
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <%- include('../partials/personal-sales') %>
   </main>
 </div>
 
@@ -217,247 +326,520 @@
 <%- include('../partials/footer') %>
 
 <script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const button = document.getElementById('btn-profile-logout');
+    if (button) button.addEventListener('click', async function () {
+      try { await window.authClient.logout(); window.location.href = '/login'; }
+      catch (error) {
+        if (typeof window.pmfToast === 'function') window.pmfToast('Không thể đăng xuất. Vui lòng thử lại.', 'error');
+      }
+    });
+  });
+</script>
+
+<script>
   (function () {
-    let isAuthenticatedMode = false;
+    'use strict';
 
-    function escapeHtml(val) {
-      if (val === null || val === undefined) return '';
-      return String(val)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    const PROFILE_ENDPOINT = '/api/v1/profile';
+    const AVATAR_ENDPOINT = '/api/v1/profile/avatar';
+    const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+    const ROLE_LABELS = {
+      sale: 'Bán hàng',
+      ketoan: 'Kế toán',
+      accountant: 'Kế toán',
+      quanly: 'Quản lý',
+      manager: 'Quản lý',
+      admin: 'Quản trị',
+      dangky: 'Đăng ký',
+      registration: 'Đăng ký',
+    };
+
+    const state = {
+      auth: null,
+      profile: null,
+      etag: null,
+      original: { email: '', phone: '' },
+      ready: false,
+      saving: false,
+      uploading: false,
+    };
+
+    const byId = id => document.getElementById(id);
+    const normalizeContact = value => typeof value === 'string' ? value.trim() : '';
+
+    function formatError(error) {
+      if (window.pmfApi && typeof window.pmfApi.formatApiError === 'function') {
+        return window.pmfApi.formatApiError(error);
+      }
+      return (error && error.message) || 'Đã xảy ra lỗi. Vui lòng thử lại.';
     }
 
-    function notifyError(err, title) {
-      const msg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
-        ? window.pmfApi.formatApiError(err)
-        : ((err && err.message) || 'Đã xảy ra lỗi.');
-      if (window.pmfToast && typeof window.pmfToast.error === 'function') {
-        window.pmfToast.error(msg);
-      } else if (typeof window.pmfToast === 'function') {
-        window.pmfToast(escapeHtml(msg), 'error', title || 'Lỗi tài khoản', 5000);
+    function showToast(message, type, title) {
+      if (typeof window.pmfToast === 'function') {
+        window.pmfToast(message, type || 'info', title || null);
+      }
+    }
+
+    function setFeedback(message, tone) {
+      const feedback = byId('profile-save-feedback');
+      if (!feedback) return;
+      feedback.textContent = message || '';
+      feedback.classList.toggle('is-success', tone === 'success');
+      feedback.classList.toggle('is-error', tone === 'error');
+    }
+
+    function initialsFor(value) {
+      const source = String(value || '').trim();
+      if (!source) return 'NV';
+      const parts = source.split(/\s+/);
+      return parts.length >= 2
+        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+        : source.slice(0, 2).toUpperCase();
+    }
+
+    function avatarUrlWithRevision(profile) {
+      const url = profile && profile.avatarUrl;
+      if (!url) return null;
+      const revision = profile.avatarUpdatedAt || Date.now();
+      return `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(revision)}`;
+    }
+
+    function setAvatarSource(url, fullName) {
+      const image = byId('profile-avatar-image');
+      const initials = byId('profile-avatar-char');
+      if (!image || !initials) return;
+
+      initials.textContent = initialsFor(fullName);
+      image.onload = function () {
+        image.hidden = false;
+        initials.hidden = true;
+      };
+      image.onerror = function () {
+        image.hidden = true;
+        initials.hidden = false;
+      };
+
+      if (!url) {
+        image.removeAttribute('src');
+        image.hidden = true;
+        initials.hidden = false;
+        return;
+      }
+
+      image.alt = `Ảnh đại diện của ${fullName || 'tài khoản'}`;
+      image.hidden = true;
+      initials.hidden = false;
+      image.src = url;
+    }
+
+    function renderAvatar(profile) {
+      const fallbackName = profile?.fullName || profile?.username || state.auth?.user?.fullName || state.auth?.user?.username;
+      setAvatarSource(avatarUrlWithRevision(profile), fallbackName);
+    }
+
+    function addBadge(container, text, className) {
+      const badge = document.createElement('span');
+      badge.className = `pmf-badge ${className || ''}`.trim();
+      badge.textContent = text;
+      container.appendChild(badge);
+    }
+
+    function renderRoleBadges(profile) {
+      const container = byId('profile-role-badges');
+      if (!container) return;
+      const roles = Array.isArray(profile?.roles) && profile.roles.length
+        ? profile.roles
+        : (Array.isArray(state.auth?.roles) ? state.auth.roles : []);
+      container.replaceChildren();
+      if (roles.length) {
+        roles.forEach(role => {
+          const code = String(role || '').toLowerCase();
+          const className = ['sale', 'ketoan', 'accountant', 'quanly', 'manager', 'admin', 'dangky', 'registration'].includes(code)
+            ? `badge-${code}`
+            : '';
+          addBadge(container, ROLE_LABELS[code] || String(role), className);
+        });
       } else {
-        alert(msg);
+        addBadge(container, 'Nhân viên');
+      }
+      addBadge(container, state.auth?.user?.isActive === false ? 'Đã khóa' : 'Đang hoạt động', state.auth?.user?.isActive === false ? 'badge-huy' : 'badge-ok');
+    }
+
+    let salesInitialized = false;
+    function showPersonalSales() {
+      const section = byId('profile-personal-sales');
+      if (!section) return;
+      const roles = Array.isArray(state.auth?.roles) ? state.auth.roles : [];
+      const canView = Boolean(state.auth?.user?.id) && roles.some(role => String(role || '').toLowerCase() === 'sale');
+      section.hidden = !canView;
+      if (canView && !salesInitialized) {
+        salesInitialized = true;
+        document.dispatchEvent(new Event('personal-sales-ready'));
       }
     }
 
-    function formatDateTime(iso) {
-      if (!iso) return 'Chưa ghi nhận';
-      const d = new Date(iso);
-      if (Number.isNaN(d.getTime())) return String(iso);
-      return d.toLocaleString('vi-VN');
+    function renderIdentity(profile) {
+      const user = profile || state.auth?.user || {};
+      const fullName = user.fullName || state.auth?.user?.fullName || user.username || state.auth?.user?.username || 'Tài khoản';
+      const username = user.username || state.auth?.user?.username || '';
+      const name = byId('profile-full-name');
+      const usernameEl = byId('profile-username');
+      if (name) name.textContent = fullName;
+      if (usernameEl) usernameEl.textContent = username;
+      renderRoleBadges(profile);
+      showPersonalSales();
+      renderAvatar(profile || state.auth?.user);
     }
 
-    function formatRemaining(expiresAt) {
-      if (!expiresAt) return 'Chưa xác định';
-      const ms = new Date(expiresAt).getTime() - Date.now();
-      if (!Number.isFinite(ms)) return String(expiresAt);
-      if (ms <= 0) return 'Đã hết hạn';
-      const totalMins = Math.floor(ms / 60000);
-      const hrs = Math.floor(totalMins / 60);
-      const mins = totalMins % 60;
-      return `Còn ${hrs} giờ ${mins} phút (${formatDateTime(expiresAt)})`;
+    function clearFieldError(input, errorEl) {
+      if (!input || !errorEl) return;
+      input.removeAttribute('aria-invalid');
+      input.setCustomValidity('');
+      errorEl.textContent = '';
+      errorEl.hidden = true;
     }
 
-    document.addEventListener('DOMContentLoaded', async function () {
+    function setFieldError(input, errorEl, message) {
+      if (!input || !errorEl) return;
+      input.setAttribute('aria-invalid', 'true');
+      input.setCustomValidity(message);
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
+
+    function contactValues() {
+      return {
+        email: normalizeContact(byId('profile-input-email')?.value),
+        phone: normalizeContact(byId('profile-input-phone')?.value),
+      };
+    }
+
+    function hasChanges() {
+      const current = contactValues();
+      return current.email !== state.original.email || current.phone !== state.original.phone;
+    }
+
+    function syncInteractiveState() {
+      const form = byId('profile-contact-form');
+      const email = byId('profile-input-email');
+      const phone = byId('profile-input-phone');
+      const save = byId('btn-save-profile');
+      const reset = byId('btn-reset-profile');
+      const avatarButton = byId('btn-profile-avatar');
+      const avatarInput = byId('profile-avatar-input');
+      const locked = !state.ready || state.saving || state.uploading;
+
+      if (form) form.setAttribute('aria-busy', locked ? 'true' : 'false');
+      if (email) email.disabled = locked;
+      if (phone) phone.disabled = locked;
+      if (save) {
+        save.disabled = locked || !hasChanges();
+        save.textContent = state.saving ? 'Đang lưu...' : 'Lưu thay đổi';
+      }
+      if (reset) reset.disabled = locked || !hasChanges();
+      if (avatarButton) {
+        avatarButton.disabled = locked;
+        avatarButton.textContent = state.uploading ? 'Đang tải...' : 'Thay ảnh';
+      }
+      if (avatarInput) avatarInput.disabled = locked;
+      const removeAvatar = byId('btn-remove-avatar');
+      if (removeAvatar) { removeAvatar.hidden = !state.profile?.avatarUrl; removeAvatar.disabled = locked; }
+    }
+
+    function renderProfile(profile) {
+      const email = byId('profile-input-email');
+      const phone = byId('profile-input-phone');
+      const emailError = byId('profile-email-error');
+      const phoneError = byId('profile-phone-error');
+      state.original = {
+        email: normalizeContact(profile?.email),
+        phone: normalizeContact(profile?.phone),
+      };
+      if (email) {
+        email.value = state.original.email;
+        email.placeholder = 'Chưa có email';
+        email.readOnly = false;
+      }
+      if (phone) {
+        phone.value = state.original.phone;
+        phone.placeholder = 'Chưa có số điện thoại';
+        phone.readOnly = false;
+      }
+      clearFieldError(email, emailError);
+      clearFieldError(phone, phoneError);
+      renderIdentity(profile);
+      syncInteractiveState();
+    }
+
+    async function loadProfile() {
+      const response = await window.authClient.requestRaw(PROFILE_ENDPOINT, { method: 'GET' });
+      if (!response?.data || typeof response.data !== 'object') {
+        throw new Error('Máy chủ trả về hồ sơ không hợp lệ.');
+      }
+      state.profile = response.data;
+      state.etag = response.etag || null;
+      state.ready = Boolean(state.etag);
+      renderProfile(state.profile);
+      if (!state.ready) {
+        setFeedback('Không thể xác nhận phiên bản hồ sơ. Hãy tải lại trang trước khi chỉnh sửa.', 'error');
+      }
+      return state.profile;
+    }
+
+    function validationErrorFor(error, field) {
+      const details = Array.isArray(error?.details) ? error.details : [];
+      const found = details.find(detail => {
+        const name = typeof detail === 'object' ? (detail.field || detail.path || detail.name) : null;
+        return String(name || '').replace(/^\//, '') === field;
+      });
+      if (!found) return null;
+      if (typeof found === 'string') return found;
+      return found.message || found.reason || null;
+    }
+
+    function validateContact() {
+      const email = byId('profile-input-email');
+      const phone = byId('profile-input-phone');
+      const emailError = byId('profile-email-error');
+      const phoneError = byId('profile-phone-error');
+      clearFieldError(email, emailError);
+      clearFieldError(phone, phoneError);
+
+      const values = contactValues();
+      if (email) email.value = values.email;
+      if (phone) phone.value = values.phone;
+
+      if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+        setFieldError(email, emailError, 'Nhập địa chỉ email hợp lệ, ví dụ tenban@phumyford.com.vn.');
+        email.focus();
+        return null;
+      }
+      if (values.phone && !/\d/.test(values.phone)) {
+        setFieldError(phone, phoneError, 'Số điện thoại cần có ít nhất một chữ số.');
+        phone.focus();
+        return null;
+      }
+      return values;
+    }
+
+    function buildPatch(values) {
+      const patch = {};
+      if (values.email !== state.original.email) patch.email = values.email || null;
+      if (values.phone !== state.original.phone) patch.phone = values.phone || null;
+      return patch;
+    }
+
+    async function resolveConflict(message) {
+      state.saving = false;
+      state.uploading = false;
       try {
-        if (window.authClient) {
-          const data = await window.authClient.getMe();
-          if (data && data.user) {
-            isAuthenticatedMode = true;
-            const u = data.user;
-            const roles = Array.isArray(data.roles) ? data.roles : [];
-            const perms = Array.isArray(data.permissions) ? data.permissions : [];
+        await loadProfile();
+        setFeedback(message || 'Hồ sơ vừa được thay đổi ở nơi khác. Dữ liệu mới đã được tải lại.', 'error');
+      } catch (_error) {
+        state.ready = false;
+        syncInteractiveState();
+        setFeedback('Hồ sơ đã thay đổi ở nơi khác nhưng không thể tải dữ liệu mới. Hãy tải lại trang.', 'error');
+      }
+    }
 
-            const nameEl = document.getElementById('profile-full-name');
-            const userEl = document.getElementById('profile-username');
-            const avatarEl = document.getElementById('profile-avatar-char');
-            const roleBadgesEl = document.getElementById('profile-role-badges');
-            const permsEl = document.getElementById('profile-permissions-container');
-            const expiresEl = document.getElementById('profile-session-expires');
-            const emailInput = document.getElementById('profile-input-email');
-            const phoneInput = document.getElementById('profile-input-phone');
-            const sessionsBody = document.getElementById('sessions-table-body');
-            const banner = document.getElementById('profile-api-banner');
-
-            if (nameEl) nameEl.textContent = u.fullName || u.username;
-            if (userEl) userEl.textContent = u.username;
-            if (avatarEl && (u.fullName || u.username)) {
-              const src = (u.fullName || u.username).trim();
-              const parts = src.split(/\s+/);
-              const initials = parts.length >= 2
-                ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-                : src.slice(0, 2).toUpperCase();
-              avatarEl.textContent = initials;
-            }
-
-            if (roleBadgesEl) {
-              const roleHtml = roles.length
-                ? roles.map(r => `<span class="pmf-badge badge-${escapeHtml(String(r).toLowerCase())}">${escapeHtml(String(r).toUpperCase())}</span>`).join('')
-                : '<span class="pmf-badge">USER</span>';
-              const activeHtml = u.isActive
-                ? '<span class="pmf-badge badge-ok">Đang hoạt động</span>'
-                : '<span class="pmf-badge badge-huy">Đã khóa</span>';
-              roleBadgesEl.innerHTML = roleHtml + ' ' + activeHtml;
-            }
-
-            if (permsEl) {
-              permsEl.innerHTML = perms.length
-                ? perms.map(p => `<span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-family: monospace;">${escapeHtml(p)}</span>`).join('')
-                : '<span style="font-size: 0.825rem; color: var(--pmf-gray-500);">Không có quyền đặc biệt nào được gán trực tiếp.</span>';
-            }
-
-            if (emailInput) {
-              emailInput.value = u.email || '';
-              emailInput.placeholder = 'Chưa có email trên phiên /auth/me';
-              emailInput.readOnly = true;
-            }
-            if (phoneInput) {
-              phoneInput.value = u.phone || '';
-              phoneInput.placeholder = 'Chưa có SĐT trên phiên /auth/me';
-              phoneInput.readOnly = true;
-            }
-
-            if (expiresEl) {
-              expiresEl.textContent = data.expiresAt ? formatRemaining(data.expiresAt) : 'Không xác định';
-            }
-
-            if (data.mustChangePassword && banner) {
-              banner.textContent = 'Cảnh báo bảo mật: Tài khoản của bạn được yêu cầu đổi mật khẩu trước khi thao tác các chức năng nghiệp vụ.';
-              banner.style.display = 'block';
-            }
-
-            if (sessionsBody) {
-              const mobileRow = document.getElementById('session-row-mobile');
-              if (mobileRow) mobileRow.style.display = 'none';
-              sessionsBody.innerHTML = `
-                <tr>
-                  <td data-label="Thiết Bị & Trình Duyệt">
-                    <div style="display: flex; align-items: center; gap: 0.65rem;">
-                      <span style="font-size: 1.5rem;">💻</span>
-                      <div>
-                        <div style="font-weight: 700; color: var(--pmf-gray-900);">Phiên Trình Duyệt Hiện Tại (${escapeHtml(u.username)})</div>
-                        <div style="font-size: 0.725rem; color: var(--pmf-ford-blue); font-weight: 600;">Cookie HttpOnly + CSRF Active</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td data-label="Địa Chỉ IP" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">Phiên xác thực máy chủ</td>
-                  <td data-label="Đăng Nhập" style="font-size: 0.8rem; color: var(--pmf-gray-600); font-variant-numeric: tabular-nums;">${escapeHtml(formatDateTime(u.lastLoginAt))}</td>
-                  <td data-label="Hạn Phiên" style="font-size: 0.8rem; color: var(--pmf-success); font-weight: 600; font-variant-numeric: tabular-nums;">${escapeHtml(formatRemaining(data.expiresAt))}</td>
-                  <td data-label="Tình Trạng">
-                    <span class="pmf-badge badge-ok"><span class="pmf-badge-dot"></span>Đang dùng</span>
-                  </td>
-                  <td data-label="Thao Tác" style="text-align: right;">
-                    <button type="button" class="btn btn-outline" id="btn-session-table-logout" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
-                      Đăng Xuất
-                    </button>
-                  </td>
-                </tr>
-              `;
-              const tableLogoutBtn = document.getElementById('btn-session-table-logout');
-              if (tableLogoutBtn) {
-                tableLogoutBtn.addEventListener('click', performLogout);
-              }
-            }
-          }
-        }
-      } catch (err) {
-        // Fallback demo when 401 unauthenticated
-        isAuthenticatedMode = false;
-        if (err && err.status && err.status !== 401) {
-          notifyError(err, 'Không thể tải hồ sơ cá nhân');
-        }
+    async function saveContact(event) {
+      event.preventDefault();
+      if (!state.ready || state.saving || state.uploading) return;
+      const values = validateContact();
+      if (!values) return;
+      const patch = buildPatch(values);
+      if (!Object.keys(patch).length) {
+        setFeedback('Chưa có thay đổi để lưu.');
+        syncInteractiveState();
+        return;
       }
 
-      async function performLogout() {
+      state.saving = true;
+      setFeedback('Đang lưu thay đổi...');
+      syncInteractiveState();
+      try {
+        const response = await window.authClient.requestRaw(PROFILE_ENDPOINT, {
+          method: 'PATCH',
+          body: patch,
+          ifMatch: state.etag,
+        });
+        state.profile = response.data;
+        state.etag = response.etag || null;
+        state.ready = Boolean(state.etag);
+        state.saving = false;
+        if (window.authClient.currentUser && response.data) Object.assign(window.authClient.currentUser, response.data);
+        renderProfile(state.profile);
+        setFeedback('Thông tin liên hệ đã được lưu.', 'success');
+        showToast('Thông tin liên hệ đã được lưu.', 'success', 'Cập nhật hồ sơ');
+      } catch (error) {
+        state.saving = false;
+        if (error?.status === 412) {
+          await resolveConflict();
+          return;
+        }
+        const emailMessage = error?.status === 422 && validationErrorFor(error, 'email');
+        const phoneMessage = error?.status === 422 && validationErrorFor(error, 'phone');
+        if (emailMessage) setFieldError(byId('profile-input-email'), byId('profile-email-error'), emailMessage);
+        if (phoneMessage) setFieldError(byId('profile-input-phone'), byId('profile-phone-error'), phoneMessage);
+        syncInteractiveState();
+        const message = error?.status === 0
+          ? 'Không thể xác nhận kết quả lưu. Hãy tải lại trang trước khi thử lại.'
+          : formatError(error);
+        setFeedback(message, 'error');
+        showToast(message, 'error', 'Không thể lưu hồ sơ');
+      }
+    }
+
+    function previewAvatar(file) {
+      const localUrl = URL.createObjectURL(file);
+      const fullName = state.profile?.fullName || state.auth?.user?.fullName || state.auth?.user?.username;
+      setAvatarSource(localUrl, fullName);
+      return localUrl;
+    }
+
+    async function uploadAvatar(file) {
+      if (!state.ready || state.uploading || !state.etag) return;
+      const previousProfile = state.profile;
+      const localUrl = previewAvatar(file);
+      state.uploading = true;
+      setFeedback('Đang tải ảnh đại diện...');
+      syncInteractiveState();
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file, file.name);
+        const response = await window.authClient.requestRaw(AVATAR_ENDPOINT, {
+          method: 'POST',
+          body: formData,
+          ifMatch: state.etag,
+        });
+        state.profile = response.data;
+        state.etag = response.etag || null;
+        state.ready = Boolean(state.etag);
+        state.uploading = false;
+        if (window.authClient.currentUser && response.data) Object.assign(window.authClient.currentUser, response.data);
+        renderProfile(state.profile);
+        setFeedback('Ảnh đại diện đã được cập nhật.', 'success');
+        showToast('Ảnh đại diện đã được cập nhật.', 'success', 'Cập nhật hồ sơ');
+      } catch (error) {
+        state.uploading = false;
+        if (error?.status === 412) {
+          await resolveConflict('Hồ sơ vừa được thay đổi ở nơi khác. Dữ liệu mới đã được tải lại.');
+          return;
+        }
+        if (error?.status === 0) {
+          try {
+            await loadProfile();
+            setFeedback('Kết nối bị gián đoạn. Hồ sơ đã được tải lại để xác nhận ảnh đại diện.', 'error');
+          } catch (_refreshError) {
+            state.profile = previousProfile;
+            state.ready = Boolean(state.etag);
+            renderProfile(previousProfile);
+            setFeedback('Không thể xác nhận kết quả tải ảnh. Hãy tải lại trang trước khi thử lại.', 'error');
+          }
+        } else {
+          state.profile = previousProfile;
+          renderProfile(previousProfile);
+          const message = formatError(error);
+          setFeedback(message, 'error');
+          showToast(message, 'error', 'Không thể cập nhật ảnh');
+        }
+      } finally {
+        URL.revokeObjectURL(localUrl);
+        const input = byId('profile-avatar-input');
+        if (input) input.value = '';
+      }
+    }
+
+    function validateAvatarFile(file) {
+      if (!file) return 'Chọn một ảnh để tiếp tục.';
+      if (!['image/jpeg', 'image/png'].includes(file.type)) return 'Chỉ hỗ trợ ảnh PNG hoặc JPG.';
+      if (!file.size || file.size > AVATAR_MAX_BYTES) return 'Ảnh phải lớn hơn 0 byte và không quá 2 MB.';
+      return null;
+    }
+
+    function resetContact() {
+      if (!state.ready || state.saving || state.uploading) return;
+      const email = byId('profile-input-email');
+      const phone = byId('profile-input-phone');
+      if (email) email.value = state.original.email;
+      if (phone) phone.value = state.original.phone;
+      clearFieldError(email, byId('profile-email-error'));
+      clearFieldError(phone, byId('profile-phone-error'));
+      syncInteractiveState();
+      setFeedback('Đã hoàn tác các thay đổi chưa lưu.');
+    }
+
+    function handleInput(input, errorElement) {
+      clearFieldError(input, errorElement);
+      syncInteractiveState();
+      setFeedback(hasChanges() ? 'Bạn có thay đổi chưa lưu.' : 'Chưa có thay đổi.');
+    }
+
+    async function initialise() {
+      try {
+        if (!window.authClient) throw new Error('Không thể khởi tạo phiên đăng nhập.');
+        state.auth = await window.authClient.getMe();
+        if (!state.auth?.user) throw new Error('Không tìm thấy phiên đăng nhập.');
+        renderIdentity(state.auth.user);
+        await loadProfile();
+        setFeedback('Thông tin liên hệ đã sẵn sàng để chỉnh sửa.');
+      } catch (error) {
+        state.ready = false;
+        syncInteractiveState();
+        const message = error?.status === 401
+          ? 'Vui lòng đăng nhập để chỉnh sửa hồ sơ cá nhân.'
+          : 'Không thể tải hồ sơ liên hệ. Hãy tải lại trang để thử lại.';
+        setFeedback(message, 'error');
+        if (error?.status && error.status !== 401) showToast(formatError(error), 'error', 'Không thể tải hồ sơ');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      const form = byId('profile-contact-form');
+      const email = byId('profile-input-email');
+      const phone = byId('profile-input-phone');
+      const avatarButton = byId('btn-profile-avatar');
+      const avatarInput = byId('profile-avatar-input');
+      const resetButton = byId('btn-reset-profile');
+      const removeAvatarButton = byId('btn-remove-avatar');
+
+      if (form) form.addEventListener('submit', saveContact);
+      if (email) email.addEventListener('input', function () { handleInput(email, byId('profile-email-error')); });
+      if (phone) phone.addEventListener('input', function () { handleInput(phone, byId('profile-phone-error')); });
+      if (resetButton) resetButton.addEventListener('click', resetContact);
+      if (removeAvatarButton) removeAvatarButton.addEventListener('click', async function () {
+        if (!state.ready || !state.etag || !window.confirm('Xóa ảnh đại diện?')) return;
+        state.uploading = true;
+        syncInteractiveState();
         try {
-          if (window.authClient) {
-            await window.authClient.logout();
-          }
-          window.location.href = '/login';
-        } catch (err) {
-          notifyError(err, 'Đăng xuất không thành công');
-        }
-      }
-
-      const profileLogoutBtn = document.getElementById('btn-profile-logout');
-      if (profileLogoutBtn) {
-        profileLogoutBtn.addEventListener('click', performLogout);
-      }
-
-      // Lưu hồ sơ
-      const saveBtn = document.getElementById('btn-save-profile');
-      if (saveBtn) {
-        saveBtn.addEventListener('click', function () {
-          if (isAuthenticatedMode) {
-            if (typeof window.pmfToast === 'function') {
-              window.pmfToast('Thông tin tài khoản được quản lý tập trung bởi Quản trị viên (Admin). Bạn có thể sử dụng nút Đổi Mật Khẩu để cập nhật mật khẩu cá nhân.', 'info', 'Thông Tin Tài Khoản');
-            }
+          const response = await window.authClient.requestRaw(AVATAR_ENDPOINT, { method: 'DELETE', ifMatch: state.etag });
+          state.profile = response.data;
+          state.etag = response.etag || null;
+          state.ready = Boolean(state.etag);
+          renderProfile(state.profile);
+          setFeedback('Đã xóa ảnh đại diện.', 'success');
+        } catch (error) {
+          if (error?.status === 412) await resolveConflict('Hồ sơ vừa được thay đổi. Dữ liệu mới đã được tải lại.');
+          else setFeedback(formatError(error), 'error');
+        } finally { state.uploading = false; syncInteractiveState(); }
+      });
+      if (avatarButton && avatarInput) {
+        avatarButton.addEventListener('click', function () { avatarInput.click(); });
+        avatarInput.addEventListener('change', function () {
+          const file = avatarInput.files && avatarInput.files[0];
+          const validationMessage = validateAvatarFile(file);
+          if (validationMessage) {
+            avatarInput.value = '';
+            setFeedback(validationMessage, 'error');
+            showToast(validationMessage, 'error', 'Ảnh đại diện không hợp lệ');
             return;
           }
-          if (typeof window.pmfToast === 'function') {
-            window.pmfToast('Thông tin liên hệ của bạn đã được cập nhật thành công!', 'success', 'Cập Nhật Hồ Sơ');
-          }
+          uploadAvatar(file);
         });
       }
-
-      // Thu hồi phiên mobile (chế độ demo)
-      const revokeMobileBtn = document.getElementById('btn-revoke-mobile-session');
-      if (revokeMobileBtn) {
-        revokeMobileBtn.addEventListener('click', function () {
-          if (window.pmfModal) {
-            window.pmfModal({
-              title: 'Thu Hồi Phiên Mobile Safari',
-              bodyHtml: '<p>Bạn có chắc muốn đăng xuất khỏi thiết bị <strong>iPhone 15 Pro</strong>? Người dùng thiết bị đó sẽ phải đăng nhập lại bằng mật khẩu.</p>',
-              confirmText: 'Thu Hồi Phiên',
-              onConfirm: () => {
-                const row = document.getElementById('session-row-mobile');
-                if (row) row.style.display = 'none';
-                if (typeof window.pmfToast === 'function') {
-                  window.pmfToast('Đã thu hồi phiên đăng nhập trên iPhone 15 Pro thành công!', 'info');
-                }
-              }
-            });
-          }
-        });
-      }
-
-      // Thu hồi các phiên khác
-      const revokeAllBtn = document.getElementById('btn-revoke-other-sessions');
-      if (revokeAllBtn) {
-        revokeAllBtn.addEventListener('click', function () {
-          if (isAuthenticatedMode) {
-            if (window.pmfModal) {
-              window.pmfModal({
-                title: 'Đăng Xuất Phiên Làm Việc Hiện Tại',
-                variant: 'danger',
-                bodyHtml: '<p>Hệ thống hiện quản lý phiên theo từng cookie xác thực. Bấm xác nhận để đăng xuất phiên làm việc hiện tại và chuyển về trang đăng nhập.</p>',
-                confirmText: 'Đăng Xuất Ngay',
-                onConfirm: performLogout
-              });
-            }
-            return;
-          }
-
-          if (window.pmfModal) {
-            window.pmfModal({
-              title: 'Đăng Xuất Khỏi Tất Cả Thiết Bị Khác',
-              variant: 'danger',
-              bodyHtml: '<p>Hệ thống sẽ thu hồi toàn bộ cookie phiên trên mọi thiết bị khác. Chỉ giữ lại phiên làm việc hiện tại trên trình duyệt này.</p>',
-              confirmText: 'Đăng Xuất Mọi Nơi Khác',
-              onConfirm: () => {
-                const row = document.getElementById('session-row-mobile');
-                if (row) row.style.display = 'none';
-                if (typeof window.pmfToast === 'function') {
-                  window.pmfToast('Đã đăng xuất khỏi toàn bộ các thiết bị khác thành công!', 'success');
-                }
-              }
-            });
-          }
-        });
-      }
+      initialise();
     });
   })();
 </script>

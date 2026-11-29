@@ -1,0 +1,523 @@
+<section id="profile-personal-sales" class="personal-sales-report" aria-labelledby="personal-sales-title" hidden>
+  <div class="pmf-page-header" style="margin-top: 1rem;">
+    <div><h2 class="pmf-page-title" id="personal-sales-title">Doanh số cá nhân</h2>
+      <p class="pmf-page-subtitle">Theo dõi kết quả của bạn theo tháng hoặc quý.</p></div>
+    <button type="button" class="btn btn-outline" id="personal-sales-refresh">Tải lại</button>
+  </div>
+    <div class="personal-sales-filter pmf-card" aria-label="Chọn kỳ báo cáo">
+      <div class="personal-sales-filter-copy">
+        <strong>Kỳ báo cáo</strong>
+        <span>Thời gian tính theo múi giờ Việt Nam.</span>
+      </div>
+      <div class="personal-sales-filter-controls">
+        <div class="personal-sales-period-toggle" role="group" aria-label="Loại kỳ báo cáo">
+          <button type="button" class="personal-sales-period-button is-active" data-period-type="month" aria-pressed="true">Theo tháng</button>
+          <button type="button" class="personal-sales-period-button" data-period-type="quarter" aria-pressed="false">Theo quý</button>
+        </div>
+        <label class="personal-sales-field" id="personal-sales-month-field">
+          <span>Tháng</span>
+          <input id="personal-sales-month" type="month" inputmode="numeric" aria-label="Chọn tháng báo cáo">
+        </label>
+        <div class="personal-sales-quarter-fields" id="personal-sales-quarter-fields" hidden>
+          <label class="personal-sales-field">
+            <span>Năm</span>
+            <input id="personal-sales-quarter-year" type="number" min="2000" max="2100" step="1" inputmode="numeric" aria-label="Năm báo cáo">
+          </label>
+          <label class="personal-sales-field">
+            <span>Quý</span>
+            <select id="personal-sales-quarter" aria-label="Chọn quý báo cáo">
+              <option value="1">Quý 1</option>
+              <option value="2">Quý 2</option>
+              <option value="3">Quý 3</option>
+              <option value="4">Quý 4</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div id="personal-sales-banner" class="personal-sales-banner" role="alert" hidden></div>
+    <p id="personal-sales-status" class="personal-sales-status" role="status" aria-live="polite">
+      <span class="pmf-spinner pmf-spinner-sm" aria-hidden="true"></span>
+      <span>Đang tải thống kê cá nhân...</span>
+    </p>
+
+    <section class="pmf-kpi-grid personal-sales-metrics" aria-label="Chỉ số cá nhân" aria-busy="true" id="personal-sales-metrics">
+      <article class="pmf-kpi-card">
+        <div class="pmf-kpi-header">
+          <span class="pmf-kpi-title">Đơn tạo trong kỳ</span>
+        </div>
+        <div class="pmf-kpi-value" id="personal-sales-orders"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
+        <p class="personal-sales-metric-note">Không lọc theo trạng thái đơn.</p>
+      </article>
+      <article class="pmf-kpi-card">
+        <div class="pmf-kpi-header">
+          <span class="pmf-kpi-title">Giá trị giá bán của đơn tạo</span>
+        </div>
+        <div class="pmf-kpi-value" id="personal-sales-listed-amount"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
+        <p class="personal-sales-metric-note">Không phải doanh thu hay tiền thực nhận.</p>
+      </article>
+      <article class="pmf-kpi-card">
+        <div class="pmf-kpi-header">
+          <span class="pmf-kpi-title">Bàn giao đã ghi nhận</span>
+        </div>
+        <div class="pmf-kpi-value" id="personal-sales-handovers"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
+        <p class="personal-sales-metric-note">Xe đã được ghi nhận bàn giao.</p>
+      </article>
+    </section>
+
+    <section class="personal-sales-context pmf-card" aria-labelledby="personal-sales-context-title">
+      <div>
+        <h2 id="personal-sales-context-title">Phạm Vi &amp; Định Nghĩa</h2>
+        <p id="personal-sales-scope">Đang xác minh phạm vi dữ liệu...</p>
+      </div>
+      <dl class="personal-sales-definitions" id="personal-sales-definitions"></dl>
+    </section>
+
+    <section class="personal-sales-unconfigured pmf-card" aria-labelledby="personal-sales-unconfigured-title">
+      <h2 id="personal-sales-unconfigured-title">Chỉ Số Chưa Cấu Hình</h2>
+      <p>Những chỉ số này không được tự suy diễn từ dữ liệu hiện có.</p>
+      <ul id="personal-sales-unconfigured-list"></ul>
+    </section>
+</section>
+
+<style>
+  .personal-sales-filter {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1rem;
+    padding: 1.25rem;
+  }
+
+  .personal-sales-filter-copy {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .personal-sales-filter-copy strong,
+  .personal-sales-context h2,
+  .personal-sales-unconfigured h2 {
+    color: var(--pmf-ford-blue);
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  .personal-sales-filter-copy span,
+  .personal-sales-context p,
+  .personal-sales-unconfigured p,
+  .personal-sales-metric-note {
+    color: var(--pmf-gray-600);
+    font-size: 0.825rem;
+    line-height: 1.5;
+  }
+
+  .personal-sales-filter-controls,
+  .personal-sales-quarter-fields,
+  .personal-sales-period-toggle {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .personal-sales-period-toggle {
+    align-items: center;
+  }
+
+  .personal-sales-period-button {
+    min-height: 44px;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--pmf-gray-300);
+    border-radius: var(--radius-md);
+    background: #fff;
+    color: var(--pmf-gray-700);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .personal-sales-period-button.is-active {
+    border-color: var(--pmf-ford-blue);
+    background: var(--pmf-ford-blue);
+    color: #fff;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .personal-sales-period-button:not(.is-active):hover {
+      border-color: var(--pmf-ford-blue);
+      color: var(--pmf-ford-blue);
+    }
+  }
+
+  .personal-sales-period-button:focus-visible,
+  .personal-sales-field input:focus-visible,
+  .personal-sales-field select:focus-visible {
+    outline: 3px solid rgba(0, 52, 120, 0.28);
+    outline-offset: 2px;
+  }
+
+  .personal-sales-field {
+    display: grid;
+    gap: 0.35rem;
+    color: var(--pmf-gray-700);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .personal-sales-field input,
+  .personal-sales-field select {
+    box-sizing: border-box;
+    min-height: 44px;
+    min-width: 8.8rem;
+    border: 1px solid var(--pmf-gray-300);
+    border-radius: var(--radius-md);
+    background: #fff;
+    color: var(--pmf-gray-900);
+    font: inherit;
+    font-size: 16px;
+    padding: 0.55rem 0.7rem;
+  }
+
+  .personal-sales-quarter-fields[hidden],
+  .personal-sales-field[hidden] {
+    display: none;
+  }
+
+  .personal-sales-banner {
+    margin-bottom: 1rem;
+    border: 1px solid var(--pmf-error-border);
+    border-radius: var(--radius-md);
+    background: var(--pmf-error-bg);
+    color: var(--pmf-error);
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0.85rem 1rem;
+  }
+
+  .personal-sales-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.5rem;
+    color: var(--pmf-gray-600);
+    font-size: 0.85rem;
+    margin: 0 0 0.75rem;
+  }
+
+  .personal-sales-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    margin-bottom: 1.25rem;
+  }
+
+  .personal-sales-metric-note {
+    margin: 0.75rem 0 0;
+  }
+
+  .personal-sales-metric-note code {
+    color: var(--pmf-gray-700);
+    font-size: 0.8rem;
+  }
+
+  .personal-sales-context,
+  .personal-sales-unconfigured {
+    margin-bottom: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .personal-sales-context > div:first-child,
+  .personal-sales-unconfigured > p {
+    margin-bottom: 1rem;
+  }
+
+  .personal-sales-context h2,
+  .personal-sales-unconfigured h2 {
+    margin: 0 0 0.35rem;
+  }
+
+  .personal-sales-context p,
+  .personal-sales-unconfigured p {
+    margin: 0;
+  }
+
+  .personal-sales-definitions {
+    display: grid;
+    gap: 0.85rem;
+    margin: 0;
+  }
+
+  .personal-sales-definitions div {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .personal-sales-definitions dt {
+    color: var(--pmf-gray-900);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .personal-sales-definitions dd,
+  .personal-sales-unconfigured li {
+    color: var(--pmf-gray-600);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  .personal-sales-unconfigured ul {
+    display: grid;
+    gap: 0.65rem;
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+
+  .personal-sales-unconfigured strong {
+    color: var(--pmf-gray-900);
+  }
+
+  @media (max-width: 767px) {
+    .personal-sales-filter {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .personal-sales-filter-controls,
+    .personal-sales-quarter-fields,
+    .personal-sales-period-toggle {
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .personal-sales-period-button,
+    .personal-sales-field {
+      flex: 1 1 0;
+    }
+
+    .personal-sales-field input,
+    .personal-sales-field select {
+      min-width: 0;
+      width: 100%;
+    }
+  }
+</style>
+
+<script>
+  (function () {
+    const TIME_ZONE = 'Asia/Ho_Chi_Minh';
+    const state = { type: 'month', year: null, month: null, quarter: null };
+    let latestReportRequest = 0;
+
+    const els = {
+      banner: document.getElementById('personal-sales-banner'),
+      status: document.getElementById('personal-sales-status'),
+      metrics: document.getElementById('personal-sales-metrics'),
+      orders: document.getElementById('personal-sales-orders'),
+      listedAmount: document.getElementById('personal-sales-listed-amount'),
+      handovers: document.getElementById('personal-sales-handovers'),
+      scope: document.getElementById('personal-sales-scope'),
+      definitions: document.getElementById('personal-sales-definitions'),
+      unconfigured: document.getElementById('personal-sales-unconfigured-list'),
+      monthField: document.getElementById('personal-sales-month-field'),
+      month: document.getElementById('personal-sales-month'),
+      quarterFields: document.getElementById('personal-sales-quarter-fields'),
+      quarterYear: document.getElementById('personal-sales-quarter-year'),
+      quarter: document.getElementById('personal-sales-quarter'),
+      refresh: document.getElementById('personal-sales-refresh'),
+      periodButtons: Array.from(document.querySelectorAll('[data-period-type]')),
+    };
+
+    function localCalendarParts() {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: TIME_ZONE,
+        year: 'numeric',
+        month: '2-digit',
+      }).formatToParts(new Date());
+      const value = (type) => Number(parts.find((part) => part.type === type).value);
+      return { year: value('year'), month: value('month') };
+    }
+
+    function setBanner(message) {
+      els.banner.hidden = !message;
+      els.banner.textContent = message || '';
+    }
+
+    function setStatus(message, loading) {
+      els.status.textContent = '';
+      if (loading) {
+        const spinner = document.createElement('span');
+        spinner.className = 'pmf-spinner pmf-spinner-sm';
+        spinner.setAttribute('aria-hidden', 'true');
+        els.status.appendChild(spinner);
+      }
+      els.status.append(document.createTextNode(message));
+      els.metrics.setAttribute('aria-busy', loading ? 'true' : 'false');
+      els.refresh.disabled = loading;
+    }
+
+    function formatMoney(value) {
+      if (window.pmfApi && typeof window.pmfApi.formatMoney === 'function') {
+        return window.pmfApi.formatMoney(String(value || '0.00'));
+      }
+      return String(value || '0.00');
+    }
+
+    function clearNode(node) {
+      while (node.firstChild) node.removeChild(node.firstChild);
+    }
+
+    function renderDefinitions(definitions) {
+      clearNode(els.definitions);
+      for (const definition of definitions || []) {
+        const wrapper = document.createElement('div');
+        const term = document.createElement('dt');
+        term.textContent = definition.label || definition.key || 'Chỉ số';
+        const detail = document.createElement('dd');
+        detail.textContent = definition.description || '';
+        wrapper.append(term, detail);
+        els.definitions.appendChild(wrapper);
+      }
+    }
+
+    function renderUnconfigured(metrics) {
+      clearNode(els.unconfigured);
+      for (const metric of metrics || []) {
+        const item = document.createElement('li');
+        const label = document.createElement('strong');
+        label.textContent = `${metric.label || metric.key}: `;
+        item.append(label, document.createTextNode(metric.reason || 'Chưa cấu hình.'));
+        els.unconfigured.appendChild(item);
+      }
+    }
+
+    function renderMetrics(data) {
+      const metrics = data.metrics || {};
+      els.orders.textContent = `${Number(metrics.ordersCreated || 0)} đơn`;
+      els.listedAmount.textContent = formatMoney(metrics.listedOrderAmount);
+      els.handovers.textContent = `${Number(metrics.handoversDelivered || 0)} xe`;
+      els.scope.textContent = `${data.period ? data.period.label : 'Kỳ đã chọn'} · ${data.scope ? data.scope.description : ''}`;
+      renderDefinitions(data.definitions);
+      renderUnconfigured(data.unconfiguredMetrics);
+    }
+
+    function resetMetrics() {
+      els.orders.textContent = '—';
+      els.listedAmount.textContent = '—';
+      els.handovers.textContent = '—';
+      els.scope.textContent = 'Không có dữ liệu để hiển thị.';
+      clearNode(els.definitions);
+      clearNode(els.unconfigured);
+    }
+
+    function showActivePeriodType() {
+      const isMonth = state.type === 'month';
+      els.monthField.hidden = !isMonth;
+      els.quarterFields.hidden = isMonth;
+      els.periodButtons.forEach((button) => {
+        const active = button.dataset.periodType === state.type;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    function syncStateFromControls() {
+      if (state.type === 'month') {
+        const match = /^(\d{4})-(\d{2})$/.exec(els.month.value);
+        if (!match) return false;
+        state.year = Number(match[1]);
+        state.month = Number(match[2]);
+        return true;
+      }
+      const year = Number(els.quarterYear.value);
+      const quarter = Number(els.quarter.value);
+      if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(quarter) || quarter < 1 || quarter > 4) {
+        return false;
+      }
+      state.year = year;
+      state.quarter = quarter;
+      return true;
+    }
+
+    function buildQuery() {
+      const params = new URLSearchParams({ period: state.type, year: String(state.year) });
+      if (state.type === 'month') params.set('month', String(state.month));
+      else params.set('quarter', String(state.quarter));
+      return params.toString();
+    }
+
+    async function loadStats() {
+      const requestNumber = ++latestReportRequest;
+      setBanner('');
+      if (!syncStateFromControls()) {
+        resetMetrics();
+        setStatus('Chọn kỳ báo cáo hợp lệ để xem thống kê.', false);
+        setBanner('Năm phải nằm trong khoảng 2000 đến 2100.');
+        return;
+      }
+      if (!window.pmfApi || typeof window.pmfApi.ensureSession !== 'function' || typeof window.pmfApi.requestRaw !== 'function') {
+        resetMetrics();
+        setStatus('Không thể tải mô-đun dữ liệu.', false);
+        setBanner('Ứng dụng chưa sẵn sàng. Vui lòng tải lại trang.');
+        return;
+      }
+
+      // Capture the period before awaiting authentication. Without this and
+      // the request number checks below, a slower response for an older
+      // month/quarter can overwrite the most recently selected report.
+      const query = buildQuery();
+
+      setStatus('Đang tải thống kê cá nhân...', true);
+      try {
+        const session = await window.pmfApi.ensureSession();
+        if (requestNumber !== latestReportRequest) return;
+        if (!session) {
+          resetMetrics();
+          setStatus('Cần đăng nhập để xem thống kê cá nhân.', false);
+          setBanner('Phiên đăng nhập đã hết hạn hoặc chưa đăng nhập. Vui lòng đăng nhập lại.');
+          return;
+        }
+        const response = await window.pmfApi.requestRaw(`/api/v1/reports/sales/personal?${query}`);
+        if (requestNumber !== latestReportRequest) return;
+        const data = response && response.data ? response.data : null;
+        if (!data) throw new Error('Không nhận được dữ liệu thống kê.');
+        renderMetrics(data);
+        setStatus(`Đã cập nhật ${data.period ? data.period.label : 'kỳ báo cáo'} lúc ${new Date(data.generatedAt).toLocaleTimeString('vi-VN', { timeZone: TIME_ZONE })}.`, false);
+      } catch (error) {
+        if (requestNumber !== latestReportRequest) return;
+        resetMetrics();
+        const message = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
+          ? window.pmfApi.formatApiError(error)
+          : (error && error.message) || 'Không thể tải thống kê cá nhân.';
+        setStatus('Không thể tải thống kê cá nhân.', false);
+        setBanner(message);
+      }
+    }
+
+    function initialize() {
+      const current = localCalendarParts();
+      state.year = current.year;
+      state.month = current.month;
+      state.quarter = Math.ceil(current.month / 3);
+      els.month.value = `${state.year}-${String(state.month).padStart(2, '0')}`;
+      els.quarterYear.value = String(state.year);
+      els.quarter.value = String(state.quarter);
+      showActivePeriodType();
+
+      els.periodButtons.forEach((button) => button.addEventListener('click', () => {
+        state.type = button.dataset.periodType;
+        showActivePeriodType();
+        loadStats();
+      }));
+      els.month.addEventListener('change', loadStats);
+      els.quarterYear.addEventListener('change', loadStats);
+      els.quarter.addEventListener('change', loadStats);
+      els.refresh.addEventListener('click', loadStats);
+      loadStats();
+    }
+
+    document.addEventListener('personal-sales-ready', initialize, { once: true });
+  })();
+</script>

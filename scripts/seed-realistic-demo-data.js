@@ -402,12 +402,12 @@ async function main() {
 
     // 16. Notifications across roles (10 records)
     const notifs = [
-      { id: U(15, 1), to: adminId, type: 'allocation.pending', key: 'alloc-1', title: 'Yêu cầu giữ xe mới cần duyệt', body: 'Sale đề nghị khóa VIN VNPMF2026SHOW0006 cho đơn ORD-202611-0001.', tType: 'order', tId: U(4, 1) },
+      { id: U(15, 1), to: adminId, type: 'allocation.pending', key: 'alloc-1', title: 'Yêu cầu giữ xe mới cần duyệt', body: 'Nhân viên bán hàng đề nghị khóa VIN VNPMF2026SHOW0006 cho đơn ORD-202611-0001.', tType: 'order', tId: U(4, 1) },
       { id: U(15, 2), to: adminId, type: 'ford_order.submitted', key: 'ford-2', title: 'Phiếu đặt xe Ford đã trình duyệt', body: 'Phiếu FORD-202611-0002 (4 xe Territory) chờ xác nhận.', tType: 'ford_order', tId: U(14, 2) },
       { id: U(15, 3), to: ketoanId, type: 'payment.pending', key: 'pay-1', title: 'Phiếu thu cọc 50.000.000 đ chờ duyệt', body: 'Đơn ORD-202611-0001 (Nguyễn Minh Tuấn) chuyển khoản MB Bank.', tType: 'order', tId: U(4, 1) },
       { id: U(15, 4), to: ketoanId, type: 'invoice.pending', key: 'inv-2', title: 'Yêu cầu xuất hóa đơn GTGT', body: 'Đơn ORD-202611-0003 (Explorer Limited) cần xuất HĐ đi giải ngân.', tType: 'order', tId: U(4, 3) },
       { id: U(15, 5), to: quanlyId, type: 'approval.pending', key: 'app-1', title: 'Đề xuất giảm giá cần phê duyệt', body: 'ORD-202611-0001 xin hỗ trợ giảm giá tiền mặt 25 triệu.', tType: 'approval', tId: U(13, 1) },
-      { id: U(15, 6), to: quanlyId, type: 'registration.overdue', key: 'reg-sla-1', title: 'Cảnh báo hồ sơ đăng ký quá hạn SLA', body: 'Hồ sơ đơn ORD-202611-0002 (Everest Titanium+) trễ 3 ngày so với dự kiến.', tType: 'registration', tId: U(9, 1) },
+      { id: U(15, 6), to: quanlyId, type: 'registration.overdue', key: 'reg-sla-1', title: 'Cảnh báo hồ sơ đăng ký quá hạn xử lý', body: 'Hồ sơ đơn ORD-202611-0002 (Everest Titanium+) trễ 3 ngày so với dự kiến.', tType: 'registration', tId: U(9, 1) },
       { id: U(15, 7), to: dangkyId, type: 'registration.overdue', key: 'reg-sla-2', title: 'Hồ sơ ORD-202611-0002 quá hạn bấm biển', body: 'Vui lòng ưu tiên hoàn tất bấm biển số cho Công ty Hoàng Gia.', tType: 'registration', tId: U(9, 1) },
       { id: U(15, 8), to: dangkyId, type: 'registration.assigned', key: 'reg-new-2', title: 'Hồ sơ đăng ký mới được phân công', body: 'Đơn ORD-202611-0003 (Explorer Limited) đã chuyển sang danh sách chờ.', tType: 'registration', tId: U(9, 2) },
       { id: U(15, 9), to: saleId, type: 'approval.approved', key: 'app-ok-3', title: 'Giám đốc đã duyệt gói bảo hiểm tặng kèm', body: 'Yêu cầu hỗ trợ đơn ORD-202611-0002 đã được phê duyệt.', tType: 'order', tId: U(4, 2) },

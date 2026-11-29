@@ -19,17 +19,17 @@ test('Subagent 4 Views: Finance, Registration, Handover, Approvals, Reports and 
 
   try {
     const endpoints = [
-      { url: '/finance/receipts', title: 'Hàng Chờ Duyệt Cọc & Thu Tiền', keyText: 'HÀNG CHỜ KẾ TOÁN DUYỆT CỌC' },
-      { url: '/finance/loans', title: 'Theo Dõi Vay & Giải Ngân', keyText: 'THEO DÕI VAY & GIẢI NGÂN NGÂN HÀNG' },
-      { url: '/finance/invoices', title: 'Đề Nghị Xuất Hóa Đơn VAT', keyText: 'QUẢN LÝ ĐỀ NGHỊ XUẤT HÓA ĐƠN VAT' },
-      { url: '/registration', title: 'Tiến Độ Đăng Ký Biển Số', keyText: 'QUẢN LÝ TIẾN ĐỘ ĐĂNG KÝ BIỂN SỐ' },
-      { url: '/registration/checklist', title: 'Checklist Hồ Sơ Đăng Ký', keyText: 'CHECKLIST HỒ SƠ ĐĂNG KÝ XE' },
-      { url: '/handover', title: 'Hàng Chờ Bàn Giao Xe', keyText: 'HÀNG CHỜ BÀN GIAO XE & KIỂM TRA PDI' },
-      { url: '/handover/checklist', title: 'Checklist Kiểm Tra PDI', keyText: 'CHECKLIST KIỂM TRA XE PDI & PHỤ KIỆN' },
-      { url: '/approvals', title: 'Trung Tâm Duyệt Ngoại Lệ', keyText: 'TRUNG TÂM DUYỆT NGOẠI LỆ CHO QUẢN LÝ' },
-      { url: '/reports/sales', title: 'Báo Cáo Doanh Số', keyText: 'BÁO CÁO DOANH SỐ & HOA HỒNG TƯ VẤN BÁN HÀNG' },
-      { url: '/admin/users', title: 'Quản Trị Người Dùng', keyText: 'QUẢN TRỊ NGƯỜI DÙNG & PHÂN QUYỀN HỆ THỐNG' },
-      { url: '/admin/profile', title: 'Hồ Sơ Cá Nhân', keyText: 'HỒ SƠ CÁ NHÂN & QUẢN LÝ PHIÊN LÀM VIỆC' }
+      { url: '/finance/receipts', title: 'Hàng Chờ Duyệt Cọc & Thu Tiền', keyText: 'Duyệt Cọc & Thu Tiền' },
+      { url: '/finance/loans', title: 'Theo Dõi Vay & Giải Ngân', keyText: 'Vay & Giải Ngân Ngân Hàng' },
+      { url: '/finance/invoices', title: 'Đề Nghị Xuất Hóa Đơn VAT', keyText: 'Hóa Đơn GTGT' },
+      { url: '/registration', title: 'Tiến Độ Đăng Ký Biển Số', keyText: 'Đăng Ký Biển Số' },
+      { url: '/registration/checklist', title: 'Checklist Hồ Sơ Đăng Ký', keyText: 'Hồ Sơ Đăng Ký Xe' },
+      { url: '/handover', title: 'Hàng Chờ Bàn Giao Xe', keyText: 'Bàn Giao Xe' },
+      { url: '/handover/checklist', title: 'Checklist Kiểm Tra PDI', keyText: 'Kiểm Tra Xe Trước Giao' },
+      { url: '/approvals', title: 'Trung Tâm Duyệt Ngoại Lệ', keyText: 'Duyệt Ngoại Lệ' },
+      { url: '/reports/sales', title: 'Báo Cáo Doanh Số', keyText: 'Báo Cáo Doanh Số' },
+      { url: '/admin/users', title: 'Quản Trị Người Dùng', keyText: 'Tài Khoản & Phân Quyền' },
+      { url: '/admin/profile', title: 'Hồ Sơ Cá Nhân', keyText: 'Hồ Sơ Cá Nhân' }
     ];
 
     for (const ep of endpoints) {

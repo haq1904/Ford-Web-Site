@@ -11,13 +11,13 @@
         <nav aria-label="Breadcrumb" class="pmf-breadcrumb">
           <a href="/">Trang chủ</a>
           <span>/</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Quản lý Đơn hàng</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 600;">Đơn hàng</span>
         </nav>
         <h1 class="pmf-page-title">
-          Danh Sách Đơn Hàng & Hợp Đồng Bán Xe
+          Đơn Hàng & Hợp Đồng
         </h1>
         <p class="pmf-page-subtitle">
-          Theo dõi vòng đời đơn hàng: Đặt cọc &rarr; Giữ VIN &rarr; Hồ sơ Ngân hàng &rarr; Đăng ký biển số &rarr; Bàn giao xe PDI.
+          Theo dõi tiến độ đặt cọc, giữ VIN, hồ sơ vay, đăng ký biển số và bàn giao xe.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -27,25 +27,25 @@
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
-          <span>Xuất Báo Cáo Excel</span>
+          <span>Xuất Excel</span>
         </button>
         <a href="/orders/create" class="btn btn-primary">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          <span>+ Tạo Đơn Hàng Mới</span>
+          <span>Tạo Đơn Hàng Mới</span>
         </a>
       </div>
     </div>
 
-    <!-- 1. THỐNG KÊ KPI ĐƠN HÀNG (4 Thẻ KPI) -->
-    <section aria-label="Thống kê KPI đơn hàng" style="margin-bottom: 1.5rem;">
+    <!-- 1. THỐNG KÊ ĐƠN HÀNG (4 Thẻ) -->
+    <section aria-label="Thống kê đơn hàng" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-grid">
         <!-- KPI 1: Tổng đơn hàng -->
         <div class="pmf-kpi-card">
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">TỔNG ĐƠN HÀNG THÁNG 2</span>
+            <span class="pmf-kpi-title">Tổng Đơn Hàng</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -57,15 +57,15 @@
           </div>
           <div class="pmf-kpi-value" id="kpi-total-orders"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span class="pmf-kpi-trend up">Theo hệ thống</span>
-            <span>Tổng hợp từ danh sách đơn</span>
+            <span class="pmf-kpi-trend up">Hệ thống</span>
+            <span>Tất cả đơn hàng</span>
           </div>
         </div>
 
         <!-- KPI 2: Chờ duyệt cọc -->
         <div class="pmf-kpi-card">
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">CHỜ KẾ TOÁN DUYỆT CỌC</span>
+            <span class="pmf-kpi-title">Chờ Duyệt Cọc</span>
             <div class="pmf-kpi-icon" style="background: #ffedd5; color: #c2410c;">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -75,14 +75,14 @@
           </div>
           <div class="pmf-kpi-value" id="kpi-pending-deposit" style="color: #c2410c;"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span>Đơn hàng đang chờ xác nhận cọc</span>
+            <span>Đợi xác nhận cọc</span>
           </div>
         </div>
 
         <!-- KPI 3: Đang xử lý hồ sơ -->
         <div class="pmf-kpi-card">
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">ĐANG XỬ LÝ HỒ SƠ / VAY NH</span>
+            <span class="pmf-kpi-title">Đang Xử Lý Hồ Sơ</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-info);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 21h18"></path>
@@ -95,14 +95,14 @@
           </div>
           <div class="pmf-kpi-value" id="kpi-processing" style="color: var(--pmf-info);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span>Hồ sơ vay & hợp đồng tín dụng</span>
+            <span>Vay ngân hàng & đăng ký</span>
           </div>
         </div>
 
         <!-- KPI 4: Chờ giao xe -->
         <div class="pmf-kpi-card">
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">SẴN SÀNG BÀN GIAO (PDI)</span>
+            <span class="pmf-kpi-title">Sẵn Sàng Giao Xe</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="1" y="3" width="15" height="13"></rect>
@@ -115,7 +115,7 @@
           <div class="pmf-kpi-value" id="kpi-ready-delivery" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
             <span class="pmf-kpi-trend up">Đủ điều kiện</span>
-            <span>Sẵn sàng giao xe cho khách</span>
+            <span>Sẵn sàng bàn giao</span>
           </div>
         </div>
       </div>
@@ -132,7 +132,7 @@
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </span>
-          <input type="text" id="order-search-input" class="pmf-search-input" placeholder="Mã đơn (PMF-DH...), Tên khách, SĐT..." aria-label="Tìm kiếm đơn hàng" />
+          <input type="text" id="order-search-input" class="pmf-search-input" placeholder="Mã đơn, tên khách, số điện thoại..." aria-label="Tìm kiếm đơn hàng" />
         </div>
 
         <!-- Lọc theo Trạng thái -->
@@ -141,7 +141,7 @@
           <option value="CHO_COC">Chờ cọc</option>
           <option value="DA_COC">Đã nhận cọc</option>
           <option value="CHO_DUYET">Chờ duyệt ngoại lệ</option>
-          <option value="CHO_GIAO">Chờ bàn giao (PDI)</option>
+          <option value="CHO_GIAO">Chờ bàn giao</option>
           <option value="DA_GIAO">Đã bàn giao</option>
           <option value="HUY">Đã hủy cọc</option>
         </select>
@@ -182,7 +182,7 @@
             <th>Khách Hàng</th>
             <th>Xe & Số VIN</th>
             <th style="min-width: 170px;">Tiền Cọc & Giá Trị</th>
-            <th>Hình Thức & Sale</th>
+            <th>Hình Thức & Phụ Trách</th>
             <th style="width: 130px; text-align: center;">Trạng Thái</th>
             <th style="width: 120px; text-align: right;">Thao Tác</th>
           </tr>
@@ -215,11 +215,11 @@
       <!-- Phân trang & Đếm số lượng -->
       <div style="padding: 1rem 1.25rem; border-top: 1px solid var(--pmf-gray-200); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; font-size: 0.85rem; color: var(--pmf-gray-600); background: #ffffff;">
         <div>
-          Hiển thị <strong id="order-count-shown">5</strong> trong tổng số <strong id="order-count-total">5</strong> đơn hàng
+          Hiển thị <strong id="order-count-shown">0</strong> trong tổng số <strong id="order-count-total">0</strong> đơn hàng
         </div>
         <div style="display: flex; gap: 0.35rem;">
           <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.9rem; min-height: 44px; font-size: 0.8rem;" disabled>&larr; Trước</button>
-          <button type="button" class="btn btn-primary" style="padding: 0.35rem 1rem; min-height: 44px; font-size: 0.8rem;">1</button>
+          <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.75rem; min-width: 44px; min-height: 44px; font-size: 0.8rem;">1</button>
           <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.9rem; min-height: 44px; font-size: 0.8rem;" disabled>Sau &rarr;</button>
         </div>
       </div>
@@ -289,7 +289,7 @@
         depositAmount: 100000000,
         paidAmount: 1468000000,
         status: 'CHO_GIAO',
-        statusLabel: 'Sẵn sàng giao PDI',
+        statusLabel: 'Sẵn sàng giao xe',
         paymentMethod: 'VAY_NGAN_HANG',
         bankName: 'Techcombank',
         saleName: 'Trần Thị Thu'
@@ -377,9 +377,11 @@
     }
 
     function formatMoney(amount) {
-      const num = Number(amount);
-      if (!num || isNaN(num)) return '0đ';
-      return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
+      if (window.pmfApi && typeof window.pmfApi.formatMoney === 'function') {
+        return window.pmfApi.formatMoney(amount);
+      }
+      if (amount === null || amount === undefined || amount === '') return '0 ₫';
+      return String(amount);
     }
 
     function formatDateStr(val) {
@@ -389,12 +391,35 @@
       return d.toLocaleString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
     }
 
+    function translateStatusVi(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
+      }
+      const map = {
+        new: 'Mới tạo',
+        pending_deposit: 'Chờ đặt cọc',
+        deposited: 'Đã đặt cọc',
+        allocated: 'Đã khóa xe',
+        ready_for_handover: 'Sẵn sàng giao xe',
+        pending_approval: 'Chờ duyệt',
+        delivered: 'Đã bàn giao',
+        completed: 'Hoàn tất',
+        cancelled: 'Đã hủy',
+        canceled: 'Đã hủy',
+        pending: 'Chờ xử lý',
+        draft: 'Nháp',
+        active: 'Đang hoạt động'
+      };
+      const k = String(status || '').trim().toLowerCase();
+      return map[k] || status || 'Đang xử lý';
+    }
+
     function getStatusInfo(status) {
       const s = String(status || '').toLowerCase();
       switch (status) {
         case 'CHO_COC': return { cls: 'badge-cho-coc', label: 'Chờ chuyển khoản cọc' };
         case 'DA_COC': return { cls: 'badge-da-coc', label: 'Đã nhận cọc' };
-        case 'CHO_GIAO': return { cls: 'badge-cho-giao', label: 'Sẵn sàng giao PDI' };
+        case 'CHO_GIAO': return { cls: 'badge-cho-giao', label: 'Sẵn sàng giao xe' };
         case 'DA_GIAO': return { cls: 'badge-da-giao', label: 'Đã hoàn tất bàn giao' };
         case 'CHO_DUYET': return { cls: 'badge-cho-duyet', label: 'Chờ duyệt ngoại lệ' };
         case 'HUY': return { cls: 'badge-huy', label: 'Đã hủy cọc' };
@@ -402,11 +427,11 @@
       }
       if (s === 'new' || s === 'pending_deposit') return { cls: 'badge-cho-coc', label: 'Mới tạo / Chờ cọc' };
       if (s === 'deposited' || s === 'allocated') return { cls: 'badge-da-coc', label: s === 'allocated' ? 'Đã khóa VIN' : 'Đã đặt cọc' };
-      if (s === 'ready_for_handover' || s === 'ready_delivery') return { cls: 'badge-cho-giao', label: 'Sẵn sàng giao PDI' };
+      if (s === 'ready_for_handover' || s === 'ready_delivery') return { cls: 'badge-cho-giao', label: 'Sẵn sàng giao xe' };
       if (s === 'delivered' || s === 'closed' || s === 'completed') return { cls: 'badge-da-giao', label: 'Đã bàn giao' };
       if (s === 'pending_approval') return { cls: 'badge-cho-duyet', label: 'Chờ duyệt' };
       if (s === 'cancelled' || s === 'canceled') return { cls: 'badge-huy', label: 'Đã hủy' };
-      return { cls: 'badge-da-coc', label: status || 'Đang xử lý' };
+      return { cls: 'badge-da-coc', label: status ? translateStatusVi(status) : 'Đang xử lý' };
     }
 
     function mapApiOrder(o) {
@@ -415,7 +440,6 @@
       const color = colorMap.get(o.colorId);
       const sale = userMap.get(o.saleId);
       const statusInfo = getStatusInfo(o.status);
-      const totalAmount = Number(o.salePrice) || 0;
       const isLoan = o.purchaseType === 'bank_loan';
       return {
         id: o.id,
@@ -427,14 +451,15 @@
         vehicleName: variant ? variant.name : ('Phiên bản #' + String(o.variantId || '').slice(0, 8)),
         color: color ? color.name : ('Màu #' + String(o.colorId || '').slice(0, 8)),
         vin: o.vin || '',
-        totalAmount: totalAmount,
-        depositAmount: 0,
-        paidAmount: 0,
+        totalAmount: o.salePrice || null,
+        depositAmount: null,
+        paidAmount: null,
+        isApi: true,
         status: o.status,
         statusLabel: statusInfo.label,
         paymentMethod: isLoan ? 'VAY_NGAN_HANG' : 'TIEN_MAT',
         bankName: isLoan ? 'Ngân hàng' : '',
-        saleName: sale ? (sale.fullName || sale.username) : ('Sale #' + String(o.saleId || '').slice(0, 8))
+        saleName: sale ? (sale.fullName || sale.username) : (o.saleName || ('NV #' + String(o.saleId || '').slice(0, 8)))
       };
     }
 
@@ -478,11 +503,37 @@
       if (countTotal) countTotal.textContent = String(totalOrdersCount);
 
       list.forEach(order => {
-        const percent = order.totalAmount > 0
-          ? Math.min(100, Math.round(((order.paidAmount || 0) / order.totalAmount) * 100))
-          : 0;
         const badgeInfo = getStatusInfo(order.status);
         const safeId = encodeURIComponent(order.id);
+        const hasSummaryNumbers = !order.isApi && order.paidAmount !== null && order.paidAmount !== undefined && Number(order.totalAmount) > 0;
+        const percent = hasSummaryNumbers
+          ? Math.min(100, Math.round((Number(order.paidAmount || 0) / Number(order.totalAmount)) * 100))
+          : 0;
+        const paymentCellHtml = hasSummaryNumbers
+          ? `
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-900); margin-bottom: 3px;">
+                <span>${esc(formatMoney(order.paidAmount || order.depositAmount))}</span>
+                <span style="font-size: 0.75rem; font-weight: 500; color: var(--pmf-gray-500);">${percent}%</span>
+              </div>
+              <div style="width: 100%; height: 6px; background: var(--pmf-gray-200); border-radius: 9999px; overflow: hidden; margin-bottom: 3px;">
+                <div style="width: ${percent}%; height: 100%; background: ${percent === 100 ? 'var(--pmf-success)' : 'var(--pmf-ford-blue)'}; border-radius: 9999px;"></div>
+              </div>
+              <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">
+                Tổng xe: ${order.totalAmount ? esc(formatMoney(order.totalAmount)) : 'Theo quyền xem giá'}
+              </div>
+            </div>
+          `
+          : `
+            <div>
+              <div style="margin-bottom: 4px;">
+                <a href="/orders/${safeId}" style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-ford-blue); text-decoration: underline;">Xem chi tiết công nợ</a>
+              </div>
+              <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">
+                Tổng xe: ${order.totalAmount ? esc(formatMoney(order.totalAmount)) : 'Theo quyền xem giá'}
+              </div>
+            </div>
+          `;
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td data-label="Mã Đơn / Ngày">
@@ -518,27 +569,15 @@
             </div>
           </td>
           <td data-label="Tiền Cọc & Giá Trị">
-            <div>
-              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-900); margin-bottom: 3px;">
-                <span>${esc(formatMoney(order.paidAmount || order.depositAmount))}</span>
-                <span style="font-size: 0.75rem; font-weight: 500; color: var(--pmf-gray-500);">${percent}%</span>
-              </div>
-              <!-- Progress bar thanh toán -->
-              <div style="width: 100%; height: 6px; background: var(--pmf-gray-200); border-radius: 9999px; overflow: hidden; margin-bottom: 3px;">
-                <div style="width: ${percent}%; height: 100%; background: ${percent === 100 ? 'var(--pmf-success)' : 'var(--pmf-ford-blue)'}; border-radius: 9999px;"></div>
-              </div>
-              <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">
-                Tổng xe: ${order.totalAmount > 0 ? esc(formatMoney(order.totalAmount)) : 'Theo quyền xem giá'}
-              </div>
-            </div>
+            ${paymentCellHtml}
           </td>
-          <td data-label="Hình Thức & Sale">
+          <td data-label="Hình Thức & Phụ Trách">
             <div>
               <div style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-800);">
                 ${order.paymentMethod === 'VAY_NGAN_HANG' ? `Vay ${esc(order.bankName || 'Ngân hàng')}` : 'Tiền mặt / Ủy nhiệm chi'}
               </div>
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 2px;">
-                Sale: <strong>${esc(order.saleName)}</strong>
+                Phụ trách: <strong>${esc(order.saleName)}</strong>
               </div>
             </div>
           </td>
@@ -604,29 +643,37 @@
       renderOrders(filtered);
     }
 
+    function renderAuthRequiredState() {
+      const kpiTotal = document.getElementById('kpi-total-orders');
+      const kpiPending = document.getElementById('kpi-pending-deposit');
+      const kpiProcessing = document.getElementById('kpi-processing');
+      const kpiReady = document.getElementById('kpi-ready-delivery');
+      if (kpiTotal) kpiTotal.textContent = '—';
+      if (kpiPending) kpiPending.textContent = '—';
+      if (kpiProcessing) kpiProcessing.textContent = '—';
+      if (kpiReady) kpiReady.textContent = '—';
+      if (emptyState) emptyState.style.display = 'none';
+      if (countShown) countShown.textContent = '0';
+      if (countTotal) countTotal.textContent = '0';
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              <div style="font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">Vui lòng đăng nhập để xem danh sách đơn hàng thực tế</div>
+              <p style="font-size: 0.875rem; color: var(--pmf-gray-500); margin-bottom: 1rem;">Hệ thống chỉ hiển thị đơn hàng theo đúng phân quyền tài khoản sau khi xác thực.</p>
+              <a href="/login" class="btn btn-primary" style="min-height: 44px;">Đăng Nhập Hệ Thống</a>
+            </td>
+          </tr>
+        `;
+      }
+    }
+
     function filterData() {
       if (isAuthenticated) {
         fetchApiOrders();
         return;
       }
-      const q = (searchInput ? searchInput.value : '').toLowerCase().trim();
-      const status = statusFilter ? statusFilter.value : '';
-      const payment = paymentFilter ? paymentFilter.value : '';
-
-      const filtered = DEFAULT_ORDERS.filter(o => {
-        const matchesQuery = !q ||
-          o.orderNumber.toLowerCase().includes(q) ||
-          o.customerName.toLowerCase().includes(q) ||
-          o.customerPhone.includes(q) ||
-          (o.vin && o.vin.toLowerCase().includes(q));
-
-        const matchesStatus = !status || o.status === status;
-        const matchesPayment = !payment || o.paymentMethod === payment;
-
-        return matchesQuery && matchesStatus && matchesPayment;
-      });
-
-      renderOrders(filtered);
+      renderAuthRequiredState();
     }
 
     window.resetFilters = function () {
@@ -636,8 +683,7 @@
       if (isAuthenticated) {
         fetchApiOrders();
       } else {
-        totalOrdersCount = DEFAULT_ORDERS.length;
-        renderOrders(DEFAULT_ORDERS);
+        renderAuthRequiredState();
       }
     };
 
@@ -682,7 +728,7 @@
               <span>Soạn & In Hợp đồng mua bán 4 trang (Mẫu P2)</span>
             </a>
             <a href="/print/handover/${safeId}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
-              <span>Biên bản bàn giao xe PDI 5 trang (Mẫu P3)</span>
+              <span>Biên bản bàn giao xe 5 trang (Mẫu P3)</span>
             </a>
           </div>
         `,
@@ -697,12 +743,19 @@
       });
     }
 
-    async function loadLookupMaps() {
+    async function loadLookupMaps(session) {
+      const roles = Array.isArray(session && session.roles)
+        ? session.roles.map(r => String(r || '').trim().toLowerCase())
+        : [];
+      const standardRoles = ['sale', 'accountant', 'ketoan', 'manager', 'quanly', 'admin', 'registration', 'dangky'];
+      const hasStandardRole = roles.some(r => standardRoles.includes(r));
+      const canManageUsers = Array.isArray(session && session.permissions) && session.permissions.includes('user.manage');
+
       const [custRes, varRes, colRes, userRes] = await Promise.all([
-        window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null),
+        hasStandardRole ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
         window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null),
         window.pmfApi.getColors({ pageSize: 100 }).catch(() => null),
-        window.pmfApi.getUsers({ pageSize: 100 }).catch(() => null)
+        canManageUsers ? window.pmfApi.getUsers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null)
       ]);
       if (custRes && Array.isArray(custRes.data)) custRes.data.forEach(c => customerMap.set(c.id, c));
       if (varRes && Array.isArray(varRes.data)) varRes.data.forEach(v => variantMap.set(v.id, v));
@@ -712,29 +765,23 @@
 
     document.addEventListener('DOMContentLoaded', async function () {
       if (!window.pmfApi) {
-        currentOrders = DEFAULT_ORDERS.slice();
-        totalOrdersCount = DEFAULT_ORDERS.length;
-        updateKpis(currentOrders, totalOrdersCount);
-        renderOrders(currentOrders);
+        renderAuthRequiredState();
         return;
       }
       try {
         const session = await window.pmfApi.ensureSession();
-        if (!session) {
-          currentOrders = DEFAULT_ORDERS.slice();
-          totalOrdersCount = DEFAULT_ORDERS.length;
-          updateKpis(currentOrders, totalOrdersCount);
-          renderOrders(currentOrders);
+        if (!session || !session.user) {
+          renderAuthRequiredState();
           return;
         }
         isAuthenticated = true;
         if (statusFilter) {
           const apiStatuses = [
-            { value: 'new', label: 'Mới tạo (new)' },
-            { value: 'deposited', label: 'Đã đặt cọc (deposited)' },
-            { value: 'allocated', label: 'Đã khóa VIN (allocated)' },
-            { value: 'delivered', label: 'Đã bàn giao (delivered)' },
-            { value: 'cancelled', label: 'Đã hủy (cancelled)' }
+            { value: 'new', label: 'Mới tạo' },
+            { value: 'deposited', label: 'Đã đặt cọc' },
+            { value: 'allocated', label: 'Đã khóa VIN' },
+            { value: 'delivered', label: 'Đã bàn giao' },
+            { value: 'cancelled', label: 'Đã hủy' }
           ];
           apiStatuses.forEach(optData => {
             if (!statusFilter.querySelector(`option[value="${optData.value}"]`)) {
@@ -745,7 +792,7 @@
             }
           });
         }
-        await loadLookupMaps();
+        await loadLookupMaps(session);
         await fetchApiOrders();
       } catch (err) {
         currentOrders = [];

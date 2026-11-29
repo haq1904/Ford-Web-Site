@@ -7,6 +7,7 @@ const REQUIRED_POLICY_METHODS = [
   'dashboardCapabilities',
   'searchScopes',
   'salesReportScope',
+  'personalSalesStatsScope',
   'canViewOperationsReport',
 ];
 const REQUIRED_STORE_METHODS = [
@@ -17,10 +18,53 @@ const REQUIRED_STORE_METHODS = [
   'myTasks',
   'search',
   'salesReport',
+  'personalSalesStats',
   'stockByStatus',
 ];
 
 const forbidden = (message = 'Khong du quyen.') => new ApiError(403, 'FORBIDDEN', message);
+
+const PERSONAL_SALES_METRIC_DEFINITIONS = Object.freeze([
+  Object.freeze({
+    key: 'ordersCreated',
+    label: 'Đơn tạo trong kỳ',
+    description:
+      'Đếm mọi sales_orders có sale_id là tài khoản Sale đang đăng nhập và created_at thuộc kỳ; không lọc theo trạng thái đơn.',
+  }),
+  Object.freeze({
+    key: 'listedOrderAmount',
+    label: 'Tổng giá trị giá bán của đơn tạo',
+    description:
+      'Tổng sale_price của các đơn tạo trong kỳ. Đây không phải doanh thu, tiền thực nhận hoặc hoa hồng.',
+  }),
+  Object.freeze({
+    key: 'handoversDelivered',
+    label: 'Bàn giao đã ghi nhận trong kỳ',
+    description:
+      "Đếm handovers của Sale có status = 'delivered' và handover_at thuộc kỳ.",
+  }),
+]);
+
+const PERSONAL_SALES_UNCONFIGURED_METRICS = Object.freeze([
+  Object.freeze({
+    key: 'cancellations',
+    label: 'Hủy đơn',
+    status: 'not_configured',
+    reason: 'Chưa có định nghĩa KPI hủy đơn được phê duyệt; báo cáo không suy diễn từ trạng thái đơn.',
+  }),
+  Object.freeze({
+    key: 'transfers',
+    label: 'Chuyển đơn hoặc chuyển Sale',
+    status: 'not_configured',
+    reason: 'Chưa có quy tắc nghiệp vụ được phê duyệt để phân bổ số liệu khi chuyển đơn hoặc chuyển Sale.',
+  }),
+  Object.freeze({
+    key: 'refunds',
+    label: 'Hoàn tiền hoặc điều chỉnh thanh toán',
+    status: 'not_configured',
+    reason: 'Chưa có định nghĩa KPI được phê duyệt cho hoàn tiền hoặc điều chỉnh thanh toán.',
+  }),
+]);
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -70,10 +114,9 @@ function normalizeSearchScopes(actorId, requestedTypes, policyScopes) {
     }
     if (
       type === 'customer' &&
-      isPlainObject(entry) &&
-      entry.kind === 'createdBy'
+      (entry === 'createdBy' || (isPlainObject(entry) && entry.kind === 'createdBy'))
     ) {
-      if (entry.userId !== undefined && entry.userId !== actorId) {
+      if (isPlainObject(entry) && entry.userId !== undefined && entry.userId !== actorId) {
         throw forbidden();
       }
       allowedTypes.push(type);
@@ -99,6 +142,7 @@ function createReportingService({
   stockCalculator = null,
   computeCommission = null,
   exportXlsx = null,
+  clock = () => new Date(),
 }) {
   if (
     !db ||
@@ -114,8 +158,12 @@ function createReportingService({
     ['stockCalculator', stockCalculator],
     ['computeCommission', computeCommission],
     ['exportXlsx', exportXlsx],
+    ['clock', clock],
   ]) {
-    if (fn !== null && fn !== undefined && typeof fn !== 'function') {
+    if (name === 'clock' && typeof fn !== 'function') {
+      throw new TypeError(`${name} must be a function`);
+    }
+    if (name !== 'clock' && fn !== null && fn !== undefined && typeof fn !== 'function') {
       throw new TypeError(`${name} must be a function when provided`);
     }
   }
@@ -257,6 +305,45 @@ function createReportingService({
     };
   }
 
+  async function personalSalesStats(actor, query = {}) {
+    const actorId = v.uuid(actor?.id, 'actor');
+    // This is intentionally separate from the dealer-wide sales-report scope.
+    // An account can be both a manager and a Sale: it keeps manager access to
+    // the general report, while this endpoint must remain self-only.
+    const scope = await policy.personalSalesStatsScope(actor);
+    if (
+      scope?.kind !== 'sale' ||
+      typeof scope.userId !== 'string' ||
+      scope.userId.toLowerCase() !== actorId.toLowerCase()
+    ) {
+      throw forbidden('Chi Sale duoc xem thong ke ca nhan cua minh.');
+    }
+
+    const now = clock();
+    if (!(now instanceof Date) || !Number.isFinite(now.valueOf())) {
+      throw new TypeError('clock must return a valid Date');
+    }
+    const period = v.validatePersonalSalesStatsQuery(query, now);
+    const metrics = await store.personalSalesStats(db, {
+      saleId: actorId,
+      from: period.from,
+      toExclusive: period.toExclusive,
+    });
+
+    return {
+      period,
+      scope: {
+        kind: 'current_sale',
+        saleId: actorId,
+        description: 'Chỉ bao gồm dữ liệu thuộc tài khoản Sale đang đăng nhập.',
+      },
+      metrics,
+      definitions: PERSONAL_SALES_METRIC_DEFINITIONS.map((definition) => ({ ...definition })),
+      unconfiguredMetrics: PERSONAL_SALES_UNCONFIGURED_METRICS.map((metric) => ({ ...metric })),
+      generatedAt: now.toISOString(),
+    };
+  }
+
   async function operationsReport(actor, query = {}) {
     v.uuid(actor?.id, 'actor');
     const { from, to } = v.validateOperationsReportQuery(query);
@@ -319,6 +406,7 @@ function createReportingService({
     dashboard,
     search,
     salesReport,
+    personalSalesStats,
     operationsReport,
     exportReport,
   };

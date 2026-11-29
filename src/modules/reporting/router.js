@@ -5,6 +5,7 @@ const REQUIRED_SERVICE_METHODS = [
   'dashboard',
   'search',
   'salesReport',
+  'personalSalesStats',
   'operationsReport',
   'exportReport',
 ];
@@ -42,6 +43,10 @@ function createReportingRouter({ service, authenticate }) {
 
   router.get('/reports/sales', async (req, res) => {
     res.json({ data: await service.salesReport(req.auth.user, req.query) });
+  });
+
+  router.get('/reports/sales/personal', async (req, res) => {
+    res.json({ data: await service.personalSalesStats(req.auth.user, req.query) });
   });
 
   router.get('/reports/operations', async (req, res) => {

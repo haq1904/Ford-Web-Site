@@ -10,6 +10,9 @@ const MAX_SEARCH_QUERY_CHARS = 100;
 const MAX_SEARCH_QUERY_BYTES = 512;
 const MAX_PAGE = 10000;
 const MAX_PAGE_SIZE = 100;
+const PERSONAL_SALES_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+const MIN_REPORT_YEAR = 2000;
+const MAX_REPORT_YEAR = 2100;
 
 function ensurePlainObject(value, field = null) {
   if (value === undefined) return {};
@@ -150,6 +153,109 @@ function validateOperationsReportQuery(query) {
   return dateRange(obj);
 }
 
+function calendarInteger(value, field, min, max) {
+  if (typeof value === 'number') {
+    if (!Number.isInteger(value)) throw invalid(field, 'Gia tri phai la so nguyen.');
+  } else if (typeof value === 'string') {
+    if (!POSITIVE_INT_RE.test(value)) throw invalid(field, 'Gia tri phai la so nguyen duong.');
+  } else {
+    throw invalid(field, 'Gia tri khong hop le.');
+  }
+
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number < min || number > max) {
+    throw invalid(field, `Gia tri phai nam trong khoang ${min}..${max}.`);
+  }
+  return number;
+}
+
+function localCalendarParts(now, timeZone = PERSONAL_SALES_TIME_ZONE) {
+  if (!(now instanceof Date) || !Number.isFinite(now.valueOf())) {
+    throw new TypeError('now must be a valid Date');
+  }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const value = (type) => Number(parts.find((part) => part.type === type)?.value);
+  return { year: value('year'), month: value('month'), day: value('day') };
+}
+
+function dateString(year, month, day) {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function monthBounds(year, month) {
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  return {
+    from: dateString(year, month, 1),
+    toExclusive: dateString(nextYear, nextMonth, 1),
+  };
+}
+
+function validatePersonalSalesStatsQuery(query, now = new Date()) {
+  const obj = rejectUnknownKeys(query, ['period', 'year', 'month', 'quarter']);
+  const current = localCalendarParts(now);
+  const period = obj.period === undefined ? 'month' : obj.period;
+
+  if (period !== 'month' && period !== 'quarter') {
+    throw invalid('period', 'Ky bao cao chi ho tro month hoac quarter.');
+  }
+
+  if (period === 'month') {
+    if (obj.quarter !== undefined) {
+      throw invalid('quarter', 'Ky theo thang khong nhan quarter.');
+    }
+    const hasYear = obj.year !== undefined;
+    const hasMonth = obj.month !== undefined;
+    if (hasYear !== hasMonth) {
+      throw invalid(hasYear ? 'month' : 'year', 'Ky theo thang can cung cap ca year va month.');
+    }
+    const year = hasYear
+      ? calendarInteger(obj.year, 'year', MIN_REPORT_YEAR, MAX_REPORT_YEAR)
+      : current.year;
+    const month = hasMonth ? calendarInteger(obj.month, 'month', 1, 12) : current.month;
+    const bounds = monthBounds(year, month);
+    return {
+      type: 'month',
+      year,
+      month,
+      ...bounds,
+      label: `Tháng ${month}/${year}`,
+      timeZone: PERSONAL_SALES_TIME_ZONE,
+    };
+  }
+
+  if (obj.month !== undefined) {
+    throw invalid('month', 'Ky theo quy khong nhan month.');
+  }
+  const hasYear = obj.year !== undefined;
+  const hasQuarter = obj.quarter !== undefined;
+  if (hasYear !== hasQuarter) {
+    throw invalid(hasYear ? 'quarter' : 'year', 'Ky theo quy can cung cap ca year va quarter.');
+  }
+  const year = hasYear
+    ? calendarInteger(obj.year, 'year', MIN_REPORT_YEAR, MAX_REPORT_YEAR)
+    : current.year;
+  const quarter = hasQuarter ? calendarInteger(obj.quarter, 'quarter', 1, 4) : Math.ceil(current.month / 3);
+  const firstMonth = (quarter - 1) * 3 + 1;
+  const bounds = monthBounds(year, firstMonth);
+  const end = quarter === 4 ? { toExclusive: dateString(year + 1, 1, 1) } : monthBounds(year, firstMonth + 2);
+
+  return {
+    type: 'quarter',
+    year,
+    quarter,
+    from: bounds.from,
+    toExclusive: end.toExclusive,
+    label: `Quý ${quarter}/${year}`,
+    timeZone: PERSONAL_SALES_TIME_ZONE,
+  };
+}
+
 function requireExportReportType(type) {
   if (typeof type !== 'string' || !REPORT_TYPES.includes(type)) {
     throw new ApiError(404, 'NOT_FOUND', 'Loai bao cao khong ton tai.');
@@ -172,5 +278,7 @@ module.exports = {
   validateSearchParams,
   validateSalesReportQuery,
   validateOperationsReportQuery,
+  validatePersonalSalesStatsQuery,
+  PERSONAL_SALES_TIME_ZONE,
   requireExportReportType,
 };

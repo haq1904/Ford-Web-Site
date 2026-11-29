@@ -16,13 +16,23 @@ function createVehicleStore(db, audit) {
   }
   return {
     async get(resource,id) { return (await db.query(`SELECT * FROM public.${table(resource)} WHERE id=$1`,[id])).rows[0] || null; },
-    async list(resource, params) {
+    async list(resource, params, scope = { kind: 'all' }) {
       const t=table(resource); const values=[]; const where=[]; const mapping={ variantId:'variant_id', colorId:'color_id', vin:'vin', availabilityStatus:'availability_status', sourceStatus:'source_status' };
-      for (const [key,column] of Object.entries(mapping)) if (params[key] !== undefined) { values.push(params[key]); where.push(`${column}=$${values.length}`); }
-      for (const [key,op] of [['from','>='],['to','<=']]) if (params[key] !== undefined) { values.push(params[key]); where.push(`created_at ${op} $${values.length}::date${key === 'to' ? " + interval '1 day' - interval '1 microsecond'" : ''}`); }
+      for (const [key,column] of Object.entries(mapping)) if (params[key] !== undefined) { values.push(params[key]); where.push(`v.${column}=$${values.length}`); }
+      for (const [key,op] of [['from','>='],['to','<=']]) if (params[key] !== undefined) { values.push(params[key]); where.push(`v.created_at ${op} $${values.length}::date${key === 'to' ? " + interval '1 day' - interval '1 microsecond'" : ''}`); }
+      const scopeKind = typeof scope === 'string' ? scope : scope?.kind;
+      if (scopeKind === 'assignedRegistration') {
+        if (resource !== 'vehicles' || typeof scope?.userId !== 'string' || !scope.userId) {
+          throw new TypeError('assignedRegistration scope requires vehicles resource and userId');
+        }
+        values.push(scope.userId);
+        where.push(`EXISTS (SELECT 1 FROM public.vehicle_allocations va JOIN public.registration_cases rc ON rc.order_id = va.order_id WHERE va.vehicle_id = v.id AND va.released_at IS NULL AND rc.assigned_to = $${values.length})`);
+      } else if (scopeKind !== 'all') {
+        throw new TypeError('Invalid vehicle list scope');
+      }
       const filter=where.length ? `WHERE ${where.join(' AND ')}` : '';
-      const count=await db.query(`SELECT count(*)::integer AS total FROM public.${t} ${filter}`,values);
-      const data=await db.query(`SELECT * FROM public.${t} ${filter} ORDER BY created_at ${params.sort.startsWith('-')?'DESC':'ASC'}, id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,params.pageSize,params.offset]);
+      const count=await db.query(`SELECT count(*)::integer AS total FROM public.${t} v ${filter}`,values);
+      const data=await db.query(`SELECT v.* FROM public.${t} v ${filter} ORDER BY v.created_at ${params.sort.startsWith('-')?'DESC':'ASC'}, v.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,params.pageSize,params.offset]);
       return { rows:data.rows, total:count.rows[0].total };
     },
     async create(resource,input,actor) {

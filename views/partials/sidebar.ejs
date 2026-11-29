@@ -1,7 +1,15 @@
 <%
-  const _ssrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, role: null, roles: [], displayName: null };
+  const _ssrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, role: null, roles: [], permissions: [], canManageUsers: false, displayName: null };
   const _initialRole = _ssrAuth.authenticated && _ssrAuth.role ? _ssrAuth.role : null;
-  const _isSectionVisible = (sectionRole) => Boolean(_initialRole && (_initialRole === 'admin' || _initialRole === sectionRole));
+  const _isSectionVisible = (sectionRole) => Boolean(
+    _ssrAuth.authenticated &&
+    Array.isArray(_ssrAuth.roles) &&
+    (_ssrAuth.roles.length ? _ssrAuth.roles.includes(sectionRole) : _initialRole === sectionRole)
+  );
+  const _canManageUsers = Boolean(
+    _ssrAuth.authenticated &&
+    (_ssrAuth.canManageUsers === true || (Array.isArray(_ssrAuth.permissions) && _ssrAuth.permissions.includes('user.manage')))
+  );
 %>
 <!-- SIDEBAR OVERLAY BACKDROP CHO MOBILE -->
 <div class="pmf-sidebar-backdrop" id="pmf-sidebar-backdrop"></div>
@@ -48,7 +56,7 @@
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Thông Báo Hệ Thống</span>
+          <span class="pmf-nav-label">Thông Báo</span>
           <span class="pmf-nav-count" id="pmf-sidebar-noti-count" style="display: none;">0</span>
         </a>
       </li>
@@ -57,7 +65,7 @@
 
   <!-- NHÓM MENU: PHÂN HỆ BÁN HÀNG -->
   <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('sale') ? ' is-visible' : '' %>" data-role="sale">
-    <div class="pmf-nav-title">NGHIỆP VỤ BÁN HÀNG</div>
+    <div class="pmf-nav-title">BÁN HÀNG</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
         <a href="/stock" class="pmf-nav-link" data-route="/stock">
@@ -68,7 +76,7 @@
               <path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Kho Xe & Tồn Kho Bán Hàng</span>
+          <span class="pmf-nav-label">Tồn Kho Bán Hàng</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -81,7 +89,7 @@
               <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Khách Hàng & Hồ Sơ Chăm Sóc</span>
+          <span class="pmf-nav-label">Khách Hàng</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -93,7 +101,7 @@
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Kiểm Tra Chống Trùng Giao Dịch</span>
+          <span class="pmf-nav-label">Chống Trùng Khách</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -106,7 +114,7 @@
               <line x1="16" y1="17" x2="8" y2="17"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Quản Lý Đơn Hàng</span>
+          <span class="pmf-nav-label">Đơn Hàng</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -117,7 +125,7 @@
               <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Hoa Hồng & Doanh Số</span>
+          <span class="pmf-nav-label">Doanh Số</span>
         </a>
       </li>
     </ul>
@@ -152,7 +160,7 @@
               <path d="M16 14v4"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Hồ Sơ Vay & Giải Ngân</span>
+          <span class="pmf-nav-label">Vay & Giải Ngân</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -166,7 +174,7 @@
               <polyline points="10 9 9 9 8 9"></polyline>
             </svg>
           </span>
-          <span class="pmf-nav-label">Hóa Đơn Điện Tử GTGT</span>
+          <span class="pmf-nav-label">Hóa Đơn GTGT</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -177,7 +185,7 @@
               <polyline points="14 2 14 8 20 8"></polyline>
             </svg>
           </span>
-          <span class="pmf-nav-label">Theo Dõi Đơn Hàng</span>
+          <span class="pmf-nav-label">Đơn Hàng</span>
         </a>
       </li>
     </ul>
@@ -196,7 +204,7 @@
               <line x1="6" y1="20" x2="6" y2="14"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Báo Cáo Doanh Số Đại Lý</span>
+          <span class="pmf-nav-label">Báo Cáo Doanh Số</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -206,7 +214,7 @@
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Trung Tâm Duyệt Ngoại Lệ</span>
+          <span class="pmf-nav-label">Duyệt Ngoại Lệ</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -216,7 +224,7 @@
               <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Giám Sát Tồn Kho Toàn Hệ Thống</span>
+          <span class="pmf-nav-label">Tồn Kho Hệ Thống</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -227,7 +235,7 @@
               <polyline points="14 2 14 8 20 8"></polyline>
             </svg>
           </span>
-          <span class="pmf-nav-label">Giám Sát Đơn Hàng</span>
+          <span class="pmf-nav-label">Đơn Hàng</span>
         </a>
       </li>
     </ul>
@@ -244,7 +252,7 @@
               <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Quản Lý Xe & Danh Mục Số Khung</span>
+          <span class="pmf-nav-label">Kho Xe & Số Khung</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -256,7 +264,7 @@
               <path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Tra Cứu Tồn Kho Toàn Diện</span>
+          <span class="pmf-nav-label">Tồn Kho Bán Hàng</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -269,10 +277,10 @@
               <circle cx="18" cy="18" r="2"></circle>
             </svg>
           </span>
-          <span class="pmf-nav-label">Đề Nghị Đặt Xe Từ Nhà Máy</span>
+          <span class="pmf-nav-label">Đặt Xe Nhà Máy</span>
         </a>
       </li>
-      <li class="pmf-nav-item">
+      <li class="pmf-nav-item" id="pmf-nav-admin-users-item" data-requires-permission="user.manage" style="<%= _canManageUsers ? '' : 'display: none;' %>">
         <a href="/admin/users" class="pmf-nav-link" data-route="/admin/users">
           <span class="pmf-nav-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -282,7 +290,7 @@
               <line x1="22" y1="11" x2="16" y2="11"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Quản Trị Người Dùng & Phân Quyền</span>
+          <span class="pmf-nav-label">Tài Khoản & Quyền</span>
         </a>
       </li>
     </ul>
@@ -290,7 +298,7 @@
 
   <!-- NHÓM MENU: PHÂN HỆ ĐĂNG KÝ & BÀN GIAO (Kiểm Tra Kỹ Thuật / Vận Hành) -->
   <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('dangky') ? ' is-visible' : '' %>" data-role="dangky">
-    <div class="pmf-nav-title">ĐĂNG KÝ XE & BÀN GIAO</div>
+    <div class="pmf-nav-title">ĐĂNG KÝ & BÀN GIAO</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
         <a href="/registration" class="pmf-nav-link" data-route="/registration">
@@ -302,7 +310,7 @@
               <line x1="7" y1="16" x2="13" y2="16"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Tiến Độ Hồ Sơ Đăng Ký Biển Số</span>
+          <span class="pmf-nav-label">Đăng Ký Biển Số</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -313,7 +321,7 @@
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
           </span>
-          <span class="pmf-nav-label">Kiểm Tra Kỹ Thuật & Bàn Giao Xe</span>
+          <span class="pmf-nav-label">Bàn Giao Xe</span>
         </a>
       </li>
     </ul>
@@ -413,22 +421,22 @@
     };
 
     // Lọc menu theo vai trò (Role filtering)
-    window.pmfSetSidebarRole = function (role) {
-      const r = normalizeRole(role);
+    window.pmfSetSidebarRole = function (roleOrRoles, permissions = []) {
+      const rawList = Array.isArray(roleOrRoles) ? roleOrRoles : (roleOrRoles ? [roleOrRoles] : []);
+      const normalizedRoles = rawList.map(normalizeRole).filter(Boolean);
 
-      // Ẩn/Hiện các nhóm nghiệp vụ
+      // Ẩn/Hiện các nhóm nghiệp vụ (chỉ hiện các phân hệ khớp vai trò được cấp, không bypass admin)
       roleSections.forEach(section => {
         const sectionRole = section.getAttribute('data-role');
-        // Nếu là admin hoặc vai trò trùng khớp thì hiện
-        const shouldShow = r === 'admin' || sectionRole === r;
+        const shouldShow = normalizedRoles.includes(sectionRole);
         section.classList.toggle('is-visible', shouldShow);
         section.style.display = shouldShow ? 'block' : 'none';
       });
 
-      // Cập nhật số thông báo chưa đọc (chỉ fallback mockData khi chưa đăng nhập)
-      if (!hasRealSession && window.mockData) {
-        const unreadCount = window.mockData.getUnreadNotificationCount(r);
-        window.pmfUpdateSidebarUnreadCount(unreadCount);
+      const adminUsersItem = document.getElementById('pmf-nav-admin-users-item');
+      if (adminUsersItem) {
+        const canManage = Array.isArray(permissions) && permissions.includes('user.manage');
+        adminUsersItem.style.display = canManage ? '' : 'none';
       }
     };
 
@@ -443,9 +451,9 @@
 
         if (session && session.user) {
           hasRealSession = true;
-          const rawRole = (session.roles && session.roles[0]) ? session.roles[0] : 'sale';
-          const primaryRole = normalizeRole(rawRole);
-          window.pmfSetSidebarRole(primaryRole);
+          const roles = Array.isArray(session.roles) && session.roles.length ? session.roles : ['sale'];
+          const permissions = Array.isArray(session.permissions) ? session.permissions : [];
+          window.pmfSetSidebarRole(roles, permissions);
 
           try {
             const countRes = await window.pmfApi.getUnreadNotificationCount();
@@ -460,7 +468,15 @@
       }
 
       hasRealSession = false;
-      window.pmfSetSidebarRole('sale');
+      roleSections.forEach(section => {
+        section.classList.remove('is-visible');
+        section.style.display = 'none';
+      });
+      const adminUsersItem = document.getElementById('pmf-nav-admin-users-item');
+      if (adminUsersItem) {
+        adminUsersItem.style.display = 'none';
+      }
+      window.pmfUpdateSidebarUnreadCount(0);
     });
   })();
 </script>

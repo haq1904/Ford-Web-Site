@@ -6,12 +6,180 @@ const { createAuthService } = require('./modules/auth/service');
 const { createApiRouter } = require('./api');
 const { ApiError } = require('./shared/errors');
 
+const PRINT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function normalizeSidebarRole(role) {
   const r = String(role || 'sale').trim().toLowerCase();
   if (r === 'accountant') return 'ketoan';
   if (r === 'manager') return 'quanly';
   if (r === 'registration') return 'dangky';
   return r || 'sale';
+}
+
+function createOrderPrintLoader({ db }) {
+  async function canAccessOrderPrint(auth, orderId) {
+    if (!db || !auth?.authenticated) return { allowed: false, status: 401 };
+    const roles = Array.isArray(auth.roles) ? auth.roles : [];
+    const { rows } = await db.query('SELECT * FROM public.sales_orders WHERE id = $1', [orderId]);
+    const order = rows[0];
+    if (!order) return { allowed: false, status: 404 };
+    if (roles.some(r => ['admin', 'ketoan', 'quanly'].includes(r))) {
+      return { allowed: true, order, roles };
+    }
+    if (roles.includes('sale') && order.sale_id === auth.userId) {
+      return { allowed: true, order, roles };
+    }
+    if (roles.includes('dangky')) {
+      const reg = await db.query(
+        'SELECT 1 FROM public.registration_cases WHERE order_id = $1 AND assigned_to = $2 LIMIT 1',
+        [orderId, auth.userId]
+      );
+      if (reg.rowCount > 0) return { allowed: true, order, roles };
+    }
+    return { allowed: false, status: 404 };
+  }
+
+  return async function loadPrintData(kind, rawId, ssrAuth) {
+    if (!db || !rawId || !PRINT_UUID_RE.test(rawId)) return { status: 200, data: null };
+
+    if (kind === 'ford-order') {
+      const { rows } = await db.query(
+        `SELECT r.*, u.full_name AS requested_by_name
+         FROM public.ford_order_requests r
+         LEFT JOIN public.users u ON u.id = r.created_by
+         WHERE r.id = $1`,
+        [rawId]
+      );
+      const fr = rows[0];
+      if (!fr) return { status: 404, data: null };
+      const itemsRes = await db.query(
+        `SELECT i.*, vv.model_code AS variant_code, vv.name AS variant_name, c.name AS color_name
+         FROM public.ford_order_request_items i
+         LEFT JOIN public.vehicle_variants vv ON vv.id = i.variant_id
+         LEFT JOIN public.colors c ON c.id = i.color_id
+         WHERE i.request_id = $1
+         ORDER BY i.created_at, i.id`,
+        [rawId]
+      );
+      return {
+        status: 200,
+        data: {
+          fordOrder: {
+            id: fr.id,
+            requestCode: fr.request_number,
+            requestedDate: fr.request_date ? String(fr.request_date).slice(0, 10) : null,
+            createdAt: fr.created_at instanceof Date ? fr.created_at.toISOString() : fr.created_at,
+            exportedAt: fr.exported_at ? (fr.exported_at instanceof Date ? fr.exported_at.toISOString() : fr.exported_at) : null,
+            status: fr.status,
+            bankName: fr.bank_details || null,
+            requestedByName: fr.requested_by_name || null,
+          },
+          items: itemsRes.rows.map(it => ({
+            variantId: it.variant_id,
+            variantCode: it.variant_code || it.model_code_snapshot,
+            variantName: it.variant_name || it.model_description_snapshot,
+            colorCode: it.color_code_snapshot,
+            colorName: it.color_name || it.color_description_snapshot,
+            quantity: it.quantity,
+            wsPrice: it.ws_price !== null && it.ws_price !== undefined ? String(it.ws_price) : null,
+            totalAmount: it.line_total !== null && it.line_total !== undefined ? String(it.line_total) : null,
+            note: it.note || null,
+          })),
+        },
+      };
+    }
+
+    const access = await canAccessOrderPrint(ssrAuth, rawId);
+    if (!access.allowed) return { status: access.status, data: null };
+    const { order, roles } = access;
+    const perms = Array.isArray(ssrAuth.permissions) ? ssrAuth.permissions : [];
+    const canViewPrice = !roles.every(r => r === 'dangky');
+    const isSaleOwner = roles.includes('sale') && order.sale_id === ssrAuth.userId;
+    const canViewSensitiveId = isSaleOwner || perms.includes('customers.view_sensitive');
+
+    const [custRes, varRes, colRes, allocRes, saleRes, loanRes, payRes, docRes, regRes, hoRes] = await Promise.all([
+      db.query('SELECT * FROM public.customers WHERE id = $1', [order.customer_id]),
+      db.query('SELECT * FROM public.vehicle_variants WHERE id = $1', [order.variant_id]),
+      db.query('SELECT * FROM public.colors WHERE id = $1', [order.color_id]),
+      db.query(
+        `SELECT v.* FROM public.vehicle_allocations va
+         JOIN public.vehicles v ON v.id = va.vehicle_id
+         WHERE va.order_id = $1 AND va.released_at IS NULL
+         ORDER BY va.allocated_at DESC NULLS LAST, va.created_at DESC LIMIT 1`,
+        [order.id]
+      ),
+      db.query('SELECT id, username, full_name FROM public.users WHERE id = $1', [order.sale_id]),
+      canViewPrice && roles.some(r => ['sale', 'ketoan', 'quanly'].includes(r))
+        ? db.query('SELECT bank_name, status, expected_financed_amount::numeric(18,2)::text AS expected_financed_amount FROM public.bank_loans WHERE order_id = $1 LIMIT 1', [order.id])
+        : Promise.resolve({ rows: [] }),
+      canViewPrice && roles.some(r => ['sale', 'ketoan', 'quanly'].includes(r))
+        ? db.query(
+            `SELECT id, payment_type, amount::numeric(18,2)::text AS amount, payment_date, method, status, note
+             FROM public.payment_requests
+             WHERE order_id = $1 AND status IN ('confirmed', 'pending')
+             ORDER BY CASE WHEN payment_type = 'deposit' THEN 0 ELSE 1 END, created_at ASC LIMIT 1`,
+            [order.id]
+          )
+        : Promise.resolve({ rows: [] }),
+      db.query('SELECT document_number, document_type, status FROM public.documents WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1', [order.id]),
+      db.query('SELECT license_plate, status FROM public.registration_cases WHERE order_id = $1 LIMIT 1', [order.id]),
+      db.query('SELECT id, status, handover_at, note FROM public.handovers WHERE order_id = $1 LIMIT 1', [order.id]),
+    ]);
+
+    const c = custRes.rows[0] || null;
+    const v = varRes.rows[0] || null;
+    const col = colRes.rows[0] || null;
+    const veh = allocRes.rows[0] || null;
+    const sUser = saleRes.rows[0] || null;
+    const loan = loanRes.rows[0] || null;
+    const pay = payRes.rows[0] || null;
+    const doc = docRes.rows[0] || null;
+    const reg = regRes.rows[0] || null;
+    const ho = hoRes.rows[0] || null;
+
+    return {
+      status: 200,
+      data: {
+        order: {
+          id: order.id,
+          orderCode: order.order_code,
+          purchaseType: order.purchase_type,
+          salePrice: canViewPrice && order.sale_price !== null ? String(order.sale_price) : null,
+          vin: veh ? veh.vin : null,
+        },
+        customer: c ? {
+          customerType: c.customer_type,
+          legalName: c.legal_name,
+          phone: c.phone,
+          email: c.email,
+          address: c.address,
+          identityNumber: canViewSensitiveId ? c.identity_number : null,
+          taxCode: canViewSensitiveId ? c.tax_code : null,
+          representativeName: c.representative_name,
+          representativeTitle: c.representative_title,
+        } : null,
+        variant: v ? { id: v.id, name: v.name } : null,
+        color: col ? { id: col.id, name: col.name } : null,
+        vehicle: veh ? { id: veh.id, vin: veh.vin, engineNumber: veh.engine_number } : null,
+        sale: sUser ? { id: sUser.id, username: sUser.username, fullName: sUser.full_name } : null,
+        bankLoan: loan ? { bankName: loan.bank_name, status: loan.status, expectedFinancedAmount: loan.expected_financed_amount } : null,
+        payment: pay ? {
+          id: pay.id,
+          paymentType: pay.payment_type,
+          amount: pay.amount,
+          paymentDate: pay.payment_date ? String(pay.payment_date).slice(0, 10) : null,
+          method: pay.method,
+          note: pay.note,
+        } : null,
+        contract: doc ? { documentNumber: doc.document_number, documentType: doc.document_type, status: doc.status } : null,
+        registration: reg ? { plateNumber: reg.license_plate, status: reg.status } : null,
+        handover: ho ? {
+          handoverNumber: order.order_code,
+          handoverDate: ho.handover_at ? String(ho.handover_at).slice(0, 10) : null,
+        } : null,
+      },
+    };
+  };
 }
 
 function createApp({ config, store, db, apiRouter }) {
@@ -49,8 +217,11 @@ function createApp({ config, store, db, apiRouter }) {
   app.use(async (req, res, next) => {
     res.locals.ssrAuth = {
       authenticated: false,
+      userId: null,
       role: null,
       roles: [],
+      permissions: [],
+      canManageUsers: false,
       displayName: null,
     };
 
@@ -67,12 +238,16 @@ function createApp({ config, store, db, apiRouter }) {
     try {
       const auth = await ssrAuthService.authenticate(token);
       const authz = await store.getRolesAndPermissions(auth.user.id);
-      const normalizedRoles = (authz.roles || []).map(normalizeSidebarRole);
+      const normalizedRoles = [...new Set((authz.roles || []).map(normalizeSidebarRole))];
+      const permissions = Array.isArray(authz.permissions) ? authz.permissions : [];
       const primaryRole = normalizedRoles[0] || 'sale';
       res.locals.ssrAuth = {
         authenticated: true,
+        userId: auth.user.id,
         role: primaryRole,
         roles: normalizedRoles,
+        permissions,
+        canManageUsers: permissions.includes('user.manage'),
         displayName: auth.user.full_name || auth.user.username,
       };
     } catch (_err) {
@@ -81,6 +256,26 @@ function createApp({ config, store, db, apiRouter }) {
     return next();
   });
 
+  const loadPrintData = createOrderPrintLoader({ db });
+  function requirePrintAuth(allowedRoles = null) {
+    return (req, res, next) => {
+      res.set('Cache-Control', 'private, no-store');
+      if (!res.locals.ssrAuth?.authenticated) {
+        if (req.accepts('html')) {
+          return res.redirect(302, `/login?next=${encodeURIComponent(req.originalUrl || '/orders')}`);
+        }
+        return next(new ApiError(401, 'UNAUTHENTICATED', 'Can dang nhap.'));
+      }
+      if (Array.isArray(allowedRoles)) {
+        const roles = res.locals.ssrAuth.roles || [];
+        if (!allowedRoles.some(r => roles.includes(r))) {
+          return next(new ApiError(403, 'FORBIDDEN', 'Khong du quyen xem bieu mau nay.'));
+        }
+      }
+      return next();
+    };
+  }
+
   // Page routes (Frontend - Phú Mỹ Ford 20+ Pages & Print Views)
   app.get('/', (_req, res) => res.render('index', { title: 'Bàn Làm Việc - Phú Mỹ Ford' }));
   app.get('/login', (_req, res) => res.render('login', { title: 'Đăng Nhập - Phú Mỹ Ford' }));
@@ -88,12 +283,12 @@ function createApp({ config, store, db, apiRouter }) {
 
   // Phân hệ 1: Xe & Kho
   app.get('/vehicles', (_req, res) => res.render('vehicles/inventory', { title: 'Kho Xe & Quản Lý VIN - Phú Mỹ Ford' }));
-  app.get('/stock', (_req, res) => res.render('vehicles/stock', { title: 'Tra Cứu Stock Bán Hàng - Phú Mỹ Ford' }));
+  app.get('/stock', (_req, res) => res.render('vehicles/stock', { title: 'Tồn Kho Bán Hàng - Phú Mỹ Ford' }));
   app.get('/ford-orders', (_req, res) => res.render('vehicles/ford-orders', { title: 'Đề Nghị Đặt Xe Ford - Phú Mỹ Ford' }));
 
   // Phân hệ 2: Khách hàng & Chống trùng LMS
   app.get('/customers', (_req, res) => res.render('customers/index', { title: 'Quản Lý Khách Hàng - Phú Mỹ Ford' }));
-  app.get('/customers/check-deal', (_req, res) => res.render('customers/check-deal', { title: 'Kiểm Tra Chống Trùng Deal LMS - Phú Mỹ Ford' }));
+  app.get('/customers/check-deal', (_req, res) => res.render('customers/check-deal', { title: 'Chống Trùng Khách Hàng - Phú Mỹ Ford' }));
 
   // Phân hệ 3: Đơn hàng & Tiến trình
   app.get('/orders', (_req, res) => res.render('orders/index', { title: 'Danh Sách Đơn Hàng - Phú Mỹ Ford' }));
@@ -104,25 +299,63 @@ function createApp({ config, store, db, apiRouter }) {
   // Phân hệ 4: Kế toán & Dòng tiền
   app.get('/finance/receipts', (_req, res) => res.render('finance/receipts', { title: 'Hàng Chờ Duyệt Cọc & Thu Tiền - Phú Mỹ Ford' }));
   app.get('/finance/loans', (_req, res) => res.render('finance/loans', { title: 'Theo Dõi Vay & Giải Ngân Ngân Hàng - Phú Mỹ Ford' }));
-  app.get('/finance/invoices', (_req, res) => res.render('finance/invoices', { title: 'Đề Nghị Xuất Hóa Đơn VAT - Phú Mỹ Ford' }));
+  app.get('/finance/invoices', (_req, res) => res.render('finance/invoices', { title: 'Hóa Đơn GTGT - Phú Mỹ Ford' }));
 
   // Phân hệ 5: Đăng ký & Bàn giao
   app.get('/registration', (_req, res) => res.render('registration/index', { title: 'Tiến Độ Đăng Ký Biển Số - Phú Mỹ Ford' }));
-  app.get('/registration/checklist', (_req, res) => res.render('registration/checklist', { title: 'Checklist Hồ Sơ Đăng Ký - Phú Mỹ Ford' }));
+  app.get('/registration/checklist', (_req, res) => res.render('registration/checklist', { title: 'Hồ Sơ Đăng Ký Xe - Phú Mỹ Ford' }));
   app.get('/handover', (_req, res) => res.render('handover/index', { title: 'Hàng Chờ Bàn Giao Xe - Phú Mỹ Ford' }));
-  app.get('/handover/checklist', (_req, res) => res.render('handover/checklist', { title: 'Checklist Kiểm Tra PDI Bàn Giao - Phú Mỹ Ford' }));
+  app.get('/handover/checklist', (_req, res) => res.render('handover/checklist', { title: 'Kiểm Tra Xe Trước Giao - Phú Mỹ Ford' }));
 
   // Phân hệ 6: Quản trị & Điều hành
   app.get('/approvals', (_req, res) => res.render('management/approvals', { title: 'Trung Tâm Duyệt Ngoại Lệ - Phú Mỹ Ford' }));
   app.get('/reports/sales', (_req, res) => res.render('management/reports-sales', { title: 'Báo Cáo Doanh Số & Hoa Hồng - Phú Mỹ Ford' }));
+  app.get('/reports/personal-sales', (_req, res) => res.redirect('/admin/profile'));
+  app.get('/reports/personal-sales/:userId', async (req, res, next) => {
+    try {
+      if (!ssrAuthMw || !ssrAuthService) throw new ApiError(401, 'UNAUTHENTICATED', 'Can dang nhap.');
+      const auth = await ssrAuthService.authenticate(ssrAuthMw.readToken(req));
+      if (String(auth.user.id).toLowerCase() !== req.params.userId.toLowerCase()) {
+        throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen xem bao cao.');
+      }
+      const authz = await store.getRolesAndPermissions(auth.user.id);
+      if (!authz.roles.some(role => String(role).toLowerCase() === 'sale')) throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen xem bao cao.');
+      res.set('Cache-Control', 'private, no-store');
+      return res.redirect('/admin/profile');
+    } catch (error) { return next(error); }
+  });
   app.get('/admin/users', (_req, res) => res.render('admin/users', { title: 'Quản Trị Người Dùng & Phân Quyền - Phú Mỹ Ford' }));
-  app.get('/admin/profile', (_req, res) => res.render('admin/profile', { title: 'Hồ Sơ Cá Nhân & Phiên Làm Việc - Phú Mỹ Ford' }));
+  app.get('/admin/profile', (_req, res) => res.render('admin/profile', { title: 'Hồ Sơ Cá Nhân - Phú Mỹ Ford' }));
 
-  // Phân hệ 7: Biểu mẫu in chuẩn (Print Views)
-  app.get(['/print/receipt', '/print/receipt/:id'], (req, res) => res.render('print/receipt', { title: 'In Biên Nhận Đặt Cọc - Phú Mỹ Ford', id: req.params.id || 'PMF-DH-260312' }));
-  app.get(['/print/contract', '/print/contract/:id'], (req, res) => res.render('print/contract', { title: 'In Hợp Đồng Mua Bán Xe - Phú Mỹ Ford', id: req.params.id || 'PMF-DH-260312' }));
-  app.get(['/print/handover', '/print/handover/:id'], (req, res) => res.render('print/handover', { title: 'In Biên Bản Bàn Giao Xe - Phú Mỹ Ford', id: req.params.id || 'PMF-DH-260298' }));
-  app.get(['/print/ford-order', '/print/ford-order/:id'], (req, res) => res.render('print/ford-export', { title: 'Mẫu Đặt Xe Dealer Payment Request - Phú Mỹ Ford', id: req.params.id || 'DPR-2026-0045' }));
+  // Phân hệ 7: Biểu mẫu in chuẩn (Print Views - yêu cầu phiên đăng nhập, dữ liệu từ DB theo quyền)
+  app.get(['/print/receipt', '/print/receipt/:id'], requirePrintAuth(), async (req, res, next) => {
+    try {
+      const loaded = await loadPrintData('receipt', req.params.id, res.locals.ssrAuth);
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Khong tim thay ho so in.'));
+      return res.render('print/receipt', { title: 'In Biên Nhận Đặt Cọc - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
+    } catch (err) { return next(err); }
+  });
+  app.get(['/print/contract', '/print/contract/:id'], requirePrintAuth(), async (req, res, next) => {
+    try {
+      const loaded = await loadPrintData('contract', req.params.id, res.locals.ssrAuth);
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Khong tim thay ho so in.'));
+      return res.render('print/contract', { title: 'In Hợp Đồng Mua Bán Xe - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
+    } catch (err) { return next(err); }
+  });
+  app.get(['/print/handover', '/print/handover/:id'], requirePrintAuth(), async (req, res, next) => {
+    try {
+      const loaded = await loadPrintData('handover', req.params.id, res.locals.ssrAuth);
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Khong tim thay ho so in.'));
+      return res.render('print/handover', { title: 'In Biên Bản Bàn Giao Xe - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
+    } catch (err) { return next(err); }
+  });
+  app.get(['/print/ford-order', '/print/ford-order/:id'], requirePrintAuth(['admin', 'quanly']), async (req, res, next) => {
+    try {
+      const loaded = await loadPrintData('ford-order', req.params.id, res.locals.ssrAuth);
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Khong tim thay phieu dat xe Ford.'));
+      return res.render('print/ford-export', { title: 'Phiếu Đề Nghị Đặt Xe - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
+    } catch (err) { return next(err); }
+  });
 
   // API endpoints
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
@@ -148,9 +381,19 @@ function createApp({ config, store, db, apiRouter }) {
     if (err.type === 'entity.parse.failed') error = new ApiError(400, 'INVALID_JSON', 'Du lieu JSON khong hop le.');
     else if (err.type === 'entity.too.large') error = new ApiError(413, 'BODY_TOO_LARGE', 'Du lieu gui len qua lon.');
     else if (!(err instanceof ApiError)) {
-      console.error(`Request ${req.requestId}: server error`);
-      const unavailable = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNRESET', '57P01', '53300'].includes(err.code);
-      error = new ApiError(unavailable ? 503 : 500, unavailable ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_ERROR', 'Da xay ra loi may chu.');
+      const transientPoolCodes = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNRESET', '57P01', '57P03', '53300', '57014', '08001', '08006'];
+      const isTimeoutMessage = typeof err.message === 'string' && /timeout exceeded when trying to connect|Connection terminated unexpectedly/i.test(err.message);
+      const unavailable = transientPoolCodes.includes(err.code) || isTimeoutMessage;
+      console.error(`Request ${req.requestId}: server error`, {
+        name: err.name || 'Error',
+        code: err.code || null,
+        status: unavailable ? 503 : 500,
+      });
+      error = new ApiError(
+        unavailable ? 503 : 500,
+        unavailable ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_ERROR',
+        unavailable ? 'Co so du lieu tam thoi qua tai, vui long thu lai.' : 'Da xay ra loi may chu.'
+      );
     }
     if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));
     res.status(error.status).json({ error: { code: error.code, message: error.message, details: error.details, requestId: req.requestId } });

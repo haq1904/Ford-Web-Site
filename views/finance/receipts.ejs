@@ -14,13 +14,13 @@
           <span>&rsaquo;</span>
           <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hàng chờ duyệt Cọc & Thu tiền</span>
+          <span style="color: var(--pmf-ford-blue); font-weight: 700;">Duyệt Cọc & Thu Tiền</span>
         </nav>
         <h1 class="pmf-page-title">
-          HÀNG CHỜ KẾ TOÁN DUYỆT CỌC & THU TIỀN
+          Duyệt Cọc & Thu Tiền
         </h1>
         <p class="pmf-page-subtitle">
-          Tiếp nhận, kiểm tra chứng từ ngân hàng, xác nhận thực thu tiền cọc và tiền xe để Sale khóa VIN hoặc hoàn tất hợp đồng.
+          Kiểm tra chứng từ ngân hàng và xác nhận thực thu tiền cọc, thanh toán xe.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -38,17 +38,17 @@
             <polyline points="1 20 1 14 7 14"></polyline>
             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
           </svg>
-          <span>Đối Soát Sao Kê VCB</span>
+          <span>Đối Soát Sao Kê</span>
         </button>
       </div>
     </div>
 
-    <!-- 1. LƯỚI CHỈ SỐ KPI KẾ TOÁN THU TIỀN -->
+    <!-- 1. LƯỚI CHỈ SỐ KẾ TOÁN THU TIỀN -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tiền cọc chờ duyệt</span>
+            <span class="pmf-kpi-title">Chờ Duyệt Thu</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-warning-bg); color: var(--pmf-warning);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             </div>
@@ -56,15 +56,15 @@
           <div class="pmf-kpi-value" id="kpi-pending-receipts" style="color: var(--pmf-warning);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend down">Khẩn cấp</span>
-          <span>Phiếu thu đang chờ kế toán xác nhận</span>
+          <span class="pmf-kpi-trend down">Ưu tiên</span>
+          <span>Đợi xác nhận</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đã thực thu xác nhận</span>
+            <span class="pmf-kpi-title">Đã Thực Thu</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
             </div>
@@ -73,14 +73,14 @@
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">Thực thu</span>
-          <span>Tổng tiền các phiếu đã xác nhận</span>
+          <span>Phiếu đã duyệt</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tổng phiếu đề nghị thu</span>
+            <span class="pmf-kpi-title">Tổng Phiếu Thu</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-info);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
             </div>
@@ -88,15 +88,15 @@
           <div class="pmf-kpi-value" id="kpi-total-receipts"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Toàn bộ danh sách</span>
-          <span>Theo bộ lọc hiện tại</span>
+          <span class="pmf-kpi-trend neutral">Danh sách</span>
+          <span>Theo bộ lọc</span>
         </div>
       </div>
 
       <div class="pmf-kpi-card">
         <div>
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Tỷ lệ đã xác nhận</span>
+            <span class="pmf-kpi-title">Tỷ Lệ Đã Duyệt</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
             </div>
@@ -104,8 +104,8 @@
           <div class="pmf-kpi-value" id="kpi-confirmed-rate"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Chuẩn SLA</span>
-          <span>Đối soát cọc & chuyển khoản</span>
+          <span class="pmf-kpi-trend up">Đúng hạn</span>
+          <span>Đối soát chuyển khoản</span>
         </div>
       </div>
     </div>
@@ -191,7 +191,7 @@
               <th>Xe Đặt Mua</th>
               <th style="width: 140px; text-align: right;">Số Tiền Nộp</th>
               <th style="width: 150px;">Hình Thức / NH</th>
-              <th style="width: 150px;">Sale Gửi Duyệt</th>
+              <th style="width: 150px;">Nhân Viên Gửi</th>
               <th style="width: 140px;">Trạng Thái</th>
               <th style="width: 190px; text-align: right;">Thao Tác</th>
             </tr>
@@ -247,6 +247,60 @@
       return num.toLocaleString('vi-VN') + 'đ';
     }
 
+    function trStatus(status) {
+      if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
+        return window.pmfApi.translateStatus(status);
+      }
+      const key = String(status || '').trim().toLowerCase();
+      const map = {
+        pending: 'Chờ xác nhận',
+        confirmed: 'Đã thực thu',
+        rejected: 'Đã từ chối',
+        cho_duyet: 'Chờ xác nhận',
+        da_thu: 'Đã thực thu',
+        tu_choi: 'Đã từ chối'
+      };
+      return map[key] || (status ? String(status) : 'Chờ xác nhận');
+    }
+
+    function trPaymentMethod(method) {
+      if (window.pmfApi && typeof window.pmfApi.translatePaymentMethod === 'function') {
+        return window.pmfApi.translatePaymentMethod(method);
+      }
+      const key = String(method || '').trim().toLowerCase();
+      const map = {
+        bank_transfer: 'Chuyển khoản',
+        transfer: 'Chuyển khoản',
+        cash: 'Tiền mặt',
+        card: 'Thẻ ngân hàng',
+        pos: 'Thẻ ngân hàng'
+      };
+      return map[key] || (method ? String(method) : 'Chuyển khoản');
+    }
+
+    function formatDateVi(val, includeTime) {
+      if (window.pmfApi && typeof window.pmfApi.formatDateVi === 'function') {
+        return window.pmfApi.formatDateVi(val, includeTime);
+      }
+      if (!val) return '-';
+      const str = String(val).trim();
+      const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+      if (dateOnlyMatch && !includeTime) {
+        return `${dateOnlyMatch[3]}/${dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
+      }
+      const dt = new Date(str);
+      if (Number.isNaN(dt.getTime())) return str;
+      const dd = String(dt.getDate()).padStart(2, '0');
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const yyyy = dt.getFullYear();
+      if (includeTime) {
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const min = String(dt.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+      }
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
     function showToast(msg, type, title, duration) {
       if (typeof window.pmfToast === 'function') {
         window.pmfToast(msg, type || 'info', title || null, duration || 4000);
@@ -300,11 +354,13 @@
         paymentType: p.paymentType,
         type: p.paymentType === 'deposit' ? 'COC' : 'THANH_TOAN_100',
         typeLabel: typeLabelMap[p.paymentType] || p.paymentType,
-        methodLabel: p.method || 'Chuyển khoản',
+        methodLabel: trPaymentMethod(p.method),
         bank: p.note || 'Tài khoản công ty',
         account: '-',
-        saleName: p.requestedBy ? ('Sale #' + p.requestedBy.slice(0, 8)) : '-',
-        requestTime: p.paymentDate || (p.createdAt ? new Date(p.createdAt).toLocaleString('vi-VN') : '-'),
+        saleName: p.requestedBy ? ('NV #' + p.requestedBy.slice(0, 8)) : '-',
+        requestTime: p.paymentDate
+          ? formatDateVi(p.paymentDate, String(p.paymentDate).includes('T'))
+          : (p.createdAt ? formatDateVi(p.createdAt, true) : '-'),
         status: statusMap[p.status] || p.status,
         rawStatus: p.status,
         receiptNo: ''
@@ -466,7 +522,7 @@
       list.forEach(item => {
         const tr = document.createElement('tr');
 
-        let statusBadge = '<span class="pmf-badge badge-cho-coc">Chờ xác nhận</span>';
+        let statusBadge = `<span class="pmf-badge badge-cho-coc">${esc(item.status === 'CHO_DUYET' ? 'Chờ xác nhận' : trStatus(item.rawStatus || item.status))}</span>`;
         if (item.status === 'DA_THU' || item.rawStatus === 'confirmed') {
           statusBadge = '<span class="pmf-badge badge-ok">Đã thực thu</span>';
         } else if (item.status === 'TU_CHOI' || item.rawStatus === 'rejected') {
@@ -525,7 +581,7 @@
             <div style="font-weight: 600; font-size: 0.8rem;">${esc(item.methodLabel)}</div>
             <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">${esc(item.bank)}</div>
           </td>
-          <td data-label="Sale Gửi Duyệt">
+          <td data-label="Nhân Viên Gửi">
             <div style="font-weight: 600; font-size: 0.8rem;">${esc(item.saleName)}</div>
             <div style="font-size: 0.725rem; color: var(--pmf-gray-400); font-variant-numeric: tabular-nums;">${esc(item.requestTime)}</div>
           </td>
@@ -581,7 +637,7 @@
 
                   <div>
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
-                      Ghi chú kế toán (evidenceNote):
+                      Ghi chú kế toán:
                     </label>
                     <textarea id="modal-receipt-note" class="form-input" style="width: 100%; height: 76px; font-size: 16px; resize: none;" placeholder="Đã kiểm tra biến động số dư tài khoản công ty..."></textarea>
                   </div>
@@ -614,7 +670,7 @@
                 item.status = 'DA_THU';
                 item.statusLabel = 'Đã xác nhận thực thu';
                 item.receiptNo = recNo;
-                item.confirmedAt = new Date().toLocaleString('vi-VN');
+                item.confirmedAt = formatDateVi(new Date().toISOString(), true);
                 item.accountant = 'Kế Toán Thu Quỹ';
 
                 renderTable();
@@ -639,7 +695,7 @@
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
                   <p>Bạn đang từ chối xác nhận khoản thu <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(formatMoney(item.rawAmount !== undefined ? item.rawAmount : item.amount))}</strong> của khách <strong>${esc(item.customerName)}</strong>.</p>
-                  <p style="color: var(--pmf-gray-600); margin-bottom: 0.75rem;">Vui lòng nhập lý do để thông báo gửi về cho Sale ${esc(item.saleName)}:</p>
+                  <p style="color: var(--pmf-gray-600); margin-bottom: 0.75rem;">Vui lòng nhập lý do gửi về nhân viên ${esc(item.saleName)}:</p>
 
                   <select id="modal-reject-reason-select" class="pmf-filter-select" style="width: 100%; margin-bottom: 0.75rem;">
                     <option value="Tài khoản công ty chưa nhận được biến động số dư">Tài khoản công ty chưa nhận được biến động số dư</option>
@@ -682,7 +738,7 @@
                 item.rejectReason = reason;
 
                 renderTable();
-                showToast(`Đã từ chối phiếu thu ${item.txCode}. Thông báo đã được gửi tới Sale ${item.saleName}: "${reason}"`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
+                showToast(`Đã từ chối phiếu thu ${item.txCode} của ${item.saleName}: "${reason}"`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
               }
             });
           }
@@ -713,8 +769,8 @@
             isAuthenticated = true;
             if (typeSelect) {
               [
-                { value: 'installment', label: 'Thanh toán đợt (installment)' },
-                { value: 'bank_disbursement', label: 'Giải ngân NH (bank_disbursement)' }
+                { value: 'installment', label: 'Thanh toán đợt' },
+                { value: 'bank_disbursement', label: 'Giải ngân ngân hàng' }
               ].forEach(optData => {
                 if (!typeSelect.querySelector(`option[value="${optData.value}"]`)) {
                   const opt = document.createElement('option');

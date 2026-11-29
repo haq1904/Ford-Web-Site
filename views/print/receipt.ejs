@@ -1,3 +1,42 @@
+<%
+  const pd = (typeof printData !== 'undefined' && printData) ? printData : null;
+  const placeholder = '[Chưa có dữ liệu biên nhận]';
+  const order = (pd && pd.order) ? pd.order : null;
+  const customer = (pd && pd.customer) ? pd.customer : null;
+  const vehicle = (pd && pd.vehicle) ? pd.vehicle : null;
+  const variant = (pd && pd.variant) ? pd.variant : null;
+  const color = (pd && pd.color) ? pd.color : null;
+  const payment = (pd && pd.payment) ? pd.payment : null;
+  const sale = (pd && pd.sale) ? pd.sale : null;
+
+  function fmtMoneyPrint(val) {
+    if (val === null || val === undefined || val === '') return placeholder;
+    const raw = String(val).trim();
+    const m = /^(\d+)(?:\.(\d+))?$/.exec(raw);
+    if (!m) return raw;
+    const whole = m[1].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${whole} VNĐ`;
+  }
+
+  const receiptNo = (payment && payment.receiptCode) || (payment && payment.id ? String(payment.id).slice(0, 8).toUpperCase() : null) || (order && order.orderCode) || placeholder;
+  const orderNo = (order && order.orderCode) || placeholder;
+  const receiptDate = (payment && payment.paymentDate) || '..../..../20....';
+  const sellerRep = (pd && pd.sellerRepresentative) || placeholder;
+  const saleName = (sale && (sale.fullName || sale.username)) || (pd && pd.saleName) || placeholder;
+  const accountantName = (pd && pd.accountantName) || placeholder;
+  const custName = (customer && customer.legalName) || placeholder;
+  const custId = (customer && (customer.identityNumber || customer.taxCode)) || placeholder;
+  const custPhone = (customer && customer.phone) || placeholder;
+  const custAddr = (customer && customer.address) || placeholder;
+  const vehicleModel = (variant && variant.name) || placeholder;
+  const colorName = (color && color.name) || placeholder;
+  const vin = (vehicle && vehicle.vin) || (order && order.vin) || placeholder;
+  const salePriceText = (order && order.salePrice) ? fmtMoneyPrint(order.salePrice) : placeholder;
+  const depositAmountText = (payment && payment.amount) ? fmtMoneyPrint(payment.amount) : placeholder;
+  const depositWordsText = (pd && pd.depositAmountInWords) || placeholder;
+  const paymentMethodText = (payment && payment.method) ? payment.method : placeholder;
+  const paymentRefText = (payment && payment.note) || placeholder;
+%>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -20,7 +59,7 @@
       </a>
       <div>
         <div class="pmf-print-toolbar-title">MẪU P1: BIÊN NHẬN ĐẶT CỌC MUA BÁN XE Ô TÔ</div>
-        <div class="pmf-print-toolbar-subtitle">Chứng từ chuẩn pháp lý A4 &bull; Mã: PMF-BNC-2026/0312</div>
+        <div class="pmf-print-toolbar-subtitle">Chứng từ khổ giấy A4 &bull; Mã: <%= receiptNo %></div>
       </div>
     </div>
 
@@ -57,8 +96,7 @@
             <div class="doc-brand-info">
               <strong>Đại lý ủy quyền chính thức của Ford Việt Nam</strong><br>
               Địa chỉ: Lô B1, Đường C2, KCN Cát Lái 2, P. Thạnh Mỹ Lợi, TP. Thủ Đức, TP.HCM<br>
-              Mã số thuế: 0309998877 &bull; Hotline: 1900 56 56 78<br>
-              Email: contact@phumyford.com.vn &bull; Website: www.phumyford.com.vn
+              Hotline: 1900 56 56 78 &bull; Website: www.phumyford.com.vn
             </div>
           </td>
           <td style="width: 45%; text-align: center;">
@@ -67,7 +105,7 @@
               <div class="motto">Độc lập - Tự do - Hạnh phúc</div>
               <div class="divider"></div>
               <div style="font-size: 10pt; font-style: italic; margin-top: 6px;">
-                TP. Hồ Chí Minh, ngày 26 tháng 02 năm 2026
+                TP. Hồ Chí Minh, ngày <%= receiptDate %>
               </div>
             </div>
           </td>
@@ -76,22 +114,22 @@
 
       <!-- Tiêu đề chứng từ -->
       <div class="doc-main-title">BIÊN NHẬN ĐẶT CỌC XE Ô TÔ</div>
-      <div class="doc-sub-code">Số: PMF-BNC-2026/0312 &bull; Kèm theo Hợp đồng: HĐMB-2026/0312-PMF</div>
+      <div class="doc-sub-code">Số: <%= receiptNo %> &bull; Kèm theo Đơn hàng: <%= orderNo %></div>
 
       <!-- Phần I: BÊN NHẬN ĐẶT CỌC (BÊN A) -->
       <div class="doc-section-heading">I. BÊN NHẬN ĐẶT CỌC (BÊN A): CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
       <ul class="doc-info-list">
         <li class="doc-info-row">
           <span class="doc-info-label">Đại diện pháp luật:</span>
-          <span class="doc-info-value"><strong>Ông NGUYỄN VĂN AN</strong> &bull; Chức vụ: <strong>Tổng Giám Đốc</strong></span>
+          <span class="doc-info-value"><strong><%= sellerRep %></strong></span>
         </li>
         <li class="doc-info-row">
-          <span class="doc-info-label">Đại diện giao dịch:</span>
-          <span class="doc-info-value">Ông <strong>Nguyễn Văn Hùng</strong> &bull; Chức vụ: Tư vấn Bán hàng (Mã NV: PMF-S01)</span>
+          <span class="doc-info-label">Tư vấn bán hàng:</span>
+          <span class="doc-info-value"><strong><%= saleName %></strong></span>
         </li>
         <li class="doc-info-row">
           <span class="doc-info-label">Tài khoản thụ hưởng:</span>
-          <span class="doc-info-value"><strong>0071000888999</strong> tại Ngân hàng TMCP Ngoại Thương Việt Nam (Vietcombank) - CN Nam Sài Gòn</span>
+          <span class="doc-info-value"><%= (pd && pd.dealerBankAccount) || placeholder %></span>
         </li>
       </ul>
 
@@ -100,19 +138,19 @@
       <ul class="doc-info-list">
         <li class="doc-info-row">
           <span class="doc-info-label">Họ và tên khách hàng:</span>
-          <span class="doc-info-value"><strong style="font-size: 13pt; text-transform: uppercase;">NGUYỄN THÀNH LONG</strong></span>
+          <span class="doc-info-value"><strong style="font-size: 13pt;"><%= custName %></strong></span>
         </li>
         <li class="doc-info-row">
-          <span class="doc-info-label">Số CCCD / CMND:</span>
-          <span class="doc-info-value"><strong>079088001234</strong> &bull; Cấp ngày: 15/04/2021 &bull; Nơi cấp: Cục Cảnh sát QLHC về TTXH</span>
+          <span class="doc-info-label">Số CCCD / MST:</span>
+          <span class="doc-info-value"><strong><%= custId %></strong></span>
         </li>
         <li class="doc-info-row">
           <span class="doc-info-label">Số điện thoại liên hệ:</span>
-          <span class="doc-info-value"><strong>0903 123 456</strong></span>
+          <span class="doc-info-value"><strong><%= custPhone %></strong></span>
         </li>
         <li class="doc-info-row">
           <span class="doc-info-label">Địa chỉ thường trú:</span>
-          <span class="doc-info-value">124 Nguyễn Thị Thập, Phường Tân Phú, Quận 7, TP. Hồ Chí Minh</span>
+          <span class="doc-info-value"><%= custAddr %></span>
         </li>
       </ul>
 
@@ -124,7 +162,6 @@
             <th style="width: 40px;">STT</th>
             <th>Tên Dòng Xe & Phiên Bản</th>
             <th>Màu Sắc</th>
-            <th>Năm SX</th>
             <th>Số Khung (VIN)</th>
             <th style="width: 140px;">Giá Bán Thỏa Thuận</th>
           </tr>
@@ -132,11 +169,10 @@
         <tbody>
           <tr>
             <td style="text-align: center;">01</td>
-            <td><strong>Ford Ranger Wildtrak 2.0L Bi-Turbo 4x4 AT</strong></td>
-            <td style="text-align: center;">Vàng Luxe</td>
-            <td style="text-align: center;">2026</td>
-            <td style="text-align: center; font-family: monospace; font-weight: 700;">VNPMF2026WT00189</td>
-            <td style="text-align: right; font-weight: 700;">979.000.000 VNĐ</td>
+            <td><strong><%= vehicleModel %></strong></td>
+            <td style="text-align: center;"><%= colorName %></td>
+            <td style="text-align: center; font-family: monospace; font-weight: 700;"><%= vin %></td>
+            <td style="text-align: right; font-weight: 700;"><%= salePriceText %></td>
           </tr>
         </tbody>
       </table>
@@ -144,23 +180,22 @@
       <!-- Số tiền cọc bằng số và bằng chữ -->
       <div style="background-color: #F0F3FA; border: 1px solid #C9D6F2; padding: 10px 14px; margin: 12px 0 16px; border-radius: 4px;">
         <div style="font-size: 12pt; margin-bottom: 4px;">
-          Số tiền đặt cọc bằng số: <strong style="font-size: 14pt; color: #00095B;">50.000.000 VNĐ</strong>
+          Số tiền đặt cọc bằng số: <strong style="font-size: 14pt; color: #00095B;"><%= depositAmountText %></strong>
         </div>
         <div style="font-size: 11.5pt; font-style: italic;">
-          Số tiền đặt cọc bằng chữ: <strong>Năm mươi triệu đồng chẵn.</strong>
+          Số tiền đặt cọc bằng chữ: <strong><%= depositWordsText %></strong>
         </div>
         <div style="font-size: 10.5pt; margin-top: 4px; color: #334155;">
-          Hình thức nộp: <strong>Chuyển khoản ngân hàng (Ủy nhiệm chi Vietcombank)</strong> &bull; Mã giao dịch: <strong>FT2605788192</strong>
+          Hình thức nộp: <strong><%= paymentMethodText %></strong> &bull; Ghi chú chứng từ: <strong><%= paymentRefText %></strong>
         </div>
       </div>
 
       <!-- Cam kết -->
       <div style="font-size: 10.5pt; line-height: 1.45; text-align: justify; margin-bottom: 1.5rem;">
         <strong>Cam kết hai bên:</strong><br>
-        1. Bên B đặt cọc cho Bên A để giữ xe và giá bán như nêu trên. Khoản cọc này sẽ được khấu trừ vào đợt thanh toán đầu tiên của Hợp đồng mua bán chính thức.<br>
-        2. Bên A có trách nhiệm khóa số VIN <strong>VNPMF2026WT00189</strong>, chuẩn bị xe và hồ sơ giấy tờ đúng tiến độ cam kết (Dự kiến bàn giao xe: 03/03/2026).<br>
-        3. Trong vòng 05 ngày làm việc kể từ ngày lập biên nhận này, hai bên sẽ tiến hành ký Hợp đồng mua bán xe chính thức.<br>
-        Biên nhận này được lập thành 03 bản có giá trị pháp lý như nhau, Bên B giữ 01 bản, Bên A giữ 02 bản (01 bản lưu phòng Kế toán, 01 bản lưu hồ sơ xe).
+        1. Bên B đặt cọc cho Bên A theo thông tin đơn hàng nêu trên. Khoản tiền chỉ được ghi nhận thực thu sau khi Kế toán xác nhận trên hệ thống.<br>
+        2. Việc phân bổ số VIN và thời gian giao xe thực tế phụ thuộc vào điều kiện tồn kho và quy trình phê duyệt của Đại lý.<br>
+        Biên nhận này được lập làm căn cứ đối soát thanh toán giữa hai bên.
       </div>
 
       <!-- Chữ ký 3 bên -->
@@ -169,27 +204,27 @@
           <div class="doc-sign-role">NGƯỜI NỘP TIỀN (BÊN B)</div>
           <div class="doc-sign-note">(Ký và ghi rõ họ tên)</div>
           <div class="doc-sign-space"></div>
-          <div class="doc-sign-name">Nguyễn Thành Long</div>
+          <div class="doc-sign-name"><%= custName %></div>
         </div>
 
         <div>
-          <div class="doc-sign-role">TƯ VẤN BÁN HÀNG (SALE)</div>
+          <div class="doc-sign-role">TƯ VẤN BÁN HÀNG</div>
           <div class="doc-sign-note">(Ký và ghi rõ họ tên)</div>
           <div class="doc-sign-space"></div>
-          <div class="doc-sign-name">Nguyễn Văn Hùng</div>
+          <div class="doc-sign-name"><%= saleName %></div>
         </div>
 
         <div>
           <div class="doc-sign-role">KẾ TOÁN / THỦ QUỸ (BÊN A)</div>
           <div class="doc-sign-note">(Ký, ghi rõ họ tên & đóng dấu)</div>
           <div class="doc-sign-space"></div>
-          <div class="doc-sign-name">Lê Thị Mai</div>
+          <div class="doc-sign-name"><%= accountantName %></div>
         </div>
       </div>
 
       <!-- Chân trang cố định -->
       <div class="doc-page-footer">
-        <span>Phú Mỹ Ford &bull; Hệ thống quản lý bán hàng xe chính hãng (API v1)</span>
+        <span>Phú Mỹ Ford &bull; Hệ thống quản lý bán hàng xe chính hãng</span>
         <span>Biên nhận đặt cọc &bull; Trang 1 / 1</span>
         <span>Hotline 24/7: 1900 56 56 78</span>
       </div>
