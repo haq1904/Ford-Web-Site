@@ -299,6 +299,25 @@ test(
           salesAmount: '1550000000.00',
         },
       ]);
+
+      // Personal receipts belong to the payment confirmation period, even when
+      // the corresponding sales order was created in a different period.
+      const confirmationRequest = (await client.query(
+        `INSERT INTO public.payment_requests (order_id,payment_type,amount,requested_by,status)
+         VALUES ($1,'deposit',50000000,$2,'confirmed') RETURNING id`,
+        [reportOrder, reportSaleUser]
+      )).rows[0].id;
+      await client.query(
+        `INSERT INTO public.payment_confirmations (payment_request_id,decision,confirmed_amount,actor_id,decided_at)
+         VALUES ($1,'confirmed',50000000,$2,'2026-02-01T00:00:00+07:00')`,
+        [confirmationRequest, staffUser]
+      );
+      const january = await store.personalSalesStats(client, { saleId: reportSaleUser, from: '2026-01-01', toExclusive: '2026-02-01' });
+      const february = await store.personalSalesStats(client, { saleId: reportSaleUser, from: '2026-02-01', toExclusive: '2026-03-01' });
+      const quarter = await store.personalSalesStats(client, { saleId: reportSaleUser, from: '2026-01-01', toExclusive: '2026-04-01' });
+      assert.equal(january.confirmedReceipts, '0.00');
+      assert.equal(february.confirmedReceipts, '50000000.00');
+      assert.equal(quarter.netReceipts, '50000000.00');
     } finally {
       await client.query('ROLLBACK');
       await client.end();

@@ -30,6 +30,12 @@ function payload(resource, input, patch = false) {
   }
   return input;
 }
+function vehicleCreatePayload(input) {
+  payload('vehicles', input);
+  if (!Object.hasOwn(input, 'vin') || input.vin === null) throw invalid('vin', 'So khung (VIN) bat buoc.');
+  if (!Object.hasOwn(input, 'sourceStatus') || input.sourceStatus === null) throw invalid('sourceStatus', 'Trang thai nguon bat buoc.');
+  return input;
+}
 function list(query, allowed) {
   const keys = ['page','pageSize','sort',...allowed];
   for (const k of Object.keys(query)) if (!keys.includes(k) || typeof query[k] !== 'string') throw invalid(k,'Bo loc khong hop le.');
@@ -48,4 +54,4 @@ function match(header, idValue) {
   if (!m || m[1].toLowerCase() !== idValue.toLowerCase()) throw new ApiError(412,'VERSION_CONFLICT','Phien ban khong hop le.');
   return m[2];
 }
-module.exports = { id, date, payload, list, tag, match };
+module.exports = { id, date, payload, vehicleCreatePayload, list, tag, match };

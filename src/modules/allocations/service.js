@@ -44,7 +44,7 @@ function createAllocationService({db,store,executeIdempotent,assertOrderEligible
         if(!newVehicle||newVehicle.id!==vehicle.id)throw new Error('Vehicle transition must return updated vehicle');
         const updated=await store.markRequest(client,req.id,'approved',actor,null);if(!updated)throw new ApiError(409,'INVALID_TRANSITION','Trang thai khong hop le.');
         await recordEvents(client,{type:'allocation_request.approved',actor,order,request:updated,allocation,vehicle:newVehicle});return {data:{request:requestDto(updated),allocation:allocationDto(allocation),vehicle:vehicleDto(newVehicle)},etag:tag(updated)};
-      }});}catch(e){if(e.code==='23505'&&e.constraint==='vehicle_allocations_one_unreleased_vehicle')throw new ApiError(409,'VIN_ALREADY_ALLOCATED','Xe da duoc phan bo.');throw e;}
+      }});}catch(e){if(e.code==='23505'&&e.constraint==='vehicle_allocations_one_unreleased_vehicle')throw new ApiError(409,'VIN_ALREADY_ALLOCATED','Xe da duoc phan bo.');if(e.code==='23505'&&e.constraint==='vehicle_allocations_one_unreleased_order')throw new ApiError(409,'ORDER_ALREADY_ALLOCATED','Don da co xe phan bo.');throw e;}
     },
   };
 }

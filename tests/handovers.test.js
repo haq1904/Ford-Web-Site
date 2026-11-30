@@ -241,15 +241,26 @@ test('checklist and item operations', async () => {
   assert.equal(itemRes.data.id, itemId);
   assert.equal(itemRes.etag, `"${itemId}:1"`);
 
+  await assert.rejects(
+    service.updateItem(
+      { scope: { kind: 'sale', userId: actorId } },
+      actorId,
+      itemId,
+      `"${itemId}:1"`,
+      { result: 'passed' }
+    ),
+    e => e.status === 422 && e.code === 'VALIDATION_ERROR'
+  );
+
   // Update item
   const updated = await service.updateItem(
     { scope: { kind: 'sale', userId: actorId } },
     actorId,
     itemId,
     `"${itemId}:1"`,
-    { result: 'passed', note: 'All clean' }
+    { result: 'pass', note: 'All clean' }
   );
-  assert.equal(updated.data.result, 'passed');
+  assert.equal(updated.data.result, 'pass');
   assert.equal(updated.data.confirmedBy, actorId);
   assert.equal(events.some(e => e.type === 'handover.checklist_updated'), true);
 });

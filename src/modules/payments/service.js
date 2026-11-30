@@ -1,4 +1,5 @@
 const {ApiError,invalid}=require('../../shared/errors');
+const {createPaymentAdjustmentWorkflow,adjustmentDto: workflowAdjustmentDto}=require('./adjustments');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPES=['deposit','installment','customer_equity','bank_disbursement'];
 const missing=()=>new ApiError(404,'NOT_FOUND','Khong tim thay yeu cau thanh toan.');
@@ -24,15 +25,16 @@ function isoDateOnly(v){
 }
 function dto(row,showEvidence){const out={id:row.id,createdAt:isoDateTime(row.created_at),updatedAt:isoDateTime(row.updated_at),orderId:row.order_id,paymentType:row.payment_type,amount:row.amount,paymentDate:isoDateOnly(row.payment_date),method:row.method,requestedBy:row.requested_by,status:row.status,note:row.note};if(showEvidence)out.evidenceFileId=row.evidence_file_id;return out;}
 function confirmation(row){return {id:row.id,createdAt:isoDateTime(row.created_at),paymentRequestId:row.payment_request_id,decision:row.decision,confirmedAmount:row.confirmed_amount,actorId:row.actor_id,reason:row.reason,evidenceNote:row.evidence_note,decidedAt:isoDateTime(row.decided_at)};}
-function adjustmentDto(row){return {id:row.id,createdAt:isoDateTime(row.created_at),updatedAt:isoDateTime(row.updated_at),paymentRequestId:row.payment_request_id,orderId:row.order_id,amount:row.amount,adjustmentType:row.adjustment_type,reason:row.reason,approvedBy:row.approved_by,accountantId:row.accountant_id,status:row.status};}
+function adjustmentDto(row){return workflowAdjustmentDto({...row,created_at:isoDateTime(row.created_at),updated_at:isoDateTime(row.updated_at),decided_at:isoDateTime(row.decided_at),settled_at:isoDateTime(row.settled_at)});}
 /** idempotency.run(context, callback) must invoke callback(tx) and persist its result atomically in that same tx. */
-function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempotency,recordAudit,recordEvent,canViewEvidence,applyDisbursement,adjustmentWorkflow}){
+function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempotency,recordAudit,recordEvent,canViewEvidence,applyDisbursement,enableRefundWorkflow=false}){
  if(!store||[authorize,authorizeOrder,verifyFile,recordAudit,recordEvent,canViewEvidence].some(x=>typeof x!=='function')||typeof idempotency?.run!=='function')throw new Error('Payments require authorization, reference, audit, event and atomic idempotency dependencies');
  async function scope(actor,action){id(actor,'actor');const s=await authorize(actor,action);if(!['own','all'].includes(s))throw new ApiError(403,'FORBIDDEN','Khong du quyen.');return s;}
  async function evidence(actor,row){return await canViewEvidence(actor,row)===true;}
  async function orderCheck(tx,actor,action,orderId){if(await authorizeOrder(tx,actor,action,orderId)!==true)throw missing();}
  async function read(actor,paymentId){id(paymentId);const s=await scope(actor,'read');const row=await store.get(actor,s,paymentId);if(!row)throw missing();await orderCheck(null,actor,'read',row.order_id);return row;}
  function key(value){return id(value,'Idempotency-Key');}
+ const adjustments=enableRefundWorkflow === true ? createPaymentAdjustmentWorkflow({store,authorizeOrder,idempotency,recordAudit,recordEvent}) : null;
  return {
   async list(actor,q){const s=await scope(actor,'read');const p=pagination(q,['status','orderId','paymentType']);if(q.status!==undefined)text(q.status,'status',40);if(q.paymentType!==undefined)text(q.paymentType,'paymentType',50);if(q.orderId!==undefined)id(q.orderId,'orderId');const out=await store.list(actor,s,{...p,status:q.status,orderId:q.orderId,paymentType:q.paymentType});return {data:await Promise.all(out.rows.map(async x=>dto(x,await evidence(actor,x)))),meta:{page:p.page,pageSize:p.pageSize,total:out.total,totalPages:Math.ceil(out.total/p.pageSize)}};},
   async get(actor,paymentId){const row=await read(actor,paymentId);return {data:dto(row,await evidence(actor,row)),etag:tag(row)};},
@@ -58,7 +60,7 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
    if(body.evidenceNote!==undefined)clean.evidenceNote=body.evidenceNote===null?null:text(body.evidenceNote,'evidenceNote',10000);
    const expected=version(header,paymentId);
    const stored=await idempotency.run({actorId:actor,key:key(idemKey),operation:`payment.${decision}`,resourceId:paymentId,body,expectedVersion:expected},async tx=>{
-    const row=await store.get(actor,s,paymentId,tx,true);if(!row)throw missing();await orderCheck(tx,actor,decision,row.order_id);
+    const row=await store.lockPaymentForFinancialWrite(tx,paymentId);if(!row)throw missing();await orderCheck(tx,actor,decision,row.order_id);
     if(String(row.version)!==expected)throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.');
     if(row.status!=='pending')throw new ApiError(409,'INVALID_TRANSITION','Yeu cau da duoc xu ly.');
     if(decision==='confirm'&&amount(row.amount)!==clean.confirmedAmount)throw new ApiError(422,'BUSINESS_RULE_UNMET','So tien xac nhan phai bang yeu cau.');
@@ -84,27 +86,21 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
   async createAdjustment(actor,paymentRequestId,body,idemKey){
    await scope(actor,'adjust.create');
    id(paymentRequestId);
-   if(typeof adjustmentWorkflow?.create!=='function'){
-    throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan/huy/dieu chinh thanh toan chua duoc phe duyet.');
-   }
-   return adjustmentWorkflow.create({actor,paymentRequestId,body,idemKey});
+   if(!adjustments)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan tien chua duoc bat.');
+   return adjustments.create({actor,paymentRequestId,body,idemKey});
   },
   async decideAdjustment(actor,adjustmentId,decision,body,header,idemKey){
    await scope(actor,'adjust.decide');
    id(adjustmentId);
    if(!['approve','reject'].includes(decision))throw invalid('decision','Quyet dinh khong hop le.');
-   if(typeof adjustmentWorkflow?.decide!=='function'){
-    throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan/huy/dieu chinh thanh toan chua duoc phe duyet.');
-   }
-   return adjustmentWorkflow.decide({actor,adjustmentId,decision,body,header,idemKey});
+   if(!adjustments)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan tien chua duoc bat.');
+   return adjustments.decide({actor,adjustmentId,decision,body,header,idemKey});
   },
   async settleAdjustment(actor,adjustmentId,body,header,idemKey){
    await scope(actor,'adjust.settle');
    id(adjustmentId);
-   if(typeof adjustmentWorkflow?.settle!=='function'){
-    throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan/huy/dieu chinh thanh toan chua duoc phe duyet.');
-   }
-   return adjustmentWorkflow.settle({actor,adjustmentId,body,header,idemKey});
+   if(!adjustments)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh hoan tien chua duoc bat.');
+   return adjustments.settle({actor,adjustmentId,body,header,idemKey});
   },
  };
 }

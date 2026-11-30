@@ -249,7 +249,7 @@ test('GET /stock/export validates filters, enforces policy, and fails closed 422
   assert.equal(Buffer.from(await okRes.arrayBuffer()).toString(), 'STOCK:1');
 });
 
-test('POST /deals/:id/transfer enforces CSRF, idempotency, manager role 403/all, and fail-closed 422', async t => {
+test('POST /deals/:id/transfer enforces CSRF and idempotency, then rejects all transfers', async t => {
   const srv = await startServer(t);
 
   srv.setRole('sale');
@@ -275,8 +275,8 @@ test('POST /deals/:id/transfer enforces CSRF, idempotency, manager role 403/all,
     },
     body: JSON.stringify({ assignedSaleId: ADMIN_ID }),
   });
-  assert.equal(managerRes.status, 422);
-  assert.equal((await managerRes.json()).error.code, 'BUSINESS_RULE_UNCONFIGURED');
+  assert.equal(managerRes.status, 403);
+  assert.equal((await managerRes.json()).error.code, 'FORBIDDEN');
 });
 
 test('vehicles.create, fordOrders.create, and fordOrders.update return 403 before 422 for unauthorized role even with invalid body', async () => {

@@ -1,4 +1,5 @@
 const { ApiError, invalid } = require('../../shared/errors');
+const { STOCK_SOURCE, NON_SELLABLE_AVAILABILITY_STATUSES, NON_HELD_AVAILABILITY_STATUSES } = require('./stock-rules');
 const columns = {
   vehicles: { variantId:'variant_id', colorId:'color_id', vin:'vin', engineNumber:'engine_number', modelYear:'model_year', sourceStatus:'source_status', availabilityStatus:'availability_status', estimatedArrivalDate:'estimated_arrival_date', actualArrivalDate:'actual_arrival_date', location:'location', note:'note' },
   batches: { variantId:'variant_id', colorId:'color_id', quantityRemaining:'quantity_remaining', sourceStatus:'source_status', estimatedArrivalDate:'estimated_arrival_date', note:'note' },
@@ -74,7 +75,56 @@ function createVehicleStore(db, audit) {
     async stock(params) {
       const args=[]; const where=['vc.is_active','v.is_active','m.is_active','c.is_active'];
       for (const [key,col] of [['modelId','m.id'],['variantId','v.id'],['colorId','c.id']]) if(params[key]) {args.push(params[key]); where.push(`${col}=$${args.length}`);}
-      return (await db.query(`SELECT m.id AS model_id,v.id AS variant_id,c.id AS color_id FROM public.variant_colors vc JOIN public.vehicle_variants v ON v.id=vc.variant_id JOIN public.vehicle_models m ON m.id=v.model_id JOIN public.colors c ON c.id=vc.color_id WHERE ${where.join(' AND ')} ORDER BY m.id,v.id,c.id`,args)).rows;
+      const sourceAvailableIndex=args.push(STOCK_SOURCE.AVAILABLE);
+      const sourceIncomingIndex=args.push(STOCK_SOURCE.INCOMING);
+      const excludedStatusIndex=args.push(NON_SELLABLE_AVAILABILITY_STATUSES);
+      const nonHeldStatusIndex=args.push(NON_HELD_AVAILABILITY_STATUSES);
+      return (await db.query(`
+        SELECT
+          m.id AS model_id,
+          v.id AS variant_id,
+          c.id AS color_id,
+          count(vehicle.id) FILTER (
+            WHERE vehicle.source_status=$${sourceAvailableIndex}
+                AND vehicle.availability_status = 'available'
+                AND vehicle.vin IS NOT NULL AND btrim(vehicle.vin) <> ''
+              AND allocation.vehicle_id IS NULL
+              AND vehicle.availability_status <> ALL($${excludedStatusIndex}::text[])
+          )::integer AS available_count,
+          count(vehicle.id) FILTER (
+            WHERE vehicle.source_status=$${sourceIncomingIndex}
+                AND vehicle.availability_status = 'incoming'
+                AND vehicle.vin IS NOT NULL AND btrim(vehicle.vin) <> ''
+              AND allocation.vehicle_id IS NULL
+              AND vehicle.availability_status <> ALL($${excludedStatusIndex}::text[])
+          )::integer AS incoming_count,
+          count(vehicle.id) FILTER (
+            WHERE allocation.vehicle_id IS NOT NULL
+              AND vehicle.availability_status <> ALL($${nonHeldStatusIndex}::text[])
+          )::integer AS held,
+          count(vehicle.id) FILTER (
+            WHERE allocation.vehicle_id IS NULL
+              AND vehicle.availability_status <> ALL($${excludedStatusIndex}::text[])
+                AND (vehicle.vin IS NULL OR btrim(vehicle.vin) = ''
+                  OR NOT ((vehicle.source_status IS NOT DISTINCT FROM $${sourceAvailableIndex} AND vehicle.availability_status = 'available')
+                    OR (vehicle.source_status IS NOT DISTINCT FROM $${sourceIncomingIndex} AND vehicle.availability_status = 'incoming')))
+          )::integer AS unknown
+        FROM public.variant_colors vc
+        JOIN public.vehicle_variants v ON v.id=vc.variant_id
+        JOIN public.vehicle_models m ON m.id=v.model_id
+        JOIN public.colors c ON c.id=vc.color_id
+        LEFT JOIN public.vehicles vehicle ON vehicle.variant_id=v.id AND vehicle.color_id=c.id
+        LEFT JOIN public.vehicle_allocations allocation
+          ON allocation.vehicle_id=vehicle.id AND allocation.released_at IS NULL
+        WHERE ${where.join(' AND ')}
+        GROUP BY m.id,v.id,c.id
+        ORDER BY m.id,v.id,c.id`,args)).rows.map(row => ({
+          ...row,
+          // An unmapped, sellable vehicle might be either Sẵn or OK2S. Do not
+          // claim that either category is zero in that configuration.
+          available: Number(row.unknown) > 0 ? null : row.available_count,
+          incoming: Number(row.unknown) > 0 ? null : row.incoming_count,
+        }));
     },
   };
 }

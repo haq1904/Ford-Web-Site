@@ -16,7 +16,18 @@ function createDealStore(db) {
       return result.rows[0] || null;
     },
     async duplicate(phone, actorId, statuses) {
-      const { rows } = await db.query(`SELECT count(*)::int AS count,coalesce(bool_or(assigned_sale_id=$2),false) AS own FROM public.deals WHERE contact_phone=$1 AND status = ANY($3::text[])`, [phone,actorId,statuses]);
+      const { rows } = await db.query(`
+        SELECT count(*)::int AS count,coalesce(bool_or(d.assigned_sale_id=$2),false) AS own
+        FROM public.deals d
+        WHERE d.contact_phone=$1
+          AND d.status = ANY($3::text[])
+          AND (NOT EXISTS (
+            SELECT 1 FROM public.sales_orders o
+            WHERE o.deal_id=d.id AND o.status IN ('completed','delivered')
+          ) OR EXISTS (
+            SELECT 1 FROM public.sales_orders o
+            WHERE o.deal_id=d.id AND (o.status IS NULL OR o.status NOT IN ('completed','delivered','cancelled','closed'))
+          ))`, [phone,actorId,statuses]);
       return rows[0];
     },
     async history(id, actorId, scope, limit, offset) {

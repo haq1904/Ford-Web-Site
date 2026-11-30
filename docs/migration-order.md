@@ -27,6 +27,8 @@ All SQL files reside in `supabase/migrations/` and must be applied in strict tim
 | 17 | `20261128061000_ford_orders_revision.sql` | Alters `ford_order_requests` | Adds `version bigint not null default 1`; function `ford_order_requests_increment_version()`; trigger `ford_order_requests_revision` |
 | 18 | `20261128070000_vehicle_images.sql` | Alters `vehicle_models`, `vehicle_variants` | Adds nullable `image_url` and `image_file_id` references to `stored_files` |
 | 19 | `20261128071000_profile_avatar.sql` | Alters `users`; creates `profile_avatar_cleanup` | Adds nullable `users.avatar_file_id` reference and partial index; queues detached private avatar objects for server-only retry; RLS enabled and public/anon/authenticated privileges revoked |
+| 20 | `20261128072000_one_active_allocation_per_order.sql` | `vehicle_allocations` | Rejects existing duplicate unreleased allocations per order, then adds a partial unique index. Reconcile duplicates before applying. |
+| 21 | `20261128073000_payment_adjustment_workflow.sql` | `payment_adjustments` | Adds revision and decision/settlement fields, constraints and indexes. Rejects legacy settled or unknown adjustments pending an audited reconciliation. |
 
 ## Cross-Migration Audit Results (`20261128000000` .. `20261128071000`)
 

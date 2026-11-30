@@ -1,4 +1,5 @@
 const {ApiError,invalid}=require('../../shared/errors');
+const { ACTIVE_DEAL_STATUSES } = require('./rules');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const noAccess=()=>new ApiError(404,'NOT_FOUND','Khong tim thay giao dich.');
 function id(value,field='id'){if(typeof value!=='string'||!uuid.test(value))throw invalid(field,'UUID khong hop le.');return value;}
@@ -13,7 +14,7 @@ function date(v,key){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Num
 function listParams(q){object(q,['page','pageSize','status','assignedSaleId','q','from','to','sort']);const num=(k,d,max)=>{if(q[k]===undefined)return d;if(typeof q[k]!=='string'||!/^\d+$/.test(q[k])||!Number.isSafeInteger(+q[k])||+q[k]<1||+q[k]>max)throw invalid(k,'Phan trang khong hop le.');return +q[k];};const page=num('page',1,1000000),pageSize=num('pageSize',20,100);if(q.sort!==undefined&&q.sort!=='-createdAt')throw invalid('sort','Sap xep khong duoc ho tro.');return {page,pageSize,offset:(page-1)*pageSize,status:q.status===undefined?null:text(q.status,'status',50),assignedSaleId:q.assignedSaleId===undefined?null:id(q.assignedSaleId,'assignedSaleId'),q:q.q===undefined?null:text(q.q,'q',30),from:q.from===undefined?null:date(q.from,'from'),to:q.to===undefined?null:date(q.to,'to')};}
 
 /** authorize(actorId, action) resolves to 'own' or 'all'; verifyCustomer(tx, actorId, id) rejects unauthorized references. */
-function createDealService({store,authorize,verifyCustomer,activeDealStatuses,canClose,canTransfer}){
+function createDealService({store,authorize,verifyCustomer,activeDealStatuses = ACTIVE_DEAL_STATUSES,canClose}){
   if(!store||typeof authorize!=='function'||typeof verifyCustomer!=='function')throw new Error('Deals require store, authorization and customer policy');
   async function scope(actorId,action){id(actorId,'actor');const value=await authorize(actorId,action);if(!['own','all'].includes(value))throw new ApiError(403,'FORBIDDEN','Khong du quyen.');return value;}
   async function customerPolicy(tx,actorId,customerId){if(await verifyCustomer(tx,actorId,customerId)!==true)throw noAccess();}
@@ -27,7 +28,7 @@ function createDealService({store,authorize,verifyCustomer,activeDealStatuses,ca
     async create(actorId,body){await scope(actorId,'create');const row=await write(()=>store.create(actorId,data(body,true),customerPolicy));return {data:dto(row),etag:tag(row)};},
     async update(actorId,dealId,body,header){id(dealId);const sc=await scope(actorId,'update');const result=await write(()=>store.change({id:dealId,actorId,scope:sc,expected:version(header,dealId),body:data(body,false),verifyCustomer:customerPolicy}));return resultOf(result);},
     async close(actorId,dealId,body,header){id(dealId);const sc=await scope(actorId,'close');object(body,['reason']);const reason=text(body.reason,'reason',10000);if(typeof canClose!=='function')throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh dieu kien dong deal.');const result=await write(()=>store.change({id:dealId,actorId,scope:sc,expected:version(header,dealId),body:{},reason,close:true,verifyCustomer:customerPolicy,canClose}));return resultOf(result);},
-    async transfer(actorId,dealId,_body,_header){id(dealId);const sc=await scope(actorId,'transfer');if(sc!=='all')throw new ApiError(403,'FORBIDDEN','Khong du quyen.');if(typeof canTransfer!=='function'||(await canTransfer({actorId,dealId,body:_body,header:_header,scope:sc}))!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh chuyen Sale giao dich chua duoc phe duyet.');throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh chuyen Sale giao dich chua duoc phe duyet.');},
+    async transfer(actorId,dealId,_body,_header){id(actorId,'actor');id(dealId);throw new ApiError(403,'FORBIDDEN','Khong cho phep chuyen Sale giao dich.');},
   };
 }
 function resultOf(result){if(result.kind==='missing')throw noAccess();if(result.kind==='conflict')throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.');if(result.kind==='closed')throw new ApiError(409,'INVALID_TRANSITION','Giao dich da dong.');if(result.kind==='unconfigured')throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Dieu kien dong deal chua duoc cau hinh.');if(result.kind!=='ok')throw new Error('Invalid store result');return {data:dto(result.row),etag:tag(result.row)};}

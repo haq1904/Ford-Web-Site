@@ -18,8 +18,7 @@ test('PostgreSQL versions, snapshots and signed immutability', {skip:process.env
     const doc=await service.createDocument(p,actor,randomUUID(),order,'"test"',{documentType:'contract'});
     const ver=await service.createVersion(p,actor,randomUUID(),doc.data.id,doc.etag,{});
     assert.equal(Object.hasOwn(ver.data,'dataSnapshot'),false);
-    const draft=await service.updateDraft(p,actor,ver.data.id,ver.etag,{note:'draft'});assert.equal(draft.data.note,'draft');
-    await assert.rejects(service.updateDraft(p,actor,ver.data.id,ver.etag,{note:'stale'}),{status:412});
+    assert.equal(typeof service.updateDraft,'undefined');
     const signed=await client.query("INSERT INTO public.document_versions (document_id,version_number,is_signed,created_by) VALUES ($1,2,true,$2) RETURNING id",[doc.data.id,actor]);
     await client.query('SAVEPOINT before_signed');await assert.rejects(client.query('UPDATE public.document_versions SET draft_note=$2 WHERE id=$1',[signed.rows[0].id,'overwrite']));await client.query('ROLLBACK TO SAVEPOINT before_signed');
     const rows=await client.query('SELECT data_snapshot FROM public.document_versions WHERE id=$1',[ver.data.id]);assert.deepEqual(rows.rows[0].data_snapshot,{customer:'snapshot'});

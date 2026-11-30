@@ -607,7 +607,7 @@ test('payment-adjustments endpoints enforce role separation, pagination/filter v
   assert.equal(badId.status, 422);
   assert.equal(badId.body.error.code, 'VALIDATION_ERROR');
 
-  // Authorized role + valid UUID -> 422 BUSINESS_RULE_UNCONFIGURED
+  // Authorized mutations remain disabled until the refund workflow is explicitly enabled.
   const createUnconf = await dispatch(app, 'POST', `/api/v1/payment-requests/${PAY_REQ_1}/adjustments`, {}, { 'x-user-id': SALE_1, 'x-csrf-token': 'ok' });
   assert.equal(createUnconf.status, 422);
   assert.equal(createUnconf.body.error.code, 'BUSINESS_RULE_UNCONFIGURED');

@@ -59,6 +59,13 @@
       </article>
       <article class="pmf-kpi-card">
         <div class="pmf-kpi-header">
+          <span class="pmf-kpi-title">Thực thu ròng trong kỳ</span>
+        </div>
+        <div class="pmf-kpi-value" id="personal-sales-net-receipts"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
+        <p class="personal-sales-metric-note">Tiền đã xác nhận trừ tiền hoàn đã chi trong kỳ.</p>
+      </article>
+      <article class="pmf-kpi-card">
+        <div class="pmf-kpi-header">
           <span class="pmf-kpi-title">Bàn giao đã ghi nhận</span>
         </div>
         <div class="pmf-kpi-value" id="personal-sales-handovers"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
@@ -317,6 +324,7 @@
       metrics: document.getElementById('personal-sales-metrics'),
       orders: document.getElementById('personal-sales-orders'),
       listedAmount: document.getElementById('personal-sales-listed-amount'),
+      netReceipts: document.getElementById('personal-sales-net-receipts'),
       handovers: document.getElementById('personal-sales-handovers'),
       scope: document.getElementById('personal-sales-scope'),
       definitions: document.getElementById('personal-sales-definitions'),
@@ -397,6 +405,7 @@
       const metrics = data.metrics || {};
       els.orders.textContent = `${Number(metrics.ordersCreated || 0)} đơn`;
       els.listedAmount.textContent = formatMoney(metrics.listedOrderAmount);
+      els.netReceipts.textContent = metrics.netReceipts == null ? 'Cần đối soát' : formatMoney(metrics.netReceipts);
       els.handovers.textContent = `${Number(metrics.handoversDelivered || 0)} xe`;
       els.scope.textContent = `${data.period ? data.period.label : 'Kỳ đã chọn'} · ${data.scope ? data.scope.description : ''}`;
       renderDefinitions(data.definitions);
@@ -406,6 +415,7 @@
     function resetMetrics() {
       els.orders.textContent = '—';
       els.listedAmount.textContent = '—';
+      els.netReceipts.textContent = '—';
       els.handovers.textContent = '—';
       els.scope.textContent = 'Không có dữ liệu để hiển thị.';
       clearNode(els.definitions);

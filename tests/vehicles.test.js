@@ -8,11 +8,11 @@ const http=require('node:http');
 const express=require('express');
 const id='6fc0fbdd-f57e-43ad-b3e5-d4249022030f';
 const actor={id:'6fc0fbdd-f57e-43ad-b3e5-d4249022030e'};
-const row={id,variant_id:id,color_id:id,vin:'VIN01',engine_number:null,model_year:null,source_status:null,availability_status:'unknown',estimated_arrival_date:null,actual_arrival_date:null,location:null,note:null,version:'1',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'};
+const row={id,variant_id:id,color_id:id,vin:'VIN01',engine_number:null,model_year:null,source_status:'Sẵn',availability_status:'available',estimated_arrival_date:null,actual_arrival_date:null,location:null,note:null,version:'1',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'};
 function fixture() {
   const state={read:true,all:true,transition:false,quantity:false,records:0};
   const policy={ canRead:async()=>state.read,canListAll:async()=>state.all,canCreate:async()=>true,canUpdate:async()=>true,allowTransition:async()=>state.transition,allowBatchQuantity:async()=>state.quantity,canReadHistory:async()=>true,canViewStock:async()=>true };
-  const store={ async get(){return row}, async list(){return {rows:[row],total:1}}, async create(_r,input){state.records++;return {...row,availability_status:input.availabilityStatus}}, async update(_r,_id,_v,input,_actor,authorize){await authorize(row);state.records++;return {...row,availability_status:input.availabilityStatus || row.availability_status,version:'2'}},async history(){return {rows:[],total:0}},async stock(){return [{model_id:id,variant_id:id,color_id:id}]} };
+  const store={ async get(){return row}, async list(){return {rows:[row],total:1}}, async create(_r,input){state.records++;return {...row,availability_status:input.availabilityStatus}}, async update(_r,_id,_v,input,_actor,authorize){await authorize(row);state.records++;return {...row,availability_status:input.availabilityStatus || row.availability_status,version:'2'}},async history(){return {rows:[],total:0}},async stock(){return [{model_id:id,variant_id:id,color_id:id,available:2,incoming:1,held:3,unknown:0}]} };
   return {state,service:createVehicleService({store,policy}),policy};
 }
 test('read policies fail closed; list is bounded and rejects unapproved filters',async()=>{
@@ -22,13 +22,17 @@ test('read policies fail closed; list is bounded and rejects unapproved filters'
   state.all=true; await assert.rejects(service.list(actor,'vehicles',{pageSize:'101'}),e=>e.status===422);
   await assert.rejects(service.list(actor,'vehicles',{sort:'vin; DROP TABLE x'}),e=>e.status===422);
 });
-test('unknown state transition and materialization remain blocked',async()=>{
-  const {state,service}=fixture(); const input={variantId:id,colorId:id,availabilityStatus:'free'};
+test('vehicle creation requires a real VIN and approved Stock source; batches remain blocked',async()=>{
+  const {state,service}=fixture(); const input={variantId:id,colorId:id,vin:'VIN02',sourceStatus:'Sẵn',availabilityStatus:'free'};
   await assert.rejects(service.create(actor,'vehicles',input),e=>e.code==='BUSINESS_RULE_UNCONFIGURED');
   assert.equal(state.records,0);
   await assert.rejects(service.update(actor,'vehicles',id,{availabilityStatus:'free'},`"${id}:1"`),e=>e.code==='BUSINESS_RULE_UNCONFIGURED');
   await assert.rejects(service.materialize(actor,id),e=>e.code==='BUSINESS_RULE_UNCONFIGURED');
   state.transition=true; const result=await service.create(actor,'vehicles',input); assert.equal(result.data.availabilityStatus,'free');
+  await assert.rejects(service.create(actor,'vehicles',{variantId:id,colorId:id,sourceStatus:'Sẵn',availabilityStatus:'free'}),e=>e.status===422);
+  await assert.rejects(service.create(actor,'vehicles',{...input,vin:'VIN03',sourceStatus:'OK XE'}),e=>e.status===422);
+  await assert.rejects(service.create(actor,'batches',{variantId:id,colorId:id,quantityRemaining:1}),e=>e.code==='BUSINESS_RULE_UNCONFIGURED');
+  await assert.rejects(service.update(actor,'vehicles',id,{vin:'VIN-REPLACEMENT'},`"${id}:1"`),e=>e.code==='IMMUTABLE_VIN');
 });
 test('ETag, input, and batch rules reject unsafe writes',async()=>{
   const {service}=fixture();
@@ -37,9 +41,29 @@ test('ETag, input, and batch rules reject unsafe writes',async()=>{
   await assert.rejects(service.update(actor,'vehicles',id,{version:2},`"${id}:1"`),e=>e.status===422);
   await assert.rejects(service.update(actor,'batches',id,{quantityRemaining:5},`"${id}:1"`),e=>e.code==='BUSINESS_RULE_UNCONFIGURED');
 });
-test('unverified Stock mapping yields null, never invented zero',async()=>{
+test('Stock maps Sẵn and OK2S, while unknown never becomes zero',async()=>{
   const {service}=fixture(); const result=await service.stock(actor,{});
-  assert.deepEqual(result.items,[{modelId:id,variantId:id,colorId:id,available:null,incoming:null,held:null}]);
+  assert.deepEqual(result.items,[{modelId:id,variantId:id,colorId:id,available:2,incoming:1,held:3,unknown:0}]);
+  const unknownStore={async stock(){return [{model_id:id,variant_id:id,color_id:id,available:null,incoming:null,held:1,unknown:2}]}};
+  // Use a complete store fixture; only its Stock response is substituted.
+  const f=fixture(); f.service=createVehicleService({store:{async get(){return row},async list(){return {rows:[],total:0}},async create(){return row},async update(){return row},async history(){return {rows:[],total:0}},...unknownStore},policy:f.policy});
+  assert.deepEqual((await f.service.stock(actor,{})).items,[{modelId:id,variantId:id,colorId:id,available:null,incoming:null,held:1,unknown:2}]);
+});
+test('Stock query uses only confirmed source labels and never lets terminal status count as held',async()=>{
+  let seen;
+  const store=createVehicleStore({
+    async query(sql,params){
+      seen={sql,params};
+      return {rows:[{model_id:id,variant_id:id,color_id:id,available_count:'1',incoming_count:'2',held:'0',unknown:'0'}]};
+    },
+    async transaction(fn){return fn(this);},
+  },async()=>{});
+  const rows=await store.stock({});
+  assert.deepEqual(rows,[{model_id:id,variant_id:id,color_id:id,available_count:'1',incoming_count:'2',held:'0',unknown:'0',available:'1',incoming:'2'}]);
+  assert.match(seen.sql,/vehicle\.source_status=\$1/);
+  assert.match(seen.sql,/vehicle\.source_status=\$2/);
+  assert.match(seen.sql,/allocation\.vehicle_id IS NOT NULL/);
+  assert.deepEqual(seen.params,['Sẵn','OK2S',['held','allocated','sold','delivered','locked','unavailable'],['sold','delivered','locked','unavailable']]);
 });
 test('store and router refuse missing security dependencies',()=>{
   assert.throws(()=>createVehicleStore({transaction(){}},null),/audit/);
@@ -63,7 +87,7 @@ test('router checks authentication and CSRF before vehicle writes',async()=>{
   const csrf=(req,res,next)=>req.headers['x-csrf-token']==='good'?next():res.sendStatus(403);
   app.use(createVehiclesRouter({service,authenticate,verifyCsrf:csrf}));
   app.use((err,_req,res,_next)=>res.status(err.status||500).json({code:err.code}));
-  const body={variantId:id,colorId:id,availabilityStatus:'free'};
+  const body={variantId:id,colorId:id,vin:'VIN02',sourceStatus:'Sẵn',availabilityStatus:'free'};
   assert.equal((await request(app,'POST','/vehicles',body)).status,401);
   assert.equal((await request(app,'POST','/vehicles',body,{authorization:'yes'})).status,403);
   assert.equal(state.records,0);

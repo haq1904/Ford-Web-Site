@@ -16,6 +16,17 @@ function resolveClient(client, fallbackDb) {
   return runner;
 }
 
+function netMoney(receipts, refunds) {
+  const cents = value => {
+    const match = /^(\d+)\.(\d{2})$/.exec(value);
+    if (!match) throw new TypeError('Invalid monetary aggregate');
+    return BigInt(match[1]) * 100n + BigInt(match[2]);
+  };
+  const net = cents(receipts) - cents(refunds);
+  const absolute = net < 0n ? -net : net;
+  return `${net < 0n ? '-' : ''}${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`;
+}
+
 function appendDateBounds(where, values, columnExpr, { from, to }) {
   if (from !== undefined) {
     values.push(from);
@@ -459,6 +470,44 @@ function createReportingStore(db) {
                AND o.created_at < b.ends_at
            ) AS listed_order_amount,
            (
+             SELECT COALESCE(SUM(pc.confirmed_amount), 0)
+             FROM public.payment_confirmations pc
+             JOIN public.payment_requests pr ON pr.id = pc.payment_request_id
+             JOIN public.sales_orders o ON o.id = pr.order_id
+             CROSS JOIN bounds b
+             WHERE o.sale_id = $1::uuid AND pr.status = 'confirmed'
+               AND pc.decision = 'confirmed'
+               AND pc.decided_at >= b.starts_at AND pc.decided_at < b.ends_at
+           )::numeric(18,2)::text AS confirmed_receipts,
+           (
+             SELECT COALESCE(SUM(pa.amount), 0)
+             FROM public.payment_adjustments pa
+             JOIN public.payment_requests pr ON pr.id = pa.payment_request_id
+             JOIN public.sales_orders o ON o.id = pr.order_id
+             CROSS JOIN bounds b
+             WHERE o.sale_id = $1::uuid AND pa.status = 'settled'
+               AND pa.adjustment_type = 'refund'
+               AND NULLIF(to_jsonb(pa)->>'settled_at', '')::timestamptz >= b.starts_at
+               AND NULLIF(to_jsonb(pa)->>'settled_at', '')::timestamptz < b.ends_at
+           )::numeric(18,2)::text AS settled_refunds,
+           EXISTS (
+             SELECT 1 FROM public.payment_requests pr
+             JOIN public.sales_orders o ON o.id = pr.order_id
+             LEFT JOIN public.payment_confirmations pc ON pc.payment_request_id = pr.id AND pc.decision = 'confirmed'
+             WHERE o.sale_id = $1::uuid AND pr.status = 'confirmed'
+             GROUP BY pr.id HAVING COUNT(pc.id) <> 1 OR COUNT(pc.confirmed_amount) <> 1
+               OR BOOL_OR(pc.confirmed_amount <= 0 OR pc.confirmed_amount <> pr.amount)
+           ) AS ambiguous_confirmations,
+           EXISTS (
+             SELECT 1 FROM public.payment_adjustments pa
+             JOIN public.payment_requests pr ON pr.id = pa.payment_request_id
+             JOIN public.sales_orders o ON o.id = pr.order_id
+             WHERE o.sale_id = $1::uuid AND pa.status = 'settled'
+               AND (pa.amount IS NULL OR pa.amount <= 0
+                 OR pa.adjustment_type IS NULL OR pa.adjustment_type NOT IN ('refund', 'internal_allocation')
+                 OR NULLIF(to_jsonb(pa)->>'settled_at', '') IS NULL)
+           ) AS ambiguous_adjustments,
+           (
              SELECT COUNT(*)::int
              FROM public.handovers h
              CROSS JOIN bounds b
@@ -471,9 +520,14 @@ function createReportingStore(db) {
         [saleId, from, toExclusive]
       );
       const row = res.rows[0] || {};
+      const receipts = String(row.confirmed_receipts ?? '0.00');
+      const refunds = String(row.settled_refunds ?? '0.00');
       return {
         ordersCreated: Number(row.orders_created ?? 0),
         listedOrderAmount: String(row.listed_order_amount ?? '0.00'),
+        confirmedReceipts: row.ambiguous_confirmations || row.ambiguous_adjustments ? null : receipts,
+        settledRefunds: row.ambiguous_confirmations || row.ambiguous_adjustments ? null : refunds,
+        netReceipts: row.ambiguous_confirmations || row.ambiguous_adjustments ? null : netMoney(receipts, refunds),
         handoversDelivered: Number(row.handovers_delivered ?? 0),
       };
     },

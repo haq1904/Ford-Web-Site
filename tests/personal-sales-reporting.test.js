@@ -149,11 +149,18 @@ test('personal sales store uses self-scoped, parameterized Ho Chi Minh calendar 
     assert.match(sql, /o\.sale_id = \$1::uuid/);
     assert.match(sql, /h\.sale_id = \$1::uuid/);
     assert.match(sql, /h\.status = 'delivered'/);
-    assert.doesNotMatch(sql, /cancelled|refund|transfer/i);
+    assert.match(sql, /pa\.status = 'settled'/);
+    assert.match(sql, /pa\.adjustment_type = 'refund'/);
+    assert.match(sql, /pc\.decided_at >= b\.starts_at/);
+    assert.match(sql, /pc\.confirmed_amount <= 0 OR pc\.confirmed_amount <> pr\.amount/);
+    assert.match(sql, /pa\.amount IS NULL OR pa\.amount <= 0/);
     return {
       rows: [{
         orders_created: 3,
         listed_order_amount: '1250000000.00',
+        confirmed_receipts: '50000000.00',
+        settled_refunds: '75000000.00',
+        ambiguous_confirmations: false,
         handovers_delivered: 1,
       }],
     };
@@ -168,9 +175,19 @@ test('personal sales store uses self-scoped, parameterized Ho Chi Minh calendar 
   assert.deepEqual(data, {
     ordersCreated: 3,
     listedOrderAmount: '1250000000.00',
+    confirmedReceipts: '50000000.00',
+    settledRefunds: '75000000.00',
+    netReceipts: '-25000000.00',
     handoversDelivered: 1,
   });
   assert.deepEqual(db.calls[0].params, [SALE_ID, '2026-04-01', '2026-05-01']);
+});
+
+test('personal sales suppresses financial totals when confirmations are ambiguous', async () => {
+  const db = fakeDb(() => ({ rows: [{ confirmed_receipts: '50000000.00', settled_refunds: '0.00', ambiguous_confirmations: true }] }));
+  const result = await createReportingStore(db).personalSalesStats(db, { saleId: SALE_ID, from: '2026-04-01', toExclusive: '2026-05-01' });
+  assert.equal(result.netReceipts, null);
+  assert.equal(result.confirmedReceipts, null);
 });
 
 test('personal sales service is limited to the current Sale and declares unsupported KPI definitions', async () => {

@@ -374,6 +374,20 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 6. allocation_requests & vehicle_allocations
+    if (/SELECT COALESCE\(SUM\(c\.amount\), 0\) >= 50000000 AS sufficient/i.test(sql)) {
+      const payments = state.payment_requests.filter(p => p.order_id === params[0] && p.payment_type === 'deposit' && p.status === 'confirmed');
+      let total = 0; let ambiguous = false;
+      for (const p of payments) {
+        const confirmations = state.payment_confirmations.filter(c => c.payment_request_id === p.id && c.decision === 'confirmed');
+        if (confirmations.length !== 1 || confirmations[0].confirmed_amount == null) ambiguous = true;
+        else total += Number(confirmations[0].confirmed_amount);
+      }
+      return { rows: [{ sufficient: total >= 50000000, ambiguous, has_adjustments: false }], rowCount: 1 };
+    }
+    if (/^SELECT 1 FROM public\.vehicle_allocations WHERE order_id = \$1 AND released_at IS NULL LIMIT 1$/i.test(sql)) {
+      const exists = state.vehicle_allocations.some(a => a.order_id === params[0] && a.released_at === null);
+      return { rows: exists ? [{}] : [], rowCount: exists ? 1 : 0 };
+    }
     if (/^INSERT INTO public\.allocation_requests/i.test(sql)) {
       const ts = nowIso();
       const row = {
@@ -443,6 +457,14 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 7. payment_requests & payment_confirmations
+    if (/^SELECT o\.id AS order_id FROM public\.sales_orders o JOIN public\.payment_requests p ON p\.order_id=o\.id WHERE p\.id=\$1 FOR UPDATE OF o$/i.test(sql)) {
+      const p = state.payment_requests.find(x => x.id === params[0]);
+      return { rows: p ? [{ order_id: p.order_id }] : [], rowCount: p ? 1 : 0 };
+    }
+    if (/^SELECT .* FROM public\.payment_requests p WHERE p\.id=\$1 FOR UPDATE OF p$/i.test(sql)) {
+      const p = state.payment_requests.find(x => x.id === params[0]);
+      return { rows: p ? [structuredClone(p)] : [], rowCount: p ? 1 : 0 };
+    }
     if (/^INSERT INTO public\.payment_requests/i.test(sql)) {
       const ts = nowIso();
       const row = {
@@ -1073,8 +1095,27 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
       const allocReq1Id = allocReq1.body.data.id;
       assert.equal(allocReq1.body.data.status, 'pending');
 
-      // Admin approves allocation -> vehicle becomes 'held'
+      // Allocation must fail before an accountant confirms a sufficient deposit.
       admin = await loginAs('admin');
+      const missingDeposit = await apiFetch(admin, 'POST', `/api/v1/allocation-requests/${allocReq1Id}/approve`, {
+        body: { vehicleId: IDS.vehicleId }, headers: { 'X-CSRF-Token': admin.csrfToken, 'Idempotency-Key': randomUUID(), 'If-Match': allocReq1Etag },
+      });
+      assert.equal(missingDeposit.status, 422);
+      const accountant = await loginAs('accountant');
+      async function confirmDeposit(orderId) {
+        const created = await apiFetch(sale, 'POST', `/api/v1/orders/${orderId}/payment-requests`, {
+          body: { paymentType: 'deposit', amount: '50000000', method: 'bank_transfer' },
+          headers: { 'X-CSRF-Token': sale.csrfToken, 'Idempotency-Key': randomUUID() },
+        });
+        assert.equal(created.status, 201);
+        const confirmed = await apiFetch(accountant, 'POST', `/api/v1/payment-requests/${created.body.data.id}/confirm`, {
+          body: { confirmedAmount: '50000000' },
+          headers: { 'X-CSRF-Token': accountant.csrfToken, 'Idempotency-Key': randomUUID(), 'If-Match': created.headers.get('etag') },
+        });
+        assert.equal(confirmed.status, 200);
+      }
+      await confirmDeposit(order1Id);
+      // Admin approves allocation -> vehicle becomes 'held'
       const approve1 = await apiFetch(admin, 'POST', `/api/v1/allocation-requests/${allocReq1Id}/approve`, {
         body: { vehicleId: IDS.vehicleId },
         headers: {
@@ -1096,6 +1137,7 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
       assert.equal(order2Create.status, 201);
       const order2Id = order2Create.body.data.id;
       const order2Etag = order2Create.headers.get('etag');
+      await confirmDeposit(order2Id);
 
       const allocReq2 = await apiFetch(sale, 'POST', `/api/v1/orders/${order2Id}/allocation-requests`, {
         body: {},

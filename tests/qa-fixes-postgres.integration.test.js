@@ -516,8 +516,8 @@ test(
           headers: { 'Idempotency-Key': dealTransferKey2 },
           body: {},
         });
-        assert.equal(dealTransferMgr.status, 422);
-        assert.equal(dealTransferMgr.body.error.code, 'BUSINESS_RULE_UNCONFIGURED');
+        assert.equal(dealTransferMgr.status, 403);
+        assert.equal(dealTransferMgr.body.error.code, 'FORBIDDEN');
 
         // Customer scope & PII masking (BUG-P1-06 fixed)
         const regCusts = await apiCall(dangky, 'GET', '/api/v1/customers');

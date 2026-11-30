@@ -227,7 +227,6 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       recordEvent: adapters.recordEvents,
       canViewEvidence: policies.payments.canViewEvidence,
       applyDisbursement: policies.payments.applyDisbursement,
-      adjustmentWorkflow: overrides.paymentAdjustments,
     }),
     authenticate,
     verifyCsrf,

@@ -366,9 +366,29 @@ function createPolicies({ db, authStore, overrides = {} }) {
         }
         throw forbidden();
       },
-      assertOrderEligible: async (_client, { order }) => {
-        if (['cancelled', 'closed'].includes(order.status)) {
+      assertOrderEligible: async (client, { order, action }) => {
+        if (['cancelled', 'closed', 'completed', 'delivered'].includes(order.status)) {
           throw new ApiError(409, 'INVALID_TRANSITION', 'Don hang khong hop le de phan bo.');
+        }
+        if (action === 'approve') {
+          // The allocation service locks the order before this check. Until
+          // adjustments are reconciled, never count an altered deposit as safe.
+          const { rows } = await client.query(`SELECT
+            COALESCE(SUM(c.amount), 0) >= 50000000 AS sufficient,
+            COALESCE(BOOL_OR(c.confirmations <> 1 OR c.amount IS NULL OR c.amount <= 0 OR c.amount <> pr.amount), false) AS ambiguous,
+            EXISTS (SELECT 1 FROM public.payment_adjustments pa
+              JOIN public.payment_requests p ON p.id = pa.payment_request_id
+              WHERE p.order_id = $1 AND p.payment_type = 'deposit'
+                AND pa.status IS DISTINCT FROM 'rejected') AS has_adjustments
+            FROM public.payment_requests pr
+            LEFT JOIN LATERAL (SELECT COUNT(*) AS confirmations, MIN(pc.confirmed_amount) AS amount
+              FROM public.payment_confirmations pc
+              WHERE pc.payment_request_id = pr.id AND pc.decision = 'confirmed') c ON true
+            WHERE pr.order_id = $1 AND pr.payment_type = 'deposit' AND pr.status = 'confirmed'`, [order.id]);
+          if (!rows[0] || rows[0].has_adjustments || rows[0].ambiguous) throw unconfigured('Can doi soat tien coc truoc khi phan bo.');
+          const active = await client.query('SELECT 1 FROM public.vehicle_allocations WHERE order_id = $1 AND released_at IS NULL LIMIT 1', [order.id]);
+          if (active.rowCount) throw new ApiError(409, 'CONFLICT', 'Don da co xe phan bo.');
+          if (rows[0].sufficient !== true) throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Can xac nhan du 50 trieu tien coc truoc khi phan bo xe.');
         }
         return true;
       },

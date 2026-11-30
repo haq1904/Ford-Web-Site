@@ -1,5 +1,6 @@
 const { ApiError, invalid } = require('../../shared/errors');
 const v = require('./validation');
+const { STOCK_SOURCE } = require('./stock-rules');
 const fields={ vehicles: { variantId:'variant_id',colorId:'color_id',vin:'vin',engineNumber:'engine_number',modelYear:'model_year',sourceStatus:'source_status',availabilityStatus:'availability_status',estimatedArrivalDate:'estimated_arrival_date',actualArrivalDate:'actual_arrival_date',location:'location',note:'note' }, batches: { variantId:'variant_id',colorId:'color_id',quantityRemaining:'quantity_remaining',sourceStatus:'source_status',estimatedArrivalDate:'estimated_arrival_date',note:'note' } };
 const isoDate = value => value instanceof Date ? value.toISOString().slice(0,10) : value;
 const isoTimestamp = value => value instanceof Date ? value.toISOString() : value;
@@ -53,12 +54,23 @@ function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx
       v.id(actor?.id,'actor');
       // Authorize before payload validation so unauthorized callers always fail with 403 rather than leaking schema rules.
       if (await policy.canCreate(actor,resource,input)!==true) throw denied();
-      v.payload(resource,input);
+      if (resource === 'batches') throw configured();
+      v.vehicleCreatePayload(input);
+      if (![STOCK_SOURCE.AVAILABLE, STOCK_SOURCE.INCOMING].includes(input.sourceStatus)) {
+        throw invalid('sourceStatus', 'Trang thai nguon phai la San hoac OK2S.');
+      }
       if (resource==='vehicles' && await policy.allowTransition(actor,null,input)!==true) throw configured();
       const row=await store.create(resource,input,actor); return {data:dto(resource,row),etag:v.tag(row)};
     },
     async update(actor,resource,id,input,header,reason=null) {
-      v.id(actor?.id,'actor'); v.id(id); v.payload(resource,input,true); const version=v.match(header,id);
+      v.id(actor?.id,'actor'); v.id(id);
+      if (resource === 'batches') throw configured();
+      v.payload(resource,input,true);
+      if (Object.hasOwn(input, 'vin')) throw new ApiError(422,'IMMUTABLE_VIN','Khong duoc thu hoi hoac thay VIN.');
+      if (Object.hasOwn(input, 'sourceStatus') && ![STOCK_SOURCE.AVAILABLE, STOCK_SOURCE.INCOMING].includes(input.sourceStatus)) {
+        throw invalid('sourceStatus', 'Trang thai nguon phai la San hoac OK2S.');
+      }
+      const version=v.match(header,id);
       const authorize=async row=>{
         if(await policy.canUpdate(actor,resource,row,input)!==true) throw denied();
         if(resource==='vehicles' && (Object.hasOwn(input,'availabilityStatus')||Object.hasOwn(input,'sourceStatus')) && await policy.allowTransition(actor,row,input)!==true) throw configured();
@@ -76,7 +88,15 @@ function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx
       for(const key of Object.keys(query)) { if (!allowed.includes(key)) throw invalid(key,'Bo loc khong duoc ho tro.'); v.id(query[key],key); }
       if(await policy.canViewStock(actor,query)!==true) throw denied();
       const rows=await store.stock(query);
-      return { asOf:new Date().toISOString(), items:rows.map(row=>({modelId:row.model_id,variantId:row.variant_id,colorId:row.color_id,available:null,incoming:null,held:null})) };
+      return { asOf:new Date().toISOString(), items:rows.map(row=>({
+        modelId:row.model_id,
+        variantId:row.variant_id,
+        colorId:row.color_id,
+        available:row.available === null ? null : Number(row.available),
+        incoming:row.incoming === null ? null : Number(row.incoming),
+        held:Number(row.held || 0),
+        unknown:Number(row.unknown || 0),
+      })) };
     },
     async importTemplate(actor) {
       v.id(actor?.id,'actor');
@@ -109,7 +129,15 @@ function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx
         throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh xuat bao cao ton kho XLSX.');
       }
       const rows=await store.stock(query);
-      const stock={ asOf:new Date().toISOString(), items:rows.map(row=>({modelId:row.model_id,variantId:row.variant_id,colorId:row.color_id,available:null,incoming:null,held:null})) };
+      const stock={ asOf:new Date().toISOString(), items:rows.map(row=>({
+        modelId:row.model_id,
+        variantId:row.variant_id,
+        colorId:row.color_id,
+        available:row.available === null ? null : Number(row.available),
+        incoming:row.incoming === null ? null : Number(row.incoming),
+        held:Number(row.held || 0),
+        unknown:Number(row.unknown || 0),
+      })) };
       const exported=await exportStockXlsx({actor,query,stock});
       if (Buffer.isBuffer(exported)) {
         return { buffer:exported, filename:'stock.xlsx', contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };

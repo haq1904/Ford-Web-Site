@@ -38,6 +38,11 @@ const PERSONAL_SALES_METRIC_DEFINITIONS = Object.freeze([
       'Tổng sale_price của các đơn tạo trong kỳ. Đây không phải doanh thu, tiền thực nhận hoặc hoa hồng.',
   }),
   Object.freeze({
+    key: 'netReceipts',
+    label: 'Thực thu ròng trong kỳ',
+    description: 'Tiền được Kế toán xác nhận trong kỳ trừ tiền hoàn đã chi trong kỳ; bao gồm khoản dịch vụ đã thu, không bao gồm khoản vay chưa giải ngân.',
+  }),
+  Object.freeze({
     key: 'handoversDelivered',
     label: 'Bàn giao đã ghi nhận trong kỳ',
     description:

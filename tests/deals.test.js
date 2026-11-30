@@ -31,8 +31,9 @@ test('deal actions fail closed and enforce ownership and safe whitelists',async(
  const blocked=fixture({verifyCustomer:async()=>false});
  await assert.rejects(()=>blocked.service.create(actor,{contactPhone:'0123',customerId:customer}),{status:404});
 });
-test('duplicate checks require configured active states and do not return other records',async()=>{
- const unconfigured=fixture();await assert.rejects(()=>unconfigured.service.duplicate(actor,{contactPhone:'0123'}),{status:422,code:'BUSINESS_RULE_UNCONFIGURED'});
+test('duplicate checks preserve active/new/won defaults and do not return other records',async()=>{
+ const unconfigured=fixture({statuses:[]});await assert.rejects(()=>unconfigured.service.duplicate(actor,{contactPhone:'0123'}),{status:422,code:'BUSINESS_RULE_UNCONFIGURED'});
+ const defaults=fixture();await defaults.service.duplicate(actor,{contactPhone:'0123'});assert.deepEqual(defaults.seen().statuses,['active','new','won']);
  const f=fixture({statuses:['new','working']});const result=await f.service.duplicate(actor,{contactPhone:'0123'});
  assert.deepEqual(result,{hasPossibleDuplicate:true,matchCount:2,canOpenExisting:false});assert.deepEqual(f.seen().statuses,['new','working']);
 });
@@ -54,4 +55,17 @@ test('close checks configured policy after locking and before any write',async()
  const store=createDealStore(db);
  const result=await store.change({id:deal,actorId:actor,scope:'own',expected:'1',body:{},reason:'test',close:true,canClose:async()=>false});
  assert.equal(result.kind,'unconfigured');assert.equal(statements.length,1);assert.match(statements[0],/FOR UPDATE/);
+});
+test('deal transfer is disallowed even for a caller otherwise allowed to manage deals',async()=>{
+ const f=fixture({authorize:async()=> 'all'});
+ await assert.rejects(()=>f.service.transfer(actor,deal,{assignedSaleId:other},`"${deal}:1"`),{status:403,code:'FORBIDDEN'});
+});
+test('duplicate store retains deals with another active order after a delivery',async()=>{
+ let seen;
+ const store=createDealStore({async query(sql,params){seen={sql,params};return {rows:[{count:0,own:false}]};}});
+ await store.duplicate('0123',actor,['active','new','won']);
+ assert.match(seen.sql,/sales_orders o/);
+ assert.match(seen.sql,/o\.status IN \('completed','delivered'\)/);
+ assert.match(seen.sql,/OR EXISTS[\s\S]*o\.status NOT IN \('completed','delivered','cancelled','closed'\)/);
+ assert.deepEqual(seen.params,['0123',actor,['active','new','won']]);
 });
