@@ -11,6 +11,7 @@ function createHandoverRouter({service,authenticate,verifyCsrf,resolvePolicy}){
   r.get('/handover-checklist-items/:id',async(req,res)=>{const out=await service.getItem(await resolvePolicy(req,'getItem'),req.params.id);res.set('ETag',out.etag).json({data:out.data})});
   r.patch('/handover-checklist-items/:id',verifyCsrf,async(req,res)=>{const out=await service.updateItem(await resolvePolicy(req,'updateItem'),req.auth?.user?.id,req.params.id,req.get('If-Match'),req.body);res.set('ETag',out.etag).json({data:out.data})});
   r.get('/handovers/:id/readiness',async(req,res)=>res.json({data:await service.readiness(await resolvePolicy(req,'readiness'),req.auth?.user?.id,req.params.id)}));
+  r.post('/handovers/:id/inspection',verifyCsrf,async(req,res)=>{const out=await service.confirmInspection(await resolvePolicy(req,'inspection'),req.auth?.user?.id,req.get('Idempotency-Key'),req.params.id,req.get('If-Match'),req.body);res.set('ETag',out.etag).json({data:out.data})});
   r.post('/handovers/:id/complete',verifyCsrf,async(req,res)=>{const out=await service.complete(await resolvePolicy(req,'complete'),req.auth?.user?.id,req.get('Idempotency-Key'),req.params.id,req.get('If-Match'),req.body);res.set('ETag',out.etag).json({data:out.data})});
   return r;
 }

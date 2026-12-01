@@ -1,3 +1,5 @@
+const {lockQueue} = require('../../shared/vehicle-queue-lock');
+const {ApiError} = require('../../shared/errors');
 const columns=`p.id,p.created_at,p.updated_at,p.order_id,p.payment_type,p.amount::text AS amount,p.payment_date,p.method,p.evidence_file_id,p.requested_by,p.status,p.note,p.version`;
 const adjustmentColumns=`pa.id,pa.created_at,pa.updated_at,pa.payment_request_id,pr.order_id,pa.amount::numeric(18,2)::text AS amount,pa.adjustment_type,pa.reason,to_jsonb(pa)->>'decision_reason' AS decision_reason,pa.approved_by,pa.accountant_id,pa.status,to_jsonb(pa)->>'decided_at' AS decided_at,to_jsonb(pa)->>'settled_at' AS settled_at,to_jsonb(pa)->>'version' AS version`;
 function createPaymentStore(db){
@@ -25,10 +27,25 @@ function createPaymentStore(db){
    const result=await tx.query(`INSERT INTO public.payment_requests(order_id,payment_type,amount,payment_date,method,evidence_file_id,requested_by,status,note) VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8) RETURNING id`,[orderId,body.paymentType,body.amount,body.paymentDate??null,body.method??null,body.evidenceFileId??null,actor,body.note??null]);
    return this.get(actor,'all',result.rows[0].id,tx);
   },
+  async lockOrderForPayment(tx,orderId){
+   const result=await tx.query('SELECT id FROM public.sales_orders WHERE id=$1 FOR UPDATE',[orderId]);
+   return result.rowCount>0;
+  },
   async decide(tx,actor,paymentId,decision,body){
    await tx.query('UPDATE public.payment_requests SET status=$2 WHERE id=$1',[paymentId,decision]);
-   const result=await tx.query(`INSERT INTO public.payment_confirmations(payment_request_id,decision,confirmed_amount,actor_id,reason,evidence_note,decided_at) VALUES($1,$2,$3,$4,$5,$6,now()) RETURNING id,created_at,payment_request_id,decision,confirmed_amount::text AS confirmed_amount,actor_id,reason,evidence_note,decided_at`,[paymentId,decision,body.confirmedAmount??null,actor,body.reason??null,body.evidenceNote??null]);
+   const result=await tx.query(`INSERT INTO public.payment_confirmations(payment_request_id,decision,confirmed_amount,actor_id,reason,evidence_note,decided_at) VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()) RETURNING id,created_at,payment_request_id,decision,confirmed_amount::text AS confirmed_amount,actor_id,reason,evidence_note,decided_at`,[paymentId,decision,body.confirmedAmount??null,actor,body.reason??null,body.evidenceNote??null]);
    return {request:await this.get(actor,'all',paymentId,tx),confirmation:result.rows[0]};
+  },
+  // Caller must hold the parent sales_orders row lock before this check.
+  async hasOtherConfirmedDeposit(tx,orderId,paymentId){
+   const result=await tx.query(`SELECT 1 FROM public.payment_requests p
+    WHERE p.order_id=$1 AND p.id<>$2 AND p.payment_type='deposit'
+      AND (p.status='confirmed' OR EXISTS (SELECT 1 FROM public.payment_confirmations c WHERE c.payment_request_id=p.id AND c.decision='confirmed')) LIMIT 1`,[orderId,paymentId]);
+   return result.rowCount>0;
+  },
+  async hasExpiredOpenHold(tx,orderId){
+   const result=await tx.query('SELECT 1 FROM public.vehicle_holds WHERE order_id=$1 AND ended_at IS NULL AND expires_at<=clock_timestamp() LIMIT 1',[orderId]);
+   return result.rowCount>0;
   },
   async listAdjustments(actor,scope,p){
    const args=[actor,p.paymentRequestId??null,p.orderId??null,p.status??null];
@@ -37,10 +54,14 @@ function createPaymentStore(db){
    const result=await db.query(`SELECT ${adjustmentColumns} FROM public.payment_adjustments pa JOIN public.payment_requests pr ON pr.id=pa.payment_request_id JOIN public.sales_orders o ON o.id=pr.order_id ${where} ORDER BY pa.created_at DESC,pa.id LIMIT $5 OFFSET $6`,[...args,p.pageSize,p.offset]);
    return {rows:result.rows,total:total.rows[0].n};
   },
-  /** Locks in the shared financial write order: order, payment request, adjustment. */
+  /** Locks in the shared financial write order: queue, order, payment request, adjustment. */
   async lockPaymentForFinancialWrite(tx,paymentRequestId){
-   const parent=await tx.query(`SELECT o.id AS order_id FROM public.sales_orders o JOIN public.payment_requests p ON p.order_id=o.id WHERE p.id=$1 FOR UPDATE OF o`,[paymentRequestId]);
+   const snapshot=await tx.query(`SELECT o.id AS order_id,o.variant_id,o.color_id FROM public.sales_orders o JOIN public.payment_requests p ON p.order_id=o.id WHERE p.id=$1`,[paymentRequestId]);
+   if(!snapshot.rows[0])return null;
+   await lockQueue(tx,snapshot.rows[0].variant_id,snapshot.rows[0].color_id);
+   const parent=await tx.query(`SELECT o.id AS order_id,o.variant_id,o.color_id FROM public.sales_orders o JOIN public.payment_requests p ON p.order_id=o.id WHERE p.id=$1 FOR UPDATE OF o`,[paymentRequestId]);
    if(!parent.rows[0])return null;
+   if(parent.rows[0].order_id!==snapshot.rows[0].order_id||parent.rows[0].variant_id!==snapshot.rows[0].variant_id||parent.rows[0].color_id!==snapshot.rows[0].color_id)throw new ApiError(409,'QUEUE_CHANGED','Cau hinh don da thay doi, vui long thu lai.');
    const result=await tx.query(`SELECT ${columns} FROM public.payment_requests p WHERE p.id=$1 FOR UPDATE OF p`,[paymentRequestId]);
    return result.rows[0]??null;
   },

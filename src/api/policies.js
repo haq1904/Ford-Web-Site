@@ -1,4 +1,5 @@
 const { ApiError } = require('../shared/errors');
+const { checkHandoverConditions } = require('../modules/handovers/readiness');
 
 const ROLE_ALIASES = {
   admin: 'admin',
@@ -152,7 +153,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
     vehicles: {
       canRead: async (actor, resource, row) => {
         const ctx = await ctxLoader.forActor(actor);
-        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant'])) return true;
+        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant']) || (resource === 'vehicles' && ctx.roleSet.has('sale'))) return true;
         if (resource === 'vehicles' && row?.id && ctx.roleSet.has('registration')) {
           const { rowCount } = await db.query(
             `SELECT 1 FROM public.vehicle_allocations va
@@ -171,7 +172,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
       },
       listScope: async (actor, resource) => {
         const ctx = await ctxLoader.forActor(actor);
-        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant'])) return { kind: 'all' };
+        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant']) || (resource === 'vehicles' && ctx.roleSet.has('sale'))) return { kind: 'all' };
         if (resource === 'vehicles' && ctx.roleSet.has('registration')) {
           return { kind: 'assignedRegistration', userId: ctx.userId };
         }
@@ -351,7 +352,23 @@ function createPolicies({ db, authStore, overrides = {} }) {
         );
         if (!pair.rowCount) throw new ApiError(422, 'VALIDATION_ERROR', 'Cau hinh xe khong con hoat dong.');
       },
-      assertOrderChange: overrides.assertOrderChange || (async () => true),
+      assertOrderChange: async (client, context) => {
+        const { order } = context;
+        if (order.locked_at || order.deleted_at || order.cancelled_at || order.completed_at ||
+            ['cancelled', 'closed', 'completed', 'delivered'].includes(order.status)) {
+          throw new ApiError(409, 'ORDER_LOCKED', 'Don hang da ket thuc hoac bi khoa.');
+        }
+        // Order is locked by the caller. Approval writers must acquire the same
+        // order lock before changing steps, otherwise this guard alone cannot
+        // resolve a concurrent edit/approval race.
+        const approved = await client.query(
+          "SELECT 1 FROM public.order_approval_steps WHERE order_id = $1 AND status = 'approved' LIMIT 1",
+          [order.id]
+        );
+        if (approved.rowCount) throw new ApiError(409, 'ORDER_LOCKED', 'Don da duoc duyet, can yeu cau xoa don.');
+        if (overrides.assertOrderChange) return overrides.assertOrderChange(client, context);
+        return true;
+      },
     },
 
     allocations: {
@@ -402,6 +419,17 @@ function createPolicies({ db, authStore, overrides = {} }) {
           [vehicle.id]
         );
         if (active.rowCount) throw new ApiError(409, 'VIN_ALREADY_ALLOCATED', 'Xe da duoc phan bo.');
+        // The caller holds the vehicle row lock. Until the new claim workflow
+        // can expire holds transactionally, even an overdue open hold blocks
+        // this legacy path rather than being silently discarded.
+        const claims = await client.query(
+          `SELECT 1 FROM public.vehicle_holds WHERE vehicle_id = $1 AND ended_at IS NULL
+           UNION ALL
+           SELECT 1 FROM public.vehicle_proposals WHERE vehicle_id = $1 AND status IN ('pending', 'exception_pending')
+           LIMIT 1`,
+          [vehicle.id]
+        );
+        if (claims.rowCount) throw new ApiError(409, 'VEHICLE_CLAIMED', 'Xe dang duoc giu hoac de xuat.');
         return true;
       },
       markVehicleAllocated: async (client, { actor, vehicle }) => {
@@ -539,18 +567,15 @@ function createPolicies({ db, authStore, overrides = {} }) {
         throw forbidden();
       },
       assertOrderVersion: orderVersionCheck,
-      assertHandoverEditable: overrides.assertHandoverEditable || (async () => { throw unconfigured('Quy trinh ban giao chua duoc phe duyet.'); }),
+      assertHandoverEditable: overrides.assertHandoverEditable || (async (_client, { order, handover, action }) => {
+        if (order.locked_at || order.completed_at || order.cancelled_at || order.deleted_at || ['cancelled', 'closed', 'completed', 'delivered'].includes(order.status) || ['delivered', 'completed'].includes(handover?.status)) {
+          throw new ApiError(409, 'ORDER_LOCKED', 'Don hang da ket thuc hoac bi khoa.');
+        }
+        if (['create', 'update', 'inspection', 'complete'].includes(action)) return true;
+        throw unconfigured('Quy trinh ban giao chua duoc phe duyet.');
+      }),
       assertChecklistUpdate: overrides.assertChecklistUpdate || (async () => { throw unconfigured('Danh muc checklist ban giao chua duoc phe duyet.'); }),
-      checkConditions: overrides.checkHandoverConditions || (async () => ({
-        approved: false,
-        conditions: {
-          payment: { configured: false, passed: false },
-          documents: { configured: false, passed: false },
-          vehicle: { configured: false, passed: false },
-          signedDocument: { configured: false, passed: false },
-          checklist: { configured: false, passed: false },
-        },
-      })),
+      checkConditions: overrides.checkHandoverConditions || checkHandoverConditions,
     },
 
     approvals: {

@@ -1,0 +1,37 @@
+const {lockQueue}=require('./queue-lock');
+function createProposalStore(db) {
+  const candidateSql = `SELECT o.id, o.variant_id, o.color_id, min(c.decided_at) AS priority_at
+    FROM public.sales_orders o
+    JOIN public.order_approval_steps accounting ON accounting.order_id=o.id AND accounting.step_no=1 AND accounting.status='approved'
+    JOIN public.order_approval_steps admin ON admin.order_id=o.id AND admin.step_no=2 AND admin.status='pending'
+    JOIN public.payment_requests p ON p.order_id=o.id AND p.payment_type IN ('deposit','full') AND p.status='confirmed'
+    JOIN public.payment_confirmations c ON c.payment_request_id=p.id AND c.decision='confirmed' AND c.confirmed_amount=p.amount AND c.confirmed_amount>0
+    WHERE o.variant_id=$1 AND o.color_id=$2 AND o.cancelled_at IS NULL AND o.deleted_at IS NULL AND o.completed_at IS NULL AND o.locked_at IS NULL
+      AND o.status NOT IN ('cancelled','closed','completed','delivered')
+      AND (SELECT count(*) FROM public.payment_confirmations x WHERE x.payment_request_id=p.id AND x.decision='confirmed')=1
+      AND NOT EXISTS (SELECT 1 FROM public.vehicle_allocations a WHERE a.order_id=o.id AND a.released_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM public.vehicle_holds h WHERE h.order_id=o.id AND h.ended_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM public.vehicle_proposals vp WHERE vp.order_id=o.id AND vp.status IN ('pending','exception_pending') AND ($3::uuid IS NULL OR vp.id<>$3))
+    GROUP BY o.id ORDER BY priority_at,o.id`;
+  return {
+    lockQueue,
+    async candidate(client,variant,color,proposalId=null){return (await client.query(candidateSql+' LIMIT 1',[variant,color,proposalId])).rows[0]||null},
+    async eligible(client,variant,color,proposalId,orderId){return (await client.query(`SELECT * FROM (${candidateSql}) q WHERE q.id=$4`,[variant,color,proposalId,orderId])).rows[0]||null},
+    async vehicle(client,id,lock=false){return (await client.query('SELECT * FROM public.vehicles WHERE id=$1'+(lock?' FOR UPDATE':''),[id])).rows[0]||null},
+    async order(client,id,lock=false){return (await client.query('SELECT * FROM public.sales_orders WHERE id=$1'+(lock?' FOR UPDATE':''),[id])).rows[0]||null},
+    async proposal(client,id,lock=false){return (await client.query('SELECT * FROM public.vehicle_proposals WHERE id=$1'+(lock?' FOR UPDATE':''),[id])).rows[0]||null},
+    async exception(client,id,lock=false){return (await client.query('SELECT * FROM public.vehicle_proposal_exceptions WHERE id=$1'+(lock?' FOR UPDATE':''),[id])).rows[0]||null},
+    async latestException(client,id){return (await client.query('SELECT * FROM public.vehicle_proposal_exceptions WHERE proposal_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1',[id])).rows[0]||null},
+    async vehicleClaim(client,id){return (await client.query(`SELECT 1 FROM public.vehicle_holds WHERE vehicle_id=$1 AND ended_at IS NULL UNION ALL SELECT 1 FROM public.vehicle_proposals WHERE vehicle_id=$1 AND status IN ('pending','exception_pending') UNION ALL SELECT 1 FROM public.vehicle_allocations WHERE vehicle_id=$1 AND released_at IS NULL LIMIT 1`,[id])).rowCount>0},
+    async otherVehicleClaim(client,id,proposalId){return (await client.query(`SELECT 1 FROM public.vehicle_holds WHERE vehicle_id=$1 AND ended_at IS NULL UNION ALL SELECT 1 FROM public.vehicle_proposals WHERE vehicle_id=$1 AND id<>$2 AND status IN ('pending','exception_pending') UNION ALL SELECT 1 FROM public.vehicle_allocations WHERE vehicle_id=$1 AND released_at IS NULL LIMIT 1`,[id,proposalId])).rowCount>0},
+    async create(client,vehicleId,orderId){return (await client.query("INSERT INTO public.vehicle_proposals(vehicle_id,order_id,status) VALUES($1,$2,'pending') RETURNING *",[vehicleId,orderId])).rows[0]},
+    async status(client,id,status,actor,reason=null){return (await client.query('UPDATE public.vehicle_proposals SET status=$2,processed_by=$3,processed_at=clock_timestamp(),reason=$4 WHERE id=$1 RETURNING *',[id,status,actor,reason])).rows[0]},
+    async createException(client,proposalId,targetId,actor,reason){return (await client.query("INSERT INTO public.vehicle_proposal_exceptions(proposal_id,target_order_id,requested_by,reason,status) VALUES($1,$2,$3,$4,'pending') RETURNING *",[proposalId,targetId,actor,reason])).rows[0]},
+    async decideException(client,id,actor,decision,reason){return (await client.query('UPDATE public.vehicle_proposal_exceptions SET status=$2,decided_by=$3,decided_at=clock_timestamp(),decision_reason=$4 WHERE id=$1 AND status=\'pending\' RETURNING *',[id,decision,actor,reason])).rows[0]},
+    async allocate(client,orderId,vehicleId,actor){return (await client.query("INSERT INTO public.vehicle_allocations(order_id,vehicle_id,status,allocated_by,allocated_at) VALUES($1,$2,'held',$3,clock_timestamp()) RETURNING *",[orderId,vehicleId,actor])).rows[0]},
+    async approveAdmin(client,orderId,actor){return (await client.query("UPDATE public.order_approval_steps SET status='approved',decided_by=$2,decided_at=clock_timestamp() WHERE order_id=$1 AND step_no=2 AND status='pending' RETURNING *",[orderId,actor])).rows[0]},
+    async markVehicle(client,id,actor,old){await client.query("UPDATE public.vehicles SET availability_status='held' WHERE id=$1",[id]);await client.query("INSERT INTO public.vehicle_status_history(vehicle_id,old_status,new_status,changed_by,reason,changed_at) VALUES($1,$2,'held',$3,'Phan bo theo de xuat',clock_timestamp())",[id,old,actor])},
+    async queue(variant,color,limit,offset){return (await db.query(candidateSql+' LIMIT $4 OFFSET $5',[variant,color,null,limit,offset])).rows},
+  };
+}
+module.exports={createProposalStore};

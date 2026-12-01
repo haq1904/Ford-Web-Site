@@ -1,12 +1,12 @@
 const { ApiError, invalid } = require('../../shared/errors');
 const v = require('./validation');
 const { STOCK_SOURCE } = require('./stock-rules');
-const fields={ vehicles: { variantId:'variant_id',colorId:'color_id',vin:'vin',engineNumber:'engine_number',modelYear:'model_year',sourceStatus:'source_status',availabilityStatus:'availability_status',estimatedArrivalDate:'estimated_arrival_date',actualArrivalDate:'actual_arrival_date',location:'location',note:'note' }, batches: { variantId:'variant_id',colorId:'color_id',quantityRemaining:'quantity_remaining',sourceStatus:'source_status',estimatedArrivalDate:'estimated_arrival_date',note:'note' } };
+const fields={ vehicles: { variantId:'variant_id',colorId:'color_id',internalCode:'internal_code',vin:'vin',engineNumber:'engine_number',modelYear:'model_year',sourceStatus:'source_status',availabilityStatus:'availability_status',estimatedArrivalDate:'estimated_arrival_date',actualArrivalDate:'actual_arrival_date',location:'location',note:'note' }, batches: { variantId:'variant_id',colorId:'color_id',quantityRemaining:'quantity_remaining',sourceStatus:'source_status',estimatedArrivalDate:'estimated_arrival_date',note:'note' } };
 const isoDate = value => value instanceof Date ? value.toISOString().slice(0,10) : value;
 const isoTimestamp = value => value instanceof Date ? value.toISOString() : value;
 function dto(resource,row) {
   const output={id:row.id,createdAt:isoTimestamp(row.created_at),updatedAt:isoTimestamp(row.updated_at)};
-  for (const [key,col] of Object.entries(fields[resource])) output[key] = key.endsWith('Date') ? isoDate(row[col]) : row[col];
+  for (const [key,col] of Object.entries(fields[resource])) output[key] = key.endsWith('Date') ? isoDate(row[col]) : (key === 'internalCode' ? row[col] ?? null : row[col]);
   return output;
 }
 const denied = () => new ApiError(403,'FORBIDDEN','Khong du quyen.');
@@ -29,7 +29,7 @@ function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx
   const configured = () => new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy tac chua duoc duyet.');
   return {
     async list(actor,resource,query) {
-      const params=v.list(query,resource==='vehicles'?['variantId','colorId','vin','availabilityStatus','sourceStatus','from','to']:['variantId','colorId','sourceStatus']);
+      const params=v.list(query,resource==='vehicles'?['variantId','colorId','internalCode','vin','availabilityStatus','sourceStatus','from','to']:['variantId','colorId','sourceStatus']);
       let scope = null;
       if (typeof policy.listScope === 'function') {
         const resolved = await policy.listScope(actor, resource);

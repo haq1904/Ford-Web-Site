@@ -33,8 +33,10 @@ function createAllocationService({db,store,executeIdempotent,assertOrderEligible
     reject:(p,actor,key,requestId,header,input)=>transition(p,actor,key,requestId,header,input,'rejected'),
     async approve(p,actor,key,requestId,header,input){scopeUser(p,actor);id(key,'Idempotency-Key');id(requestId);body(input,['vehicleId'],['vehicleId']);id(input.vehicleId,'vehicleId');const expected=requiredVersion(requestId,header);
       try{return await executeIdempotent({actor,key,operation:`allocations.request.${requestId}.approve`,payload:{body:input,ifMatch:header},run:async client=>{
+        const queue=await store.lockQueueForRequest(client,p.scope,requestId);if(!queue)throw new ApiError(404,'NOT_FOUND','Khong tim thay yeu cau.');
         const req=await store.request(client,p.scope,requestId,true);if(!req)throw new ApiError(404,'NOT_FOUND','Khong tim thay yeu cau.');if(String(req.version)!==expected)throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.');if(req.status!=='pending')throw new ApiError(409,'INVALID_TRANSITION','Trang thai khong hop le.');
         const order=await store.order(client,p.scope,req.order_id,true);if(!order)throw new ApiError(404,'NOT_FOUND','Khong tim thay don.');await assertOrderEligible(client,{actor,order,action:'approve'});
+        if(order.id!==queue.order_id||order.variant_id!==queue.variant_id||order.color_id!==queue.color_id)throw new ApiError(409,'QUEUE_CHANGED','Cau hinh don da thay doi, vui long thu lai.');
         const vehicle=await store.vehicle(client,input.vehicleId);if(!vehicle)throw new ApiError(404,'NOT_FOUND','Khong tim thay xe.');
         if(!vehicle.vin||!vehicle.vin.trim())throw new ApiError(422,'BUSINESS_RULE_UNMET','Xe chua co VIN.');
         if(vehicle.variant_id!==order.variant_id||vehicle.color_id!==order.color_id)throw new ApiError(422,'BUSINESS_RULE_UNMET','Cau hinh xe khong khop don.');

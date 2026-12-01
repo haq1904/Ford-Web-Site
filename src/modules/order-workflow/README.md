@@ -1,0 +1,11 @@
+# Vehicle holds — integration contract
+
+`createHoldStore(db)`, `createHoldService({db,store,authorize,executeIdempotent,recordEvent})`, and `createHoldRouter({service,authenticate,verifyCsrf})` expose an additive start/read slice. The service is not a complete approval or draft workflow. `authorize(actor, action)` must recheck active Sale role on every invocation and replay; the idempotency adapter must use the supplied transaction for all writes. `recordEvent(client,event)` must persist audit and, for `vehicle_hold.expired`, an offline notification to the owner without sensitive data. Caller must wire these dependencies and restrict read to the owning Sale.
+
+`POST /vehicles/:id/holds` accepts `{}` and Idempotency-Key; `GET /vehicle-holds/:id` is owner-only and includes `serverTime`. Expiration after 30 minutes uses database time. A scheduler must repeatedly call `sweep(limit)` on a reliable worker, monitor `failed`, and retry. Caller may call `expireOne(id)` on demand. No timer is started by this module.
+
+Order drafts need `attachToLockedOrder(client,{actor,order,holdId})` before their creation transaction commits. Caller must hold the order row lock first. Approval writers, timeout, allocations, proposal, cancellation and vehicle writers must share an order → vehicle → hold lock discipline and recheck claims; approval must atomically transfer an active hold into a durable claim before closing it. For a hold before an order exists, vehicle → hold is safe provided the transaction never subsequently waits for an order lock. When an initially unlinked hold becomes linked before expiry gets the vehicle lock, expiry returns without writing and retries on a later sweep.
+
+An approved order whose hold remains open is deliberately left locked for reconciliation, not silently released. A linked expired hold is released only if its order can be cancelled in the same transaction. A hold already closed is harmless on replay. Any failure in audit/notification must roll back the transaction. Expired unverified money is not recorded as received or refunded.
+
+This slice has mock tests only. Concurrent PostgreSQL tests, reliable scheduler, draft attachment integration, role/record authorization, event delivery and payment/approval transitions are still required before claiming end-to-end operation.

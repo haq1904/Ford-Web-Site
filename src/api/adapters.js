@@ -343,6 +343,35 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
       return rows[0] || null;
     };
 
+    if (kind === 'vehicle_hold.expired' && UUID_RE.test(event.saleId || '')) {
+      return { eventType: kind, eventKey: `vehicle_hold.expired:${event.hold.id}`, recipients: [event.saleId],
+        title: 'Het thoi han giu xe', body: 'Thoi gian giu xe da het. Neu khach da dua tien, hay yeu cau kiem tra va hoan tien.',
+        targetType: event.orderId ? 'order' : null, targetId: event.orderId || null };
+    }
+
+    if (kind === 'order.submitted' || kind === 'order.approval.approve' || kind === 'order.approval.reject') {
+      const order = await loadOrder(event.orderId);
+      if (!order) return null;
+      const recipients = kind === 'order.submitted' ? await activeUsersByRoles(client, ['accountant','ketoan'])
+        : kind === 'order.approval.reject' ? [order.sale_id]
+        : event.stepNo === 1 ? await activeUsersByRoles(client, ['admin'])
+        : event.stepNo === 2 ? await activeUsersByRoles(client, ['manager','quanly']) : [order.sale_id];
+      if (!recipients.length) return null;
+      return {eventType:kind,eventKey:`${kind}:${event.orderId}:${event.stepNo || 0}`,recipients,
+        title:kind==='order.submitted'?'Don hang cho duyet':kind==='order.approval.reject'?'Don hang bi tu choi':'Cap nhat duyet don',
+        body:kind==='order.approval.reject' ? sanitizeNotificationText(event.reason,400) : 'Vui long xem chi tiet don hang.',targetType:'order',targetId:order.id};
+    }
+
+    if (['refund.requested','refund.approved','refund.rejected','refund.completed'].includes(kind)) {
+      const order = await loadOrder(event.orderId);
+      if (!order) return null;
+      const recipients = kind === 'refund.requested' ? await activeUsersByRoles(client, ['manager','quanly'])
+        : kind === 'refund.approved' ? await activeUsersByRoles(client, ['accountant','ketoan']) : [order.sale_id];
+      if (!recipients.length) return null;
+      const titles = { 'refund.requested':'Yeu cau hoan tien moi', 'refund.approved':'Yeu cau hoan tien da duyet', 'refund.rejected':'Yeu cau hoan tien bi tu choi', 'refund.completed':'Da xac nhan hoan tien' };
+      return { eventType:kind, eventKey:`${kind}:${event.entityId}`, recipients, title:titles[kind], body:kind==='refund.rejected' ? sanitizeNotificationText(event.reason, 400) : 'Vui long xem chi tiet trong don hang.', targetType:'order', targetId:order.id };
+    }
+
     if (kind === 'payment.requested') {
       const order = await loadOrder(event.orderId);
       const recipients = await activeUsersByRoles(client, ['accountant', 'ketoan']);
@@ -531,6 +560,7 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
       event?.request?.id ||
       event?.order?.id ||
       event?.allocation?.id ||
+      event?.hold?.id ||
       event?.paymentId ||
       event?.approvalId ||
       null;
@@ -538,7 +568,7 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
       await recordAudit(client, {
         actorId: typeof event.actor === 'string' ? event.actor : event.actorId ?? event.actor?.id ?? null,
         action: event.type || event.event || 'domain.event',
-        entityType: event.entityType || 'order',
+        entityType: event.entityType || (String(event.type || '').startsWith('vehicle_hold.') ? 'vehicle_hold' : 'order'),
         entityId,
         reason: event.reason ?? null,
       });

@@ -1,3 +1,4 @@
+const {lockQueue}=require('../../shared/vehicle-queue-lock');
 function scopeClause(scope,values,alias='o') {
   if(scope.kind==='all')return 'TRUE';
   if(scope.kind!=='sale'||typeof scope.userId!=='string')throw new Error('Invalid allocation scope');
@@ -5,6 +6,7 @@ function scopeClause(scope,values,alias='o') {
 }
 function createAllocationStore(db) {
   return {
+    async lockQueueForRequest(client,scope,id) {const v=[id],s=scopeClause(scope,v);const row=(await client.query(`SELECT o.id AS order_id,o.variant_id,o.color_id FROM public.allocation_requests r JOIN public.sales_orders o ON o.id=r.order_id WHERE r.id=$1 AND ${s}`,v)).rows[0];if(!row)return null;await lockQueue(client,row.variant_id,row.color_id);return row;},
     async order(client,scope,id,lock=false) {const v=[id],s=scopeClause(scope,v);return (await client.query(`SELECT o.* FROM public.sales_orders o WHERE o.id=$1 AND ${s}${lock?' FOR UPDATE':''}`,v)).rows[0];},
     async request(client,scope,id,lock=false) {const v=[id],s=scopeClause(scope,v);return (await client.query(`SELECT r.* FROM public.allocation_requests r JOIN public.sales_orders o ON o.id=r.order_id WHERE r.id=$1 AND ${s}${lock?' FOR UPDATE OF r':''}`,v)).rows[0];},
     async vehicle(client,id) {return (await client.query('SELECT * FROM public.vehicles WHERE id=$1 FOR UPDATE',[id])).rows[0];},

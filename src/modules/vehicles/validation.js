@@ -1,7 +1,7 @@
 const { invalid, ApiError } = require('../../shared/errors');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const defs = {
-  vehicles: { variantId: 'uuid', colorId: 'uuid', vin: 'str100?', engineNumber: 'str100?', modelYear: 'year?', sourceStatus: 'str50?', availabilityStatus: 'str50', estimatedArrivalDate: 'date?', actualArrivalDate: 'date?', location: 'text?', note: 'text?' },
+  vehicles: { variantId: 'uuid', colorId: 'uuid', internalCode: 'text?', vin: 'str100?', engineNumber: 'str100?', modelYear: 'year?', sourceStatus: 'str50?', availabilityStatus: 'str50', estimatedArrivalDate: 'date?', actualArrivalDate: 'date?', location: 'text?', note: 'text?' },
   batches: { variantId: 'uuid', colorId: 'uuid', quantityRemaining: 'quantity', sourceStatus: 'str50?', estimatedArrivalDate: 'date?', note: 'text?' },
 };
 function id(value, field = 'id') { if (typeof value !== 'string' || !uuid.test(value)) throw invalid(field, 'UUID khong hop le.'); return value; }
@@ -25,7 +25,7 @@ function payload(resource, input, patch = false) {
     else if (type.startsWith('year') && (!Number.isInteger(value) || value < -2147483648 || value > 2147483647)) throw invalid(key, 'Nam khong hop le.');
     else if (type.startsWith('str') || type.startsWith('text')) {
       const max = type.startsWith('str50') ? 50 : type.startsWith('str100') ? 100 : 10000;
-      if (typeof value !== 'string' || !value.trim() || value.length > max) throw invalid(key, 'Chuoi khong hop le.');
+      if (typeof value !== 'string' || !value.trim() || value.includes('\0') || value.length > max) throw invalid(key, 'Chuoi khong hop le.');
     }
   }
   return input;
@@ -45,6 +45,7 @@ function list(query, allowed) {
   const sort=query.sort || '-createdAt'; if (!['createdAt','-createdAt'].includes(sort)) throw invalid('sort','Sap xep khong duoc ho tro.');
   for (const key of ['variantId','colorId','modelId']) if (query[key] !== undefined) id(query[key],key);
   for (const key of ['from','to']) if (query[key] !== undefined) date(query[key],key);
+  if (query.internalCode !== undefined && (!query.internalCode.trim() || query.internalCode.includes('\0') || query.internalCode.length > 10000)) throw invalid('internalCode','Ma noi bo khong hop le.');
   return { ...query, page, pageSize, offset, sort };
 }
 function tag(row) { return `"${row.id}:${row.version}"`; }

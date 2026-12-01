@@ -1,3 +1,5 @@
+const { lockQueues } = require('../../shared/vehicle-queue-lock');
+const { ApiError } = require('../../shared/errors');
 function whereScope(scope,values,alias='o') {
   if(scope.kind==='all') return 'TRUE';
   if(scope.kind!=='sale' || typeof scope.userId!=='string') throw new Error('Invalid order scope');
@@ -13,7 +15,18 @@ function createOrderStore(db) {
       const count=await db.query(`SELECT count(*)::int AS total FROM public.sales_orders o WHERE ${clause}`,v);
       const result=await db.query(`SELECT o.* FROM public.sales_orders o WHERE ${clause} ORDER BY ${sort} ${opt.desc?'DESC':'ASC'}, o.id LIMIT $${v.length+1} OFFSET $${v.length+2}`,[...v,opt.pageSize,(opt.page-1)*opt.pageSize]);
       return {rows:result.rows,total:count.rows[0].total}; },
-    async get(scope,id,client=db,lock=false) {const v=[id],scopeSql=whereScope(scope,v);return (await client.query(`SELECT o.* FROM public.sales_orders o WHERE o.id=$1 AND ${scopeSql}${lock?' FOR UPDATE':''}`,v)).rows[0];},
+    async get(scope,id,client=db,lock=false,changes={}) {
+      const v=[id],scopeSql=whereScope(scope,v);
+      const sql=`SELECT o.* FROM public.sales_orders o WHERE o.id=$1 AND ${scopeSql}`;
+      if(!lock)return (await client.query(sql,v)).rows[0];
+      const snapshot=(await client.query(sql,v)).rows[0];
+      if(!snapshot)return undefined;
+      await lockQueues(client,[{variantId:snapshot.variant_id,colorId:snapshot.color_id},
+        {variantId:changes.variantId??snapshot.variant_id,colorId:changes.colorId??snapshot.color_id}]);
+      const row=(await client.query(`${sql} FOR UPDATE`,v)).rows[0];
+      if(row&&(row.variant_id!==snapshot.variant_id||row.color_id!==snapshot.color_id))throw new ApiError(409,'QUEUE_CHANGED','Cau hinh don da thay doi, vui long thu lai.');
+      return row;
+    },
     async insert(client,data) {return (await client.query(`INSERT INTO public.sales_orders (order_code,customer_id,deal_id,sale_id,purchase_type,variant_id,color_id,sale_price,status,estimated_delivery_date,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'new',$9,$10) RETURNING *`,[data.orderCode,data.customerId,data.dealId??null,data.saleId,data.purchaseType,data.variantId,data.colorId,data.salePrice,data.estimatedDeliveryDate??null,data.note??null])).rows[0];},
     async insertItem(client,orderId,item) {return (await client.query('INSERT INTO public.order_items (order_id,item_type,description,quantity,unit_price,amount,note) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',[orderId,item.itemType,item.description,item.quantity,item.unitPrice,item.amount,item.note??null])).rows[0];},
     async update(client,scope,id,version,data) {const fields={purchaseType:'purchase_type',variantId:'variant_id',colorId:'color_id',salePrice:'sale_price',estimatedDeliveryDate:'estimated_delivery_date',note:'note'};const v=[id,version],clause=whereScope(scope,v); const sets=Object.keys(data).map(k=>{v.push(data[k]);return `${fields[k]} = $${v.length}`});return (await client.query(`UPDATE public.sales_orders o SET ${sets.join(', ')} WHERE o.id=$1 AND o.version=$2 AND ${clause} RETURNING o.*`,v)).rows[0];},

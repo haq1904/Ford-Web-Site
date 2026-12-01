@@ -1,7 +1,7 @@
 const { ApiError, invalid } = require('../../shared/errors');
 const { STOCK_SOURCE, NON_SELLABLE_AVAILABILITY_STATUSES, NON_HELD_AVAILABILITY_STATUSES } = require('./stock-rules');
 const columns = {
-  vehicles: { variantId:'variant_id', colorId:'color_id', vin:'vin', engineNumber:'engine_number', modelYear:'model_year', sourceStatus:'source_status', availabilityStatus:'availability_status', estimatedArrivalDate:'estimated_arrival_date', actualArrivalDate:'actual_arrival_date', location:'location', note:'note' },
+  vehicles: { variantId:'variant_id', colorId:'color_id', internalCode:'internal_code', vin:'vin', engineNumber:'engine_number', modelYear:'model_year', sourceStatus:'source_status', availabilityStatus:'availability_status', estimatedArrivalDate:'estimated_arrival_date', actualArrivalDate:'actual_arrival_date', location:'location', note:'note' },
   batches: { variantId:'variant_id', colorId:'color_id', quantityRemaining:'quantity_remaining', sourceStatus:'source_status', estimatedArrivalDate:'estimated_arrival_date', note:'note' },
 };
 const table = resource => resource === 'vehicles' ? 'vehicles' : resource === 'batches' ? 'vehicle_batches' : (() => { throw new TypeError('Unknown resource'); })();
@@ -13,12 +13,13 @@ function createVehicleStore(db, audit) {
   }
   function translate(error) {
     if (error.code === '23505' && error.constraint === 'vehicles_vin_key') throw new ApiError(409,'DUPLICATE_VIN','VIN da ton tai.');
+    if (error.code === '23505' && error.constraint === 'vehicles_internal_code_unique') throw new ApiError(409,'DUPLICATE_INTERNAL_CODE','Ma noi bo da ton tai.');
     throw error;
   }
   return {
     async get(resource,id) { return (await db.query(`SELECT * FROM public.${table(resource)} WHERE id=$1`,[id])).rows[0] || null; },
     async list(resource, params, scope = { kind: 'all' }) {
-      const t=table(resource); const values=[]; const where=[]; const mapping={ variantId:'variant_id', colorId:'color_id', vin:'vin', availabilityStatus:'availability_status', sourceStatus:'source_status' };
+      const t=table(resource); const values=[]; const where=[]; const mapping={ variantId:'variant_id', colorId:'color_id', internalCode:'internal_code', vin:'vin', availabilityStatus:'availability_status', sourceStatus:'source_status' };
       for (const [key,column] of Object.entries(mapping)) if (params[key] !== undefined) { values.push(params[key]); where.push(`v.${column}=$${values.length}`); }
       for (const [key,op] of [['from','>='],['to','<=']]) if (params[key] !== undefined) { values.push(params[key]); where.push(`v.created_at ${op} $${values.length}::date${key === 'to' ? " + interval '1 day' - interval '1 microsecond'" : ''}`); }
       const scopeKind = typeof scope === 'string' ? scope : scope?.kind;
@@ -53,9 +54,14 @@ function createVehicleStore(db, audit) {
         const row=rows.rows[0]; if (!row) throw new ApiError(404,'NOT_FOUND','Khong tim thay.');
         await authorize(row);
         if (String(row.version)!==version) throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.');
-        if (resource === 'vehicles' && ['vin','variantId','colorId','availabilityStatus'].some(k=>Object.hasOwn(input,k))) {
+        if (resource === 'vehicles' && ['vin','internalCode','variantId','colorId','sourceStatus','availabilityStatus'].some(k=>Object.hasOwn(input,k))) {
           const allocated=await client.query('SELECT 1 FROM public.vehicle_allocations WHERE vehicle_id=$1 AND released_at IS NULL LIMIT 1',[id]);
           if (allocated.rowCount) throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Xe da phan bo can quy trinh duyet.');
+          // The vehicle row is locked above. Keep open claims intact until a
+          // coordinated workflow can expire or transition them atomically.
+          const claimed=await client.query(`SELECT 1 FROM public.vehicle_holds WHERE vehicle_id=$1 AND ended_at IS NULL
+            UNION ALL SELECT 1 FROM public.vehicle_proposals WHERE vehicle_id=$1 AND status IN ('pending','exception_pending') LIMIT 1`,[id]);
+          if (claimed.rowCount) throw new ApiError(409,'VEHICLE_CLAIMED','Xe dang duoc giu hoac de xuat.');
         }
         if (Object.hasOwn(input,'variantId') || Object.hasOwn(input,'colorId')) await activePair(client,input.variantId || row.variant_id,input.colorId || row.color_id);
         const keys=Object.keys(input), map=columns[resource];
@@ -89,6 +95,7 @@ function createVehicleStore(db, audit) {
                 AND vehicle.availability_status = 'available'
                 AND vehicle.vin IS NOT NULL AND btrim(vehicle.vin) <> ''
               AND allocation.vehicle_id IS NULL
+              AND hold.vehicle_id IS NULL AND proposal.vehicle_id IS NULL
               AND vehicle.availability_status <> ALL($${excludedStatusIndex}::text[])
           )::integer AS available_count,
           count(vehicle.id) FILTER (
@@ -96,14 +103,16 @@ function createVehicleStore(db, audit) {
                 AND vehicle.availability_status = 'incoming'
                 AND vehicle.vin IS NOT NULL AND btrim(vehicle.vin) <> ''
               AND allocation.vehicle_id IS NULL
+              AND hold.vehicle_id IS NULL AND proposal.vehicle_id IS NULL
               AND vehicle.availability_status <> ALL($${excludedStatusIndex}::text[])
           )::integer AS incoming_count,
           count(vehicle.id) FILTER (
-            WHERE allocation.vehicle_id IS NOT NULL
+            WHERE (allocation.vehicle_id IS NOT NULL OR hold.vehicle_id IS NOT NULL OR proposal.vehicle_id IS NOT NULL)
               AND vehicle.availability_status <> ALL($${nonHeldStatusIndex}::text[])
           )::integer AS held,
           count(vehicle.id) FILTER (
             WHERE allocation.vehicle_id IS NULL
+              AND hold.vehicle_id IS NULL AND proposal.vehicle_id IS NULL
               AND vehicle.availability_status <> ALL($${excludedStatusIndex}::text[])
                 AND (vehicle.vin IS NULL OR btrim(vehicle.vin) = ''
                   OR NOT ((vehicle.source_status IS NOT DISTINCT FROM $${sourceAvailableIndex} AND vehicle.availability_status = 'available')
@@ -116,6 +125,10 @@ function createVehicleStore(db, audit) {
         LEFT JOIN public.vehicles vehicle ON vehicle.variant_id=v.id AND vehicle.color_id=c.id
         LEFT JOIN public.vehicle_allocations allocation
           ON allocation.vehicle_id=vehicle.id AND allocation.released_at IS NULL
+        LEFT JOIN public.vehicle_holds hold
+          ON hold.vehicle_id=vehicle.id AND hold.ended_at IS NULL
+        LEFT JOIN public.vehicle_proposals proposal
+          ON proposal.vehicle_id=vehicle.id AND proposal.status IN ('pending','exception_pending')
         WHERE ${where.join(' AND ')}
         GROUP BY m.id,v.id,c.id
         ORDER BY m.id,v.id,c.id`,args)).rows.map(row => ({

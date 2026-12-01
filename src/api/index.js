@@ -32,6 +32,13 @@ const { createDealRouter } = require('../modules/deals/router');
 const { createOrderStore } = require('../modules/orders/store');
 const { createOrderService } = require('../modules/orders/service');
 const { createOrderRouter } = require('../modules/orders/router');
+const { createHoldStore } = require('../modules/order-workflow/hold-store');
+const { createHoldService } = require('../modules/order-workflow/hold-service');
+const { createHoldRouter } = require('../modules/order-workflow/hold-router');
+const { createOrderApprovalStore } = require('../modules/order-workflow/approval-store');
+const { createOrderApprovalWorkflow } = require('../modules/order-workflow/approval-service');
+const { createOrderApprovalRouter } = require('../modules/order-workflow/approval-router');
+const { createApprovalHooks } = require('../modules/order-workflow/approval-hooks');
 
 const { createAllocationStore } = require('../modules/allocations/store');
 const { createAllocationService } = require('../modules/allocations/service');
@@ -40,6 +47,13 @@ const { createAllocationRouter } = require('../modules/allocations/router');
 const { createPaymentStore } = require('../modules/payments/store');
 const { createPaymentService } = require('../modules/payments/service');
 const { createPaymentRouter } = require('../modules/payments/router');
+const { createRefundStore } = require('../modules/refunds/store');
+const { createRefundService } = require('../modules/refunds/service');
+const { createRefundRouter } = require('../modules/refunds/router');
+const { createProposalStore } = require('../modules/vehicle-proposals/store');
+const { createProposalService } = require('../modules/vehicle-proposals/service');
+const { createProposalRouter } = require('../modules/vehicle-proposals/router');
+const { ApiError } = require('../shared/errors');
 
 const { createFinanceStore } = require('../modules/finance/store');
 const { createFinanceService } = require('../modules/finance/service');
@@ -48,6 +62,7 @@ const { createFinanceRouter } = require('../modules/finance/router');
 const { createDocumentStore } = require('../modules/documents/store');
 const { createDocumentService } = require('../modules/documents/service');
 const { createDocumentRouter } = require('../modules/documents/router');
+const { createDocumentWorkflowHooks, assertCurrentSignedContract } = require('../modules/documents/workflow-hooks');
 
 const { createRegistrationStore } = require('../modules/registration/store');
 const { createRegistrationWriter } = require('../modules/registration/writer');
@@ -111,6 +126,52 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     notificationStream,
     overrides,
   });
+  const holdService = createHoldService({
+    db, store: createHoldStore(db), executeIdempotent: adapters.executeIdempotent,
+    recordEvent: adapters.recordEvents,
+    authorize: async actor => (await policies.ctxLoader.forActor(actor)).roleSet.has('sale'),
+  });
+  const holdRouter = createHoldRouter({ service: holdService, authenticate, verifyCsrf });
+  const approvalHooks = createApprovalHooks();
+  const approvalWorkflow = createOrderApprovalWorkflow({
+    store: createOrderApprovalStore(db), ...approvalHooks,
+    beforeSubmit: async (client, context) => { await assertCurrentSignedContract(client, context.order); return approvalHooks.beforeSubmit(client, context); },
+    beforeApprove: async (client, context) => { if (context.stepNo === 1) await assertCurrentSignedContract(client, context.order); return approvalHooks.beforeApprove(client, context); },
+    executeIdempotent: adapters.executeIdempotent, recordEvent: adapters.recordEvents,
+    assertOrderVersion: policies.handovers.assertOrderVersion,
+    authorizeAction: async (actor, action, step) => {
+      const roles = (await policies.ctxLoader.forActor(actor)).roleSet;
+      return action === 'submit' ? roles.has('sale') : roles.has(({1:'accountant',2:'admin',3:'manager'})[step]);
+    },
+    authorizeOrder: async (_client, actor, action, order) => action !== 'submit' || order.sale_id === actor,
+  });
+  const orderApprovalRouter = createOrderApprovalRouter({ service: approvalWorkflow, authenticate, verifyCsrf });
+  const refundService = createRefundService({
+    store: createRefundStore(db), executeIdempotent: adapters.executeIdempotent, recordEvents: adapters.recordEvents,
+    authorize: async (actor, action, order) => {
+      const ctx = await policies.ctxLoader.forActor(actor);
+      if (action === 'create') return ctx.roleSet.has('sale') && order.sale_id === actor;
+      if (action === 'decide') return ctx.roleSet.has('manager');
+      if (action === 'complete') return ctx.roleSet.has('accountant');
+      return ctx.roleSet.has('manager') || ctx.roleSet.has('accountant') || (ctx.roleSet.has('sale') && order.sale_id === actor);
+    },
+    assertEligible: async (_tx, { order }) => {
+      if (!order.cancelled_at && !order.deleted_at && order.status !== 'cancelled') throw new ApiError(422,'BUSINESS_RULE_UNMET','Don chua co su kien can hoan tien.');
+    },
+    verifyEvidence: async (tx, actor, fileId) => {
+      const { rowCount } = await tx.query("SELECT 1 FROM public.stored_files WHERE id=$1 AND uploaded_by=$2 AND lower(mime_type) IN ('image/jpeg','image/png','application/pdf')", [fileId, actor]);
+      return rowCount > 0;
+    },
+  });
+  const refundRouter = createRefundRouter({ service: refundService, authenticate, verifyCsrf });
+  const proposalService = createProposalService({ db, store: createProposalStore(db), executeIdempotent: adapters.executeIdempotent,
+    recordEvents: adapters.recordEvents, authorize: async (actor, action) => {
+      const roles = (await policies.ctxLoader.forActor(actor)).roleSet;
+      if (action === 'decideException') return roles.has('manager');
+      if (['queue','read'].includes(action)) return roles.has('admin') || roles.has('manager');
+      return roles.has('admin');
+    } });
+  const proposalRouter = createProposalRouter({ service: proposalService, authenticate, verifyCsrf });
 
   // 1. Accounts (requires separate user.manage permission; path-guarded so authorize doesn't block sibling modules)
   const accountRouter = createAccountRouter({
@@ -192,6 +253,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       assertOrderChange: policies.orders.assertOrderChange,
       executeIdempotent: adapters.executeIdempotent,
       calculateAdjustments: overrides.calculateAdjustments,
+      attachHold: holdService.attachToLockedOrder,
     }),
     authenticate,
     verifyCsrf,
@@ -258,9 +320,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       store: createDocumentStore(db),
       executeIdempotent: adapters.executeIdempotent,
       assertOrderVersion: policies.documents.assertOrderVersion,
-      assertDocumentEditable: policies.documents.assertDocumentEditable,
-      assertFileAccess: policies.documents.assertFileAccess,
-      buildSnapshot: policies.documents.buildSnapshot,
+      ...createDocumentWorkflowHooks(),
       assertDraftClauses: policies.documents.assertDraftClauses,
       recordEvents: adapters.recordEvents,
     }),
@@ -383,11 +443,15 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
 
   api.use(reportingRouter);
   api.use(vehiclesRouter);
+  api.use(holdRouter);
   api.use(customerRouter);
   api.use(dealRouter);
   api.use(orderRouter);
+  api.use(orderApprovalRouter);
   api.use(allocationRouter);
+  api.use(proposalRouter);
   api.use(paymentRouter);
+  api.use(refundRouter);
   api.use(financeRouter);
   api.use(documentRouter);
   api.use(registrationRouter);

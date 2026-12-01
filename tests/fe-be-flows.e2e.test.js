@@ -115,9 +115,12 @@ function createInMemoryState(passwordHash) {
     customers: [],
     deals: [],
     sales_orders: [],
+    order_approval_steps: [],
     order_items: [],
     allocation_requests: [],
     vehicle_allocations: [],
+    vehicle_holds: [],
+    vehicle_proposals: [],
     payment_requests: [],
     payment_confirmations: [],
     ford_order_requests: [],
@@ -373,7 +376,18 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       return { rows: [], rowCount: 1 };
     }
 
+    if (/^SELECT 1 FROM public\.order_approval_steps WHERE order_id = \$1 AND status = 'approved' LIMIT 1$/i.test(sql)) {
+      const exists = state.order_approval_steps.some(step => step.order_id === params[0] && step.status === 'approved');
+      return { rows: exists ? [{ '?column?': 1 }] : [], rowCount: exists ? 1 : 0 };
+    }
     // 6. allocation_requests & vehicle_allocations
+    if (/^SELECT o\.id AS order_id,o\.variant_id,o\.color_id FROM public\.allocation_requests r JOIN public\.sales_orders o ON o\.id=r\.order_id WHERE r\.id=\$1/i.test(sql)) {
+      const request = state.allocation_requests.find(r => r.id === params[0]);
+      const order = request && state.sales_orders.find(o => o.id === request.order_id);
+      const saleMatch = /o\.sale_id\s*=\s*\$(\d+)/i.exec(sql);
+      if (!order || (saleMatch && order.sale_id !== params[Number(saleMatch[1]) - 1])) return { rows: [], rowCount: 0 };
+      return { rows: [{ order_id: order.id, variant_id: order.variant_id, color_id: order.color_id }], rowCount: 1 };
+    }
     if (/SELECT COALESCE\(SUM\(c\.amount\), 0\) >= 50000000 AS sufficient/i.test(sql)) {
       const payments = state.payment_requests.filter(p => p.order_id === params[0] && p.payment_type === 'deposit' && p.status === 'confirmed');
       let total = 0; let ambiguous = false;
@@ -420,6 +434,11 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       const exists = state.vehicle_allocations.some(a => a.vehicle_id === params[0] && a.released_at === null);
       return { rows: exists ? [{ '?column?': 1 }] : [], rowCount: exists ? 1 : 0 };
     }
+    if (/^SELECT 1 FROM public\.vehicle_holds WHERE vehicle_id = \$1 AND ended_at IS NULL\s+UNION ALL\s+SELECT 1 FROM public\.vehicle_proposals/i.test(sql)) {
+      const exists = state.vehicle_holds.some(h => h.vehicle_id === params[0] && h.ended_at === null)
+        || state.vehicle_proposals.some(p => p.vehicle_id === params[0] && ['pending', 'exception_pending'].includes(p.status));
+      return { rows: exists ? [{ '?column?': 1 }] : [], rowCount: exists ? 1 : 0 };
+    }
     if (/^INSERT INTO public\.vehicle_allocations/i.test(sql)) {
       if (state.vehicle_allocations.some(a => a.vehicle_id === params[2] && a.released_at === null)) {
         const err = new Error('duplicate key value violates unique constraint');
@@ -457,9 +476,24 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 7. payment_requests & payment_confirmations
-    if (/^SELECT o\.id AS order_id FROM public\.sales_orders o JOIN public\.payment_requests p ON p\.order_id=o\.id WHERE p\.id=\$1 FOR UPDATE OF o$/i.test(sql)) {
+    if (/^SELECT 1 FROM public\.vehicle_holds WHERE order_id=\$1 AND ended_at IS NULL AND expires_at<=clock_timestamp\(\) LIMIT 1$/i.test(sql)) {
+      const exists = state.vehicle_holds.some(h => h.order_id === params[0] && h.ended_at === null && new Date(h.expires_at) <= new Date());
+      return { rows: exists ? [{ '?column?': 1 }] : [], rowCount: exists ? 1 : 0 };
+    }
+    if (/^SELECT id FROM public\.sales_orders WHERE id=\$1 FOR UPDATE$/i.test(sql)) {
+      const order = state.sales_orders.find(o => o.id === params[0]);
+      return { rows: order ? [{ id: order.id }] : [], rowCount: order ? 1 : 0 };
+    }
+    if (/^SELECT 1 FROM public\.payment_requests p\s+WHERE p\.order_id=\$1 AND p\.id<>\$2 AND p\.payment_type='deposit'/i.test(sql)) {
+      const exists = state.payment_requests.some(p => p.order_id === params[0] && p.id !== params[1] && p.payment_type === 'deposit' &&
+        (p.status === 'confirmed' || state.payment_confirmations.some(c => c.payment_request_id === p.id && c.decision === 'confirmed')));
+      return { rows: exists ? [{ '?column?': 1 }] : [], rowCount: exists ? 1 : 0 };
+    }
+    if (/^SELECT pg_advisory_xact_lock\(/i.test(sql)) return { rows: [{}], rowCount: 1 };
+    if (/^SELECT o\.id AS order_id,o\.variant_id,o\.color_id FROM public\.sales_orders o JOIN public\.payment_requests p ON p\.order_id=o\.id WHERE p\.id=\$1(?: FOR UPDATE OF o)?$/i.test(sql)) {
       const p = state.payment_requests.find(x => x.id === params[0]);
-      return { rows: p ? [{ order_id: p.order_id }] : [], rowCount: p ? 1 : 0 };
+      const order = p && state.sales_orders.find(o => o.id === p.order_id);
+      return { rows: order ? [{ order_id: order.id, variant_id:order.variant_id, color_id:order.color_id }] : [], rowCount: order ? 1 : 0 };
     }
     if (/^SELECT .* FROM public\.payment_requests p WHERE p\.id=\$1 FOR UPDATE OF p$/i.test(sql)) {
       const p = state.payment_requests.find(x => x.id === params[0]);
@@ -1165,9 +1199,21 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
     });
 
     await t.test('Flow 3: Sale Requests Payment -> Accountant Confirms Receipt (Role Separation)', async () => {
+      const duplicate = await apiFetch(sale, 'POST', `/api/v1/orders/${order1Id}/payment-requests`, {
+        body: { paymentType: 'deposit', amount: '50000000' },
+        headers: { 'X-CSRF-Token': sale.csrfToken, 'Idempotency-Key': randomUUID() },
+      });
+      assert.equal(duplicate.status, 201);
+      const accountantForDuplicate = await loginAs('accountant');
+      const duplicateDecision = await apiFetch(accountantForDuplicate, 'POST', `/api/v1/payment-requests/${duplicate.body.data.id}/confirm`, {
+        body: { confirmedAmount: '50000000' },
+        headers: { 'X-CSRF-Token': accountantForDuplicate.csrfToken, 'Idempotency-Key': randomUUID(), 'If-Match': duplicate.headers.get('etag') },
+      });
+      assert.equal(duplicateDecision.status, 409);
+      assert.equal(duplicateDecision.body.error.code, 'DEPOSIT_ALREADY_CONFIRMED');
       const payCreate = await apiFetch(sale, 'POST', `/api/v1/orders/${order1Id}/payment-requests`, {
         body: {
-          paymentType: 'deposit',
+          paymentType: 'installment',
           amount: '50000000',
           paymentDate: '2026-11-28',
           method: 'bank_transfer',

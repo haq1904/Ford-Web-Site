@@ -63,6 +63,9 @@ test('Stock query uses only confirmed source labels and never lets terminal stat
   assert.match(seen.sql,/vehicle\.source_status=\$1/);
   assert.match(seen.sql,/vehicle\.source_status=\$2/);
   assert.match(seen.sql,/allocation\.vehicle_id IS NOT NULL/);
+  assert.match(seen.sql,/hold\.vehicle_id IS NULL AND proposal\.vehicle_id IS NULL/);
+  assert.match(seen.sql,/hold\.ended_at IS NULL/);
+  assert.match(seen.sql,/proposal\.status IN \('pending','exception_pending'\)/);
   assert.deepEqual(seen.params,['Sẵn','OK2S',['held','allocated','sold','delivered','locked','unavailable'],['sold','delivered','locked','unavailable']]);
 });
 test('store and router refuse missing security dependencies',()=>{

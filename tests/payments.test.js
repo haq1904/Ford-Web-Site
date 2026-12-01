@@ -3,9 +3,9 @@ const {createPaymentService,amount}=require('../src/modules/payments/service');
 const {createPaymentRouter}=require('../src/modules/payments/router');
 const {createPaymentStore}=require('../src/modules/payments/store');
 const sale='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountant='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', order='cccccccc-cccc-4ccc-8ccc-cccccccccccc', payment='dddddddd-dddd-4ddd-8ddd-dddddddddddd', key='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
-function setup({type='deposit',mayReadEvidence=false,authorizeOrder=async()=>true,verifyFile=async()=>true}={}){
+function setup({type='deposit',mayReadEvidence=false,authorizeOrder=async()=>true,verifyFile=async()=>true,alreadyConfirmed=false}={}){
  let row={id:payment,created_at:'2026-01-01',updated_at:'2026-01-01',order_id:order,payment_type:type,amount:'50000000.00',payment_date:null,method:null,evidence_file_id:null,requested_by:sale,status:'pending',note:null,version:'1'};let decisions=0;const cache=new Map();
- const store={async get(){return {...row};},async lockPaymentForFinancialWrite(){return {...row};},async create(_tx,actor,_order,data){row={...row,requested_by:actor,payment_type:data.paymentType,amount:data.amount,evidence_file_id:data.evidenceFileId??null};return {...row};},async decide(_tx,actor,_id,status,body){decisions++;row={...row,status,version:'2'};return {request:{...row},confirmation:{id:payment,created_at:'2026',payment_request_id:payment,decision:status,confirmed_amount:body.confirmedAmount??null,actor_id:actor,reason:body.reason??null,evidence_note:null,decided_at:'2026'}};}};
+ const store={async get(){return {...row};},async lockOrderForPayment(){return true;},async lockPaymentForFinancialWrite(){return {...row};},async hasExpiredOpenHold(){return false;},async hasOtherConfirmedDeposit(){return alreadyConfirmed;},async create(_tx,actor,_order,data){row={...row,requested_by:actor,payment_type:data.paymentType,amount:data.amount,evidence_file_id:data.evidenceFileId??null};return {...row};},async decide(_tx,actor,_id,status,body){decisions++;row={...row,status,version:'2'};return {request:{...row},confirmation:{id:payment,created_at:'2026',payment_request_id:payment,decision:status,confirmed_amount:body.confirmedAmount??null,actor_id:actor,reason:body.reason??null,evidence_note:null,decided_at:'2026'}};}};
  const deps={store,authorize:async(actor,action)=>actor===sale&&['create','read'].includes(action)?'own':actor===accountant?'all':null,authorizeOrder,verifyFile,canViewEvidence:async()=>mayReadEvidence,recordAudit:async()=>{},recordEvent:async()=>{},idempotency:{async run(ctx,fn){const k=ctx.actorId+ctx.key;if(!cache.has(k))cache.set(k,await fn({}));return cache.get(k);}}};
  return {service:createPaymentService(deps),count:()=>decisions};
 }
@@ -21,6 +21,13 @@ test('sale cannot confirm; repeated confirm returns one result and mismatches ar
  const b=await service.decide(accountant,payment,'confirm',{confirmedAmount:'50000000.00'},header,key);
  assert.deepEqual(a,b);assert.equal(count(),1);assert.equal(a.data.request.status,'confirmed');
 });
+test('accountant cannot confirm a second deposit but can reject a new request',async()=>{
+ const a=setup({alreadyConfirmed:true});
+ await assert.rejects(()=>a.service.decide(accountant,payment,'confirm',{confirmedAmount:'50000000'},`"${payment}:1"`,key),{status:409,code:'DEPOSIT_ALREADY_CONFIRMED'});
+ assert.equal(a.count(),0);
+ const b=setup({alreadyConfirmed:true});
+ assert.equal((await b.service.decide(accountant,payment,'reject',{reason:'Sai chung tu'},`"${payment}:1"`,key)).data.request.status,'rejected');
+});
 test('reference checks deny unauthorized order and file; evidence is hidden',async()=>{
  const denied=setup({authorizeOrder:async()=>false});
  await assert.rejects(()=>denied.service.create(sale,order,{paymentType:'deposit',amount:'1.00'},key),{status:404});
@@ -32,6 +39,14 @@ test('reference checks deny unauthorized order and file; evidence is hidden',asy
 test('bank disbursement is blocked until approved loan workflow is provided',async()=>{
  const {service,count}=setup({type:'bank_disbursement'});
  await assert.rejects(()=>service.decide(accountant,payment,'confirm',{confirmedAmount:'50000000'},`"${payment}:1"`,key),{status:422,code:'BUSINESS_RULE_UNCONFIGURED'});assert.equal(count(),0);
+});
+test('full payment may be submitted and is only recorded as received after accountant confirmation',async()=>{
+ const {service}=setup({type:'full'});
+ const requested=await service.create(sale,order,{paymentType:'full',amount:'50000000'},key);
+ assert.equal(requested.data.paymentType,'full');
+ assert.equal(requested.data.status,'pending');
+ const confirmed=await service.decide(accountant,payment,'confirm',{confirmedAmount:'50000000'},requested.etag,'11111111-1111-4111-8111-111111111111');
+ assert.equal(confirmed.data.request.status,'confirmed');
 });
 test('deny missing mandatory integrations and missing version',async()=>{
  assert.throws(()=>createPaymentService({}),/require/);assert.throws(()=>createPaymentRouter({}),/requires/);
@@ -63,10 +78,17 @@ test('approved adjustment workflow requires manager approval before accountant s
  const settled=await service.settleAdjustment(accountant,adjustment,{},approved.etag,'55555555-5555-4555-8555-555555555555');
  assert.equal(settled.data.status,'settled');assert.equal(settled.data.settledAt,'2026-01-03');assert.equal(settled.data.adjustmentType,'refund');assert.ok(locks.includes('order,payment'));assert.ok(locks.filter(x=>x==='adjustment').length>=2);
 });
-test('financial writers lock the sales order before the payment request',async()=>{
- const queries=[];const tx={query:async sql=>{queries.push(sql);return {rows:[{id:payment,order_id:order,status:'confirmed',version:'1'}]};}};
+test('financial writers lock queue before sales order and payment request',async()=>{
+ const queries=[];const tx={query:async sql=>{queries.push(sql);return {rows:[{id:payment,order_id:order,variant_id:'variant',color_id:'color',status:'confirmed',version:'1'}]};}};
  const store=createPaymentStore({query:async()=>({rows:[]})});await store.lockPaymentForFinancialWrite(tx,payment);
- assert.equal(queries.length,2);assert.match(queries[0],/public\.sales_orders o JOIN public\.payment_requests p/i);assert.match(queries[0],/FOR UPDATE OF o/i);assert.match(queries[1],/FROM public\.payment_requests p WHERE p\.id=\$1 FOR UPDATE OF p/i);
+ assert.equal(queries.length,4);assert.doesNotMatch(queries[0],/FOR UPDATE/);assert.match(queries[1],/pg_advisory_xact_lock/);assert.match(queries[2],/FOR UPDATE OF o/i);assert.match(queries[3],/FROM public\.payment_requests p WHERE p\.id=\$1 FOR UPDATE OF p/i);
+});
+test('payment write fails if order configuration changes while waiting for queue lock',async()=>{
+ let call=0;
+ const tx={query:async()=>{call++;return {rows:[{order_id:order,variant_id:call===3?'changed':'variant',color_id:'color'}]};}};
+ const store=createPaymentStore({query:async()=>({rows:[]})});
+ await assert.rejects(()=>store.lockPaymentForFinancialWrite(tx,payment),{status:409,code:'QUEUE_CHANGED'});
+ assert.equal(call,3);
 });
 test('rejected refund records the correct event and cannot be settled',async()=>{
  const events=[];const adjustment='11111111-1111-4111-8111-111111111111';

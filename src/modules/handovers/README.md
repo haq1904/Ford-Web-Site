@@ -1,4 +1,10 @@
-# Vehicle handover module (not mounted)
+# Vehicle handover module
+
+The router is mounted in `src/api/index.js`. `readiness.js` exports `checkHandoverConditions` as an integration-ready policy; it is not enabled unless the composition root explicitly supplies it. It checks the three order approvals; exact confirmed receipts and any unresolved adjustments/refunds; for bank loans it additionally requires recorded disbursement at least equal to `expected_financed_amount`; an issued invoice; a completed registration with plate and file; an active allocation matching the inspected vehicle and configuration; a signed handover document linked to the same order; and the Sale's inspection and existing checklist results. It does not count an approval notice as a receipt. Monetary arithmetic is PostgreSQL numeric.
+
+The status/identifier values `invoices.status='issued'`, `registration_cases.status='completed'`, and `documents.document_type='handover'` are integration conventions that must match the writers. An empty additional checklist is accepted because the approved workflow requires the inspection rather than any defined list of extra checklist codes. A handover created before allocation receives its vehicle on inspection; the inspection update requires an active allocation. `signedDocumentId` refers to `documents.id`, not a version or file ID.
+
+Completion must not be enabled until all writers that can modify the checked evidence lock the order before their changes, including inserts; row locks by the reader cannot prevent phantom inserts from writers that do not cooperate. Receipt updates, refunds, document version creation and registration updates must be audited for compatible lock order, and bank-loan finance rules must be confirmed. Unit tests use mocks. A read-only EXPLAIN of the readiness query succeeded against the Supabase test schema, but no actual data, transaction, race, or end-to-end test has been run.
 
 Implements by-order get/create, detail/PATCH handover, checklist list/get/PATCH, readiness and complete. Checklist item detail is an addition to obtain ETag for PATCH. No checklist item is automatically created, ticked or signed; approved checklist initialization needs a separately reviewed integration. Lists are currently unpaginated.
 

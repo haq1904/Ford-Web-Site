@@ -91,6 +91,14 @@ function setupFixture() {
       handoverRow = { ...handoverRow, note, version: String(Number(version) + 1) };
       return handoverRow;
     },
+    async hasIssuedInvoice() { return true; },
+    async hasActiveAllocation() { return true; },
+    async ownsInspectionPhoto() { return true; },
+    async confirmInspection(_client, id, version, actor, fileId) {
+      if (id !== handoverId || version !== handoverRow.version) return null;
+      handoverRow = { ...handoverRow, inspection_confirmed_by: actor, inspection_confirmed_at: '2026-11-28T00:00:00Z', inspection_photo_file_id: fileId, version: String(Number(version) + 1) };
+      return handoverRow;
+    },
     async updateItem(_client, id, version, actor, input) {
       if (id !== itemId || version !== itemRow.version) return null;
       itemRow = {
@@ -102,6 +110,7 @@ function setupFixture() {
       };
       return itemRow;
     },
+    async completeOrder(_client, id) { if (id !== orderId) return null; orderRow = { ...orderRow, status: 'delivered', locked_at: '2026-11-28', completed_at: '2026-11-28' }; return orderRow; },
     async complete(_client, id, version, input) {
       if (id !== handoverId || version !== handoverRow.version) return null;
       handoverRow = {
@@ -162,6 +171,7 @@ function setupFixture() {
     store,
     events,
     getHandover: () => handoverRow,
+    getOrder: () => orderRow,
     getItem: () => itemRow,
     setConditionConfig: (cfg) => { conditionConfig = cfg; }
   };
@@ -300,7 +310,7 @@ test('readiness check reports blockers or readiness', async () => {
 });
 
 test('complete requires valid date, document ID and met conditions', async () => {
-  const { service, events, setConditionConfig } = setupFixture();
+  const { service, events, setConditionConfig, getOrder } = setupFixture();
   const policy = { scope: { kind: 'sale', userId: actorId } };
 
   // Invalid date
@@ -344,8 +354,28 @@ test('complete requires valid date, document ID and met conditions', async () =>
   });
 
   assert.equal(res.data.status, 'delivered');
+  assert.equal(getOrder().status, 'delivered');
+  assert.ok(getOrder().locked_at);
+  assert.ok(getOrder().completed_at);
   assert.equal(res.data.signedDocumentId, signedDocId);
   assert.equal(events.some(e => e.type === 'handover.delivered'), true);
+});
+
+test('inspection requires an issued invoice and a photo owned by the sale', async () => {
+  const { service, store } = setupFixture();
+  const policy = { scope: { kind: 'sale', userId: actorId } };
+  store.hasIssuedInvoice = async () => false;
+  await assert.rejects(service.confirmInspection(policy, actorId, idempotencyKey, handoverId, `"${handoverId}:1"`, { fileId: signedDocId }), e => e.code === 'BUSINESS_RULE_UNMET');
+  store.hasIssuedInvoice = async () => true;
+  store.ownsInspectionPhoto = async () => false;
+  await assert.rejects(service.confirmInspection(policy, actorId, idempotencyKey, handoverId, `"${handoverId}:1"`, { fileId: signedDocId }), e => e.code === 'NOT_FOUND');
+  store.ownsInspectionPhoto = async () => true;
+  store.hasActiveAllocation = async () => false;
+  await assert.rejects(service.confirmInspection(policy, actorId, idempotencyKey, handoverId, `"${handoverId}:1"`, { fileId: signedDocId }), e => e.code === 'BUSINESS_RULE_UNMET');
+  store.hasActiveAllocation = async () => true;
+  const result = await service.confirmInspection(policy, actorId, idempotencyKey, handoverId, `"${handoverId}:1"`, { fileId: signedDocId });
+  assert.equal(result.data.inspectionConfirmedBy, actorId);
+  assert.equal(result.data.inspectionPhotoFileId, signedDocId);
 });
 
 function request(app, method, url, body, headers = {}) {

@@ -5,7 +5,9 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test tests/*.test.js",
-    "cleanup:profile-avatars": "node scripts/cleanup-profile-avatars.js"
+    "cleanup:profile-avatars": "node scripts/cleanup-profile-avatars.js",
+    "expire:vehicle-holds": "node scripts/expire-vehicle-holds.js",
+    "worker:vehicle-holds": "node scripts/expire-vehicle-holds.js --watch"
   },
   "engines": {
     "node": ">=24 <27"

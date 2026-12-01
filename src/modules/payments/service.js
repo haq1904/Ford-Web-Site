@@ -1,7 +1,7 @@
 const {ApiError,invalid}=require('../../shared/errors');
 const {createPaymentAdjustmentWorkflow,adjustmentDto: workflowAdjustmentDto}=require('./adjustments');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TYPES=['deposit','installment','customer_equity','bank_disbursement'];
+const TYPES=['deposit','full','installment','customer_equity','bank_disbursement'];
 const missing=()=>new ApiError(404,'NOT_FOUND','Khong tim thay yeu cau thanh toan.');
 function id(v,k='id'){if(typeof v!=='string'||!UUID.test(v))throw invalid(k,'UUID khong hop le.');return v;}
 function object(v,keys){if(!v||typeof v!=='object'||Array.isArray(v))throw invalid(null,'Can doi tuong JSON.');for(const k of Object.keys(v))if(!keys.includes(k))throw invalid(k,'Truong khong duoc ho tro.');}
@@ -46,7 +46,7 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
    for(const [name,max] of [['method',30],['note',10000]])if(body[name]!==undefined)data[name]=body[name]===null?null:text(body[name],name,max);
    if(body.evidenceFileId!==undefined)data.evidenceFileId=body.evidenceFileId===null?null:id(body.evidenceFileId,'evidenceFileId');
    const stored=await idempotency.run({actorId:actor,key:key(idemKey),operation:'payment.create',resourceId:orderId,body},async tx=>{
-    await orderCheck(tx,actor,'create',orderId);if(data.evidenceFileId&&await verifyFile(tx,actor,data.evidenceFileId,orderId)!==true)throw missing();
+    await orderCheck(tx,actor,'create',orderId);if(!await store.lockOrderForPayment(tx,orderId))throw missing();await orderCheck(tx,actor,'create',orderId);if(data.evidenceFileId&&await verifyFile(tx,actor,data.evidenceFileId,orderId)!==true)throw missing();
     const row=await store.create(tx,actor,orderId,data);await recordAudit(tx,{actorId:actor,action:'payment.requested',entityId:row.id});await recordEvent(tx,{actorId:actor,event:'payment.requested',paymentId:row.id,orderId});
     return row;
    });
@@ -63,7 +63,9 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
     const row=await store.lockPaymentForFinancialWrite(tx,paymentId);if(!row)throw missing();await orderCheck(tx,actor,decision,row.order_id);
     if(String(row.version)!==expected)throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.');
     if(row.status!=='pending')throw new ApiError(409,'INVALID_TRANSITION','Yeu cau da duoc xu ly.');
+    if(decision==='confirm' && await store.hasExpiredOpenHold(tx,row.order_id))throw new ApiError(409,'HOLD_EXPIRED','Luot giu xe da het han; can xu ly het han truoc.');
     if(decision==='confirm'&&amount(row.amount)!==clean.confirmedAmount)throw new ApiError(422,'BUSINESS_RULE_UNMET','So tien xac nhan phai bang yeu cau.');
+    if(decision==='confirm'&&row.payment_type==='deposit'&&await store.hasOtherConfirmedDeposit(tx,row.order_id,paymentId))throw new ApiError(409,'DEPOSIT_ALREADY_CONFIRMED','Don da co khoan coc duoc xac nhan.');
     if(decision==='confirm'&&row.payment_type==='bank_disbursement'){
       if(typeof applyDisbursement!=='function'||await applyDisbursement(tx,actor,row)!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh quy trinh giai ngan.');
     }
