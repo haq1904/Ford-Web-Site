@@ -69,15 +69,19 @@
 
       confirmBtn.textContent = options.confirmText || 'Xác nhận';
       cancelBtn.textContent = options.cancelText || 'Hủy bỏ';
+      confirmBtn.disabled = false;
+      confirmBtn.style.display = options.hideConfirm ? 'none' : '';
 
       // Style variant
-      confirmBtn.className = 'btn ' + (options.variant === 'danger' ? 'btn-primary' : 'btn-primary');
+      confirmBtn.className = 'btn ' + (options.variant === 'danger' ? 'btn-danger' : 'btn-primary');
       if (options.variant === 'danger') {
         confirmBtn.style.backgroundColor = 'var(--pmf-error)';
         confirmBtn.style.borderColor = 'var(--pmf-error)';
+        confirmBtn.style.color = '#ffffff';
       } else {
         confirmBtn.style.backgroundColor = '';
         confirmBtn.style.borderColor = '';
+        confirmBtn.style.color = '';
       }
 
       currentOnConfirm = options.onConfirm || null;
@@ -93,15 +97,36 @@
     if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
 
     if (confirmBtn) {
-      confirmBtn.addEventListener('click', function () {
+      confirmBtn.addEventListener('click', async function () {
+        if (confirmBtn.disabled) return;
+        const originalText = confirmBtn.textContent;
+        let shouldClose = true;
         if (typeof currentOnConfirm === 'function') {
-          currentOnConfirm();
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Đang xử lý...';
+          try {
+            const result = await currentOnConfirm();
+            if (result === false) {
+              shouldClose = false;
+            }
+          } catch (err) {
+            shouldClose = false;
+            if (typeof window.pmfToast === 'function') {
+              const msg = window.pmfApi ? window.pmfApi.formatApiError(err) : (err?.message || 'Thao tác thất bại.');
+              window.pmfToast(msg, 'error');
+            }
+          } finally {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = originalText;
+          }
         }
-        root.classList.remove('is-open');
-        root.setAttribute('aria-hidden', 'true');
-        document.body.style.overflow = '';
-        currentOnConfirm = null;
-        currentOnCancel = null;
+        if (shouldClose) {
+          root.classList.remove('is-open');
+          root.setAttribute('aria-hidden', 'true');
+          document.body.style.overflow = '';
+          currentOnConfirm = null;
+          currentOnCancel = null;
+        }
       });
     }
 

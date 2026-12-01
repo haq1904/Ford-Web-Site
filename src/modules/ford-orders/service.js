@@ -299,6 +299,7 @@ function createFordOrderService({
       if (!preflightRow) throw notFound();
       if ((await policy.canExport(actor, preflightRow)) !== true) throw forbidden();
       if (typeof exportWorkbook !== 'function') throw unconfiguredExportTemplate();
+      if (preflightRow.status !== 'approved') throw new ApiError(409,'INVALID_TRANSITION','Phieu dat xe chua duoc duyet.');
 
       return executeIdempotent({
         actor,
@@ -309,6 +310,7 @@ function createFordOrderService({
           const lockedRow = await store.get(client, id, true);
           if (!lockedRow) throw notFound();
           if ((await policy.canExport(actor, lockedRow)) !== true) throw forbidden();
+          if (lockedRow.status !== 'approved') throw new ApiError(409,'INVALID_TRANSITION','Phieu dat xe chua duoc duyet.');
 
           const visibility = await resolveVisibility(actor, lockedRow);
           if (ifMatch !== undefined && ifMatch !== null) {

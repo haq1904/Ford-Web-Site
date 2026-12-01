@@ -71,6 +71,13 @@
         font-family: var(--pmf-font-display);
         font-variant-numeric: tabular-nums;
       }
+      @media (max-width: 767px) {
+        .pmf-filter-select,
+        .pmf-modal-dialog input,
+        .pmf-modal-dialog select {
+          font-size: 16px !important;
+        }
+      }
     </style>
 
     <!-- Breadcrumb & Page Header -->
@@ -215,7 +222,7 @@
             <span>Đổi Ảnh</span>
           </button>
           <span style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-600);">Lọc nhanh màu:</span>
-          <select id="stock-color-filter" class="pmf-filter-select">
+          <select id="stock-color-filter" class="pmf-filter-select" style="min-height: 44px; font-size: 16px;">
             <option value="">Tất cả màu sắc của dòng này</option>
           </select>
         </div>
@@ -544,6 +551,30 @@
       });
     }
 
+    async function reloadStockAndVehicles() {
+      if (!isAuthenticated) return;
+      try {
+        const stockRes = await window.pmfApi.getStock();
+        stockItems = stockRes?.data?.items || [];
+        stockError = null;
+      } catch (err) {
+        stockError = err;
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể làm mới tồn kho');
+      }
+      models = buildApiModels();
+      updateApiKpis();
+      renderStockChart();
+      renderModelSelector();
+      const currentModel = models.find(m => m.id === selectedModelId) || models[0];
+      if (currentModel) {
+        selectedModelId = currentModel.id;
+        renderMatrix();
+        await renderReadyVins(currentModel);
+      } else {
+        renderEmptyState();
+      }
+    }
+
     // 1. Khởi tạo
     async function init() {
       let session = null;
@@ -771,6 +802,7 @@
         colorSelect.onchange = function () {
           selectedColorFilter = this.value;
           renderMatrix();
+          renderReadyVins(model);
         };
       }
 
@@ -830,6 +862,45 @@
           ? `variantId=${encodeURIComponent(row.variantId || '')}&colorId=${encodeURIComponent(row.colorId || '')}`
           : `variantId=${encodeURIComponent(row.modelId)}&color=${encodeURIComponent(row.color)}`;
 
+        let actionHtml = '';
+        if (isAuthenticated) {
+          if (typeof row.available === 'number' && row.available > 0) {
+            actionHtml = `
+              <button
+                type="button"
+                class="btn btn-primary btn-focus-ready-vin"
+                data-color="${escapeHtml(row.color)}"
+                style="min-height: 44px; padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 9999px; width: 100%;"
+              >
+                Chọn VIN giữ xe &darr;
+              </button>
+            `;
+          } else {
+            const waitingHref = `/orders/create?mode=waiting&variantId=${encodeURIComponent(row.variantId || '')}&colorId=${encodeURIComponent(row.colorId || '')}`;
+            actionHtml = `
+              <a
+                href="${escapeHtml(waitingHref)}"
+                class="btn btn-outline"
+                style="min-height: 44px; padding: 0.4rem 0.9rem; font-size: 0.82rem; border-radius: 9999px; width: 100%; display: inline-flex; align-items: center; justify-content: center; text-align: center;"
+              >
+                Tạo đơn chờ xe (không giữ 30p)
+              </a>
+            `;
+          }
+        } else {
+          actionHtml = `
+            <button 
+              type="button" 
+              class="btn btn-primary btn-order-config" 
+              data-href-param="${escapeHtml(orderHrefParam)}"
+              style="min-height: 44px; padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 9999px; width: 100%;"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+              <span>Tạo Đơn Hàng</span>
+            </button>
+          `;
+        }
+
         return `
           <tr>
             <td data-label="Màu Sắc Ngoại Thất">
@@ -864,21 +935,27 @@
             </td>
 
             <td data-label="Thao Tác" style="text-align: center;">
-              <button 
-                type="button" 
-                class="btn btn-primary btn-order-config" 
-                data-href-param="${escapeHtml(orderHrefParam)}"
-                style="min-height: 44px; padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 9999px; width: 100%;"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
-                <span>Tạo Đơn Hàng</span>
-              </button>
+              ${actionHtml}
             </td>
           </tr>
         `;
       }).join('');
 
-      // Click to create order
+      tbody.querySelectorAll('.btn-focus-ready-vin').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          const colorName = this.getAttribute('data-color') || '';
+          const colorSelect = document.getElementById('stock-color-filter');
+          if (colorSelect && colorName) {
+            colorSelect.value = colorName;
+            selectedColorFilter = colorName;
+            const model = models.find(m => m.id === selectedModelId);
+            if (model) await renderReadyVins(model);
+          }
+          document.getElementById('ready-vin-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+
+      // Click to create order (unauthenticated preview)
       tbody.querySelectorAll('.btn-order-config').forEach(btn => {
         btn.addEventListener('click', function () {
           const hrefParam = this.getAttribute('data-href-param') || '';
@@ -907,13 +984,37 @@
         try {
           const res = await window.pmfApi.getVehicles({ variantId: model.variantId, pageSize: 50 });
           const allVariantVehicles = res?.data || [];
-          const readyList = allVariantVehicles.filter(v => ['available', 'OK', 'OK_XE', 'ready'].includes(v.availabilityStatus));
+          let readyList = allVariantVehicles.filter(v => ['available', 'OK', 'OK_XE', 'ready'].includes(v.availabilityStatus));
+          if (selectedColorFilter) {
+            readyList = readyList.filter(v => {
+              const cObj = apiColors.find(c => c.id === v.colorId);
+              const cName = cObj ? cObj.name : (v.colorId || '');
+              return cName.includes(selectedColorFilter);
+            });
+          }
+
           if (badgeCount) badgeCount.textContent = `${readyList.length} VIN khả dụng`;
 
           if (readyList.length === 0) {
+            const waitingColors = (model.colorObjs || []).filter(c => !selectedColorFilter || (c.name || '').includes(selectedColorFilter));
+            const waitingLinksHtml = waitingColors.length > 0
+              ? waitingColors.map(c => `
+                  <a href="/orders/create?mode=waiting&variantId=${encodeURIComponent(model.variantId)}&colorId=${encodeURIComponent(c.id)}" class="btn btn-outline" style="min-height: 44px; padding: 0.45rem 1rem; font-size: 0.85rem; border-radius: 9999px; display: inline-flex; align-items: center;">
+                    Tạo đơn chờ xe (không giữ 30p) — ${escapeHtml(c.name)}
+                  </a>
+                `).join('')
+              : `
+                  <a href="/orders/create?mode=waiting&variantId=${encodeURIComponent(model.variantId)}&colorId=" class="btn btn-outline" style="min-height: 44px; padding: 0.45rem 1rem; font-size: 0.85rem; border-radius: 9999px; display: inline-flex; align-items: center;">
+                    Tạo đơn chờ xe (không giữ 30p)
+                  </a>
+                `;
+
             container.innerHTML = `
-              <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-500); font-size: 0.875rem;">
-                Chưa có số VIN nào ở trạng thái sẵn sàng giao cho cấu hình này.
+              <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-600); font-size: 0.875rem;">
+                <div style="margin-bottom: 0.85rem;">Chưa có số VIN nào ở trạng thái sẵn sàng giao cho cấu hình này.</div>
+                <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem;">
+                  ${waitingLinksHtml}
+                </div>
               </div>
             `;
             return;
@@ -922,6 +1023,8 @@
           container.innerHTML = readyList.map(v => {
             const colorObj = apiColors.find(c => c.id === v.colorId);
             const colorName = colorObj ? colorObj.name : v.colorId;
+            const internalCode = (v.internalCode && String(v.internalCode).trim()) ? String(v.internalCode).trim() : null;
+            const canHold = v.availabilityStatus === 'available' && v.sourceStatus === 'Sẵn' && Boolean(internalCode);
             const statusFallbackMap = {
               available: 'Sẵn sàng bán',
               OK: 'Sẵn sàng bán',
@@ -940,26 +1043,63 @@
             const statusLabel = (apiTranslated && apiTranslated !== rawStatus)
               ? apiTranslated
               : (statusFallbackMap[rawStatus] || statusFallbackMap[String(rawStatus).toLowerCase()] || rawStatus || 'Chưa rõ');
+
+            const actionBtnHtml = canHold
+              ? `<button type="button" class="btn btn-primary btn-hold-ready-vin" data-vehicle-id="${escapeHtml(v.id)}" style="min-height: 44px; padding: 0.45rem 1.2rem; font-size: 0.85rem; border-radius: 9999px;">
+                   Tạo đơn (Giữ xe 30p)
+                 </button>`
+              : `<a href="/orders/create?mode=waiting&variantId=${encodeURIComponent(v.variantId)}&colorId=${encodeURIComponent(v.colorId)}" class="btn btn-outline" style="min-height: 44px; padding: 0.45rem 1.1rem; font-size: 0.85rem; border-radius: 9999px; display: inline-flex; align-items: center;">
+                   Tạo đơn chờ xe (không giữ 30p)
+                 </a>`;
+
             return `
               <div class="pmf-ready-vin-item">
                 <div>
                   <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                    <span class="pmf-badge" style="background: ${internalCode ? 'var(--pmf-ford-blue-subtle)' : 'var(--pmf-gray-100)'}; color: ${internalCode ? 'var(--pmf-ford-blue)' : 'var(--pmf-gray-600)'}; border-color: ${internalCode ? '#bfdbfe' : 'var(--pmf-gray-300)'}; font-weight: 700;">
+                      Mã nội bộ: ${escapeHtml(internalCode || 'Chưa có')}
+                    </span>
                     <span class="pmf-num-display" style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 1rem; letter-spacing: 0.02em;">${escapeHtml(v.vin || '(Chưa có VIN)')}</span>
                     <span class="pmf-badge badge-ok">${escapeHtml(statusLabel)}</span>
+                    ${v.sourceStatus ? `<span class="pmf-badge badge-sale">Nguồn: ${escapeHtml(v.sourceStatus)}</span>` : ''}
                   </div>
                   <div style="font-size: 0.825rem; color: var(--pmf-gray-600); margin-top: 0.3rem;">
                     Màu: <strong>${escapeHtml(colorName)}</strong> | Vị trí: <strong>${escapeHtml(v.location || 'Chưa cập nhật')}</strong> | Số máy: <span class="pmf-num-display" style="font-weight: 600;">${escapeHtml(v.engineNumber || '---')}</span>
                   </div>
                 </div>
 
-                <div style="display: flex; gap: 0.5rem;">
-                  <a href="/orders/create?variantId=${encodeURIComponent(v.variantId)}&colorId=${encodeURIComponent(v.colorId)}" class="btn btn-primary" style="min-height: 44px; padding: 0.45rem 1.2rem; font-size: 0.85rem; border-radius: 9999px;">
-                    Tạo Đơn Cấu Hình Này &rarr;
-                  </a>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                  ${actionBtnHtml}
                 </div>
               </div>
             `;
           }).join('');
+
+          container.querySelectorAll('.btn-hold-ready-vin').forEach(btn => {
+            btn.addEventListener('click', async function () {
+              const vehicleId = this.getAttribute('data-vehicle-id');
+              if (!vehicleId) return;
+              const origText = this.textContent;
+              this.disabled = true;
+              this.textContent = 'Đang giữ xe 30p...';
+              try {
+                const holdRes = await window.pmfApi.startVehicleHold(vehicleId);
+                const hold = holdRes?.data;
+                if (!hold || !hold.id) {
+                  throw new Error('Không nhận được mã giữ xe từ máy chủ.');
+                }
+                window.location.href = `/orders/create?holdId=${encodeURIComponent(hold.id)}`;
+              } catch (err) {
+                this.disabled = false;
+                this.textContent = origText;
+                const msg = window.pmfApi.formatApiError(err);
+                showToast(msg, 'error', 'Không thể giữ xe 30 phút');
+                if (err && err.status === 409) {
+                  await reloadStockAndVehicles();
+                }
+              }
+            });
+          });
         } catch (err) {
           if (badgeCount) badgeCount.textContent = err && err.status === 403 ? 'Giới hạn quyền' : 'Lỗi tải VIN';
           container.innerHTML = `

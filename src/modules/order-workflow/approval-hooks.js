@@ -72,6 +72,11 @@ function createApprovalHooks() {
       } else if (stepNo === 2) {
         const allocation = await tx.query('SELECT 1 FROM public.vehicle_allocations WHERE order_id=$1 AND released_at IS NULL LIMIT 1', [order.id]);
         if (!allocation.rowCount) throw unmet('Don chua duoc phan bo xe; hay xu ly de xuat.');
+      } else if (stepNo === 3) {
+        if (order.purchase_type === 'bank_loan') {
+          const loan = await tx.query("SELECT 1 FROM public.bank_loans WHERE order_id=$1 AND status IN ('reviewing','approved') LIMIT 1", [order.id]);
+          if (!loan.rowCount) throw unmet('Don vay ngan hang can tao ho so vay truoc khi Giam doc duyet.');
+        }
       }
       return true;
     },
@@ -82,7 +87,7 @@ function createApprovalHooks() {
       // decide it as part of a rejection; resolve that state explicitly.
       const exception = await tx.query(`SELECT 1 FROM public.vehicle_proposal_exceptions e
         JOIN public.vehicle_proposals p ON p.id=e.proposal_id
-        WHERE e.status='pending' AND (p.order_id=$1 OR e.target_order_id=$1) LIMIT 1`, [order.id]);
+        WHERE p.status IN ('pending','exception_pending') AND e.status IN ('pending','approved') AND (p.order_id=$1 OR e.target_order_id=$1) LIMIT 1`, [order.id]);
       if (exception.rowCount) throw conflict('Can xu ly ngoai le phan bo dang cho.');
       await tx.query("UPDATE public.vehicle_holds SET ended_at=clock_timestamp(),end_reason='order_rejected' WHERE order_id=$1 AND ended_at IS NULL", [order.id]);
       await tx.query("UPDATE public.vehicle_proposals SET status='cancelled',processed_by=$2,processed_at=clock_timestamp(),reason=$3 WHERE order_id=$1 AND status IN ('pending','exception_pending')", [order.id,actor,reason]);

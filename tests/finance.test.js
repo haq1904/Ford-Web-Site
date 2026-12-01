@@ -4,7 +4,7 @@ const sale='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', accountant='bbbbbbbb-bbbb-4bb
 function setup(options={}){
  const loan={id:request,created_at:'2026',updated_at:'2026',order_id:order,bank_name:null,status:'reviewing',approval_notice_file_id:null,approval_notice_date:null,expected_financed_amount:'100.00',note:null,version:'1'};
  let row={id:request,created_at:'2026',updated_at:'2026',order_id:order,requested_by:sale,status:'pending',requested_at:'2026',processed_by:null,note:null,version:'1'};let wrote=0;let loanState=options.noLoan?null:loan;const cache=new Map();
- const store={async getLoan(){return loanState;},async createLoan(_tx,_id,data){if(loanState)return null;wrote++;loanState={...loan,status:data.status};return loanState;},async updateLoan(_tx,_id,data){wrote++;return {...loan,status:data.status,version:'2'};},async getRequest(){return {...row};},async invoiceForRequest(){return false;},async createRequest(_tx,_actor,_order,_note,status){return {...row,status};},async transition(_tx,_actor,_row,status,data,invoiceStatus){wrote++;row={...row,status,version:'2'};return {request:{...row},invoice:invoiceStatus?{id:request,order_id:order,request_id:request,invoice_number:data.invoiceNumber,issued_date:data.issuedDate,status:invoiceStatus,file_id:null}:null};}};
+ const store={async lockOrder(){return {id:order,status:'new'};},async getLoan(){return loanState;},async createLoan(_tx,_id,data){if(loanState)return null;wrote++;loanState={...loan,status:data.status};return loanState;},async updateLoan(_tx,_id,data){wrote++;return {...loan,status:data.status,version:'2'};},async getRequest(){return {...row};},async invoiceForRequest(){return false;},async createRequest(_tx,_actor,_order,_note,status){return {...row,status};},async transition(_tx,_actor,_row,status,data,invoiceStatus){wrote++;row={...row,status,version:'2'};return {request:{...row},invoice:invoiceStatus?{id:request,order_id:order,request_id:request,invoice_number:data.invoiceNumber,issued_date:data.issuedDate,status:invoiceStatus,file_id:null}:null};}};
  const deps={store,authorize:async(actor,action)=>actor===sale&&['invoice.create','invoice.read','loan.read'].includes(action)?'own':actor===accountant?'all':null,authorizeOrder:options.authorizeOrder|| (async()=>true),verifyFile:options.verifyFile|| (async()=>true),canViewField:async()=>false,recordAudit:async()=>{},recordEvent:async()=>{},idempotency:{async run(ctx,fn){const cacheKey=ctx.key+ctx.operation;if(!cache.has(cacheKey))cache.set(cacheKey,await fn({}));return cache.get(cacheKey);}},invoiceInitialStatus:'pending',...options};
  return {service:createFinanceService(deps),wrote:()=>wrote};
 }
@@ -31,3 +31,17 @@ test('approved invoice action is idempotent and never returns storage file ident
  assert.equal(wrote(),1);assert.deepEqual(first,replay);assert.equal(first.data.invoice.invoiceNumber,'123');assert.equal(Object.hasOwn(first.data.invoice,'fileId'),false);
 });
 test('missing security or audit integration fails closed',()=>{assert.throws(()=>createFinanceService({}),/requires/);assert.throws(()=>createFinanceRouter({}),/requires/);});
+test('bank rejection releases claims and cancels order before recording refusal and event',async()=>{
+ const actions=[],loan={id:request,order_id:order,status:'reviewing',version:'1'};
+ const store={async lockOrder(){return {id:order,status:'new'}},async getLoan(){return loan},async cancelOrderForRejectedLoan(_tx,id,reason){actions.push(['cancel',id,reason]);return {id}},async updateLoan(_tx,_id,data){actions.push(['loan',data.status]);return {...loan,status:data.status,version:'2'}}};
+ const service=createFinanceService({store,authorize:async()=> 'all',authorizeOrder:async()=>true,verifyFile:async()=>true,canViewField:async()=>false,idempotency:{async run(_ctx,fn){return fn({})}},recordAudit:async(_tx,e)=>actions.push(['audit',e.action]),recordEvent:async(_tx,e)=>actions.push(['event',e.event,e.reason]),loanTransition:async()=>true,beforeLoanRejected:async(_tx,ctx)=>{actions.push(['release',ctx.order.id,ctx.reason]);return true}});
+ const result=await service.putLoan(accountant,order,{status:'rejected',note:'Ngan hang tu choi'},`"${request}:1"`,key);
+ assert.equal(result.data.status,'rejected');
+ assert.deepEqual(actions,[['release',order,'Ngan hang tu choi'],['cancel',order,'Ngan hang tu choi'],['loan','rejected'],['audit','loan.rejected'],['event','loan.rejected','Ngan hang tu choi']]);
+});
+test('bank rejection remains disabled if release transaction hook is missing',async()=>{
+ let cancelled=false;const loan={id:request,order_id:order,status:'reviewing',version:'1'};
+ const service=createFinanceService({store:{async lockOrder(){return {id:order,status:'new'}},async getLoan(){return loan},async cancelOrderForRejectedLoan(){cancelled=true}},authorize:async()=> 'all',authorizeOrder:async()=>true,verifyFile:async()=>true,canViewField:async()=>false,idempotency:{async run(_ctx,fn){return fn({})}},recordAudit:async()=>{},recordEvent:async()=>{},loanTransition:async()=>true});
+ await assert.rejects(service.putLoan(accountant,order,{status:'rejected',note:'Tu choi'},`"${request}:1"`,key),e=>e.code==='BUSINESS_RULE_UNCONFIGURED');
+ assert.equal(cancelled,false);
+});

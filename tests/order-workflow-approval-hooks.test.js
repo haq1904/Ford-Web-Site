@@ -40,3 +40,24 @@ test('rejection cannot silently bypass a pending allocation exception',async()=>
   await assert.rejects(hooks.beforeReject(tx,{actor:'manager',order,reason:'reason'}),e=>e.status===409);
   assert.ok(!queries.some(q=>q.startsWith('UPDATE')));
 });
+test('director approval (step 3) blocks bank_loan orders without reviewing or approved bank loan',async()=>{
+  const hooks=createApprovalHooks();
+  const loanOrder={...order,purchase_type:'bank_loan'};
+  const queries=[];
+  const missingTx={async query(sql,args){queries.push({sql,args});return {rowCount:0,rows:[]};}};
+  await assert.rejects(hooks.beforeApprove(missingTx,{actor:'manager',order:loanOrder,stepNo:3}),e=>e.status===422&&e.code==='BUSINESS_RULE_UNMET');
+  assert.equal(queries.length,1);
+  assert.match(queries[0].sql,/FROM public\.bank_loans WHERE order_id=\$1 AND status IN \('reviewing','approved'\)/);
+  assert.deepEqual(queries[0].args,[loanOrder.id]);
+});
+test('director approval (step 3) allows bank_loan with reviewing/approved loan and allows cash orders without querying bank_loans',async()=>{
+  const hooks=createApprovalHooks();
+  const loanOrder={...order,purchase_type:'bank_loan'};
+  const cashOrder={...order,purchase_type:'cash'};
+  const loanTx={async query(){return {rowCount:1,rows:[{}]};}};
+  assert.equal(await hooks.beforeApprove(loanTx,{actor:'manager',order:loanOrder,stepNo:3}),true);
+  let cashQueries=0;
+  const cashTx={async query(){cashQueries++;return {rowCount:0,rows:[]};}};
+  assert.equal(await hooks.beforeApprove(cashTx,{actor:'manager',order:cashOrder,stepNo:3}),true);
+  assert.equal(cashQueries,0);
+});

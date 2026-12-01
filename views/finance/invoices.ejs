@@ -12,7 +12,7 @@
         <nav class="pmf-breadcrumb" aria-label="Breadcrumb">
           <a href="/">Trang chủ</a>
           <span>&rsaquo;</span>
-          <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán & Tài chính</span>
+          <span style="color: var(--pmf-gray-700); font-weight: 600;">Kế toán &amp; Tài chính</span>
           <span>&rsaquo;</span>
           <span style="color: var(--pmf-ford-blue); font-weight: 700;">Hóa Đơn GTGT</span>
         </nav>
@@ -20,19 +20,29 @@
           Hóa Đơn GTGT
         </h1>
         <p class="pmf-page-subtitle">
-          Kiểm tra thông tin xuất hóa đơn và ghi nhận thông tin hóa đơn phát hành từ hệ thống ngoài.
+          Kiểm tra công nợ thực thu, điều kiện duyệt 3 bước và ghi nhận hóa đơn phát hành từ hệ thống ngoài.
         </p>
       </div>
       <div class="pmf-page-actions">
-        <button type="button" class="btn btn-outline" id="btn-export-invoices">
+        <button type="button" class="btn btn-outline" id="btn-export-invoices" style="min-height: 44px;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
-          <span>Bảng Kê Hóa Đơn</span>
+          <span>Xuất CSV Hóa Đơn</span>
         </button>
       </div>
+    </div>
+
+    <!-- Banner điều kiện bắt buộc từ máy chủ trước khi hoàn tất hóa đơn GTGT -->
+    <div style="margin-bottom: 1.25rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); color: var(--pmf-gray-800); font-size: 0.85rem; line-height: 1.55;">
+      <strong>Điều kiện bắt buộc trước khi ghi nhận hoàn tất Hóa đơn GTGT:</strong>
+      <ol style="margin: 0.35rem 0 0 1.25rem; padding: 0;">
+        <li><strong>Hoàn tất duyệt đơn 3 bước:</strong> Kế toán (Bước 1), Admin (Bước 2) và Giám đốc (Bước 3) đều phải <code>approved</code>.</li>
+        <li><strong>Thu đủ 100% tiền xe &amp; hạng mục (<code>totalDue</code>):</strong> Số tiền đã xác nhận thực thu (<code>confirmedPaid</code>) phải đủ 100% (<code>balance &lt;= 0</code>), không còn phiếu thu chờ duyệt, hoàn tiền hoặc điều chỉnh chưa chốt.</li>
+        <li><strong>Đối với đơn vay ngân hàng (<code>bank_loan</code>):</strong> Phải có đủ <strong>cả 2 nguồn</strong> đã được Kế toán xác nhận thực thu: khoản giải ngân ngân hàng (<code>bank_disbursement</code>) <code>&gt;=</code> số tiền vay dự kiến <strong>VÀ</strong> đủ phần tiền đối ứng của khách hàng.</li>
+      </ol>
     </div>
 
     <!-- 1. LƯỚI CHỈ SỐ HÓA ĐƠN ĐIỆN TỬ -->
@@ -64,8 +74,8 @@
           <div class="pmf-kpi-value" id="kpi-invoices-pending-amount"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend neutral">Thuế 10%</span>
-          <span>Theo hợp đồng</span>
+          <span class="pmf-kpi-trend neutral">Theo paymentSummary</span>
+          <span>Tổng phải thu (xe + phụ kiện)</span>
         </div>
       </div>
 
@@ -109,24 +119,26 @@
           <span class="pmf-search-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           </span>
-          <input type="text" id="invoice-search" class="pmf-search-input" placeholder="Tìm tên công ty, MST, CCCD, số VIN, mã đơn...">
+          <input type="text" id="invoice-search" class="pmf-search-input" style="font-size: 16px;" placeholder="Tìm tên công ty, MST, CCCD, dòng xe, mã đơn...">
         </div>
 
-        <select id="filter-customer-type" class="pmf-filter-select" aria-label="Loại khách hàng">
+        <select id="filter-customer-type" class="pmf-filter-select" aria-label="Loại khách hàng" style="font-size: 16px; min-height: 44px;">
           <option value="">Tất cả loại khách</option>
           <option value="COMPANY">Doanh nghiệp (Công ty)</option>
           <option value="INDIVIDUAL">Cá nhân</option>
         </select>
 
-        <select id="filter-invoice-status" class="pmf-filter-select" aria-label="Tình trạng hóa đơn">
+        <select id="filter-invoice-status" class="pmf-filter-select" aria-label="Tình trạng hóa đơn" style="font-size: 16px; min-height: 44px;">
           <option value="">Tất cả tình trạng</option>
-          <option value="CHO_XUAT">Chờ xuất hóa đơn GTGT</option>
-          <option value="DA_XUAT">Đã phát hành hóa đơn</option>
+          <option value="pending">Chờ xuất hóa đơn GTGT</option>
+          <option value="needs_information">Cần bổ sung thông tin</option>
+          <option value="completed">Đã phát hành hóa đơn</option>
+          <option value="rejected">Đã từ chối</option>
         </select>
       </div>
 
       <div class="pmf-action-group">
-        <button type="button" class="btn btn-outline" id="btn-refresh-invoices" style="min-height: 44px;">
+        <button type="button" class="btn btn-outline" id="btn-refresh-invoices" style="min-height: 44px; min-width: 44px;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"></polyline>
             <polyline points="1 20 1 14 7 14"></polyline>
@@ -145,13 +157,13 @@
             <tr>
               <th style="width: 140px;">Mã Đề Nghị / Đơn</th>
               <th>Đơn Vị / Người Mua Hàng</th>
-              <th style="width: 160px;">Mã Số Thuế / CCCD</th>
-              <th>Thông Tin Xe & Số VIN</th>
-              <th style="width: 140px; text-align: right;">Giá Chưa Thuế</th>
-              <th style="width: 150px; text-align: right;">Tổng Thanh Toán</th>
-              <th style="width: 130px;">Tài Chính</th>
+              <th style="width: 145px;">MST / CCCD</th>
+              <th>Dòng Xe &amp; Duyệt 3 Bước</th>
+              <th style="width: 165px; text-align: right;">Tiền Xe &amp; Phụ Kiện</th>
+              <th style="width: 165px; text-align: right;">Tổng Phải Thu</th>
+              <th style="width: 185px; text-align: right;">Đã Thu / Còn Lại</th>
               <th style="width: 140px;">Trạng Thái HĐ</th>
-              <th style="width: 180px; text-align: right;">Thao Tác</th>
+              <th style="width: 210px; text-align: right;">Thao Tác</th>
             </tr>
           </thead>
           <tbody id="invoices-table-body">
@@ -183,8 +195,10 @@
     const orderMap = new Map();
     const customerMap = new Map();
     const variantMap = new Map();
+    const orderSummaryMap = new Map();
+    const orderInvoicesMap = new Map();
 
-    function esc(val) {
+    function escapeHtml(val) {
       if (val === null || val === undefined) return '';
       return String(val)
         .replace(/&/g, '&amp;')
@@ -227,14 +241,10 @@
       const key = String(status || '').trim().toLowerCase();
       const map = {
         pending: 'Chờ xuất hóa đơn',
-        submitted: 'Đã gửi đề nghị',
         completed: 'Đã phát hành',
         issued: 'Đã phát hành',
         rejected: 'Đã từ chối',
-        request_more: 'Chờ bổ sung',
-        more_info_requested: 'Chờ bổ sung',
-        cho_xuat: 'Chờ xuất hóa đơn',
-        da_xuat: 'Đã phát hành'
+        needs_information: 'Cần bổ sung'
       };
       return map[key] || (status ? String(status) : 'Chờ xuất hóa đơn');
     }
@@ -244,65 +254,58 @@
         return window.pmfApi.formatDateVi(val, includeTime);
       }
       if (!val) return '-';
-      const str = String(val).trim();
-      const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
-      if (dateOnlyMatch && !includeTime) {
-        return `${dateOnlyMatch[3]}/${dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
-      }
-      const dt = new Date(str);
-      if (Number.isNaN(dt.getTime())) return str;
+      const dt = new Date(String(val).trim());
+      if (Number.isNaN(dt.getTime())) return String(val);
       const dd = String(dt.getDate()).padStart(2, '0');
       const mm = String(dt.getMonth() + 1).padStart(2, '0');
       const yyyy = dt.getFullYear();
-      if (includeTime) {
-        const hh = String(dt.getHours()).padStart(2, '0');
-        const min = String(dt.getMinutes()).padStart(2, '0');
-        return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
-      }
-      return `${dd}/${mm}/${yyyy}`;
+      return includeTime ? `${dd}/${mm}/${yyyy} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : `${dd}/${mm}/${yyyy}`;
     }
 
     function showToast(msg, type, title, duration) {
       if (typeof window.pmfToast === 'function') {
-        window.pmfToast(msg, type || 'info', title || null, duration || 4500);
+        window.pmfToast(escapeHtml(msg), type || 'info', title ? escapeHtml(title) : null, duration || 4500);
       } else {
         alert(msg);
       }
     }
 
-    function mapStatusFilterToApi(val) {
-      if (!val) return '';
-      if (val === 'CHO_XUAT') return 'pending';
-      if (val === 'DA_XUAT') return 'completed';
-      return val;
-    }
-
     function mapApiInvoiceRequest(req) {
-      const order = orderMap.get(req.orderId);
+      const summary = orderSummaryMap.get(req.orderId) || null;
+      const order = (summary && summary.order) || orderMap.get(req.orderId) || null;
       const cust = order ? customerMap.get(order.customerId) : null;
       const variant = order ? variantMap.get(order.variantId) : null;
-      const totalCents = order && order.salePrice ? toCentsBigInt(order.salePrice) : 0n;
-      const netCents = totalCents > 0n ? ((totalCents * 100n + 55n) / 110n) : 0n;
-      const vatCents = totalCents - netCents;
+      const ps = summary && summary.paymentSummary ? summary.paymentSummary : null;
+      const invList = orderInvoicesMap.get(req.orderId) || [];
+      const linkedInv = invList.find(inv => inv.requestId === req.id) || invList[0] || null;
+
+      const steps = summary && summary.workflow && Array.isArray(summary.workflow.approvalSteps)
+        ? summary.workflow.approvalSteps
+        : [];
+      const all3Approved = steps.length === 3 && steps.every(s => s.status === 'approved');
+      const approvedStepsCount = steps.filter(s => s.status === 'approved').length;
 
       return {
         id: req.id,
         orderId: req.orderId,
         orderNumber: order ? (order.orderCode || req.orderId) : String(req.orderId || '').slice(0, 8),
+        purchaseType: order ? order.purchaseType : null,
         buyerName: cust ? cust.legalName : ('Đơn hàng ' + (order ? order.orderCode : String(req.orderId || '').slice(0, 8))),
         customerType: cust && cust.customerType === 'company' ? 'COMPANY' : 'INDIVIDUAL',
         address: (cust && cust.address) || '-',
         taxCode: (cust && (cust.taxCode || cust.identityNumber)) || '-',
         vehicleName: variant ? variant.name : (order ? 'Xe theo đơn' : '-'),
-        vin: '-',
-        engineNo: '-',
-        netAmount: centsToDecimalStr(netCents),
-        vatAmount: centsToDecimalStr(vatCents),
-        totalAmount: centsToDecimalStr(totalCents),
-        paidRatio: req.note || 'Theo hồ sơ đơn',
+        paymentSummary: ps,
+        loan: summary ? summary.loan : null,
+        unverifiedPaymentCount: summary ? (summary.unverifiedPaymentCount || 0) : 0,
+        all3Approved,
+        approvedStepsCount,
+        steps,
+        note: req.note || '',
         status: req.status,
         rawStatus: req.status,
-        invoiceNo: req.invoiceNumber || '',
+        invoiceNo: (linkedInv && linkedInv.invoiceNumber) || '',
+        invoiceFileId: (linkedInv && linkedInv.fileId) || null,
         requestedAt: req.requestedAt ? formatDateVi(req.requestedAt, true) : '-'
       };
     }
@@ -321,12 +324,15 @@
         return;
       }
 
-      const isIssued = s => ['completed', 'issued', 'DA_XUAT'].includes(String(s || ''));
-      const isPending = s => !isIssued(s) && String(s || '') !== 'rejected';
+      const isIssued = s => ['completed', 'issued'].includes(String(s || '').toLowerCase());
+      const isPending = s => !isIssued(s) && String(s || '').toLowerCase() !== 'rejected';
 
       const pendingItems = list.filter(i => isPending(i.status));
       const issuedItems = list.filter(i => isIssued(i.status));
-      const pendingSumCents = pendingItems.reduce((s, i) => s + toCentsBigInt(i.totalAmount), 0n);
+      const pendingSumCents = pendingItems.reduce((s, i) => {
+        const due = i.paymentSummary && i.paymentSummary.totalDue ? i.paymentSummary.totalDue : '0';
+        return s + toCentsBigInt(due);
+      }, 0n);
 
       if (pendingCntEl) pendingCntEl.textContent = `${pendingItems.length} Đơn`;
       if (pendingAmtEl) pendingAmtEl.textContent = formatMoney(centsToDecimalStr(pendingSumCents));
@@ -334,12 +340,45 @@
       if (totalCntEl) totalCntEl.textContent = `${list.length} Đề nghị`;
     }
 
+    async function hydrateOrderSummaries(orderIds) {
+      const uniqueIds = [...new Set(orderIds.filter(Boolean))];
+      await Promise.all(
+        uniqueIds.map(async oid => {
+          try {
+            const sumRes = await window.pmfApi.getOrderSummary(oid);
+            if (sumRes && sumRes.data) {
+              orderSummaryMap.set(oid, sumRes.data);
+            }
+          } catch {
+            try {
+              const psRes = await window.pmfApi.getOrderPaymentSummary(oid);
+              if (psRes && psRes.data) {
+                orderSummaryMap.set(oid, { paymentSummary: psRes.data });
+              }
+            } catch {
+              // Ignore
+            }
+          }
+          try {
+            const invRes = await window.pmfApi.requestRaw(`/api/v1/orders/${encodeURIComponent(oid)}/invoices?pageSize=20`);
+            if (invRes && Array.isArray(invRes.data)) {
+              orderInvoicesMap.set(oid, invRes.data);
+            }
+          } catch {
+            // Ignore
+          }
+        })
+      );
+    }
+
     async function loadInvoices() {
+      orderSummaryMap.clear();
+      orderInvoicesMap.clear();
       if (isAuthenticated && window.pmfApi) {
-        const statusVal = mapStatusFilterToApi(document.getElementById('filter-invoice-status')?.value || '');
+        const statusVal = document.getElementById('filter-invoice-status')?.value || '';
         try {
           const [reqRes, ordRes, custRes, varRes] = await Promise.all([
-            window.pmfApi.getInvoiceRequests({ status: statusVal, pageSize: 50 }),
+            window.pmfApi.getInvoiceRequests({ status: statusVal, pageSize: 100 }),
             window.pmfApi.getOrders({ pageSize: 100 }).catch(() => null),
             window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null),
             window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null)
@@ -349,6 +388,7 @@
           if (varRes && Array.isArray(varRes.data)) varRes.data.forEach(v => variantMap.set(v.id, v));
 
           const rows = Array.isArray(reqRes.data) ? reqRes.data : [];
+          await hydrateOrderSummaries(rows.map(r => r.orderId));
           invoicesData = rows.map(mapApiInvoiceRequest);
           updateInvoiceKpis(invoicesData);
           renderInvoicesTable();
@@ -372,14 +412,14 @@
         const etag = fresh.etag;
         await window.pmfApi.decideInvoiceRequest(item.id, action, body, etag);
         const labelMap = {
-          complete: 'Đã lưu thông tin hóa đơn đã phát hành!',
+          complete: 'Đã lưu thông tin hóa đơn GTGT đã phát hành!',
           reject: 'Đã từ chối đề nghị xuất hóa đơn.',
           'request-more': 'Đã gửi yêu cầu bổ sung hồ sơ hóa đơn.'
         };
         showToast(labelMap[action] || 'Thao tác thành công!', action === 'complete' ? 'success' : 'warning');
         await loadInvoices();
       } catch (err) {
-        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể xử lý đề nghị hóa đơn', 6000);
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể xử lý đề nghị hóa đơn', 6500);
       }
     }
 
@@ -393,7 +433,7 @@
             <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
               <div style="font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">Vui lòng đăng nhập để xem và ghi nhận hóa đơn GTGT</div>
               <p style="font-size: 0.875rem; color: var(--pmf-gray-500); margin-bottom: 1rem;">Hệ thống chỉ ghi nhận thông tin hóa đơn phát hành từ hệ thống ngoài sau khi xác thực tài khoản.</p>
-              <a href="/login" class="btn btn-primary" style="min-height: 44px;">Đăng Nhập Hệ Thống</a>
+              <a href="/login" class="btn btn-primary" style="min-height: 44px; min-width: 44px;">Đăng Nhập Hệ Thống</a>
             </td>
           </tr>
         `;
@@ -402,16 +442,13 @@
 
       const q = (document.getElementById('invoice-search').value || '').trim().toLowerCase();
       const typeFilter = document.getElementById('filter-customer-type').value;
-      const statusFilter = document.getElementById('filter-invoice-status').value;
 
-      let list = invoicesData.filter(item => {
+      const list = invoicesData.filter(item => {
         if (typeFilter && item.customerType !== typeFilter) return false;
-        if (!isAuthenticated && statusFilter && item.status !== statusFilter) return false;
         if (q) {
           const match = (item.buyerName || '').toLowerCase().includes(q) ||
-                        (item.taxCode || '').includes(q) ||
+                        (item.taxCode || '').toLowerCase().includes(q) ||
                         (item.orderNumber || '').toLowerCase().includes(q) ||
-                        (item.vin || '').toLowerCase().includes(q) ||
                         (item.vehicleName || '').toLowerCase().includes(q);
           if (!match) return false;
         }
@@ -433,93 +470,96 @@
 
       list.forEach(item => {
         const tr = document.createElement('tr');
-
         const stKey = String(item.rawStatus || item.status || '').toLowerCase();
-        const stLabel = item.status === 'CHO_XUAT'
-          ? 'Chờ xuất hóa đơn'
-          : item.status === 'DA_XUAT'
-            ? 'Đã phát hành'
-            : trStatus(item.rawStatus || item.status);
+        const stLabel = trStatus(item.rawStatus || item.status);
 
-        let statusBadge = `<span class="pmf-badge badge-cho-coc">${esc(stLabel)}</span>`;
-        if (['da_xuat', 'completed', 'issued'].includes(stKey)) {
+        let statusBadge = `<span class="pmf-badge badge-cho-coc">${escapeHtml(stLabel)}</span>`;
+        if (['completed', 'issued'].includes(stKey)) {
           statusBadge = '<span class="pmf-badge badge-ok">Đã phát hành</span>';
         } else if (stKey === 'rejected') {
           statusBadge = '<span class="pmf-badge badge-huy">Đã từ chối</span>';
-        } else if (['more_info_requested', 'request_more'].includes(stKey)) {
-          statusBadge = '<span class="pmf-badge badge-cho-duyet">Chờ bổ sung</span>';
-        } else if (stKey === 'submitted') {
-          statusBadge = '<span class="pmf-badge badge-dang-giu">Đã gửi đề nghị</span>';
+        } else if (['needs_information', 'more_info_requested', 'request_more'].includes(stKey)) {
+          statusBadge = '<span class="pmf-badge badge-cho-duyet">Cần bổ sung</span>';
         }
 
         const typeBadge = item.customerType === 'COMPANY'
           ? '<span class="pmf-badge" style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border: 1px solid var(--pmf-ford-blue-100); font-size: 0.675rem;">Công ty</span>'
           : '<span class="pmf-badge" style="background: var(--pmf-gray-100); color: var(--pmf-gray-700); border: 1px solid var(--pmf-gray-200); font-size: 0.675rem;">Cá nhân</span>';
 
-        const formattedNet = formatMoney(item.netAmount);
-        const formattedTotal = formatMoney(item.totalAmount);
-        const isActionable = isAuthenticated
-          ? !['completed', 'issued', 'rejected'].includes(String(item.status || '').toLowerCase())
-          : item.status === 'CHO_XUAT';
+        const ps = item.paymentSummary;
+        const vehicleStr = ps ? formatMoney(ps.vehicleAmount) : '—';
+        const itemsStr = ps ? formatMoney(ps.itemsAmount) : '—';
+        const totalDueStr = ps ? formatMoney(ps.totalDue) : '—';
+        const confirmedPaidStr = ps ? formatMoney(ps.confirmedPaid) : '—';
+        const balanceStr = ps ? formatMoney(ps.balance) : '—';
+        const balanceCents = ps ? toCentsBigInt(ps.balance) : 1n;
+        const balanceBadgeClass = ps && balanceCents <= 0n ? 'badge-ok' : 'badge-cho-coc';
 
+        const approvalBadge = item.all3Approved
+          ? '<span class="pmf-badge badge-ok" style="font-size:0.68rem;">Đủ 3 bước duyệt</span>'
+          : `<span class="pmf-badge badge-cho-duyet" style="font-size:0.68rem;">Duyệt ${item.approvedStepsCount}/3 bước</span>`;
+        const loanBadge = item.purchaseType === 'bank_loan'
+          ? '<span class="pmf-badge badge-dang-giu" style="font-size:0.68rem;">Vay NH (cần giải ngân + đối ứng)</span>'
+          : '<span class="pmf-badge badge-ok-xe" style="font-size:0.68rem;">Tiền mặt</span>';
+
+        const isPendingDecision = stKey === 'pending';
         let actionsHtml = '';
-        if (isActionable) {
+        if (isPendingDecision) {
           actionsHtml = `
-            <button type="button" class="btn btn-primary btn-issue-invoice" data-id="${esc(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
+            <button type="button" class="btn btn-primary btn-issue-invoice" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.9rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
               Ghi Nhận Hóa Đơn
             </button>
-            ${isAuthenticated ? `
-              <button type="button" class="btn btn-outline btn-request-more-invoice" data-id="${esc(item.id)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px;">
-                Yêu Cầu Bổ Sung
-              </button>
-              <button type="button" class="btn btn-outline btn-reject-invoice" data-id="${esc(item.id)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
-                Từ Chối
-              </button>
-            ` : `
-              <button type="button" class="btn btn-outline btn-view-invoice-info" data-id="${esc(item.id)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px;">
-                Chi Tiết
-              </button>
-            `}
-          `;
-        } else {
-          actionsHtml = `
-            <button type="button" class="btn btn-outline btn-download-pdf" data-id="${esc(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-ford-blue);">
-              Tải PDF HĐ
+            <button type="button" class="btn btn-outline btn-request-more-invoice" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.8rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
+              Yêu Cầu Bổ Sung
+            </button>
+            <button type="button" class="btn btn-outline btn-reject-invoice" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.8rem; font-size: 0.8rem; min-height: 44px; min-width: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
+              Từ Chối
             </button>
           `;
+        } else if (['completed', 'issued'].includes(stKey)) {
+          actionsHtml = `
+            <button type="button" class="btn btn-outline btn-download-pdf" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px; color: var(--pmf-ford-blue);">
+              ${item.invoiceFileId ? 'Tải PDF HĐ' : 'Xem Số HĐ'}
+            </button>
+          `;
+        } else {
+          actionsHtml = `<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Đã đóng / chờ tạo đề nghị mới</span>`;
         }
 
         tr.innerHTML = `
           <td data-label="Mã Đề Nghị / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${esc(isAuthenticated ? ('INV-' + item.id.slice(0, 8).toUpperCase()) : item.id)}
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-600);"><a href="/orders/${encodeURIComponent(item.orderId)}" style="color: inherit; text-decoration: underline;">${esc(item.orderNumber)}</a></div>
+            INV-${escapeHtml(item.id.slice(0, 8).toUpperCase())}
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-600);"><a href="/orders/${encodeURIComponent(item.orderId)}" style="color: inherit; text-decoration: underline;">${escapeHtml(item.orderNumber)}</a></div>
           </td>
           <td data-label="Đơn Vị Mua Hàng">
-            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem;">${esc(item.buyerName)}</div>
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); max-width: 280px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${esc(item.address)}</div>
+            <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.875rem;">${escapeHtml(item.buyerName)}</div>
+            <div style="font-size: 0.725rem; color: var(--pmf-gray-500); max-width: 260px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${escapeHtml(item.address)}</div>
             <div style="margin-top: 0.2rem;">${typeBadge}</div>
           </td>
-          <td data-label="Mã Số Thuế / CCCD" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.9rem; color: var(--pmf-gray-800);">
-            ${esc(item.taxCode)}
+          <td data-label="MST / CCCD" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.9rem; color: var(--pmf-gray-800);">
+            ${escapeHtml(item.taxCode)}
           </td>
-          <td data-label="Xe & Số VIN">
-            <div style="font-weight: 600; font-size: 0.8rem; color: var(--pmf-gray-900);">${esc(item.vehicleName)}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">VIN: ${esc(item.vin)}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">Số máy: ${esc(item.engineNo)}</div>
+          <td data-label="Dòng Xe & Duyệt 3 Bước">
+            <div style="font-weight: 600; font-size: 0.8rem; color: var(--pmf-gray-900);">${escapeHtml(item.vehicleName)}</div>
+            <div style="display:flex; gap:0.25rem; flex-wrap:wrap; margin-top:0.25rem;">
+              ${approvalBadge}
+              ${loanBadge}
+            </div>
           </td>
-          <td data-label="Giá Chưa Thuế" style="text-align: right; font-size: 0.875rem; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${esc(formattedNet)}
-            <div style="font-size: 0.725rem; color: var(--pmf-gray-400);">GTGT 10%: ${esc(formatMoney(item.vatAmount))}</div>
+          <td data-label="Tiền Xe & Phụ Kiện" style="text-align: right; font-size: 0.825rem; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+            <div>Xe: <strong>${escapeHtml(vehicleStr)}</strong></div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Hạng mục: ${escapeHtml(itemsStr)}</div>
           </td>
-          <td data-label="Tổng Thanh Toán" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-            ${esc(formattedTotal)}
+          <td data-label="Tổng Phải Thu" style="text-align: right; font-weight: 800; color: var(--pmf-ford-blue); font-size: 0.95rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+            ${escapeHtml(totalDueStr)}
           </td>
-          <td data-label="Tài Chính">
-            <span class="pmf-badge badge-ok" style="font-size: 0.7rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(item.paidRatio)}</span>
+          <td data-label="Đã Thu / Còn Lại" style="text-align: right; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+            <div style="font-size: 0.825rem; font-weight: 700; color: var(--pmf-success);">Đã thu: ${escapeHtml(confirmedPaidStr)}</div>
+            <div style="margin-top: 0.2rem;"><span class="pmf-badge ${balanceBadgeClass}" style="font-size: 0.7rem;">Còn lại: ${escapeHtml(balanceStr)}</span></div>
           </td>
           <td data-label="Trạng Thái HĐ">
             ${statusBadge}
-            ${item.invoiceNo ? `<div style="font-size: 0.75rem; color: var(--pmf-ford-blue); font-weight: 700; margin-top: 0.2rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">Số: ${esc(item.invoiceNo)}</div>` : ''}
+            ${item.invoiceNo ? `<div style="font-size: 0.75rem; color: var(--pmf-ford-blue); font-weight: 700; margin-top: 0.2rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">Số: ${escapeHtml(item.invoiceNo)}</div>` : ''}
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
@@ -536,74 +576,131 @@
         btn.addEventListener('click', function () {
           const id = this.getAttribute('data-id');
           const item = invoicesData.find(i => i.id === id);
-          if (!item) return;
-
-          if (!isAuthenticated || !window.pmfApi) {
-            showToast('Vui lòng đăng nhập để ghi nhận thông tin hóa đơn.', 'error');
-            return;
-          }
+          if (!item || !window.pmfModal) return;
 
           const today = new Date().toISOString().slice(0, 10);
+          const ps = item.paymentSummary;
+          const balanceCents = ps ? toCentsBigInt(ps.balance) : 1n;
 
-          if (window.pmfModal) {
-            window.pmfModal({
-              title: `Ghi Nhận Hóa Đơn GTGT (Phát Hành Ngoài) - ${item.orderNumber}`,
-              bodyHtml: `
-                <div style="font-size: 0.875rem;">
-                  <div style="background: var(--pmf-warning-bg); border: 1px solid var(--pmf-warning-border); color: var(--pmf-warning); padding: 0.75rem 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; font-size: 0.825rem;">
-                    Hệ thống chỉ ghi nhận thông tin hóa đơn phát hành từ hệ thống ngoài, không tự ký số hay phát hành HĐĐT.
-                  </div>
+          let selectedInvFile = null;
+          let uploadedInvFileId = null;
+          let uploadError = null;
+          let uploadingPromise = null;
 
-                  <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
-                    <div><strong>Tên người mua:</strong> ${esc(item.buyerName)}</div>
-                    <div><strong>Mã số thuế / CCCD:</strong> <span style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(item.taxCode)}</span></div>
-                    <div><strong>Địa chỉ:</strong> ${esc(item.address)}</div>
-                    <div><strong>Tổng thanh toán (gồm thuế GTGT):</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${esc(formatMoney(item.totalAmount))}</span></div>
-                  </div>
-
-                  <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số Hóa Đơn (Phát Hành Ngoài):</label>
-                    <input type="text" id="modal-invoice-no" class="form-input" value="" placeholder="Nhập số hóa đơn đã phát hành (VD: 0001234)" style="width: 100%; min-height: 44px; font-size: 16px;">
-                  </div>
-
-                  <div style="margin-bottom: 0.75rem;">
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ngày lập hóa đơn:</label>
-                    <input type="date" id="modal-invoice-date" class="form-input" value="${today}" style="width: 100%; min-height: 44px; font-size: 16px;">
-                  </div>
-
-                  <div>
-                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú hóa đơn ngoài:</label>
-                    <textarea id="modal-invoice-note" class="form-input" rows="2" style="width: 100%; font-size: 16px;" placeholder="Ghi nhận số ký hiệu, mẫu số hóa đơn phát hành từ hệ thống ngoài..."></textarea>
-                  </div>
+          window.pmfModal({
+            title: `Ghi Nhận Hóa Đơn GTGT (Phát Hành Ngoài) - ${item.orderNumber}`,
+            bodyHtml: `
+              <div style="font-size: 0.875rem; line-height: 1.5;">
+                <div style="background: var(--pmf-warning-bg); border: 1px solid var(--pmf-warning-border); color: var(--pmf-warning); padding: 0.75rem 0.85rem; border-radius: var(--radius-md); margin-bottom: 0.85rem; font-size: 0.8rem;">
+                  <strong>Điều kiện máy chủ bắt buộc:</strong> (1) Đã duyệt đủ 3 bước (Kế toán &rarr; Admin &rarr; Giám đốc); (2) Đã xác nhận thực thu 100% tiền xe &amp; phụ kiện (không còn khoản chờ/hoàn/điều chỉnh); (3) Với đơn vay ngân hàng, phải xác nhận đủ cả <code>bank_disbursement</code> &ge; số vay dự kiến và tiền đối ứng của khách.
                 </div>
-              `,
-              confirmText: 'Lưu Thông Tin Hóa Đơn Đã Phát Hành',
-              onConfirm: async () => {
-                if (!isAuthenticated || !window.pmfApi) {
-                  showToast('Vui lòng đăng nhập để ghi nhận thông tin hóa đơn.', 'error');
-                  return;
-                }
-                const invNo = (document.getElementById('modal-invoice-no').value || '').trim();
-                const invDate = document.getElementById('modal-invoice-date').value || today;
-                const invNote = (document.getElementById('modal-invoice-note').value || '').trim();
 
-                if (!invNo) {
-                  showToast('Vui lòng nhập số hóa đơn đã phát hành.', 'error');
-                  return;
-                }
+                <div style="background: var(--pmf-ford-blue-50); padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 0.9rem; border: 1px solid var(--pmf-ford-blue-100); font-variant-numeric: tabular-nums;">
+                  <div><strong>Người mua:</strong> ${escapeHtml(item.buyerName)} (${escapeHtml(item.taxCode)})</div>
+                  <div><strong>Duyệt 3 bước:</strong> ${item.all3Approved ? '<span style="color:var(--pmf-success);font-weight:700;">Đạt (3/3 bước)</span>' : `<span style="color:var(--pmf-error);font-weight:700;">Chưa đủ (${item.approvedStepsCount}/3 bước)</span>`}</div>
+                  ${ps ? `
+                    <hr style="margin: 0.5rem 0; border: 0; border-top: 1px solid var(--pmf-ford-blue-100);">
+                    <div><strong>Tiền xe (vehicleAmount):</strong> ${escapeHtml(formatMoney(ps.vehicleAmount))}</div>
+                    <div><strong>Phụ kiện / hạng mục (itemsAmount):</strong> ${escapeHtml(formatMoney(ps.itemsAmount))}</div>
+                    <div><strong>Tổng phải thu (totalDue):</strong> ${escapeHtml(formatMoney(ps.totalDue))}</div>
+                    <div><strong>Đã xác nhận thực thu (confirmedPaid):</strong> <span style="color:var(--pmf-success);font-weight:700;">${escapeHtml(formatMoney(ps.confirmedPaid))}</span></div>
+                    <div><strong>Còn phải thu (balance):</strong> <span style="color:${balanceCents <= 0n ? 'var(--pmf-success)' : 'var(--pmf-error)'};font-weight:800;">${escapeHtml(formatMoney(ps.balance))}</span></div>
+                  ` : '<div><em>Không tải được paymentSummary của đơn hàng.</em></div>'}
+                  ${item.purchaseType === 'bank_loan' && item.loan ? `<div><strong>Vay dự kiến NH (${escapeHtml(item.loan.bankName || '')}):</strong> ${escapeHtml(formatMoney(item.loan.expectedFinancedAmount || '0'))}</div>` : ''}
+                </div>
 
-                await runInvoiceDecision(item, 'complete', {
-                  invoiceNumber: invNo,
-                  issuedDate: invDate,
-                  ...(invNote ? { note: invNote } : {})
-                });
+                <div style="margin-bottom: 0.75rem;">
+                  <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Số Hóa Đơn (Phát Hành Ngoài — bắt buộc):</label>
+                  <input type="text" id="modal-invoice-no" class="form-input" value="" placeholder="VD: 0001234" style="width: 100%; min-height: 44px; font-size: 16px;">
+                </div>
+
+                <div style="margin-bottom: 0.75rem;">
+                  <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ngày lập hóa đơn:</label>
+                  <input type="date" id="modal-invoice-date" class="form-input" value="${today}" style="width: 100%; min-height: 44px; font-size: 16px;">
+                </div>
+
+                <div style="margin-bottom: 0.75rem;">
+                  <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Tệp bản sao hóa đơn GTGT (PDF/PNG/JPG — tùy chọn):</label>
+                  <input type="file" id="modal-invoice-file" accept="application/pdf,image/png,image/jpeg" class="form-input" style="width: 100%; min-height: 44px; font-size: 16px; padding: 0.45rem;">
+                  <div id="modal-invoice-upload-status" style="margin-top: 0.3rem; font-size: 0.8rem; color: var(--pmf-gray-600);"></div>
+                </div>
+
+                <div>
+                  <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú hóa đơn ngoài:</label>
+                  <textarea id="modal-invoice-note" class="form-input" rows="2" style="width: 100%; font-size: 16px;" placeholder="Ký hiệu, mẫu số hóa đơn phát hành từ hệ thống ngoài..."></textarea>
+                </div>
+              </div>
+            `,
+            confirmText: 'Lưu Thông Tin Hóa Đơn Đã Phát Hành',
+            onConfirm: async () => {
+              const invNo = (document.getElementById('modal-invoice-no')?.value || '').trim();
+              const invDate = document.getElementById('modal-invoice-date')?.value || today;
+              const invNote = (document.getElementById('modal-invoice-note')?.value || '').trim();
+
+              if (!invNo) {
+                showToast('Vui lòng nhập số hóa đơn đã phát hành.', 'error', 'Thiếu số hóa đơn');
+                return;
               }
+              if (uploadingPromise) await uploadingPromise;
+              if (selectedInvFile && !uploadedInvFileId && !uploadError) {
+                const fd = new FormData();
+                fd.append('accessScope', 'invoice');
+                fd.append('file', selectedInvFile);
+                const upRes = await window.pmfApi.uploadFile(fd);
+                uploadedInvFileId = upRes?.data?.id || null;
+              }
+              if (uploadError) {
+                showToast(uploadError, 'error', 'Lỗi tải tệp hóa đơn');
+                return;
+              }
+
+              await runInvoiceDecision(item, 'complete', {
+                invoiceNumber: invNo,
+                issuedDate: invDate,
+                ...(uploadedInvFileId ? { fileId: uploadedInvFileId } : {}),
+                ...(invNote ? { note: invNote } : {})
+              });
+            }
+          });
+
+          const fileInput = document.getElementById('modal-invoice-file');
+          const statusEl = document.getElementById('modal-invoice-upload-status');
+          if (fileInput) {
+            fileInput.addEventListener('change', function () {
+              selectedInvFile = this.files && this.files[0] ? this.files[0] : null;
+              uploadedInvFileId = null;
+              uploadError = null;
+              if (!selectedInvFile) return;
+              if (statusEl) {
+                statusEl.innerHTML = `<span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span> Đang tải tệp: ${escapeHtml(selectedInvFile.name)}...`;
+              }
+              const fd = new FormData();
+              fd.append('accessScope', 'invoice');
+              fd.append('file', selectedInvFile);
+              uploadingPromise = window.pmfApi.uploadFile(fd)
+                .then(res => {
+                  uploadedInvFileId = res?.data?.id || null;
+                  if (statusEl) {
+                    statusEl.style.color = 'var(--pmf-success)';
+                    statusEl.textContent = `Đã tải lên: ${selectedInvFile.name}`;
+                  }
+                })
+                .catch(err => {
+                  uploadError = window.pmfApi.formatApiError(err);
+                  if (statusEl) {
+                    statusEl.style.color = 'var(--pmf-error)';
+                    statusEl.textContent = `Lỗi tải tệp: ${uploadError}`;
+                  }
+                })
+                .finally(() => {
+                  uploadingPromise = null;
+                });
             });
           }
         });
       });
 
-      // Bind Yêu cầu bổ sung (request-more)
+      // Bind Yêu cầu bổ sung (request-more, mandatory reason)
       document.querySelectorAll('.btn-request-more-invoice').forEach(btn => {
         btn.addEventListener('click', function () {
           const id = this.getAttribute('data-id');
@@ -614,15 +711,15 @@
             title: `Yêu Cầu Bổ Sung Thông Tin HĐ - ${item.orderNumber}`,
             bodyHtml: `
               <div style="font-size: 0.875rem;">
-                <p>Nhập nội dung cần nhân viên bán hàng / khách hàng bổ sung để xuất hóa đơn GTGT:</p>
-                <textarea id="modal-inv-more-reason" class="form-input" rows="3" style="width: 100%; font-size: 16px;" placeholder="VD: Thiếu mã số thuế doanh nghiệp hoặc giấy ủy quyền..."></textarea>
+                <p style="margin-bottom: 0.65rem;">Nhập lý do / nội dung cần nhân viên bán hàng bổ sung để đủ điều kiện xuất hóa đơn GTGT:</p>
+                <textarea id="modal-inv-more-reason" class="form-input" rows="3" style="width: 100%; font-size: 16px;" placeholder="Nhập lý do yêu cầu bổ sung (bắt buộc)..."></textarea>
               </div>
             `,
             confirmText: 'Gửi Yêu Cầu Bổ Sung',
             onConfirm: async () => {
-              const reason = (document.getElementById('modal-inv-more-reason').value || '').trim();
+              const reason = (document.getElementById('modal-inv-more-reason')?.value || '').trim();
               if (!reason) {
-                showToast('Vui lòng nhập lý do yêu cầu bổ sung.', 'error');
+                showToast('Vui lòng nhập lý do yêu cầu bổ sung.', 'error', 'Thiếu lý do bắt buộc');
                 return;
               }
               await runInvoiceDecision(item, 'request-more', { reason });
@@ -631,7 +728,7 @@
         });
       });
 
-      // Bind Từ chối (reject)
+      // Bind Từ chối (reject, mandatory reason)
       document.querySelectorAll('.btn-reject-invoice').forEach(btn => {
         btn.addEventListener('click', function () {
           const id = this.getAttribute('data-id');
@@ -643,15 +740,15 @@
             variant: 'danger',
             bodyHtml: `
               <div style="font-size: 0.875rem;">
-                <p>Nhập lý do từ chối đề nghị xuất hóa đơn GTGT:</p>
-                <textarea id="modal-inv-reject-reason" class="form-input" rows="3" style="width: 100%; font-size: 16px;" placeholder="VD: Đơn hàng chưa đủ điều kiện thanh toán 100%..."></textarea>
+                <p style="margin-bottom: 0.65rem;">Nhập lý do từ chối đề nghị xuất hóa đơn GTGT:</p>
+                <textarea id="modal-inv-reject-reason" class="form-input" rows="3" style="width: 100%; font-size: 16px;" placeholder="Nhập lý do từ chối (bắt buộc)..."></textarea>
               </div>
             `,
             confirmText: 'Xác Nhận Từ Chối',
             onConfirm: async () => {
-              const reason = (document.getElementById('modal-inv-reject-reason').value || '').trim();
+              const reason = (document.getElementById('modal-inv-reject-reason')?.value || '').trim();
               if (!reason) {
-                showToast('Vui lòng nhập lý do từ chối.', 'error');
+                showToast('Vui lòng nhập lý do từ chối.', 'error', 'Thiếu lý do bắt buộc');
                 return;
               }
               await runInvoiceDecision(item, 'reject', { reason });
@@ -660,45 +757,44 @@
         });
       });
 
-      // Bind Xem chi tiết
-      document.querySelectorAll('.btn-view-invoice-info').forEach(btn => {
-        btn.addEventListener('click', function () {
-          const id = this.getAttribute('data-id');
-          const item = invoicesData.find(i => i.id === id);
-          if (!item) return;
-
-          if (window.pmfModal) {
-            window.pmfModal({
-              title: `Chi Tiết Đề Nghị Xuất Hóa Đơn - ${item.orderNumber}`,
-              bodyHtml: `
-                <div style="font-size: 0.875rem; line-height: 1.6;">
-                  <div><strong>Đơn vị mua:</strong> ${esc(item.buyerName)}</div>
-                  <div><strong>Mã số thuế / CCCD:</strong> ${esc(item.taxCode)}</div>
-                  <div><strong>Địa chỉ xuất HĐ:</strong> ${esc(item.address)}</div>
-                  <hr style="margin: 0.75rem 0; border: 0; border-top: 1px solid var(--pmf-gray-200);">
-                  <div><strong>Dòng xe:</strong> ${esc(item.vehicleName)}</div>
-                  <div><strong>Số khung (VIN):</strong> ${esc(item.vin)}</div>
-                  <div><strong>Số máy:</strong> ${esc(item.engineNo)}</div>
-                  <div><strong>Giá bán trước thuế:</strong> ${esc(formatMoney(item.netAmount))}</div>
-                  <div><strong>Thuế GTGT:</strong> 10% (${esc(formatMoney(item.vatAmount))})</div>
-                  <div><strong>Tổng thanh toán:</strong> <span style="font-weight: 800; color: var(--pmf-ford-blue); font-size: 1.05rem;">${esc(formatMoney(item.totalAmount))}</span></div>
-                </div>
-              `,
-              confirmText: 'Đóng'
-            });
-          }
-        });
-      });
-
-      // Bind Tải PDF
+      // Bind Xem / Tải PDF HĐ
       document.querySelectorAll('.btn-download-pdf').forEach(btn => {
         btn.addEventListener('click', function () {
           const id = this.getAttribute('data-id');
           const item = invoicesData.find(i => i.id === id);
           if (!item) return;
-          showToast(`Đang tải PDF hóa đơn điện tử ${item.invoiceNo || item.orderNumber}...`, 'info', 'Tải Hóa Đơn GTGT');
+          if (item.invoiceFileId) {
+            window.open(`/api/v1/files/${encodeURIComponent(item.invoiceFileId)}/download`, '_blank', 'noopener');
+          } else {
+            showToast(`Hóa đơn số ${item.invoiceNo || item.orderNumber} được phát hành trên hệ thống ngoài và chưa đính kèm tệp PDF.`, 'info', 'Thông Tin Hóa Đơn');
+          }
         });
       });
+    }
+
+    function exportInvoicesCsv() {
+      if (!invoicesData.length) {
+        showToast('Không có dữ liệu hóa đơn để xuất CSV.', 'info');
+        return;
+      }
+      const headers = ['MaDeNghi', 'MaDon', 'NguoiMua', 'MST_CCCD', 'TienXe', 'PhuKien', 'TongPhaiThu', 'DaThu', 'ConLai', 'TrangThai', 'SoHoaDon'];
+      const rows = invoicesData.map(i => {
+        const ps = i.paymentSummary || {};
+        return [
+          i.id, i.orderNumber, i.buyerName, i.taxCode, ps.vehicleAmount || '', ps.itemsAmount || '', ps.totalDue || '', ps.confirmedPaid || '', ps.balance || '', trStatus(i.rawStatus || i.status), i.invoiceNo || ''
+        ];
+      });
+      const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+      const csvContent = '\uFEFF' + [headers.map(csvCell).join(',')].concat(rows.map(r => r.map(csvCell).join(','))).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'pmf-hoa-don-gtgt.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
     document.addEventListener('DOMContentLoaded', async function () {
@@ -733,15 +829,12 @@
           if (typeSelect) typeSelect.value = '';
           if (statusSelect) statusSelect.value = '';
           await loadInvoices();
-          showToast('Đã làm mới dữ liệu hóa đơn điện tử', 'info');
         });
       }
 
       const exportBtn = document.getElementById('btn-export-invoices');
       if (exportBtn) {
-        exportBtn.addEventListener('click', function () {
-          showToast('Đang kết xuất bảng kê hóa đơn điện tử đã phát hành...', 'success', 'Xuất File Excel');
-        });
+        exportBtn.addEventListener('click', exportInvoicesCsv);
       }
     });
   })();

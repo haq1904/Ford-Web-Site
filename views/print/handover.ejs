@@ -16,10 +16,56 @@
   const custPhone = (customer && customer.phone) || placeholder;
   const custAddr = (customer && customer.address) || placeholder;
   const vehicleModel = (variant && variant.name) || placeholder;
+  const vehicleInternalCode = (vehicle && vehicle.internalCode) || placeholder;
   const vin = (vehicle && vehicle.vin) || (order && order.vin) || placeholder;
   const engineNo = (vehicle && vehicle.engineNumber) || placeholder;
   const colorName = (color && color.name) || placeholder;
   const plateNo = (registration && registration.plateNumber) || placeholder;
+  const regStatus = (registration && registration.status) || null;
+  const REG_STATUS_MAP = {
+    pending: 'Chờ tiếp nhận',
+    assigned: 'Đã phân công',
+    accepted: 'Đang xử lý',
+    in_progress: 'Đang làm thủ tục',
+    completed: 'Đã có kết quả / biển số'
+  };
+  const regStatusLabel = regStatus ? (REG_STATUS_MAP[regStatus] || regStatus) : null;
+  const ITEM_TYPE_MAP = {
+    accessory: 'Phụ kiện',
+    fee: 'Phí / Dịch vụ',
+    insurance: 'Bảo hiểm',
+    gift: 'Quà tặng',
+    discount: 'Giảm giá'
+  };
+
+  function toCents(val) {
+    if (val === null || val === undefined || val === '') return 0n;
+    const raw = String(val).trim();
+    const neg = raw.startsWith('-');
+    const unsigned = neg ? raw.slice(1) : raw;
+    const m = /^(\d+)(?:\.(\d+))?$/.exec(unsigned);
+    if (!m) return 0n;
+    const cents = BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0').slice(0, 2));
+    return neg ? -cents : cents;
+  }
+
+  function fmtCentsPrint(cents) {
+    const neg = cents < 0n;
+    const abs = neg ? -cents : cents;
+    const whole = String(abs / 100n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const frac = abs % 100n;
+    const fracStr = frac > 0n ? `,${String(frac).padStart(2, '0').replace(/0+$/, '')}` : '';
+    return `${neg ? '-' : ''}${whole}${fracStr} VNĐ`;
+  }
+
+  function fmtMoneyPrint(val) {
+    if (val === null || val === undefined || val === '') return placeholder;
+    const raw = String(val).trim();
+    const neg = raw.startsWith('-');
+    const unsigned = neg ? raw.slice(1) : raw;
+    if (!/^(\d+)(?:\.(\d+))?$/.test(unsigned)) return raw;
+    return fmtCentsPrint(toCents(raw));
+  }
   const saleName = (sale && (sale.fullName || sale.username)) || (pd && pd.saleName) || placeholder;
   const techName = (handover && handover.technicianName) || placeholder;
   const managerName = (handover && handover.managerName) || placeholder;
@@ -160,23 +206,27 @@
             <td style="width: 75%; font-weight: 700;"><%= vehicleModel %></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">2. Số khung (VIN):</td>
+            <td style="font-weight: 600;">2. Mã nội bộ xe:</td>
+            <td style="font-family: monospace; font-weight: 700;"><%= vehicleInternalCode %></td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600;">3. Số khung (VIN):</td>
             <td style="font-family: monospace; font-weight: 700; color: #00095B;"><%= vin %></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">3. Số máy:</td>
+            <td style="font-weight: 600;">4. Số máy:</td>
             <td style="font-family: monospace; font-weight: 700;"><%= engineNo %></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">4. Màu sắc:</td>
+            <td style="font-weight: 600;">5. Màu sắc:</td>
             <td>Ngoại thất: <strong><%= colorName %></strong></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">5. Biển số xe:</td>
-            <td style="font-weight: 700;"><%= plateNo %></td>
+            <td style="font-weight: 600;">6. Biển số xe:</td>
+            <td style="font-weight: 700;"><%= plateNo %><% if (regStatusLabel) { %> <span style="font-weight: 500; color: #475569; font-size: 9.5pt;">(<%= regStatusLabel %>)</span><% } %></td>
           </tr>
           <tr>
-            <td style="font-weight: 600;">6. Chỉ số đồng hồ (ODO):</td>
+            <td style="font-weight: 600;">7. Chỉ số đồng hồ (ODO):</td>
             <td><strong><%= odoText %></strong></td>
           </tr>
         </tbody>
@@ -580,32 +630,55 @@
         </tbody>
       </table>
 
-      <div class="doc-section-heading" style="margin-top: 1.25rem;">2. PHỤ KIỆN LẮP THÊM & QUÀ TẶNG THEO ĐƠN HÀNG:</div>
+      <div class="doc-section-heading" style="margin-top: 1.25rem;">2. PHỤ KIỆN LẮP THÊM &amp; PHÍ / HẠNG MỤC THEO ĐƠN HÀNG:</div>
       <table class="doc-table">
         <thead>
           <tr>
             <th style="width: 40px;">STT</th>
+            <th style="width: 100px;">Loại</th>
             <th>Tên Phụ Kiện / Hạng Mục</th>
-            <th style="width: 75px;">Số Lượng</th>
-            <th style="width: 130px;">Tình Trạng Lắp Đặt</th>
-            <th>Khách Xác Nhận</th>
+            <th style="width: 65px;">SL</th>
+            <th style="width: 115px;">Đơn Giá</th>
+            <th style="width: 120px;">Thành Tiền</th>
+            <th style="width: 75px;">Xác Nhận</th>
           </tr>
         </thead>
         <tbody>
-          <% const items = (pd && Array.isArray(pd.items) && pd.items.length > 0) ? pd.items : null; %>
+          <%
+            const items = (pd && Array.isArray(pd.items) && pd.items.length > 0) ? pd.items : null;
+            let itemsTotalCents = 0n;
+            let hasItemAmounts = false;
+            if (items) {
+              items.forEach(function (it) {
+                if (it.amount !== null && it.amount !== undefined && it.amount !== '') {
+                  hasItemAmounts = true;
+                  itemsTotalCents += toCents(it.amount);
+                }
+              });
+            }
+          %>
           <% if (items) { %>
             <% items.forEach(function (it, idx) { %>
               <tr>
                 <td style="text-align: center;"><%= String(idx + 1).padStart(2, '0') %></td>
-                <td><%= it.description %></td>
+                <td><%= ITEM_TYPE_MAP[it.itemType] || it.itemType || '-' %></td>
+                <td><%= it.description || '-' %></td>
                 <td style="text-align: center;"><%= it.quantity || 1 %></td>
-                <td style="text-align: center;"></td>
+                <td style="text-align: right;"><%= (it.unitPrice !== null && it.unitPrice !== undefined && it.unitPrice !== '') ? fmtMoneyPrint(it.unitPrice) : '-' %></td>
+                <td style="text-align: right; font-weight: 600;"><%= (it.amount !== null && it.amount !== undefined && it.amount !== '') ? fmtMoneyPrint(it.amount) : '-' %></td>
                 <td style="text-align: center;"><span class="pdi-check-box"></span></td>
               </tr>
             <% }); %>
+            <% if (hasItemAmounts) { %>
+              <tr style="background-color: #F0F3FA; font-weight: 700;">
+                <td colspan="5" style="text-align: right;">Tổng cộng phụ kiện / phát sinh:</td>
+                <td style="text-align: right; color: #00095B;"><%= fmtCentsPrint(itemsTotalCents) %></td>
+                <td></td>
+              </tr>
+            <% } %>
           <% } else { %>
             <tr>
-              <td colspan="5" style="text-align: center; color: #475569; font-style: italic;"><%= placeholder %></td>
+              <td colspan="7" style="text-align: center; color: #475569; font-style: italic;"><%= placeholder %></td>
             </tr>
           <% } %>
         </tbody>

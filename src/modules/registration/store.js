@@ -3,7 +3,7 @@ function createRegistrationStore(db){
  if(!db||typeof db.query!=='function'||typeof db.transaction!=='function')throw new TypeError('Database required');
  return {
   transaction: fn=>db.transaction(fn),
-  async order(client,id){return (await client.query('SELECT id,sale_id FROM public.sales_orders WHERE id=$1 FOR UPDATE',[id])).rows[0]||null;},
+  async order(client,id){return (await client.query('SELECT * FROM public.sales_orders WHERE id=$1 FOR UPDATE',[id])).rows[0]||null;},
   async get(client,id,lock=false){return (await client.query(`SELECT * FROM public.registration_cases WHERE id=$1${lock?' FOR UPDATE':''}`,[id])).rows[0]||null;},
   async list(query,scope){
    const args=[],where=[];

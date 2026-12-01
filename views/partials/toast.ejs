@@ -35,19 +35,12 @@
       const title = customTitle || TITLES[type] || 'Thông báo';
       const icon = ICONS[type] || ICONS.info;
 
-      toast.innerHTML = `
-        ${icon}
-        <div class="pmf-toast-content">
-          <div class="pmf-toast-title">${title}</div>
-          <div class="pmf-toast-message">${message}</div>
-        </div>
-        <button type="button" class="pmf-toast-close" aria-label="Đóng">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      `;
+      toast.innerHTML = `${icon}<div class="pmf-toast-content"><div class="pmf-toast-title"></div><div class="pmf-toast-message"></div></div><button type="button" class="pmf-toast-close" aria-label="Đóng" style="min-width: 44px; min-height: 44px;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
+
+      const titleEl = toast.querySelector('.pmf-toast-title');
+      const msgEl = toast.querySelector('.pmf-toast-message');
+      if (titleEl) titleEl.textContent = String(title);
+      if (msgEl) msgEl.textContent = message === null || message === undefined ? '' : String(message);
 
       function dismiss() {
         toast.classList.add('is-closing');

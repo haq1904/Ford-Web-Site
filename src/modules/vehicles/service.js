@@ -10,11 +10,13 @@ function dto(resource,row) {
   return output;
 }
 const denied = () => new ApiError(403,'FORBIDDEN','Khong du quyen.');
-function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx}) {
+function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx,importService,onVehicleCreated}) {
   const callbacks=['canRead','canListAll','canCreate','canUpdate','allowTransition','allowBatchQuantity','canReadHistory','canViewStock'];
   if (!store || !policy || callbacks.some(k=>typeof policy[k] !== 'function')) throw new TypeError('Explicit vehicle policy is required');
   if (exportImportTemplate !== undefined && typeof exportImportTemplate !== 'function') throw new TypeError('exportImportTemplate must be a function');
   if (exportStockXlsx !== undefined && typeof exportStockXlsx !== 'function') throw new TypeError('exportStockXlsx must be a function');
+  if (importService !== undefined && (!importService || typeof importService !== 'object')) throw new TypeError('importService must be an object');
+  if (onVehicleCreated !== undefined && typeof onVehicleCreated !== 'function') throw new TypeError('onVehicleCreated must be a function');
   async function read(actor,resource,id) {
     v.id(id); const row=await store.get(resource,id);
     if (!row || await policy.canRead(actor,resource,row)!==true) throw new ApiError(404,'NOT_FOUND','Khong tim thay.');
@@ -60,7 +62,16 @@ function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx
         throw invalid('sourceStatus', 'Trang thai nguon phai la San hoac OK2S.');
       }
       if (resource==='vehicles' && await policy.allowTransition(actor,null,input)!==true) throw configured();
-      const row=await store.create(resource,input,actor); return {data:dto(resource,row),etag:v.tag(row)};
+      const row=await store.create(resource,input,actor);
+      let autoProposal = null;
+      if (resource === 'vehicles' && row.availability_status === 'available' && typeof onVehicleCreated === 'function') {
+        try {
+          autoProposal = await onVehicleCreated(null, row, actor);
+        } catch (error) {
+          if (error?.code !== 'NO_ELIGIBLE_ORDER') throw error;
+        }
+      }
+      return autoProposal ? {data:dto(resource,row),etag:v.tag(row),autoProposal} : {data:dto(resource,row),etag:v.tag(row)};
     },
     async update(actor,resource,id,input,header,reason=null) {
       v.id(actor?.id,'actor'); v.id(id);
@@ -109,13 +120,28 @@ function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx
     async previewImport(actor,input) {
       v.id(actor?.id,'actor');
       await assertCanImport(actor,input);
-      throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh import xe tu Excel chua duoc phe duyet.');
+      if (!importService) {
+        throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh import xe tu Excel chua duoc phe duyet.');
+      }
+      return importService.preview(actor,input);
     },
-    async commitImport(actor,importId,_key,input) {
+    async getImport(actor,importId) {
+      v.id(actor?.id,'actor');
+      await assertCanImport(actor);
+      v.id(importId);
+      if (!importService) {
+        throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh import xe tu Excel chua duoc phe duyet.');
+      }
+      return importService.getPreview(actor,importId);
+    },
+    async commitImport(actor,importId,key,input) {
       v.id(actor?.id,'actor');
       await assertCanImport(actor,input);
       v.id(importId);
-      throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh import xe tu Excel chua duoc phe duyet.');
+      if (!importService) {
+        throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy trinh import xe tu Excel chua duoc phe duyet.');
+      }
+      return importService.commit(actor,importId,key,input);
     },
     async exportStock(actor,query={}) {
       v.id(actor?.id,'actor');

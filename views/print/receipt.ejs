@@ -12,13 +12,32 @@
   function fmtMoneyPrint(val) {
     if (val === null || val === undefined || val === '') return placeholder;
     const raw = String(val).trim();
-    const m = /^(\d+)(?:\.(\d+))?$/.exec(raw);
+    const neg = raw.startsWith('-');
+    const unsigned = neg ? raw.slice(1) : raw;
+    const m = /^(\d+)(?:\.(\d+))?$/.exec(unsigned);
     if (!m) return raw;
     const whole = m[1].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return `${whole} VNĐ`;
+    const frac = m[2] && !/^0+$/.test(m[2]) ? `,${m[2].replace(/0+$/, '')}` : '';
+    return `${neg ? '-' : ''}${whole}${frac} VNĐ`;
   }
 
-  const receiptNo = (payment && payment.receiptCode) || (payment && payment.id ? String(payment.id).slice(0, 8).toUpperCase() : null) || (order && order.orderCode) || placeholder;
+  const PAYMENT_TYPE_MAP = {
+    deposit: 'Đặt cọc',
+    counterpart: 'Đối ứng',
+    customer_equity: 'Tiền đối ứng',
+    bank_disbursement: 'Giải ngân ngân hàng',
+    full_payment: 'Thanh toán đủ',
+    remaining: 'Thanh toán còn lại'
+  };
+  const PAYMENT_METHOD_MAP = {
+    cash: 'Tiền mặt',
+    bank_transfer: 'Chuyển khoản',
+    card: 'Thẻ',
+    pos: 'POS'
+  };
+
+  const paymentId = (payment && payment.id) ? String(payment.id) : null;
+  const receiptNo = (payment && payment.receiptCode) || paymentId || placeholder;
   const orderNo = (order && order.orderCode) || placeholder;
   const receiptDate = (payment && payment.paymentDate) || '..../..../20....';
   const sellerRep = (pd && pd.sellerRepresentative) || placeholder;
@@ -32,10 +51,17 @@
   const colorName = (color && color.name) || placeholder;
   const vin = (vehicle && vehicle.vin) || (order && order.vin) || placeholder;
   const salePriceText = (order && order.salePrice) ? fmtMoneyPrint(order.salePrice) : placeholder;
-  const depositAmountText = (payment && payment.amount) ? fmtMoneyPrint(payment.amount) : placeholder;
+  const depositAmountText = (payment && payment.amount !== null && payment.amount !== undefined && payment.amount !== '') ? fmtMoneyPrint(payment.amount) : placeholder;
   const depositWordsText = (pd && pd.depositAmountInWords) || placeholder;
-  const paymentMethodText = (payment && payment.method) ? payment.method : placeholder;
+  const paymentTypeText = (payment && payment.paymentType) ? (PAYMENT_TYPE_MAP[payment.paymentType] || payment.paymentType) : placeholder;
+  const paymentMethodText = (payment && payment.method) ? (PAYMENT_METHOD_MAP[payment.method] || payment.method) : placeholder;
   const paymentRefText = (payment && payment.note) || placeholder;
+  const paymentStatus = (payment && payment.status) ? String(payment.status).toLowerCase() : null;
+  const paymentStatusLabel = paymentStatus === 'confirmed'
+    ? 'Đã xác nhận thực thu (confirmed)'
+    : paymentStatus === 'pending'
+      ? 'Chờ Kế toán xác nhận (pending)'
+      : (paymentStatus || placeholder);
 %>
 <!DOCTYPE html>
 <html lang="vi">
@@ -114,7 +140,7 @@
 
       <!-- Tiêu đề chứng từ -->
       <div class="doc-main-title">BIÊN NHẬN ĐẶT CỌC XE Ô TÔ</div>
-      <div class="doc-sub-code">Số: <%= receiptNo %> &bull; Kèm theo Đơn hàng: <%= orderNo %></div>
+      <div class="doc-sub-code">Mã yêu cầu thanh toán: <%= receiptNo %> &bull; Đơn hàng: <%= orderNo %></div>
 
       <!-- Phần I: BÊN NHẬN ĐẶT CỌC (BÊN A) -->
       <div class="doc-section-heading">I. BÊN NHẬN ĐẶT CỌC (BÊN A): CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
@@ -179,15 +205,25 @@
 
       <!-- Số tiền cọc bằng số và bằng chữ -->
       <div style="background-color: #F0F3FA; border: 1px solid #C9D6F2; padding: 10px 14px; margin: 12px 0 16px; border-radius: 4px;">
-        <div style="font-size: 12pt; margin-bottom: 4px;">
-          Số tiền đặt cọc bằng số: <strong style="font-size: 14pt; color: #00095B;"><%= depositAmountText %></strong>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+          <div style="font-size: 12pt;">
+            Số tiền thanh toán bằng số: <strong style="font-size: 14pt; color: #00095B;"><%= depositAmountText %></strong>
+          </div>
+          <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; font-size: 9.5pt; font-weight: 700; background: <%= paymentStatus === 'confirmed' ? '#dcfce7' : (paymentStatus === 'pending' ? '#fef3c7' : '#e2e8f0') %>; color: <%= paymentStatus === 'confirmed' ? '#166534' : (paymentStatus === 'pending' ? '#92400e' : '#334155') %>; border: 1px solid <%= paymentStatus === 'confirmed' ? '#86efac' : (paymentStatus === 'pending' ? '#fcd34d' : '#cbd5e1') %>;">
+            Trạng thái: <%= paymentStatusLabel %>
+          </span>
         </div>
         <div style="font-size: 11.5pt; font-style: italic;">
-          Số tiền đặt cọc bằng chữ: <strong><%= depositWordsText %></strong>
+          Số tiền bằng chữ: <strong><%= depositWordsText %></strong>
         </div>
         <div style="font-size: 10.5pt; margin-top: 4px; color: #334155;">
-          Hình thức nộp: <strong><%= paymentMethodText %></strong> &bull; Ghi chú chứng từ: <strong><%= paymentRefText %></strong>
+          Loại thanh toán: <strong><%= paymentTypeText %></strong> &bull; Hình thức nộp: <strong><%= paymentMethodText %></strong> &bull; Ghi chú chứng từ: <strong><%= paymentRefText %></strong>
         </div>
+        <% if (paymentStatus === 'pending') { %>
+        <div style="font-size: 9.5pt; margin-top: 6px; color: #92400e; font-weight: 600;">
+          Lưu ý: Khoản tiền đang ở trạng thái chờ xác nhận (pending), chưa được Kế toán ghi nhận thực thu chính thức.
+        </div>
+        <% } %>
       </div>
 
       <!-- Cam kết -->

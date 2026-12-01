@@ -69,7 +69,15 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
     if(decision==='confirm'&&row.payment_type==='bank_disbursement'){
       if(typeof applyDisbursement!=='function'||await applyDisbursement(tx,actor,row)!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh quy trinh giai ngan.');
     }
-    const result=await store.decide(tx,actor,paymentId,decision==='confirm'?'confirmed':'rejected',clean);
+    let result;
+    try{
+     result=await store.decide(tx,actor,paymentId,decision==='confirm'?'confirmed':'rejected',clean);
+    }catch(error){
+     if(error?.code==='23505'&&error?.constraint==='payment_requests_one_confirmed_deposit_per_order'){
+      throw new ApiError(409,'DEPOSIT_ALREADY_CONFIRMED','Don da co khoan coc duoc xac nhan.');
+     }
+     throw error;
+    }
     await recordAudit(tx,{actorId:actor,action:`payment.${decision}`,entityId:paymentId});await recordEvent(tx,{actorId:actor,event:`payment.${decision}`,paymentId,orderId:row.order_id});
     return result;
    });

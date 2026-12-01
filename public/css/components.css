@@ -1244,8 +1244,10 @@ table.pmf-table-card {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
   border: none;
   background: transparent;
   color: var(--pmf-gray-400);
@@ -1875,4 +1877,167 @@ table.pmf-table-card {
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+@media (max-width: 480px) {
+  .pmf-filter-group {
+    min-width: 0;
+    width: 100%;
+  }
+  .pmf-search-wrapper {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   WORKFLOW COMPONENTS (30-min Hold, 3-Step Approval, Blockers, Lock, Tabs)
+   ========================================================================== */
+.pmf-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.pmf-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+@media (max-width: 768px) {
+  .pmf-grid-2,
+  .pmf-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pmf-hold-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1e3a8a;
+  margin-bottom: 1rem;
+}
+
+.pmf-hold-banner.is-expired {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.pmf-hold-countdown {
+  font-family: var(--pmf-font-display, 'Barlow', monospace);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.pmf-locked-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+.pmf-step-tracker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 768px) {
+  .pmf-step-tracker {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pmf-step-card {
+  border: 1px solid var(--pmf-gray-200);
+  border-radius: 10px;
+  padding: 0.85rem;
+  background: #fff;
+}
+
+.pmf-step-card.is-approved {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.pmf-step-card.is-rejected {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.pmf-blocker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pmf-blocker-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.875rem;
+}
+
+.pmf-blocker-item.is-ok {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.pmf-workflow-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.pmf-workflow-tab {
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid var(--pmf-gray-300);
+  background: #fff;
+  color: var(--pmf-gray-700);
+  font-weight: 600;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pmf-workflow-tab.is-active {
+  background: var(--pmf-ford-blue);
+  border-color: var(--pmf-ford-blue);
+  color: #fff;
 }

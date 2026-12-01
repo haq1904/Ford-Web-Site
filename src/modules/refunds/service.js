@@ -8,6 +8,15 @@ function money(value) { return `${value/100n}.${String(value%100n).padStart(2,'0
 function tag(row) { return `"${row.id}:${row.status}"`; }
 function expected(header,row) { if (!header) throw new ApiError(428,'PRECONDITION_REQUIRED','Can If-Match.'); if (header !== tag(row)) throw new ApiError(412,'VERSION_CONFLICT','Du lieu da thay doi.'); }
 function dto(r) { return { id:r.id, orderId:r.order_id, requestedBy:r.requested_by, reason:r.reason, amount:r.amount, status:r.status, decidedBy:r.decided_by, decidedAt:r.decided_at, decisionReason:r.decision_reason, completedBy:r.completed_by, completedAt:r.completed_at, evidenceFileId:r.evidence_file_id, createdAt:r.created_at, updatedAt:r.updated_at }; }
+function queueDto(r) { return { ...dto(r), amount: String(r.amount), orderCode: r.order_code ?? null, saleName: r.sale_name ?? null }; }
+function parsePage(value, fallback, max) {
+  if (value === undefined) return fallback;
+  const str = typeof value === 'number' && Number.isInteger(value) ? String(value) : value;
+  if (typeof str !== 'string' || !/^[1-9]\d*$/.test(str) || Number(str) < 1 || !Number.isSafeInteger(Number(str)) || Number(str) > max) {
+    throw invalid('page', 'Phan trang khong hop le.');
+  }
+  return Number(str);
+}
 function snapshot(rows) {
   const items=[]; let total=0n;
   for (const row of rows) {
@@ -29,9 +38,45 @@ function snapshot(rows) {
 function createRefundService({store,authorize,verifyEvidence,assertEligible,executeIdempotent,recordEvents}) {
   if (!store || [authorize,verifyEvidence,assertEligible,executeIdempotent,recordEvents].some(x=>typeof x!=='function')) throw new TypeError('Refund security and transaction dependencies required');
   async function allowed(actor,action,order) { if (!order || await authorize(actor,action,order)!==true) throw new ApiError(404,'NOT_FOUND','Khong tim thay don.'); }
+  async function resolveQueueScope(actor) {
+    let verdict;
+    try {
+      verdict = await authorize(actor, 'listQueue', null);
+    } catch (err) {
+      if (!(err instanceof TypeError)) throw err;
+      const canOwn = (await authorize(actor, 'read', { sale_id: actor })) === true;
+      if (!canOwn) throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen.');
+      const canAll = (await authorize(actor, 'read', { sale_id: '00000000-0000-0000-0000-000000000000' })) === true;
+      return canAll ? 'all' : 'own';
+    }
+    if (verdict === 'all' || verdict === 'own') return verdict;
+    if (verdict !== true) throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen.');
+    const canAll = (await authorize(actor, 'read', { sale_id: '00000000-0000-0000-0000-000000000000' })) === true;
+    return canAll ? 'all' : 'own';
+  }
   async function lookup(actor, action, refundId) { const refund=await store.get(null,refundId); if(!refund) throw new ApiError(404,'NOT_FOUND','Khong tim thay yeu cau hoan.'); const order=await store.order(null,refund.order_id); await allowed(actor,action,order); return {refund,order}; }
   async function event(tx, actor, row, type) { await recordEvents(tx,{actor,type,entityId:row.id,entityType:'refund_request',orderId:row.order_id,reason:type==='refund.rejected'?row.decision_reason:null}); }
   return {
+    async listQueue(actor, query = {}) {
+      id(actor, 'actor');
+      object(query, ['status', 'page', 'pageSize']);
+      if (query.status !== undefined && !['pending', 'approved', 'rejected', 'completed'].includes(query.status)) {
+        throw invalid('status', 'Trang thai hoan tien khong hop le.');
+      }
+      const page = parsePage(query.page, 1, 1000000);
+      const pageSize = parsePage(query.pageSize, 20, 100);
+      const scope = await resolveQueueScope(actor);
+      const result = await store.listQueue({
+        saleId: scope === 'own' ? actor : null,
+        status: query.status ?? null,
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      });
+      return {
+        data: result.rows.map(queueDto),
+        meta: { page, pageSize, total: result.total, totalPages: Math.ceil(result.total / pageSize) },
+      };
+    },
     async get(actor,refundId) { id(actor,'actor'); id(refundId); const {refund}=await lookup(actor,'read',refundId); return {data:dto(refund),etag:tag(refund)}; },
     async list(actor,orderId,query) {
       id(actor,'actor'); id(orderId,'orderId'); object(query,['page','pageSize']);

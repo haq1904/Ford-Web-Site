@@ -283,6 +283,11 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
       if (!appRow) return false;
       return roles.has('manager') || appRow.requested_by === recipientId;
     }
+    if (event.targetType === 'ford_order' && event.targetId) {
+      const { rowCount } = await client.query('SELECT 1 FROM public.ford_order_requests WHERE id = $1', [event.targetId]);
+      if (!rowCount) return false;
+      return roles.has('manager') || roles.has('admin');
+    }
     return event.targetType === null && event.targetId === null;
   };
 
@@ -349,6 +354,20 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         targetType: event.orderId ? 'order' : null, targetId: event.orderId || null };
     }
 
+    if (kind === 'loan.rejected') {
+      const order = await loadOrder(event.orderId);
+      if (!order) return null;
+      return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients:[order.sale_id],title:'Ho so vay bi tu choi',
+        body:'Don da huy. Neu co tien da nop, hay yeu cau kiem tra va hoan tien.',targetType:'order',targetId:order.id};
+    }
+
+    if (['ford_procurement.submitted','ford_procurement.approved','ford_procurement.rejected'].includes(kind)) {
+      const recipients=kind==='ford_procurement.submitted'?await activeUsersByRoles(client,['manager','quanly']):[event.requestedBy].filter(x=>UUID_RE.test(x||''));
+      if(!recipients.length)return null;
+      return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients,title:kind==='ford_procurement.submitted'?'Phieu dat xe cho duyet':kind==='ford_procurement.approved'?'Phieu dat xe da duyet':'Phieu dat xe bi tu choi',
+        body:kind==='ford_procurement.rejected'?sanitizeNotificationText(event.reason,400):'Vui long xem chi tiet phieu dat xe.',targetType:'ford_order',targetId:event.requestId};
+    }
+
     if (kind === 'order.submitted' || kind === 'order.approval.approve' || kind === 'order.approval.reject') {
       const order = await loadOrder(event.orderId);
       if (!order) return null;
@@ -357,9 +376,89 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         : event.stepNo === 1 ? await activeUsersByRoles(client, ['admin'])
         : event.stepNo === 2 ? await activeUsersByRoles(client, ['manager','quanly']) : [order.sale_id];
       if (!recipients.length) return null;
+      let body = kind === 'order.approval.reject' ? sanitizeNotificationText(event.reason, 400) : 'Vui long xem chi tiet don hang.';
+      if (kind === 'order.approval.reject') {
+        const payRes = await client.query(
+          "SELECT 1 FROM public.payment_requests WHERE order_id = $1 AND status IN ('pending', 'confirmed') LIMIT 1",
+          [order.id]
+        );
+        if (payRes.rowCount > 0) {
+          body = `${body} Don hang da co khoan tien; hay doi soat va tao yeu cau hoan tien.`.trim();
+        }
+      }
       return {eventType:kind,eventKey:`${kind}:${event.orderId}:${event.stepNo || 0}`,recipients,
         title:kind==='order.submitted'?'Don hang cho duyet':kind==='order.approval.reject'?'Don hang bi tu choi':'Cap nhat duyet don',
-        body:kind==='order.approval.reject' ? sanitizeNotificationText(event.reason,400) : 'Vui long xem chi tiet don hang.',targetType:'order',targetId:order.id};
+        body,targetType:'order',targetId:order.id};
+    }
+
+    if (kind === 'vehicle_proposal.created') {
+      const recipients = await activeUsersByRoles(client, ['admin']);
+      if (!recipients.length) return null;
+      return {
+        eventType: kind,
+        eventKey: `${kind}:${event.proposal?.id || event.orderId || randomUUID()}`,
+        recipients,
+        title: 'De xuat phan bo xe moi',
+        body: 'Co de xuat phan bo xe theo thu tu cho duyet.',
+        targetType: 'order',
+        targetId: event.orderId || null,
+      };
+    }
+
+    if (kind === 'vehicle_proposal.exception_requested') {
+      const recipients = await activeUsersByRoles(client, ['manager', 'quanly']);
+      if (!recipients.length) return null;
+      return {
+        eventType: kind,
+        eventKey: `${kind}:${event.exception?.id || event.proposal?.id || randomUUID()}`,
+        recipients,
+        title: 'Yeu cau duyet ngoai le phan bo xe',
+        body: sanitizeNotificationText(event.reason || event.exception?.reason || 'Admin gui yeu cau phan bo ngoai thu tu.', 400),
+        targetType: 'order',
+        targetId: event.orderId || null,
+      };
+    }
+
+    if (kind === 'vehicle_proposal.exception_approved' || kind === 'vehicle_proposal.exception_rejected') {
+      const recipients = await activeUsersByRoles(client, ['admin']);
+      if (!recipients.length) return null;
+      const isApproved = kind === 'vehicle_proposal.exception_approved';
+      const rejectReason = event.reason || event.exception?.decision_reason || null;
+      return {
+        eventType: kind,
+        eventKey: `${kind}:${event.exception?.id || event.proposal?.id || randomUUID()}`,
+        recipients,
+        title: isApproved ? 'Da duyet ngoai le phan bo xe' : 'Tu choi ngoai le phan bo xe',
+        body: isApproved
+          ? 'Giam doc da duyet ngoai le; Admin co the tien hanh phan bo xe.'
+          : (rejectReason ? sanitizeNotificationText(rejectReason, 400) : 'Giam doc da tu choi ngoai le phan bo xe.'),
+        targetType: 'order',
+        targetId: event.orderId || null,
+      };
+    }
+
+    if (kind === 'vehicle_proposal.approved') {
+      const recipients = await activeUsersByRoles(client, ['manager', 'quanly']);
+      if (!recipients.length) return null;
+      return {
+        eventType: kind,
+        eventKey: `${kind}:${event.proposal?.id || event.orderId || randomUUID()}`,
+        recipients,
+        title: 'Don hang cho Giam doc duyet',
+        body: 'Admin da phan bo xe va duyet don; cho Giam doc duyet.',
+        targetType: 'order',
+        targetId: event.orderId || null,
+      };
+    }
+
+    if (['order_deletion.requested','order_deletion.approved','order_deletion.rejected'].includes(kind)) {
+      const order = await loadOrder(event.orderId);
+      if (!order) return null;
+      const recipients = kind === 'order_deletion.requested' ? await activeUsersByRoles(client, ['manager','quanly']) : [order.sale_id];
+      if (!recipients.length) return null;
+      return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients,
+        title:kind==='order_deletion.requested'?'Yeu cau xoa don moi':kind==='order_deletion.approved'?'Yeu cau xoa don da duyet':'Yeu cau xoa don bi tu choi',
+        body:kind==='order_deletion.rejected'?sanitizeNotificationText(event.reason,400):'Vui long xem chi tiet don hang va doi soat tien neu co.',targetType:'order',targetId:order.id};
     }
 
     if (['refund.requested','refund.approved','refund.rejected','refund.completed'].includes(kind)) {

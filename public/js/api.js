@@ -92,11 +92,108 @@
     open: 'Đang mở',
     won: 'Thành công',
     lost: 'Đã hủy',
+    exception_pending: 'Chờ duyệt ngoại lệ',
+    reviewing: 'Đang thẩm định',
+    needs_information: 'Cần bổ sung',
+    waiting_vehicle: 'Chờ phân bổ xe',
+    deleted: 'Đã xóa mềm',
+    expired: 'Hết hạn giữ xe',
+    refunded: 'Đã hoàn tiền',
+    not_prepared: 'Chưa chuẩn bị bàn giao',
+    missing: 'Chưa nộp',
   };
+
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function moneyToCents(value) {
+    if (value === null || value === undefined || value === '') return 0n;
+    const raw = String(value).trim();
+    const neg = raw.startsWith('-');
+    const unsigned = neg ? raw.slice(1) : raw;
+    const match = /^(\d+)(?:\.(\d+))?$/.exec(unsigned);
+    if (!match) return 0n;
+    const whole = BigInt(match[1]);
+    const frac = BigInt((match[2] || '').padEnd(2, '0').slice(0, 2));
+    const cents = whole * 100n + frac;
+    return neg ? -cents : cents;
+  }
+
+  function centsToMoney(cents) {
+    const val = typeof cents === 'bigint' ? cents : BigInt(cents || 0);
+    const neg = val < 0n;
+    const abs = neg ? -val : val;
+    const whole = abs / 100n;
+    const frac = String(abs % 100n).padStart(2, '0');
+    return `${neg ? '-' : ''}${whole}.${frac}`;
+  }
+
+  function addMoney(a, b) {
+    return centsToMoney(moneyToCents(a) + moneyToCents(b));
+  }
+
+  function subMoney(a, b) {
+    return centsToMoney(moneyToCents(a) - moneyToCents(b));
+  }
+
+  function mulMoneyQty(unitPrice, qty) {
+    const unitCents = moneyToCents(unitPrice);
+    const q = BigInt(Math.max(0, Math.floor(Number(qty || 0))));
+    return centsToMoney(unitCents * q);
+  }
+
+  function compareMoney(a, b) {
+    const ca = moneyToCents(a);
+    const cb = moneyToCents(b);
+    return ca < cb ? -1 : ca > cb ? 1 : 0;
+  }
+
+  const ROLE_ALIAS_MAP = {
+    accountant: 'ketoan',
+    ketoan: 'ketoan',
+    manager: 'quanly',
+    quanly: 'quanly',
+    registration: 'dangky',
+    dangky: 'dangky',
+    admin: 'admin',
+    sale: 'sale',
+  };
+
+  function normalizeRole(role) {
+    const key = String(role || '').trim().toLowerCase();
+    return ROLE_ALIAS_MAP[key] || key;
+  }
+
+  const intentKeyStore = new Map();
+
+  function createIntentKey(scopeKey, payload) {
+    const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload || {});
+    const fullKey = `${String(scopeKey || 'default')}::${serialized}`;
+    if (!intentKeyStore.has(fullKey)) {
+      intentKeyStore.set(fullKey, generateUuid());
+    }
+    return intentKeyStore.get(fullKey);
+  }
+
+  function clearIntentKey(scopeKey) {
+    const prefix = `${String(scopeKey || 'default')}::`;
+    for (const k of intentKeyStore.keys()) {
+      if (k.startsWith(prefix)) intentKeyStore.delete(k);
+    }
+  }
 
   const PAYMENT_TYPE_MAP = {
     deposit: 'Đặt cọc',
     counterpart: 'Đối ứng',
+    customer_equity: 'Tiền đối ứng',
+    installment: 'Thanh toán đợt',
     remaining: 'Thanh toán còn lại',
     final: 'Thanh toán còn lại',
     full: 'Thanh toán 100%',
@@ -236,6 +333,21 @@
       PRECONDITION_REQUIRED: 'Thiếu phiên bản dữ liệu. Vui lòng tải lại bản ghi.',
       VIN_ALREADY_ALLOCATED: 'Số VIN này đã được phân bổ cho đơn hàng khác.',
       DUPLICATE_VIN: 'Số VIN đã tồn tại trong hệ thống.',
+      DUPLICATE_INTERNAL_CODE: 'Mã nội bộ xe đã tồn tại trong hệ thống.',
+      VEHICLE_CLAIMED: 'Xe đang được giữ tạm, đề xuất hoặc phân bổ cho đơn khác.',
+      VEHICLE_NOT_AVAILABLE: 'Xe chưa sẵn sàng để giữ tạm.',
+      HOLD_EXPIRED: 'Thời gian giữ xe 30 phút đã hết hạn.',
+      HOLD_ALREADY_ATTACHED: 'Lượt giữ xe đã gắn với đơn hàng khác.',
+      DEPOSIT_ALREADY_CONFIRMED: 'Đơn hàng đã có khoản cọc được xác nhận. Mỗi khách chỉ cọc một lần.',
+      CONTRACT_OUTDATED: 'Đơn hàng hoặc thông tin khách đã thay đổi; cần tạo/ký lại bản hợp đồng mới.',
+      ORDER_LOCKED: 'Đơn hàng đã được duyệt, hoàn tất hoặc bị khóa, không thể chỉnh sửa.',
+      DELETION_REQUEST_OPEN: 'Đơn hàng đang có yêu cầu xóa chờ Giám đốc duyệt.',
+      REFUND_ALREADY_OPEN: 'Đơn hàng đang có yêu cầu hoàn tiền đang xử lý.',
+      REFUND_RECONCILIATION_REQUIRED: 'Cần đối soát các khoản tiền trước khi hoàn.',
+      PAYMENT_RECONCILIATION_REQUIRED: 'Cần Kế toán xác minh khoản tiền chờ trước khi hoàn.',
+      NO_ELIGIBLE_ORDER: 'Không có đơn chờ phù hợp với xe này.',
+      ORDER_NO_LONGER_ELIGIBLE: 'Đơn hàng không còn hợp lệ để phân bổ; xe vẫn đang được khóa.',
+      QUEUE_CHANGED: 'Hàng chờ hoặc cấu hình đơn vừa thay đổi, vui lòng tải lại.',
       IDEMPOTENCY_CONFLICT: 'Yêu cầu bị trùng khóa giao dịch với nội dung khác.',
       CONFLICT: 'Dữ liệu bị trùng hoặc xung đột trạng thái.',
       INVALID_TRANSITION: 'Trạng thái hiện tại không cho phép chuyển đổi này.',
@@ -248,6 +360,9 @@
     if (err.details && err.details.length > 0) {
       const detailText = err.details.map(d => d.message || d.field || '').filter(Boolean).join('; ');
       return detailText ? `${prefix || err.message} (${detailText})` : (prefix || err.message);
+    }
+    if (err.code === 'BUSINESS_RULE_UNMET' && err.message && err.message !== 'raw') {
+      return err.message;
     }
     return err.message && err.code && codeMap[err.code]
       ? `${prefix}`
@@ -456,7 +571,11 @@
     }
 
     hasRole(roleCode) {
-      return this.roles.includes(roleCode);
+      if (Array.isArray(roleCode)) {
+        return roleCode.some(r => this.hasRole(r));
+      }
+      const target = normalizeRole(roleCode);
+      return this.roles.some(r => normalizeRole(r) === target);
     }
 
     hasPermission(permCode) {
@@ -470,6 +589,18 @@
     generateUuid,
     buildQuery,
     formatMoney,
+    moneyToCents,
+    centsToMoney,
+    addMoney,
+    subMoney,
+    mulMoneyQty,
+    compareMoney,
+    escapeHtml,
+    normalizeRole,
+    createIntentKey,
+    clearIntentKey,
+    hasRole: roleCode => authClient.hasRole(roleCode),
+    hasPermission: permCode => authClient.hasPermission(permCode),
     formatApiError,
     translateStatus,
     translatePaymentType,
@@ -524,31 +655,78 @@
     getStock: q => authClient.requestRaw(`/api/v1/stock${buildQuery(q)}`),
     getVehicleBatches: q => authClient.requestRaw(`/api/v1/vehicle-batches${buildQuery(q)}`),
 
-    // Ford Order Requests
+    // Vehicle Holds (30-min) & Excel Imports
+    startVehicleHold: (vehicleId, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/vehicles/${encodeURIComponent(vehicleId)}/holds`, {
+        method: 'POST',
+        body: {},
+        idempotent: true,
+        idempotencyKey,
+      }),
+    getVehicleHold: holdId => authClient.requestRaw(`/api/v1/vehicle-holds/${encodeURIComponent(holdId)}`),
+    getActiveVehicleHolds: () => authClient.requestRaw('/api/v1/vehicle-holds/active'),
+    downloadVehicleImportTemplate: () =>
+      authClient.requestRaw('/api/v1/vehicles/import-template', { responseType: 'blob' }),
+    previewVehicleImport: payload =>
+      authClient.requestRaw('/api/v1/vehicle-imports/preview', { method: 'POST', body: payload }),
+    previewVehicleImportFile: file => {
+      const fd = new FormData();
+      fd.append('file', file);
+      return authClient.requestRaw('/api/v1/vehicle-imports/preview', { method: 'POST', body: fd });
+    },
+    getVehicleImport: importId => authClient.requestRaw(`/api/v1/vehicle-imports/${encodeURIComponent(importId)}`),
+    commitVehicleImport: (importId, body = {}, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/vehicle-imports/${encodeURIComponent(importId)}/commit`, {
+        method: 'POST',
+        body,
+        idempotent: true,
+        idempotencyKey,
+      }),
+
+    // Ford Order Requests & Procurement Approval
     getFordOrderRequests: q => authClient.requestRaw(`/api/v1/ford-order-requests${buildQuery(q)}`),
     getFordOrderRequest: id => authClient.requestRaw(`/api/v1/ford-order-requests/${encodeURIComponent(id)}`),
-    createFordOrderRequest: body =>
-      authClient.requestRaw('/api/v1/ford-order-requests', { method: 'POST', body, idempotent: true }),
+    createFordOrderRequest: (body, idempotencyKey) =>
+      authClient.requestRaw('/api/v1/ford-order-requests', { method: 'POST', body, idempotent: true, idempotencyKey }),
     updateFordOrderRequest: (id, body, ifMatch) =>
       authClient.requestRaw(`/api/v1/ford-order-requests/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
-    exportFordOrderRequest: (id, ifMatch) =>
+    exportFordOrderRequest: (id, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/ford-order-requests/${encodeURIComponent(id)}/export`, {
         method: 'POST',
         body: {},
         ifMatch,
         idempotent: true,
+        idempotencyKey,
         responseType: 'blob',
+      }),
+    submitFordOrderRequest: (id, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/ford-order-requests/${encodeURIComponent(id)}/submit`, {
+        method: 'POST',
+        body: {},
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    decideFordOrderRequest: (id, action, body = {}, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/ford-order-requests/${encodeURIComponent(id)}/${encodeURIComponent(action)}`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
       }),
 
     // Customers & Deals
     getCustomers: q => authClient.requestRaw(`/api/v1/customers${buildQuery(q)}`),
     getCustomer: id => authClient.requestRaw(`/api/v1/customers/${encodeURIComponent(id)}`),
-    createCustomer: body => authClient.requestRaw('/api/v1/customers', { method: 'POST', body, idempotent: true }),
+    createCustomer: (body, idempotencyKey) =>
+      authClient.requestRaw('/api/v1/customers', { method: 'POST', body, idempotent: true, idempotencyKey }),
     updateCustomer: (id, body, ifMatch) =>
       authClient.requestRaw(`/api/v1/customers/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
     checkCustomerDuplicate: q => authClient.requestRaw(`/api/v1/customers/duplicate-check${buildQuery(q)}`),
     getDeals: q => authClient.requestRaw(`/api/v1/deals${buildQuery(q)}`),
-    createDeal: body => authClient.requestRaw('/api/v1/deals', { method: 'POST', body, idempotent: true }),
+    createDeal: (body, idempotencyKey) =>
+      authClient.requestRaw('/api/v1/deals', { method: 'POST', body, idempotent: true, idempotencyKey }),
     checkDealDuplicate: contactPhone =>
       authClient.requestRaw(`/api/v1/deals/duplicate-check${buildQuery({ contactPhone })}`),
 
@@ -557,16 +735,25 @@
     getOrder: id => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(id)}`),
     getOrderSummary: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/summary`),
     getOrderPaymentSummary: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/payment-summary`),
-    createOrder: body => authClient.requestRaw('/api/v1/orders', { method: 'POST', body, idempotent: true }),
+    createOrder: (body, idempotencyKey) =>
+      authClient.requestRaw('/api/v1/orders', { method: 'POST', body, idempotent: true, idempotencyKey }),
     updateOrder: (id, body, ifMatch) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
     getOrderItems: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/items`),
-    addOrderItem: (orderId, body, ifMatch) =>
+    getOrderItem: itemId => authClient.requestRaw(`/api/v1/order-items/${encodeURIComponent(itemId)}`),
+    addOrderItem: (orderId, body, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/items`, {
         method: 'POST',
         body,
         ifMatch,
         idempotent: true,
+        idempotencyKey,
+      }),
+    updateOrderItem: (itemId, body, ifMatch) =>
+      authClient.requestRaw(`/api/v1/order-items/${encodeURIComponent(itemId)}`, {
+        method: 'PATCH',
+        body,
+        ifMatch,
       }),
     getAllocationRequests: q => authClient.requestRaw(`/api/v1/allocation-requests${buildQuery(q)}`),
     getOrderAllocations: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/allocations`),
@@ -592,87 +779,285 @@
         idempotent: true,
       }),
 
+    // Order 3-Step Approvals, Soft Deletions & Vehicle Proposals
+    submitOrderForApproval: (orderId, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/submit`, {
+        method: 'POST',
+        body: {},
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    getOrderApprovalSteps: orderId =>
+      authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/approval-steps`),
+    decideOrderApprovalStep: (orderId, stepNo, decision, body = {}, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(
+        `/api/v1/orders/${encodeURIComponent(orderId)}/approval-steps/${encodeURIComponent(stepNo)}/${encodeURIComponent(decision)}`,
+        { method: 'POST', body, ifMatch, idempotent: true, idempotencyKey }
+      ),
+    getOrderApprovalQueue: q => authClient.requestRaw(`/api/v1/order-approval-queue${buildQuery(q)}`),
+    listOrderDeletionRequests: orderId =>
+      authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/deletion-requests`),
+    getOrderDeletionQueue: q => authClient.requestRaw(`/api/v1/order-deletion-requests${buildQuery(q)}`),
+    createOrderDeletionRequest: (orderId, body, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/deletion-requests`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    getOrderDeletionRequest: id =>
+      authClient.requestRaw(`/api/v1/order-deletion-requests/${encodeURIComponent(id)}`),
+    decideOrderDeletionRequest: (id, decision, body = {}, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/order-deletion-requests/${encodeURIComponent(id)}/${encodeURIComponent(decision)}`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    getVehicleProposals: q => authClient.requestRaw(`/api/v1/vehicle-proposals${buildQuery(q)}`),
+    getVehicleProposalQueue: q => authClient.requestRaw(`/api/v1/vehicle-proposal-queue${buildQuery(q)}`),
+    getVehicleProposal: id => authClient.requestRaw(`/api/v1/vehicle-proposals/${encodeURIComponent(id)}`),
+    createVehicleProposal: (vehicleId, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/vehicles/${encodeURIComponent(vehicleId)}/proposals`, {
+        method: 'POST',
+        body: {},
+        idempotent: true,
+        idempotencyKey,
+      }),
+    approveVehicleProposal: (id, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/vehicle-proposals/${encodeURIComponent(id)}/approve`, {
+        method: 'POST',
+        body: {},
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    rejectVehicleProposal: (id, body, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/vehicle-proposals/${encodeURIComponent(id)}/reject`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    requestProposalException: (id, body, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/vehicle-proposals/${encodeURIComponent(id)}/exceptions`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    decideProposalException: (id, exceptionId, decision, body = {}, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(
+        `/api/v1/vehicle-proposals/${encodeURIComponent(id)}/exceptions/${encodeURIComponent(exceptionId)}/${encodeURIComponent(decision)}`,
+        { method: 'POST', body, ifMatch, idempotent: true, idempotencyKey }
+      ),
+
     // Payments & Finance
     getPaymentRequests: q => authClient.requestRaw(`/api/v1/payment-requests${buildQuery(q)}`),
     getPaymentRequest: id => authClient.requestRaw(`/api/v1/payment-requests/${encodeURIComponent(id)}`),
     getPaymentAdjustments: (params = {}) => authClient.requestRaw(`/api/v1/payment-adjustments${buildQuery(params)}`),
-    createPaymentRequest: (orderId, body) =>
+    createPaymentRequest: (orderId, body, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/payment-requests`, {
         method: 'POST',
         body,
         idempotent: true,
+        idempotencyKey,
       }),
-    confirmPaymentRequest: (id, body, ifMatch) =>
+    confirmPaymentRequest: (id, body, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/payment-requests/${encodeURIComponent(id)}/confirm`, {
         method: 'POST',
         body,
         ifMatch,
         idempotent: true,
+        idempotencyKey,
       }),
-    rejectPaymentRequest: (id, body, ifMatch) =>
+    rejectPaymentRequest: (id, body, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/payment-requests/${encodeURIComponent(id)}/reject`, {
         method: 'POST',
         body,
         ifMatch,
         idempotent: true,
+        idempotencyKey,
       }),
     getBankLoan: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/bank-loan`),
-    putBankLoan: (orderId, body, ifMatch) =>
+    putBankLoan: (orderId, body, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/bank-loan`, {
         method: 'PUT',
         body,
         ifMatch,
         idempotent: true,
+        idempotencyKey,
       }),
     getInvoiceRequests: q => authClient.requestRaw(`/api/v1/invoice-requests${buildQuery(q)}`),
-    createInvoiceRequest: (orderId, body) =>
+    getInvoiceRequest: id => authClient.requestRaw(`/api/v1/invoice-requests/${encodeURIComponent(id)}`),
+    getOrderInvoices: (orderId, q) =>
+      authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/invoices${buildQuery(q)}`),
+    createInvoiceRequest: (orderId, body, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/invoice-requests`, {
         method: 'POST',
         body,
         idempotent: true,
+        idempotencyKey,
       }),
-    decideInvoiceRequest: (id, action, body, ifMatch) =>
+    decideInvoiceRequest: (id, action, body, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/invoice-requests/${encodeURIComponent(id)}/${encodeURIComponent(action)}`, {
         method: 'POST',
         body,
         ifMatch,
         idempotent: true,
+        idempotencyKey,
+      }),
+
+    // Refunds
+    listOrderRefunds: (orderId, q) =>
+      authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/refunds${buildQuery(q)}`),
+    getRefundQueue: q => authClient.requestRaw(`/api/v1/refunds${buildQuery(q)}`),
+    createOrderRefund: (orderId, body, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/refunds`, {
+        method: 'POST',
+        body,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    getRefund: id => authClient.requestRaw(`/api/v1/refunds/${encodeURIComponent(id)}`),
+    decideRefund: (id, decision, body = {}, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/refunds/${encodeURIComponent(id)}/${encodeURIComponent(decision)}`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    completeRefund: (id, body, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/refunds/${encodeURIComponent(id)}/complete`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
       }),
 
     // Documents, Registration & Handovers
     getOrderDocuments: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/documents`),
+    createOrderDocument: (orderId, body, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/documents`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    getDocument: id => authClient.requestRaw(`/api/v1/documents/${encodeURIComponent(id)}`),
+    listDocumentVersions: docId => authClient.requestRaw(`/api/v1/documents/${encodeURIComponent(docId)}/versions`),
+    createDocumentVersion: (docId, body = {}, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/documents/${encodeURIComponent(docId)}/versions`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    previewDocumentVersion: versionId =>
+      authClient.requestRaw(`/api/v1/document-versions/${encodeURIComponent(versionId)}/preview`),
+    attachSignedDocumentVersion: (docId, body, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/documents/${encodeURIComponent(docId)}/signed-versions`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
     getRegistrationCases: q => authClient.requestRaw(`/api/v1/registration-cases${buildQuery(q)}`),
-    createRegistrationCase: (orderId, body = {}) =>
+    getRegistrationCase: id => authClient.requestRaw(`/api/v1/registration-cases/${encodeURIComponent(id)}`),
+    createRegistrationCase: (orderId, body = {}, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/registration-case`, {
         method: 'POST',
         body,
         idempotent: true,
+        idempotencyKey,
       }),
-    updateRegistrationCase: (id, body, ifMatch) =>
+    assignRegistrationCase: (id, assignedTo, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/registration-cases/${encodeURIComponent(id)}/assign`, {
+        method: 'POST',
+        body: { assignedTo },
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    acceptRegistrationCase: (id, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/registration-cases/${encodeURIComponent(id)}/accept`, {
+        method: 'POST',
+        body: {},
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    updateRegistrationCase: (id, body, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/registration-cases/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body,
         ifMatch,
-        idempotent: true,
+        idempotent: Boolean(idempotencyKey),
+        idempotencyKey,
       }),
     getRegistrationChecklist: caseId => authClient.requestRaw(`/api/v1/registration-cases/${encodeURIComponent(caseId)}/checklist`),
+    createRegistrationChecklistItem: (caseId, body, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/registration-cases/${encodeURIComponent(caseId)}/checklist`, {
+        method: 'POST',
+        body,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    getRegistrationChecklistItem: id =>
+      authClient.requestRaw(`/api/v1/registration-checklist-items/${encodeURIComponent(id)}`),
+    updateRegistrationChecklistItem: (id, body, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/registration-checklist-items/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body,
+        ifMatch,
+        idempotent: Boolean(idempotencyKey),
+        idempotencyKey,
+      }),
+    submitRegistrationChecklistDocument: (itemId, fileId, note, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/registration-checklist-items/${encodeURIComponent(itemId)}/submit-document`, {
+        method: 'POST',
+        body: note ? { fileId, note } : { fileId },
+        ifMatch,
+        idempotent: Boolean(idempotencyKey),
+        idempotencyKey,
+      }),
     getOrderHandover: orderId => authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/handover`),
     getHandover: id => authClient.requestRaw(`/api/v1/handovers/${encodeURIComponent(id)}`),
-    createHandover: (orderId, body = {}, ifMatch) =>
+    createHandover: (orderId, body = {}, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/handover`, {
         method: 'POST',
         body,
         ifMatch,
         idempotent: true,
+        idempotencyKey,
       }),
     getHandoverChecklist: id => authClient.requestRaw(`/api/v1/handovers/${encodeURIComponent(id)}/checklist`),
     getHandoverReadiness: id => authClient.requestRaw(`/api/v1/handovers/${encodeURIComponent(id)}/readiness`),
-    completeHandover: (id, body, ifMatch) =>
+    confirmHandoverInspection: (handoverId, body, ifMatch, idempotencyKey) =>
+      authClient.requestRaw(`/api/v1/handovers/${encodeURIComponent(handoverId)}/inspection`, {
+        method: 'POST',
+        body,
+        ifMatch,
+        idempotent: true,
+        idempotencyKey,
+      }),
+    completeHandover: (id, body, ifMatch, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/handovers/${encodeURIComponent(id)}/complete`, {
         method: 'POST',
         body,
         ifMatch,
         idempotent: true,
+        idempotencyKey,
       }),
 
     // Approvals, Accounts & Files
@@ -695,8 +1080,35 @@
       authClient.requestRaw(`/api/v1/users/${encodeURIComponent(id)}/reset-password`, { method: 'POST', body, ifMatch }),
     getRoles: () => authClient.requestRaw('/api/v1/roles'),
     getPermissions: () => authClient.requestRaw('/api/v1/permissions'),
-    uploadFile: formData => authClient.requestRaw('/api/v1/files', { method: 'POST', body: formData }),
+    uploadFile: (formDataOrFile, accessScope) => {
+      if (typeof FormData !== 'undefined' && formDataOrFile instanceof FormData) {
+        return authClient.requestRaw('/api/v1/files', { method: 'POST', body: formDataOrFile });
+      }
+      const fd = new FormData();
+      if (accessScope) fd.append('accessScope', String(accessScope));
+      fd.append('file', formDataOrFile);
+      return authClient.requestRaw('/api/v1/files', { method: 'POST', body: fd });
+    },
     getFile: id => authClient.requestRaw(`/api/v1/files/${encodeURIComponent(id)}`),
+    getFileDownloadUrl: id => `/api/v1/files/${encodeURIComponent(id)}/download`,
+    getFilePreviewUrl: id => `/api/v1/files/${encodeURIComponent(id)}/preview`,
+    connectNotificationStream: ({ onNotification, onOpen, onError } = {}) => {
+      if (typeof global.EventSource !== 'function') return null;
+      const es = new global.EventSource('/api/v1/notifications/events', { withCredentials: true });
+      if (typeof onOpen === 'function') es.addEventListener('open', onOpen);
+      if (typeof onError === 'function') es.addEventListener('error', onError);
+      if (typeof onNotification === 'function') {
+        es.addEventListener('notification', evt => {
+          try {
+            const payload = evt && evt.data ? JSON.parse(evt.data) : null;
+            if (payload) onNotification(payload);
+          } catch (_err) {
+            // ignore malformed event payload
+          }
+        });
+      }
+      return es;
+    },
   };
 
   global.AuthClient = AuthClient;

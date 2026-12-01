@@ -101,6 +101,18 @@ function createOrderStore(db) {
         const v=[orderId],scopeSql=whereScope(scope,v);
         out.handover=(await client.query(`SELECT h.* FROM public.handovers h JOIN public.sales_orders o ON o.id=h.order_id WHERE h.order_id=$1 AND ${scopeSql} LIMIT 1`,v)).rows[0]??null;
       }
+      if(sections.workflow!==false) {
+        const v=[orderId],scopeSql=whereScope(scope,v);
+        out.approvalSteps=(await client.query(`SELECT s.* FROM public.order_approval_steps s JOIN public.sales_orders o ON o.id=s.order_id WHERE s.order_id=$1 AND ${scopeSql} ORDER BY s.step_no`,v)).rows;
+        out.activeHold=(await client.query(`SELECT h.*, v.internal_code AS vehicle_internal_code, clock_timestamp() AS server_time FROM public.vehicle_holds h JOIN public.sales_orders o ON o.id=h.order_id LEFT JOIN public.vehicles v ON v.id=h.vehicle_id WHERE h.order_id=$1 AND ${scopeSql} AND h.ended_at IS NULL ORDER BY h.started_at DESC, h.id DESC LIMIT 1`,v)).rows[0]??null;
+        out.deletionRequests=(await client.query(`SELECT a.*, a.version::text AS version FROM public.approval_requests a JOIN public.sales_orders o ON o.id=a.order_id WHERE a.order_id=$1 AND ${scopeSql} AND a.request_type='order_deletion' ORDER BY a.created_at DESC, a.id DESC`,v)).rows;
+      }
+      if(sections.paymentSummary) {
+        const v=[orderId],scopeSql=whereScope(scope,v);
+        out.refundRequests=(await client.query(`SELECT r.*, r.amount::text AS amount FROM public.refund_requests r JOIN public.sales_orders o ON o.id=r.order_id WHERE r.order_id=$1 AND ${scopeSql} ORDER BY r.created_at DESC, r.id DESC`,v)).rows;
+        const pending=(await client.query(`SELECT COUNT(*)::int AS unverified_payment_count FROM public.payment_requests p JOIN public.sales_orders o ON o.id=p.order_id WHERE p.order_id=$1 AND ${scopeSql} AND p.status='pending'`,v)).rows[0];
+        out.unverifiedPaymentCount=Number(pending?.unverified_payment_count??0);
+      }
       return out;
     },
   };

@@ -68,6 +68,16 @@
     <div class="pmf-nav-title">BÁN HÀNG</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
+        <a href="/vehicles" class="pmf-nav-link" data-route="/vehicles">
+          <span class="pmf-nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            </svg>
+          </span>
+          <span class="pmf-nav-label">Kho xe nội bộ</span>
+        </a>
+      </li>
+      <li class="pmf-nav-item">
         <a href="/stock" class="pmf-nav-link" data-route="/stock">
           <span class="pmf-nav-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -115,6 +125,17 @@
             </svg>
           </span>
           <span class="pmf-nav-label">Đơn Hàng</span>
+        </a>
+      </li>
+      <li class="pmf-nav-item">
+        <a href="/approvals#refunds" class="pmf-nav-link" data-route="/approvals#refunds">
+          <span class="pmf-nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+          </span>
+          <span class="pmf-nav-label">Yêu cầu xóa &amp; hoàn tiền</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -178,6 +199,16 @@
         </a>
       </li>
       <li class="pmf-nav-item">
+        <a href="/approvals#orders" class="pmf-nav-link" data-route="/approvals#orders">
+          <span class="pmf-nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+          </span>
+          <span class="pmf-nav-label">Duyệt đơn &amp; hoàn tiền</span>
+        </a>
+      </li>
+      <li class="pmf-nav-item">
         <a href="/orders" class="pmf-nav-link" data-route="/orders">
           <span class="pmf-nav-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -193,7 +224,7 @@
 
   <!-- NHÓM MENU: PHÂN HỆ QUẢN LÝ (Ban Giám Đốc & Trưởng Phòng) -->
   <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('quanly') ? ' is-visible' : '' %>" data-role="quanly">
-    <div class="pmf-nav-title">BAN GIÁM ĐỐC & QUẢN LÝ</div>
+    <div class="pmf-nav-title">BAN GIÁM ĐỐC &amp; QUẢN LÝ</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
         <a href="/reports/sales" class="pmf-nav-link" data-route="/reports/sales">
@@ -214,7 +245,20 @@
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
             </svg>
           </span>
-          <span class="pmf-nav-label">Duyệt Ngoại Lệ</span>
+          <span class="pmf-nav-label">Trung tâm phê duyệt</span>
+        </a>
+      </li>
+      <li class="pmf-nav-item">
+        <a href="/ford-orders" class="pmf-nav-link" data-route="/ford-orders">
+          <span class="pmf-nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"></path>
+              <path d="M18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4"></path>
+              <circle cx="8" cy="18" r="2"></circle>
+              <circle cx="18" cy="18" r="2"></circle>
+            </svg>
+          </span>
+          <span class="pmf-nav-label">Tổng hợp đặt xe</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -265,6 +309,27 @@
             </svg>
           </span>
           <span class="pmf-nav-label">Tồn Kho Bán Hàng</span>
+        </a>
+      </li>
+      <li class="pmf-nav-item">
+        <a href="/orders" class="pmf-nav-link" data-route="/orders">
+          <span class="pmf-nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+          </span>
+          <span class="pmf-nav-label">Danh sách đơn hàng</span>
+        </a>
+      </li>
+      <li class="pmf-nav-item">
+        <a href="/approvals#proposals" class="pmf-nav-link" data-route="/approvals#proposals">
+          <span class="pmf-nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+          </span>
+          <span class="pmf-nav-label">Đề xuất xe &amp; duyệt đơn</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -371,19 +436,22 @@
     // Đánh dấu Active link theo URL
     function highlightActiveLink() {
       const currentPath = window.location.pathname;
+      const currentHash = window.location.hash || '';
       const links = sidebar.querySelectorAll('.pmf-nav-link[data-route]');
       links.forEach(link => {
-        const route = link.getAttribute('data-route');
-        if (route === '/' && currentPath === '/') {
-          link.classList.add('active');
-        } else if (route !== '/' && currentPath.startsWith(route)) {
-          link.classList.add('active');
+        const route = link.getAttribute('data-route') || '';
+        if (route === '/') {
+          link.classList.toggle('active', currentPath === '/');
+        } else if (route.includes('#')) {
+          const [rPath, rHash] = route.split('#');
+          link.classList.toggle('active', currentPath === rPath && currentHash === ('#' + rHash));
         } else {
-          link.classList.remove('active');
+          link.classList.toggle('active', currentPath.startsWith(route));
         }
       });
     }
     highlightActiveLink();
+    window.addEventListener('hashchange', highlightActiveLink);
 
     let hasRealSession = false;
 
@@ -440,6 +508,10 @@
       }
     };
 
+    window.addEventListener('pmf:unread-count', function (evt) {
+      window.pmfUpdateSidebarUnreadCount(evt && evt.detail ? evt.detail.count : 0);
+    });
+
     // Khởi tạo trạng thái ban đầu
     document.addEventListener('DOMContentLoaded', async function () {
       highlightActiveLink();
@@ -454,13 +526,6 @@
           const roles = Array.isArray(session.roles) && session.roles.length ? session.roles : ['sale'];
           const permissions = Array.isArray(session.permissions) ? session.permissions : [];
           window.pmfSetSidebarRole(roles, permissions);
-
-          try {
-            const countRes = await window.pmfApi.getUnreadNotificationCount();
-            window.pmfUpdateSidebarUnreadCount(countRes && countRes.data ? countRes.data.count : 0);
-          } catch (countErr) {
-            showSidebarError(countErr);
-          }
           return;
         }
       } catch (err) {

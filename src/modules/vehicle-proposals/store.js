@@ -32,6 +32,43 @@ function createProposalStore(db) {
     async approveAdmin(client,orderId,actor){return (await client.query("UPDATE public.order_approval_steps SET status='approved',decided_by=$2,decided_at=clock_timestamp() WHERE order_id=$1 AND step_no=2 AND status='pending' RETURNING *",[orderId,actor])).rows[0]},
     async markVehicle(client,id,actor,old){await client.query("UPDATE public.vehicles SET availability_status='held' WHERE id=$1",[id]);await client.query("INSERT INTO public.vehicle_status_history(vehicle_id,old_status,new_status,changed_by,reason,changed_at) VALUES($1,$2,'held',$3,'Phan bo theo de xuat',clock_timestamp())",[id,old,actor])},
     async queue(variant,color,limit,offset){return (await db.query(candidateSql+' LIMIT $4 OFFSET $5',[variant,color,null,limit,offset])).rows},
+    async list({status=null,limit=20,offset=0}={}){
+      const count=await db.query(
+        `SELECT COUNT(*)::int AS total
+         FROM public.vehicle_proposals vp
+         WHERE ($1::text IS NULL OR vp.status=$1::text)`,
+        [status]
+      );
+      const rows=await db.query(
+        `SELECT vp.*,
+           v.internal_code AS vehicle_internal_code,
+           v.vin AS vehicle_vin,
+           v.variant_id AS vehicle_variant_id,
+           v.color_id AS vehicle_color_id,
+           o.order_code,
+           ex.id AS exception_id,
+           ex.target_order_id AS exception_target_order_id,
+           to_ord.order_code AS exception_target_order_code,
+           ex.status AS exception_status,
+           ex.reason AS exception_reason
+         FROM public.vehicle_proposals vp
+         JOIN public.vehicles v ON v.id=vp.vehicle_id
+         JOIN public.sales_orders o ON o.id=vp.order_id
+         LEFT JOIN LATERAL (
+           SELECT e.*
+           FROM public.vehicle_proposal_exceptions e
+           WHERE e.proposal_id=vp.id
+           ORDER BY e.created_at DESC, e.id DESC
+           LIMIT 1
+         ) ex ON true
+         LEFT JOIN public.sales_orders to_ord ON to_ord.id=ex.target_order_id
+         WHERE ($1::text IS NULL OR vp.status=$1::text)
+         ORDER BY vp.proposed_at DESC, vp.id DESC
+         LIMIT $2 OFFSET $3`,
+        [status,limit,offset]
+      );
+      return {rows:rows.rows,total:count.rows[0].total};
+    },
   };
 }
 module.exports={createProposalStore};

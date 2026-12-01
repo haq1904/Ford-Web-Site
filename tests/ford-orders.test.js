@@ -432,6 +432,8 @@ test('export fails closed when template unconfigured, and configured export sets
     },
   });
   const doc = await configured.service.create(makeActor(), randomUUID(), samplePayload());
+  await assert.rejects(configured.service.exportXlsx(makeActor(), randomUUID(), doc.data.id, doc.etag), {status:409,code:'INVALID_TRANSITION'});
+  configured.rows.get(doc.data.id).status = 'approved';
   await assert.rejects(
     configured.service.exportXlsx(makeActor(), randomUUID(), doc.data.id, '"bad"'),
     { status: 412, code: 'VERSION_CONFLICT' }
@@ -580,6 +582,7 @@ test('HTTP router enforces auth 401, CSRF 403, headers, export validation, and e
   });
   assert.equal(badExportBody.status, 422);
 
+  h.rows.get(createdId).status = 'approved';
   const exportRes = await fetch(`${baseUrl}/ford-order-requests/${createdId}/export`, {
     method: 'POST',
     headers: {

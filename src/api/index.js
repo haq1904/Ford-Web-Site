@@ -20,6 +20,9 @@ const { createCatalogRouter } = require('../modules/vehicle-catalog/router');
 const { createVehicleStore } = require('../modules/vehicles/store');
 const { createVehicleService } = require('../modules/vehicles/service');
 const { createVehiclesRouter } = require('../modules/vehicles/router');
+const { createVehicleImportStore } = require('../modules/vehicles/import-store');
+const { createVehicleImportService } = require('../modules/vehicles/import-service');
+const { buildImportTemplateXlsx } = require('../modules/vehicles/import-xlsx');
 
 const { createCustomerStore } = require('../modules/customers/store');
 const { createCustomerService } = require('../modules/customers/service');
@@ -38,6 +41,9 @@ const { createHoldRouter } = require('../modules/order-workflow/hold-router');
 const { createOrderApprovalStore } = require('../modules/order-workflow/approval-store');
 const { createOrderApprovalWorkflow } = require('../modules/order-workflow/approval-service');
 const { createOrderApprovalRouter } = require('../modules/order-workflow/approval-router');
+const { createOrderDeletionStore } = require('../modules/order-deletions/store');
+const { createOrderDeletionService } = require('../modules/order-deletions/service');
+const { createOrderDeletionRouter } = require('../modules/order-deletions/router');
 const { createApprovalHooks } = require('../modules/order-workflow/approval-hooks');
 
 const { createAllocationStore } = require('../modules/allocations/store');
@@ -58,16 +64,19 @@ const { ApiError } = require('../shared/errors');
 const { createFinanceStore } = require('../modules/finance/store');
 const { createFinanceService } = require('../modules/finance/service');
 const { createFinanceRouter } = require('../modules/finance/router');
+const { beforeLoanRejected } = require('../modules/finance/workflow-policy');
 
 const { createDocumentStore } = require('../modules/documents/store');
 const { createDocumentService } = require('../modules/documents/service');
 const { createDocumentRouter } = require('../modules/documents/router');
 const { createDocumentWorkflowHooks, assertCurrentSignedContract } = require('../modules/documents/workflow-hooks');
+const { DEFAULT_CONTRACT_TEMPLATE_REGISTRY } = require('../modules/contracts/templates');
 
 const { createRegistrationStore } = require('../modules/registration/store');
 const { createRegistrationWriter } = require('../modules/registration/writer');
 const { createRegistrationService } = require('../modules/registration/service');
 const { createRegistrationRouter } = require('../modules/registration/router');
+const { createRegistrationFilePolicy } = require('../modules/registration/file-policy');
 
 const { createHandoverStore } = require('../modules/handovers/store');
 const { createHandoverService } = require('../modules/handovers/service');
@@ -88,6 +97,9 @@ const { createFileRouter } = require('../modules/files/router');
 const { createFordOrderStore } = require('../modules/ford-orders/store');
 const { createFordOrderService } = require('../modules/ford-orders/service');
 const { createFordOrderRouter } = require('../modules/ford-orders/router');
+const { createFordProcurementStore } = require('../modules/ford-procurement/store');
+const { createFordProcurementService } = require('../modules/ford-procurement/service');
+const { createFordProcurementRouter } = require('../modules/ford-procurement/router');
 
 const { createReportingStore } = require('../modules/reporting/store');
 const { createReportingService } = require('../modules/reporting/service');
@@ -116,6 +128,8 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   };
 
   const policies = createPolicies({ db, authStore, overrides });
+  const registrationFiles = createRegistrationFilePolicy({ db, canReadCase: policies.registration.canRead });
+  policies.registration.canViewFileRef = registrationFiles.canViewFileRef;
   const notificationStream = overrides.disableRealtime
     ? null
     : (overrides.notificationStream || createNotificationStream({ store: createNotificationStore(db) }));
@@ -144,16 +158,45 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       return action === 'submit' ? roles.has('sale') : roles.has(({1:'accountant',2:'admin',3:'manager'})[step]);
     },
     authorizeOrder: async (_client, actor, action, order) => action !== 'submit' || order.sale_id === actor,
+    authorizeRead: async (actor, order) => {
+      const roles = (await policies.ctxLoader.forActor(actor)).roleSet;
+      if (roles.has('accountant') || roles.has('admin') || roles.has('manager')) return true;
+      if (roles.has('sale')) return Boolean(order && order.sale_id === actor);
+      return false;
+    },
+    authorizeQueue: async (actor, stepNo) => {
+      const roles = (await policies.ctxLoader.forActor(actor)).roleSet;
+      if (stepNo === 1) return roles.has('accountant') || roles.has('manager');
+      if (stepNo === 2) return roles.has('admin') || roles.has('manager');
+      if (stepNo === 3) return roles.has('manager');
+      return false;
+    },
   });
   const orderApprovalRouter = createOrderApprovalRouter({ service: approvalWorkflow, authenticate, verifyCsrf });
+  const deletionService = createOrderDeletionService({ store: createOrderDeletionStore(db),
+    executeIdempotent: adapters.executeIdempotent, recordEvents: adapters.recordEvents,
+    assertOrderVersion: policies.handovers.assertOrderVersion, releaseClaims: approvalHooks.beforeReject,
+    authorize: async (actor, action, order) => {
+      const roles = (await policies.ctxLoader.forActor(actor)).roleSet;
+      if (action === 'listQueue') return roles.has('manager') ? 'all' : (roles.has('sale') ? 'own' : false);
+      if (action === 'decide') return roles.has('manager');
+      if (action === 'create') return roles.has('sale') && order?.sale_id === actor;
+      return roles.has('manager') || (roles.has('sale') && order?.sale_id === actor);
+    },
+  });
+  const deletionRouter = createOrderDeletionRouter({ service: deletionService, authenticate, verifyCsrf });
+  const procurementService = createFordProcurementService({store:createFordProcurementStore(db), executeIdempotent:adapters.executeIdempotent, recordEvents:adapters.recordEvents,
+    authorize:async (actor,action) => { const roles=(await policies.ctxLoader.forActor(actor)).roleSet; return action==='submit'?roles.has('admin'):action==='decide'?roles.has('manager'):roles.has('admin')||roles.has('manager'); }});
+  const procurementRouter = createFordProcurementRouter({service:procurementService,authenticate,verifyCsrf});
   const refundService = createRefundService({
     store: createRefundStore(db), executeIdempotent: adapters.executeIdempotent, recordEvents: adapters.recordEvents,
     authorize: async (actor, action, order) => {
       const ctx = await policies.ctxLoader.forActor(actor);
-      if (action === 'create') return ctx.roleSet.has('sale') && order.sale_id === actor;
+      if (action === 'listQueue') return (ctx.roleSet.has('manager') || ctx.roleSet.has('accountant')) ? 'all' : (ctx.roleSet.has('sale') ? 'own' : false);
+      if (action === 'create') return ctx.roleSet.has('sale') && order?.sale_id === actor;
       if (action === 'decide') return ctx.roleSet.has('manager');
       if (action === 'complete') return ctx.roleSet.has('accountant');
-      return ctx.roleSet.has('manager') || ctx.roleSet.has('accountant') || (ctx.roleSet.has('sale') && order.sale_id === actor);
+      return ctx.roleSet.has('manager') || ctx.roleSet.has('accountant') || (ctx.roleSet.has('sale') && order?.sale_id === actor);
     },
     assertEligible: async (_tx, { order }) => {
       if (!order.cancelled_at && !order.deleted_at && order.status !== 'cancelled') throw new ApiError(422,'BUSINESS_RULE_UNMET','Don chua co su kien can hoan tien.');
@@ -209,12 +252,26 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
 
   // 3. Vehicles & Stock
+  const autoProposeVehicle = (client, vehicle, actor) =>
+    proposalService.proposeForLockedVehicle(client, {
+      vehicleId: vehicle.id,
+      actor: actor?.id ?? actor ?? null,
+    });
+  const vehicleImportService = overrides.vehicleImportService || createVehicleImportService({
+    db,
+    store: createVehicleImportStore(db),
+    executeIdempotent: adapters.executeIdempotent,
+    recordAudit: adapters.recordAudit,
+    onVehicleCreated: autoProposeVehicle,
+  });
   const vehiclesRouter = createVehiclesRouter({
     service: createVehicleService({
       store: createVehicleStore(db, adapters.recordAudit),
       policy: policies.vehicles,
-      exportImportTemplate: overrides.vehicleImportTemplate,
+      exportImportTemplate: overrides.vehicleImportTemplate || buildImportTemplateXlsx,
       exportStockXlsx: overrides.stockExportXlsx,
+      importService: vehicleImportService,
+      onVehicleCreated: autoProposeVehicle,
     }),
     authenticate,
     verifyCsrf,
@@ -308,6 +365,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       invoiceInitialStatus: policies.finance.invoiceInitialStatus,
       invoiceTransition: policies.finance.invoiceTransition,
       loanTransition: policies.finance.loanTransition,
+      beforeLoanRejected,
     }),
     authenticate,
     verifyCsrf,
@@ -320,7 +378,9 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       store: createDocumentStore(db),
       executeIdempotent: adapters.executeIdempotent,
       assertOrderVersion: policies.documents.assertOrderVersion,
-      ...createDocumentWorkflowHooks(),
+      ...createDocumentWorkflowHooks({
+        templateRegistry: overrides.contractTemplateRegistry ?? DEFAULT_CONTRACT_TEMPLATE_REGISTRY,
+      }),
       assertDraftClauses: policies.documents.assertDraftClauses,
       recordEvents: adapters.recordEvents,
     }),
@@ -335,7 +395,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       store: createRegistrationStore(db),
       policy: policies.registration,
       files: {
-        canLink: async (actor, fileId, caseRow) => policies.registration.canViewFileRef(actor, caseRow, fileId),
+        canLink: registrationFiles.canLink,
       },
       audit: adapters.recordAudit,
       write: createRegistrationWriter({
@@ -448,6 +508,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   api.use(dealRouter);
   api.use(orderRouter);
   api.use(orderApprovalRouter);
+  api.use(deletionRouter);
   api.use(allocationRouter);
   api.use(proposalRouter);
   api.use(paymentRouter);
@@ -460,6 +521,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   api.use(notificationsRouter);
   api.use(fileRouter);
   api.use(fordOrderRouter);
+  api.use(procurementRouter);
 
   api.close = () => {
     if (notificationStream && typeof notificationStream.close === 'function') {

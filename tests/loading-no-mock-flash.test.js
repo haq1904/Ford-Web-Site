@@ -119,6 +119,36 @@ test('CSS spinner styles and zero fake KPI/sidebar flashes across main pages', a
         assert.equal(html.includes(bad), false, `Found hardcoded mock value "${bad}" in ${route}`);
       }
     }
+
+    const extendedRoutes = [
+      '/orders/create',
+      '/orders/00000000-0000-4000-8000-000000000001',
+      '/registration/checklist',
+      '/handover/checklist',
+    ];
+
+    const forbiddenExtendedMockStrings = [
+      'PMF-DH-260312',
+      'Nguyễn Thành Long',
+      'VNPMF2026WT00189',
+      'REG-001',
+      'ĐẠT 100%',
+      'Ford Ranger Wildtrak',
+      'Trần Quốc Bảo',
+    ];
+
+    for (const route of extendedRoutes) {
+      const res = await fetch(`${baseUrl}${route}`, {
+        headers: { Cookie: `pmf_session=${token}` },
+      });
+      assert.equal(res.status, 200, `Expected 200 on ${route}`);
+      const html = await res.text();
+      assert.ok(html.includes('pmf-spinner'), `Missing .pmf-spinner loading indicator in ${route}`);
+
+      for (const bad of forbiddenExtendedMockStrings) {
+        assert.equal(html.includes(bad), false, `Found hardcoded mock string "${bad}" in ${route}`);
+      }
+    }
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

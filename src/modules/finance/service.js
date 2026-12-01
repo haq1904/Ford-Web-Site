@@ -16,12 +16,12 @@ async function invoiceDto(actor,r,view){const out={id:r.id,createdAt:r.created_a
 function meta(p,n){return {page:p.page,pageSize:p.pageSize,total:n,totalPages:Math.ceil(n/p.pageSize)};}
 
 /** Mutating callbacks run on the idempotency transaction client; authorization and policies fail closed. */
-function createFinanceService({store,authorize,authorizeOrder,verifyFile,canViewField,idempotency,recordAudit,recordEvent,invoiceInitialStatus,invoiceTransition,loanTransition}){
+function createFinanceService({store,authorize,authorizeOrder,verifyFile,canViewField,idempotency,recordAudit,recordEvent,invoiceInitialStatus,invoiceTransition,loanTransition,beforeLoanRejected}){
  if(!store||[authorize,authorizeOrder,verifyFile,canViewField,recordAudit,recordEvent].some(f=>typeof f!=='function')||typeof idempotency?.run!=='function')throw new Error('Finance requires security, audit, event, and atomic idempotency dependencies');
  async function scope(actor,action){id(actor,'actor');const s=await authorize(actor,action);if(!['own','all'].includes(s))throw new ApiError(403,'FORBIDDEN','Khong du quyen.');return s;}
  async function check(tx,actor,action,orderId){if(await authorizeOrder(tx,actor,action,orderId)!==true)throw missing();}
  async function file(tx,actor,orderId,fileId){if(fileId&&await verifyFile(tx,actor,fileId,orderId)!==true)throw missing();}
- async function events(tx,actor,action,entityId,orderId,reason){await recordAudit(tx,{actorId:actor,action,entityId,reason:reason??null});await recordEvent(tx,{actorId:actor,event:action,entityId,orderId});}
+ async function events(tx,actor,action,entityId,orderId,reason){await recordAudit(tx,{actorId:actor,action,entityId,reason:reason??null});await recordEvent(tx,{actorId:actor,event:action,entityId,orderId,reason:reason??null});}
  return {
   async getLoan(actor,orderId){await scope(actor,'loan.read');id(orderId,'orderId');await check(null,actor,'loan.read',orderId);const row=await store.getLoan(orderId);return row?{data:await loanDto(actor,row,canViewField),etag:tag(row)}:{data:null,etag:absentLoanTag(orderId)};},
   async putLoan(actor,orderId,body,ifMatch,key){
@@ -33,13 +33,17 @@ function createFinanceService({store,authorize,authorizeOrder,verifyFile,canView
    if(body.expectedFinancedAmount!==undefined)d.expectedFinancedAmount=body.expectedFinancedAmount===null?null:decimal(body.expectedFinancedAmount,'expectedFinancedAmount');
    if(!ifMatch)throw new ApiError(428,'PRECONDITION_REQUIRED','Can If-Match.');
    const row=await idempotency.run({actorId:actor,key,operation:'loan.put',resourceId:orderId,body,ifMatch},async tx=>{
-    await check(tx,actor,'loan.write',orderId);const old=await store.getLoan(orderId,tx,true);
+    await check(tx,actor,'loan.write',orderId);const order=await store.lockOrder(tx,orderId);if(!order)throw missing();await check(tx,actor,'loan.write',orderId);const old=await store.getLoan(orderId,tx,true);
     if(old)version(ifMatch,old);else if(ifMatch!==absentLoanTag(orderId))throw new ApiError(412,'VERSION_CONFLICT','Ho so vay da thay doi.');
     await file(tx,actor,orderId,d.approvalNoticeFileId);
-    if(typeof loanTransition!=='function'||await loanTransition(tx,actor,old,d)!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh chuyen trang thai vay.');
+    if(typeof loanTransition!=='function'||await loanTransition(tx,actor,old,d,order)!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh chuyen trang thai vay.');
+    if(d.status==='rejected'){
+      if(typeof beforeLoanRejected!=='function'||await beforeLoanRejected(tx,{actor,order,reason:d.note})!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh xu ly tu choi vay.');
+      if(!await store.cancelOrderForRejectedLoan(tx,orderId,d.note))throw new ApiError(409,'INVALID_TRANSITION','Don hang da thay doi.');
+    }
     const changed=old?await store.updateLoan(tx,orderId,d):await store.createLoan(tx,orderId,d);
     if(!changed)throw new ApiError(412,'VERSION_CONFLICT','Ho so vay da thay doi.');
-    await events(tx,actor,old?'loan.updated':'loan.created',changed.id,orderId);return changed;
+    await events(tx,actor,d.status==='rejected'?'loan.rejected':old?'loan.updated':'loan.created',changed.id,orderId,d.status==='rejected'?d.note:null);return changed;
    });await check(null,actor,'loan.read',orderId);return {data:await loanDto(actor,row,canViewField),etag:tag(row)};
   },
   async listRequests(actor,q){const s=await scope(actor,'invoice.read');const p=page(q,['orderId','status']);if(q.orderId!==undefined)id(q.orderId,'orderId');if(q.status!==undefined)text(q.status,'status',40);const result=await store.listRequests(actor,s,{...p,orderId:q.orderId,status:q.status});return {data:result.rows.map(reqDto),meta:meta(p,result.total)};},
@@ -47,7 +51,7 @@ function createFinanceService({store,authorize,authorizeOrder,verifyFile,canView
   async createRequest(actor,orderId,body,key){
    await scope(actor,'invoice.create');id(orderId,'orderId');id(key,'Idempotency-Key');object(body,['note']);const note=body.note===undefined||body.note===null?null:text(body.note,'note',10000);
    if(typeof invoiceInitialStatus!=='string'||!invoiceInitialStatus||invoiceInitialStatus.length>40)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh trang thai yeu cau hoa don.');
-   const row=await idempotency.run({actorId:actor,key,operation:'invoice.request',resourceId:orderId,body},async tx=>{await check(tx,actor,'invoice.create',orderId);const r=await store.createRequest(tx,actor,orderId,note,invoiceInitialStatus);await events(tx,actor,'invoice.requested',r.id,orderId);return r;});
+   const row=await idempotency.run({actorId:actor,key,operation:'invoice.request',resourceId:orderId,body},async tx=>{await check(tx,actor,'invoice.create',orderId);const order=await store.lockOrder(tx,orderId);if(!order)throw missing();await check(tx,actor,'invoice.create',orderId);if(order.locked_at||order.completed_at||order.cancelled_at||order.deleted_at||['cancelled','closed','completed','delivered'].includes(order.status))throw new ApiError(409,'ORDER_LOCKED','Don hang da ket thuc hoac bi khoa.');const r=await store.createRequest(tx,actor,orderId,note,invoiceInitialStatus);await events(tx,actor,'invoice.requested',r.id,orderId);return r;});
    await check(null,actor,'invoice.read',orderId);return {data:reqDto(row),etag:tag(row)};
   },
   async decide(actor,requestId,action,body,key,ifMatch){
@@ -58,10 +62,10 @@ function createFinanceService({store,authorize,authorizeOrder,verifyFile,canView
    if(action==='complete'&&body.note!==undefined)d.note=body.note===null?null:text(body.note,'note',10000);
    if(!ifMatch)throw new ApiError(428,'PRECONDITION_REQUIRED','Can If-Match.');
    const result=await idempotency.run({actorId:actor,key,operation:`invoice.${action}`,resourceId:requestId,body,ifMatch},async tx=>{
-    const row=await store.getRequest(tx,requestId,true);if(!row)throw missing();await check(tx,actor,`invoice.${action}`,row.order_id);version(ifMatch,row);await file(tx,actor,row.order_id,d.fileId);
+    const preliminary=await store.getRequest(tx,requestId);if(!preliminary)throw missing();await check(tx,actor,`invoice.${action}`,preliminary.order_id);const order=await store.lockOrder(tx,preliminary.order_id);if(!order)throw missing();const row=await store.getRequest(tx,requestId,true);if(!row||row.order_id!==order.id)throw missing();await check(tx,actor,`invoice.${action}`,row.order_id);version(ifMatch,row);await file(tx,actor,row.order_id,d.fileId);
     if(action==='complete'&&await store.invoiceForRequest(tx,requestId))throw new ApiError(409,'INVALID_TRANSITION','Yeu cau da co hoa don.');
     if(typeof invoiceTransition!=='function')throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh quy trinh hoa don.');
-    const rule=await invoiceTransition(tx,actor,row,action,d);
+    const rule=await invoiceTransition(tx,actor,row,action,d,order);
     if(!rule||typeof rule.status!=='string'||!rule.status.trim()||rule.status.length>40||(action==='complete'&&(typeof rule.invoiceStatus!=='string'||!rule.invoiceStatus.trim()||rule.invoiceStatus.length>40)))throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh chuyen trang thai hoa don.');
     const changed=await store.transition(tx,actor,row,rule.status,d,action==='complete'?rule.invoiceStatus:null);await events(tx,actor,`invoice.${action}`,requestId,row.order_id,d.reason);return changed;
    });

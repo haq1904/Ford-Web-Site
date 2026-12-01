@@ -30,16 +30,49 @@
   const custRepTitle = (customer && customer.representativeTitle) || placeholder;
   const vehicleModel = (variant && variant.name) || placeholder;
   const colorName = (color && color.name) || placeholder;
+  const internalCode = (vehicle && vehicle.internalCode) || null;
   const vin = (vehicle && vehicle.vin) || (order && order.vin) || placeholder;
   const engineNo = (vehicle && vehicle.engineNumber) || placeholder;
   const totalPriceText = (order && order.salePrice) ? fmtMoneyPrint(order.salePrice) : placeholder;
   const loanBankText = (bankLoan && bankLoan.bankName) || placeholder;
   const loanAmountText = (bankLoan && bankLoan.expectedFinancedAmount) ? fmtMoneyPrint(bankLoan.expectedFinancedAmount) : placeholder;
   const sellerRep = (pd && pd.sellerRepresentative) || placeholder;
+  const orderItems = (pd && Array.isArray(pd.items)) ? pd.items : [];
+  const isLockedTemplate = Boolean(pd && (pd.lockedTemplate || (order && order.id)));
   const initialMode = (custType === 'company' ? 'COMPANY_' : 'INDIVIDUAL_') + ((order && order.purchaseType === 'bank_loan') ? 'LOAN' : 'CASH');
+  const templateCodeToMode = {
+    individual_cash: 'INDIVIDUAL_CASH',
+    individual_bank_loan: 'INDIVIDUAL_LOAN',
+    individual_loan: 'INDIVIDUAL_LOAN',
+    company_cash: 'COMPANY_CASH',
+    company_bank_loan: 'COMPANY_LOAN',
+    company_loan: 'COMPANY_LOAN'
+  };
+  const modeToTemplateCode = {
+    INDIVIDUAL_CASH: 'individual_cash',
+    INDIVIDUAL_LOAN: 'individual_bank_loan',
+    COMPANY_CASH: 'company_cash',
+    COMPANY_LOAN: 'company_bank_loan'
+  };
+  const modeToLabel = {
+    INDIVIDUAL_CASH: '1. Cá Nhân - Trả Thẳng',
+    COMPANY_CASH: '2. Doanh Nghiệp - Trả Thẳng',
+    INDIVIDUAL_LOAN: '3. Cá Nhân - Vay Ngân Hàng',
+    COMPANY_LOAN: '4. Doanh Nghiệp - Vay Ngân Hàng'
+  };
+  const rawTemplateCode = (contractDoc && contractDoc.templateCode) ? String(contractDoc.templateCode).trim() : '';
+  const lockedMode = templateCodeToMode[rawTemplateCode.toLowerCase()] || initialMode;
+  const resolvedTemplateCode = rawTemplateCode || modeToTemplateCode[lockedMode] || 'individual_cash';
+  const lockedModeLabel = modeToLabel[lockedMode] || '1. Cá Nhân - Trả Thẳng';
+  const contractVersionNo = (contractDoc && contractDoc.versionNumber !== null && contractDoc.versionNumber !== undefined)
+    ? contractDoc.versionNumber
+    : null;
+  const contractIsSigned = Boolean(contractDoc && contractDoc.isSigned);
 
   const clientPrintPayload = JSON.stringify({
     hasData: Boolean(pd),
+    lockedTemplate: isLockedTemplate,
+    lockedMode,
     placeholder,
     contractNo,
     custName,
@@ -68,7 +101,7 @@
     .contract-type-pill {
       font-family: var(--print-font-sans);
       font-size: 0.78rem;
-      min-height: 38px;
+      min-height: 44px;
       padding: 0.35rem 0.9rem;
       border-radius: 9999px;
       border: 1px solid rgba(255, 255, 255, 0.24);
@@ -78,6 +111,30 @@
       font-weight: 600;
       white-space: nowrap;
       transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .contract-locked-badge,
+    .contract-meta-pill {
+      font-family: var(--print-font-sans);
+      font-size: 0.78rem;
+      min-height: 44px;
+      padding: 0.35rem 0.9rem;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      white-space: nowrap;
+    }
+    .contract-locked-badge {
+      background: #ffffff;
+      color: #00095B;
+      border: 1px solid #ffffff;
+      font-weight: 700;
+    }
+    .contract-meta-pill {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      font-weight: 600;
     }
     @media (hover: hover) and (pointer: fine) {
       .contract-type-pill:hover:not(.active) {
@@ -129,20 +186,29 @@
       </div>
     </div>
 
-    <!-- Bộ chọn 4 loại hình hợp đồng -->
-    <div class="pmf-print-toolbar-center" style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
-      <button type="button" class="contract-type-pill" data-mode="INDIVIDUAL_CASH" onclick="switchContractMode('INDIVIDUAL_CASH')">
-        1. Cá Nhân - Trả Thẳng
-      </button>
-      <button type="button" class="contract-type-pill" data-mode="COMPANY_CASH" onclick="switchContractMode('COMPANY_CASH')">
-        2. Doanh Nghiệp - Trả Thẳng
-      </button>
-      <button type="button" class="contract-type-pill" data-mode="INDIVIDUAL_LOAN" onclick="switchContractMode('INDIVIDUAL_LOAN')">
-        3. Cá Nhân - Vay Ngân Hàng
-      </button>
-      <button type="button" class="contract-type-pill" data-mode="COMPANY_LOAN" onclick="switchContractMode('COMPANY_LOAN')">
-        4. Doanh Nghiệp - Vay Ngân Hàng
-      </button>
+    <!-- Bộ chọn 4 loại hình hợp đồng (bị khóa khi mở từ đơn hàng thực tế) -->
+    <div class="pmf-print-toolbar-center" data-locked-template="<%= isLockedTemplate ? 'true' : 'false' %>" style="display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;">
+      <% if (isLockedTemplate) { %>
+        <div id="contract-locked-template-badge" class="contract-locked-badge">
+          <span>Mẫu cố định do hệ thống chọn: <%= lockedModeLabel %></span>
+          <span style="opacity: 0.85; font-weight: 600;">&bull; <%= resolvedTemplateCode %></span>
+        </div>
+        <span class="contract-meta-pill">Phiên bản: <strong><%= contractVersionNo !== null ? ('v' + contractVersionNo) : 'Chưa phát hành' %></strong></span>
+        <span class="contract-meta-pill" style="background: <%= contractIsSigned ? '#16a34a' : '#d97706' %>; border-color: transparent;"><%= contractIsSigned ? 'Đã ký bản cứng' : 'Chưa ký bản cứng' %></span>
+      <% } else { %>
+        <button type="button" class="contract-type-pill" data-mode="INDIVIDUAL_CASH" onclick="switchContractMode('INDIVIDUAL_CASH')">
+          1. Cá Nhân - Trả Thẳng
+        </button>
+        <button type="button" class="contract-type-pill" data-mode="COMPANY_CASH" onclick="switchContractMode('COMPANY_CASH')">
+          2. Doanh Nghiệp - Trả Thẳng
+        </button>
+        <button type="button" class="contract-type-pill" data-mode="INDIVIDUAL_LOAN" onclick="switchContractMode('INDIVIDUAL_LOAN')">
+          3. Cá Nhân - Vay Ngân Hàng
+        </button>
+        <button type="button" class="contract-type-pill" data-mode="COMPANY_LOAN" onclick="switchContractMode('COMPANY_LOAN')">
+          4. Doanh Nghiệp - Vay Ngân Hàng
+        </button>
+      <% } %>
     </div>
 
     <div class="pmf-print-toolbar-right">
@@ -162,9 +228,15 @@
 
     <!-- #################### TRANG 1 / 4 #################### -->
     <div class="pmf-paper-page" id="contract-page-1">
-      <div class="pmf-draft-notice">
-        CHỜ MẪU GỐC ĐƯỢC DUYỆT — Mẫu hợp đồng chính thức 4 trang / 8 điều chưa được phê duyệt; bản hiển thị chỉ gồm 7 điều tham khảo, chưa dùng ký chính thức.
-      </div>
+      <% if (isLockedTemplate) { %>
+        <div class="pmf-draft-notice" style="background: #eff6ff; border-color: #1d4ed8; color: #1e3a8a;">
+          HỢP ĐỒNG BẢN MỀM KHÓA MẪU THEO HỒ SƠ &bull; Mẫu: <%= resolvedTemplateCode %><%= contractVersionNo ? ' (Phiên bản v' + contractVersionNo + ')' : '' %> &bull; Trạng thái: <%= contractIsSigned ? 'ĐÃ KÝ XÁC NHẬN' : 'CHỜ TẠO / KÝ BẢN CHÍNH THỨC' %>
+        </div>
+      <% } else { %>
+        <div class="pmf-draft-notice">
+          CHỜ MẪU GỐC ĐƯỢC DUYỆT — Mẫu hợp đồng chính thức 4 trang / 8 điều chưa được phê duyệt; bản hiển thị chỉ gồm 7 điều tham khảo, chưa dùng ký chính thức.
+        </div>
+      <% } %>
 
       <!-- Header -->
       <table class="doc-header-table">
@@ -243,6 +315,12 @@
             <td style="font-weight: 600;">2. Màu sắc:</td>
             <td>Ngoại thất: <strong><%= colorName %></strong></td>
           </tr>
+          <% if (internalCode) { %>
+          <tr>
+            <td style="font-weight: 600;">3a. Mã xe nội bộ (Internal Code):</td>
+            <td style="font-family: monospace; font-weight: 700;"><%= internalCode %></td>
+          </tr>
+          <% } %>
           <tr>
             <td style="font-weight: 600;">3. Số khung (VIN):</td>
             <td style="font-family: monospace; font-weight: 700; color: #00095B;"><%= vin %></td>
@@ -272,8 +350,30 @@
       <div class="doc-section-heading">ĐIỀU 2: GIÁ CẢ VÀ PHƯƠNG THỨC THANH TOÁN</div>
 
       <div style="font-size: 11.5pt; line-height: 1.5; margin-bottom: 0.5rem;">
-        <strong>2.1. Giá bán xe ô tô:</strong>
+        <strong>2.1. Giá bán xe ô tô<% if (orderItems.length > 0) { %> &amp; Hạng mục đi kèm<% } %>:</strong>
       </div>
+      <% if (orderItems.length > 0) { %>
+      <table class="doc-table" id="contract-order-items-table" style="margin-bottom: 0.75rem;">
+        <thead>
+          <tr style="background-color: #f8fafc;">
+            <th style="text-align: left;">Hạng mục / Phụ kiện / Dịch vụ</th>
+            <th style="width: 70px; text-align: center;">SL</th>
+            <th style="width: 140px; text-align: right;">Đơn giá</th>
+            <th style="width: 150px; text-align: right;">Thành tiền</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% orderItems.forEach(function (it) { %>
+          <tr>
+            <td><%= it.description || it.itemType %></td>
+            <td style="text-align: center;"><%= it.quantity %></td>
+            <td style="text-align: right;"><%= fmtMoneyPrint(it.unitPrice) %></td>
+            <td style="text-align: right; font-weight: 600;"><%= fmtMoneyPrint(it.amount) %></td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+      <% } %>
       <table class="doc-table">
         <tbody>
           <tr style="background-color: #F0F3FA;">
@@ -399,6 +499,9 @@
   }
 
   function switchContractMode(mode) {
+    if (CONTRACT_DATA.lockedTemplate && CONTRACT_DATA.lockedMode) {
+      mode = CONTRACT_DATA.lockedMode;
+    }
     document.querySelectorAll('.contract-type-pill').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
     });
@@ -485,7 +588,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    switchContractMode('<%= initialMode %>');
+    switchContractMode('<%= isLockedTemplate ? lockedMode : initialMode %>');
   });
 </script>
 

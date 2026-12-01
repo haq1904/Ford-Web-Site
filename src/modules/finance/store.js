@@ -1,9 +1,13 @@
 const loan=`l.id,l.created_at,l.updated_at,l.order_id,l.bank_name,l.status,l.approval_notice_file_id,l.approval_notice_date,l.expected_financed_amount::text AS expected_financed_amount,l.note,l.version`;
 const request=`r.id,r.created_at,r.updated_at,r.order_id,r.requested_by,r.status,r.requested_at,r.processed_by,r.note,r.version`;
 const invoice=`i.id,i.created_at,i.updated_at,i.order_id,i.request_id,i.invoice_number,i.issued_date,i.status,i.file_id,i.confirmed_by`;
+const {lockQueue}=require('../../shared/vehicle-queue-lock');
+const {ApiError}=require('../../shared/errors');
 function createFinanceStore(db){
  const owner=(scope,p)=>scope==='own'?` AND o.sale_id=${p}`:'';
  return {
+  async lockOrder(tx,orderId){const before=(await tx.query('SELECT variant_id,color_id FROM public.sales_orders WHERE id=$1',[orderId])).rows[0];if(!before)return null;await lockQueue(tx,before.variant_id,before.color_id);const row=(await tx.query('SELECT * FROM public.sales_orders WHERE id=$1 FOR UPDATE',[orderId])).rows[0]??null;if(row&&(row.variant_id!==before.variant_id||row.color_id!==before.color_id))throw new ApiError(409,'QUEUE_CHANGED','Cau hinh don da thay doi, vui long thu lai.');return row;},
+  async cancelOrderForRejectedLoan(tx,orderId,reason){return (await tx.query("UPDATE public.sales_orders SET status='cancelled',cancelled_at=clock_timestamp(),cancel_reason=$2 WHERE id=$1 AND cancelled_at IS NULL AND deleted_at IS NULL AND locked_at IS NULL AND completed_at IS NULL AND status NOT IN ('cancelled','closed','completed','delivered') RETURNING id",[orderId,reason])).rows[0]??null;},
   async getLoan(orderId,client=db,lock=false){const x=await client.query(`SELECT ${loan} FROM public.bank_loans l WHERE l.order_id=$1${lock?' FOR UPDATE OF l':''}`,[orderId]);return x.rows[0]??null;},
   async createLoan(tx,orderId,data){const x=await tx.query(`INSERT INTO public.bank_loans(order_id,bank_name,status,approval_notice_file_id,approval_notice_date,expected_financed_amount,note) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (order_id) DO NOTHING RETURNING id`,[orderId,data.bankName??null,data.status,data.approvalNoticeFileId??null,data.approvalNoticeDate??null,data.expectedFinancedAmount??null,data.note??null]);return x.rows.length?this.getLoan(orderId,tx):null;},
   async updateLoan(tx,orderId,data){const map={bankName:'bank_name',status:'status',approvalNoticeFileId:'approval_notice_file_id',approvalNoticeDate:'approval_notice_date',expectedFinancedAmount:'expected_financed_amount',note:'note'};const keys=Object.keys(data);const set=keys.map((key,i)=>`${map[key]}=$${i+2}`);await tx.query(`UPDATE public.bank_loans SET ${set.join(',')} WHERE order_id=$1`,[orderId,...keys.map(k=>data[k])]);return this.getLoan(orderId,tx);},

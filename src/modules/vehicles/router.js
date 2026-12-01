@@ -1,9 +1,14 @@
 const express = require('express');
 const { invalid } = require('../../shared/errors');
+const { parseMultipart } = require('../files/multipart');
 
 function createVehiclesRouter({service,authenticate,verifyCsrf}) {
   if (!service || [authenticate,verifyCsrf].some(x=>typeof x!=='function')) throw new TypeError('Vehicles router needs security middleware');
   const router=express.Router(); router.use(authenticate);
+  const uploadImportXlsx = parseMultipart({ maxBytes: 5 * 1024 * 1024, fixedAccessScope: 'vehicle-import' });
+  const optionalImportUpload = (req, res, next) => (
+    req.is('multipart/form-data') ? uploadImportXlsx(req, res, next) : next()
+  );
   // Static template route must precede GET /vehicles/:id so "import-template" is never captured as an :id.
   router.get('/vehicles/import-template',async(req,res)=>{
     const out=await service.importTemplate(req.auth.user);
@@ -37,7 +42,11 @@ function createVehiclesRouter({service,authenticate,verifyCsrf}) {
     res.set('ETag',r.etag).json({data:r.data});
   });
   router.post('/vehicle-batches/:id/materialize',verifyCsrf,async(req,res)=>res.json({data:await service.materialize(req.auth.user,req.params.id)}));
-  router.post('/vehicle-imports/preview',verifyCsrf,async(req,res)=>res.json({data:await service.previewImport(req.auth.user,req.body)}));
+  router.get('/vehicle-imports/:id',async(req,res)=>res.json({data:await service.getImport(req.auth.user,req.params.id)}));
+  router.post('/vehicle-imports/preview',verifyCsrf,optionalImportUpload,async(req,res)=>{
+    const input=req.upload?{upload:req.upload}:req.body;
+    res.json({data:await service.previewImport(req.auth.user,input)});
+  });
   router.post('/vehicle-imports/:id/commit',verifyCsrf,async(req,res)=>res.json({data:await service.commitImport(req.auth.user,req.params.id,req.get('Idempotency-Key'),req.body)}));
   router.get('/stock',async(req,res)=>res.json({data:await service.stock(req.auth.user,req.query)}));
   router.get('/stock/export',async(req,res)=>{

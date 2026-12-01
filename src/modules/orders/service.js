@@ -28,6 +28,10 @@ function loanDto(r,p){return {id:r.id,createdAt:isoDateTime(r.created_at),update
 function documentDto(r){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderId:r.order_id,documentType:r.document_type,documentNumber:r.document_number,status:r.status,createdBy:r.created_by}}
 function registrationDto(r){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderId:r.order_id,assignedTo:r.assigned_to,status:r.status,estimatedCompletionDate:isoDateOnly(r.estimated_completion_date),licensePlate:r.license_plate,resultFileId:r.result_file_id,note:r.note}}
 function handoverDto(r){return {id:r.id,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at),orderId:r.order_id,vehicleId:r.vehicle_id,saleId:r.sale_id,status:r.status,handoverAt:isoDateTime(r.handover_at),signedDocumentId:r.signed_document_id,note:r.note}}
+function approvalStepDto(s){return {stepNo:s.step_no,status:s.status,decidedBy:s.decided_by??null,decidedAt:isoDateTime(s.decided_at??null),reason:s.reason??null}}
+function activeHoldDto(h){return {id:h.id,vehicleId:h.vehicle_id,orderId:h.order_id??null,...(h.vehicle_internal_code!==undefined?{vehicleInternalCode:h.vehicle_internal_code}:{}),startedAt:isoDateTime(h.started_at),expiresAt:isoDateTime(h.expires_at),endedAt:isoDateTime(h.ended_at??null),endReason:h.end_reason??null,serverTime:isoDateTime(h.server_time??null)}}
+function deletionRequestDto(r){return {id:r.id,orderId:r.order_id,requestedBy:r.requested_by,status:r.status,reason:r.reason,decidedBy:r.decision_by??null,decisionReason:r.decision_reason??null,decidedAt:isoDateTime(r.decided_at??null),createdAt:isoDateTime(r.created_at),...(r.version!==undefined?{version:String(r.version)}:{})}}
+function refundRequestDto(r){return {id:r.id,orderId:r.order_id,requestedBy:r.requested_by,reason:r.reason,amount:String(r.amount),status:r.status,decidedBy:r.decided_by??null,decidedAt:isoDateTime(r.decided_at??null),decisionReason:r.decision_reason??null,completedBy:r.completed_by??null,completedAt:isoDateTime(r.completed_at??null),evidenceFileId:r.evidence_file_id??null,createdAt:isoDateTime(r.created_at),updatedAt:isoDateTime(r.updated_at)}}
 function resolveSummarySections(p){
   const s=p.sections&&typeof p.sections==='object'?p.sections:null;
   if(!s){
@@ -40,6 +44,7 @@ function resolveSummarySections(p){
       documents:viewFinancial,
       registration:viewFinancial,
       handover:viewFinancial,
+      workflow:true,
     };
   }
   return {
@@ -50,6 +55,7 @@ function resolveSummarySections(p){
     documents:Boolean(s.documents),
     registration:typeof s.registration==='object'&&s.registration!==null?s.registration:Boolean(s.registration),
     handover:Boolean(s.handover),
+    workflow:s.workflow!==false,
   };
 }
 function item(body){object(body,['itemType','description','quantity','unitPrice','note'],['itemType','description','quantity','unitPrice']);text(body.itemType,'itemType',50);text(body.description,'description');if(Object.hasOwn(body,'note'))text(body.note,'note',32000,true);return {...body,quantity:normalize(body.quantity,'quantity',10,true),unitPrice:normalize(body.unitPrice,'unitPrice',16),amount:amount(body.quantity,body.unitPrice)}}
@@ -109,11 +115,18 @@ function createOrderService({store,db,assertDependencies,assertOrderChange,execu
       if(sections.paymentSummary&&p.canViewPrice){
         const balRow=typeof store.paymentSummary==='function'?await store.paymentSummary(p.scope,orderId):null;
         out.paymentSummary=await resolveOrderBalance(balRow,{scope:p.scope,orderId,throwOnUnconfigured:false});
+        if(Array.isArray(loaded.refundRequests))out.refundRequests=loaded.refundRequests.map(refundRequestDto);
+        if(loaded.unverifiedPaymentCount!==undefined)out.unverifiedPaymentCount=Number(loaded.unverifiedPaymentCount);
       }
       if(sections.loan)out.loan=loaded.loan?loanDto(loaded.loan,p):null;
       if(sections.documents)out.documents=(loaded.documents||[]).map(documentDto);
       if(sections.registration)out.registration=loaded.registration?registrationDto(loaded.registration):null;
       if(sections.handover)out.handover=loaded.handover?handoverDto(loaded.handover):null;
+      if(sections.workflow){
+        if(Array.isArray(loaded.approvalSteps))out.approvalSteps=loaded.approvalSteps.map(approvalStepDto);
+        if(Object.hasOwn(loaded,'activeHold'))out.activeHold=loaded.activeHold?activeHoldDto(loaded.activeHold):null;
+        if(Array.isArray(loaded.deletionRequests))out.deletionRequests=loaded.deletionRequests.map(deletionRequestDto);
+      }
       return out;
     },
   };

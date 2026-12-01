@@ -107,7 +107,8 @@
   .pmf-header-action-btn {
     padding: 0.45rem 1rem;
     font-size: 0.8125rem;
-    min-height: 40px;
+    min-height: 44px;
+    min-width: 44px;
   }
 
   @media (max-width: 768px) {
@@ -298,6 +299,9 @@
     }
 
     window.pmfUpdateHeaderUnreadBadge = updateHeaderUnreadBadge;
+    window.addEventListener('pmf:unread-count', function (evt) {
+      updateHeaderUnreadBadge(evt && evt.detail ? evt.detail.count : 0);
+    });
 
     // Tự động kiểm tra phiên làm việc và hiển thị user pill
     document.addEventListener('DOMContentLoaded', async function () {
@@ -419,18 +423,9 @@
               }
             });
           }
-
-          try {
-            const countRes = await window.pmfApi.getUnreadNotificationCount();
-            updateHeaderUnreadBadge(countRes && countRes.data ? countRes.data.count : 0);
-          } catch (countErr) {
-            showHeaderError(countErr);
-          }
         } else {
           if (userMenu) userMenu.style.display = 'none';
-          if (window.mockData && typeof window.mockData.getUnreadNotificationCount === 'function') {
-            updateHeaderUnreadBadge(window.mockData.getUnreadNotificationCount('sale'));
-          }
+          updateHeaderUnreadBadge(0);
         }
       } catch (err) {
         showHeaderError(err);

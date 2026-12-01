@@ -141,16 +141,32 @@
     </div>
 
     <!-- 3. BẢNG DANH SÁCH CÁC ĐỢT ĐẶT XE (.pmf-table-card) -->
+    <style>
+      @media (max-width: 767px) {
+        .pmf-filter-bar input,
+        .pmf-filter-bar select,
+        .pmf-modal-dialog input,
+        .pmf-modal-dialog select,
+        .pmf-modal-dialog textarea {
+          font-size: 16px !important;
+        }
+      }
+    </style>
+
+    <div id="ford-procurement-note" style="display: none; background: var(--pmf-info-bg); border: 1px solid #bfdbfe; color: var(--pmf-ford-blue); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.85rem; margin-bottom: 1rem;">
+      <strong>Lưu ý quy trình:</strong> Phê duyệt bản tổng hợp đặt xe nhà máy (thu mua từ Ford VN) tách biệt hoàn toàn với quy trình duyệt đơn hàng của khách hàng. Admin tạo/sửa và gửi Giám đốc duyệt khi phiếu ở trạng thái Bản nháp hoặc Từ chối; Giám đốc duyệt bản tổng hợp hoặc từ chối (bắt buộc nhập lý do) khi phiếu ở trạng thái Chờ Giám Đốc Duyệt.
+    </div>
+
     <div class="pmf-table-container">
       <table class="pmf-table-card" id="ford-orders-table">
         <thead>
           <tr>
-            <th style="width: 170px;">Mã Đợt Đặt</th>
+            <th style="width: 190px;">Mã Đợt Đặt</th>
             <th style="width: 140px;">Ngày Tạo</th>
-            <th>Cơ Cấu Xe & Số Lượng</th>
+            <th>Cơ Cấu Xe &amp; Ghi Chú</th>
             <th style="width: 150px; text-align: right;">Tổng Giá Nhập</th>
             <th style="width: 160px; text-align: center;">Trạng Thái Duyệt</th>
-            <th style="width: 150px; text-align: center;">Thao Tác</th>
+            <th style="width: 280px; text-align: center;">Thao Tác</th>
           </tr>
         </thead>
         <tbody id="ford-orders-tbody">
@@ -165,6 +181,14 @@
         </tbody>
       </table>
     </div>
+
+    <div id="ford-pagination" style="display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; padding: 0.75rem 1rem; background: #ffffff; border: 1px solid var(--pmf-gray-200); border-radius: 12px;">
+      <div id="ford-pagination-info" style="font-size: 0.875rem; color: var(--pmf-gray-600); font-weight: 500;">Trang 1 / 1</div>
+      <div style="display: flex; gap: 0.5rem;">
+        <button type="button" id="btn-ford-prev-page" class="btn btn-outline" style="min-height: 44px; min-width: 100px;">Trang trước</button>
+        <button type="button" id="btn-ford-next-page" class="btn btn-outline" style="min-height: 44px; min-width: 100px;">Trang sau</button>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -172,7 +196,7 @@
 <div class="pmf-modal-backdrop" id="modal-create-ford-order" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="pmf-modal-dialog" style="max-width: 680px;">
     <div class="pmf-modal-header">
-      <h3 class="pmf-modal-title">Tạo Đề Nghị Đặt Xe Ford Việt Nam Mới</h3>
+      <h3 class="pmf-modal-title" id="create-modal-title">Tạo Đề Nghị Đặt Xe Ford Việt Nam Mới</h3>
       <button type="button" class="pmf-modal-close" id="btn-close-create-modal" aria-label="Đóng">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
       </button>
@@ -181,10 +205,10 @@
     <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 1rem;">
       <div id="create-ford-order-error" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.85rem;"></div>
 
-      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+      <div class="pmf-grid-2" style="gap: 1rem;">
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Mã Đợt Đề Nghị</label>
-          <input type="text" id="new-batch-code" class="pmf-search-input" value="PMF-FORD-2026-04" readonly style="background: var(--pmf-gray-100); width: 100%; padding: 0 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--pmf-ford-blue);">
+          <input type="text" id="new-batch-code" class="pmf-search-input" value="Tạo tự động khi lưu" readonly style="background: var(--pmf-gray-100); width: 100%; padding: 0 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 700; color: var(--pmf-ford-blue);">
         </div>
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Ngày / Tháng Yêu Cầu</label>
@@ -271,10 +295,34 @@
     </div>
 
     <div class="pmf-modal-footer">
-      <button type="button" class="btn btn-outline" id="btn-cancel-create-modal">Hủy Bỏ</button>
-      <button type="button" class="btn btn-primary" id="btn-submit-create-ford-order">
-        Gửi Giám Đốc Phê Duyệt
+      <button type="button" class="btn btn-outline" id="btn-cancel-create-modal" style="min-height: 44px;">Hủy Bỏ</button>
+      <button type="button" class="btn btn-primary" id="btn-submit-create-ford-order" style="min-height: 44px;">
+        Lưu Phiếu Đề Nghị
       </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Giám Đốc Từ Chối Phiếu Đặt Xe Nhà Máy -->
+<div class="pmf-modal-backdrop" id="modal-ford-reject" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="pmf-modal-dialog" style="max-width: 500px;">
+    <div class="pmf-modal-header">
+      <h3 class="pmf-modal-title">Từ Chối Phiếu Đặt Xe Nhà Máy</h3>
+      <button type="button" class="pmf-modal-close" id="btn-close-ford-reject" aria-label="Đóng">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 0.75rem;">
+      <div id="ford-reject-desc" style="font-size: 0.875rem; color: var(--pmf-gray-700); background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: 10px; padding: 0.75rem 0.9rem;"></div>
+      <div id="ford-reject-error" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.825rem;"></div>
+      <div>
+        <label for="ford-reject-reason" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Lý Do Từ Chối (Bắt buộc) *</label>
+        <textarea id="ford-reject-reason" rows="3" style="width: 100%; border: 1px solid var(--pmf-gray-300); border-radius: 10px; padding: 0.65rem 0.9rem; font-size: 16px; font-family: inherit;" placeholder="Nhập lý do từ chối để Admin điều chỉnh..."></textarea>
+      </div>
+    </div>
+    <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="btn-cancel-ford-reject" style="min-height: 44px;">Hủy</button>
+      <button type="button" class="btn btn-primary" id="btn-confirm-ford-reject" style="min-height: 44px;">Xác Nhận Từ Chối</button>
     </div>
   </div>
 </div>
@@ -342,8 +390,9 @@
 
     const STATUS_MAP = {
       'draft': { label: 'Bản nháp', class: 'badge-dang-giu' },
-      'submitted': { label: 'Đã gửi', class: 'badge-ok-xe' },
-      'approved': { label: 'Đã duyệt', class: 'badge-ok' },
+      'submitted': { label: 'Chờ Giám Đốc Duyệt', class: 'badge-cho-duyet' },
+      'approved': { label: 'Giám Đốc Đã Duyệt', class: 'badge-ok' },
+      'rejected': { label: 'Từ chối', class: 'badge-huy' },
       'exported': { label: 'Đã xuất biểu mẫu', class: 'badge-da-giao' },
       'APPROVED_FORD': { label: 'Ford VN Đã Xác Nhận', class: 'badge-ok' },
       'WAITING_DIRECTOR': { label: 'Chờ Giám Đốc Duyệt', class: 'badge-dang-giu' },
@@ -371,11 +420,23 @@
     }
 
     let isAuthenticated = false;
+    let isAdmin = false;
+    let isManager = false;
     let batches = [];
     let catalogVariants = [];
     let catalogColors = [];
     let variantColors = [];
     let listError = null;
+    let pendingRejectBatch = null;
+    let selectedBatchId = null;
+    let editingBatchId = null;
+    let editingBatchEtag = null;
+    let editingItems = null;
+    let currentPage = 1;
+    const PAGE_SIZE = 20;
+    let totalPages = 1;
+    let totalCount = 0;
+    const detailCache = new Map();
 
     const tbody = document.getElementById('ford-orders-tbody');
     const searchInput = document.getElementById('ford-order-search');
@@ -385,9 +446,20 @@
     const exportBtn = document.getElementById('btn-export-payment-form');
     const createBtn = document.getElementById('btn-open-create-ford-order');
     const createModal = document.getElementById('modal-create-ford-order');
+    const createModalTitle = document.getElementById('create-modal-title');
+    const submitCreateBtn = document.getElementById('btn-submit-create-ford-order');
+    const rejectModal = document.getElementById('modal-ford-reject');
     const dateInput = document.getElementById('new-batch-date');
+    const paginationEl = document.getElementById('ford-pagination');
+    const paginationInfoEl = document.getElementById('ford-pagination-info');
+    const prevPageBtn = document.getElementById('btn-ford-prev-page');
+    const nextPageBtn = document.getElementById('btn-ford-next-page');
+    const procurementNoteEl = document.getElementById('ford-procurement-note');
 
     function escapeHtml(val) {
+      if (window.pmfApi && typeof window.pmfApi.escapeHtml === 'function') {
+        return window.pmfApi.escapeHtml(val);
+      }
       if (val === null || val === undefined) return '';
       return String(val)
         .replace(/&/g, '&amp;')
@@ -397,15 +469,55 @@
         .replace(/'/g, '&#39;');
     }
 
+    function toMoneyCents(value) {
+      if (value === null || value === undefined || value === '') return 0n;
+      const raw = String(value).trim();
+      const neg = raw.startsWith('-');
+      const unsigned = neg ? raw.slice(1) : raw;
+      const m = /^(\d+)(?:\.(\d+))?$/.exec(unsigned);
+      if (!m) return 0n;
+      const cents = BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0').slice(0, 2));
+      return neg ? -cents : cents;
+    }
+
+    function centsToMoneyStr(cents) {
+      const val = typeof cents === 'bigint' ? cents : 0n;
+      const neg = val < 0n;
+      const abs = neg ? -val : val;
+      return `${neg ? '-' : ''}${abs / 100n}.${String(abs % 100n).padStart(2, '0')}`;
+    }
+
+    function safeAddMoney(a, b) {
+      if (window.pmfApi && typeof window.pmfApi.addMoney === 'function') {
+        return window.pmfApi.addMoney(a, b);
+      }
+      return centsToMoneyStr(toMoneyCents(a) + toMoneyCents(b));
+    }
+
+    function safeMulMoneyQty(unitPrice, qty) {
+      if (window.pmfApi && typeof window.pmfApi.mulMoneyQty === 'function') {
+        return window.pmfApi.mulMoneyQty(unitPrice, qty);
+      }
+      const q = BigInt(Math.max(0, Math.floor(parseInt(qty, 10) || 0)));
+      return centsToMoneyStr(toMoneyCents(unitPrice) * q);
+    }
+
+    function formatMoneyDisplay(val) {
+      if (window.pmfApi && typeof window.pmfApi.formatMoney === 'function') {
+        return window.pmfApi.formatMoney(String(val));
+      }
+      return String(val);
+    }
+
     function showToast(msg, type, title) {
-      const safeMsg = escapeHtml(msg);
-      const safeTitle = title ? escapeHtml(title) : null;
+      const textMsg = msg === null || msg === undefined ? '' : String(msg);
+      const textTitle = title ? String(title) : null;
       if (window.pmfToast && typeof window.pmfToast[type] === 'function') {
-        window.pmfToast[type](safeMsg, safeTitle);
+        window.pmfToast[type](textMsg, textTitle);
       } else if (typeof window.pmfToast === 'function') {
-        window.pmfToast(safeMsg, type || 'info', safeTitle);
+        window.pmfToast(textMsg, type || 'info', textTitle);
       } else if (type === 'error') {
-        alert(msg);
+        alert(textMsg);
       }
     }
 
@@ -429,6 +541,20 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    function renderPagination() {
+      if (!paginationEl) return;
+      if (!isAuthenticated || listError) {
+        paginationEl.style.display = 'none';
+        return;
+      }
+      paginationEl.style.display = 'flex';
+      if (paginationInfoEl) {
+        paginationInfoEl.textContent = `Trang ${currentPage} / ${totalPages} (Tổng ${totalCount} phiếu)`;
+      }
+      if (prevPageBtn) prevPageBtn.disabled = currentPage <= 1;
+      if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages;
+    }
+
     function updateKpis() {
       const elBatches = document.getElementById('ford-kpi-total-batches');
       const elQty = document.getElementById('ford-kpi-total-qty');
@@ -443,18 +569,43 @@
         return;
       }
 
-      const totalBatches = batches.length;
-      const totalQty = batches.reduce((acc, b) => acc + (Number(b.qty) || 0), 0);
-      const hasVisibleTotal = batches.some(b => b.total !== undefined && b.total !== null);
-      const totalMoney = batches.reduce((acc, b) => acc + (Number(b.total) || 0), 0);
       const exportedCount = batches.filter(b => Boolean(b.exportedAt)).length;
-      const fmtMoney = (window.pmfApi && typeof window.pmfApi.formatMoney === 'function')
-        ? window.pmfApi.formatMoney
-        : (v => String(v));
+      if (isAuthenticated) {
+        if (elBatches) elBatches.textContent = `${totalCount} Đợt`;
+        const allLoaded = batches.length > 0 && batches.every(b => b.hasDetail);
+        if (batches.length === 0) {
+          if (elQty) elQty.textContent = '0 Xe';
+          if (elVal) elVal.textContent = formatMoneyDisplay('0.00');
+        } else if (allLoaded) {
+          const totalQty = batches.reduce((acc, b) => acc + (parseInt(b.qty, 10) || 0), 0);
+          const hasVisibleTotal = batches.some(b => b.total !== undefined && b.total !== null);
+          let totalMoney = '0.00';
+          for (const b of batches) {
+            if (b.total !== undefined && b.total !== null) {
+              totalMoney = safeAddMoney(totalMoney, String(b.total));
+            }
+          }
+          if (elQty) elQty.textContent = `${totalQty} Xe`;
+          if (elVal) elVal.textContent = hasVisibleTotal ? formatMoneyDisplay(totalMoney) : 'Ẩn theo quyền';
+        } else {
+          if (elQty) elQty.textContent = 'Theo chi tiết';
+          if (elVal) elVal.textContent = 'Xem chi tiết';
+        }
+        if (elExp) elExp.textContent = `${exportedCount}/${batches.length} (trang)`;
+        return;
+      }
 
+      const totalBatches = batches.length;
+      const totalQty = batches.reduce((acc, b) => acc + (parseInt(b.qty, 10) || 0), 0);
+      let totalMoney = '0.00';
+      for (const b of batches) {
+        if (b.totalWholesale !== undefined && b.totalWholesale !== null) {
+          totalMoney = safeAddMoney(totalMoney, String(b.totalWholesale));
+        }
+      }
       if (elBatches) elBatches.textContent = `${totalBatches} Đợt`;
       if (elQty) elQty.textContent = `${totalQty} Xe`;
-      if (elVal) elVal.textContent = hasVisibleTotal ? fmtMoney(String(totalMoney)) : 'Ẩn theo quyền';
+      if (elVal) elVal.textContent = formatMoneyDisplay(totalMoney);
       if (elExp) elExp.textContent = `${exportedCount}/${totalBatches} Đã xuất`;
     }
 
@@ -462,8 +613,24 @@
       const modalTbody = document.getElementById('create-ford-order-tbody');
       if (!modalTbody || !isAuthenticated) return;
 
-      const pairs = variantColors.filter(vc => vc.isActive !== false);
-      if (pairs.length === 0) {
+      const activePairs = variantColors.filter(vc => vc.isActive !== false);
+      const pairList = activePairs.map(vc => ({ variantId: vc.variantId, colorId: vc.colorId }));
+
+      if (Array.isArray(editingItems)) {
+        for (const it of editingItems) {
+          const exists = pairList.some(p => p.variantId === it.variantId && p.colorId === it.colorId);
+          if (!exists && it.variantId && it.colorId) {
+            pairList.push({
+              variantId: it.variantId,
+              colorId: it.colorId,
+              fallbackVariantName: it.modelDescriptionSnapshot || it.modelCodeSnapshot || it.variantId,
+              fallbackColorName: it.colorDescriptionSnapshot || it.colorCodeSnapshot || it.colorId
+            });
+          }
+        }
+      }
+
+      if (pairList.length === 0) {
         modalTbody.innerHTML = `
           <tr>
             <td colspan="4" style="padding: 1rem; text-align: center; color: var(--pmf-gray-500);">
@@ -475,21 +642,27 @@
         return;
       }
 
-      modalTbody.innerHTML = pairs.slice(0, 20).map((vc, idx) => {
+      modalTbody.innerHTML = pairList.map((vc, idx) => {
         const variant = catalogVariants.find(v => v.id === vc.variantId);
         const color = catalogColors.find(c => c.id === vc.colorId);
-        const variantName = variant ? `${variant.name} (${variant.modelCode || ''})` : vc.variantId;
-        const colorName = color ? color.name : vc.colorId;
-        const defaultPrice = variant && variant.wsPrice !== undefined && variant.wsPrice !== null
-          ? String(variant.wsPrice)
-          : '';
+        const variantName = variant
+          ? `${variant.name} (${variant.modelCode || ''})`
+          : (vc.fallbackVariantName || vc.variantId);
+        const colorName = color ? color.name : (vc.fallbackColorName || vc.colorId);
+        const existing = Array.isArray(editingItems)
+          ? editingItems.find(it => it.variantId === vc.variantId && it.colorId === vc.colorId)
+          : null;
+        const qtyVal = existing ? (parseInt(existing.quantity, 10) || 0) : (idx === 0 && !editingBatchId ? 1 : 0);
+        const defaultPrice = existing && existing.wsPrice !== undefined && existing.wsPrice !== null
+          ? String(existing.wsPrice)
+          : (variant && variant.wsPrice !== undefined && variant.wsPrice !== null ? String(variant.wsPrice) : '');
 
         return `
           <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
             <td style="padding: 0.65rem 0.85rem; font-weight: 600;">${escapeHtml(variantName)}</td>
             <td style="padding: 0.65rem 0.85rem;">${escapeHtml(colorName)}</td>
             <td style="padding: 0.65rem 0.85rem; text-align: center;">
-              <input type="number" class="pmf-search-input batch-qty-input" data-variant-id="${escapeHtml(vc.variantId)}" data-color-id="${escapeHtml(vc.colorId)}" data-idx="${idx}" min="0" value="${idx === 0 ? 1 : 0}" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+              <input type="number" class="pmf-search-input batch-qty-input" data-variant-id="${escapeHtml(vc.variantId)}" data-color-id="${escapeHtml(vc.colorId)}" data-idx="${idx}" min="0" value="${escapeHtml(qtyVal)}" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             </td>
             <td style="padding: 0.65rem 0.85rem; text-align: right;">
               <input type="text" class="pmf-search-input batch-wsprice-input" data-idx="${idx}" value="${escapeHtml(defaultPrice)}" placeholder="Đơn giá sỉ (VND)" style="width: 140px; height: 44px; text-align: right; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 16px;">
@@ -504,70 +677,90 @@
       calculateTotals();
     }
 
+    function mapHeaderToBatch(h) {
+      const cached = detailCache.get(h.id);
+      const detail = cached?.data || null;
+      const items = detail?.items || [];
+      const hasDetail = Boolean(detail);
+      const qty = hasDetail
+        ? items.reduce((s, it) => s + (parseInt(it.quantity, 10) || 0), 0)
+        : null;
+      const breakdown = hasDetail
+        ? (items.length > 0
+            ? items.map(it => `${it.quantity} ${it.modelCodeSnapshot || it.modelDescriptionSnapshot || ''} (${it.colorDescriptionSnapshot || it.colorCodeSnapshot || ''})`).join(', ')
+            : 'Chưa có dòng xe')
+        : (h.note ? `Ghi chú: ${h.note}` : 'Bấm "Chi tiết" để tải cơ cấu xe & đơn giá');
+
+      return {
+        id: h.id,
+        etag: cached?.etag || null,
+        hasDetail,
+        code: h.requestNumber || h.id,
+        createdAt: h.requestDate || (h.createdAt ? String(h.createdAt).slice(0, 10) : ''),
+        deliveryEta: h.exportedAt ? `Xuất: ${String(h.exportedAt).slice(0, 10)}` : 'Chưa xuất Excel',
+        exportedAt: h.exportedAt,
+        qty,
+        breakdown,
+        total: detail && detail.total !== undefined ? detail.total : undefined,
+        totalWholesale: detail && detail.total !== undefined ? detail.total : null,
+        status: h.status || 'draft',
+        creator: h.createdBy || '---',
+        note: h.note || '',
+        bankDetails: h.bankDetails ?? detail?.bankDetails,
+        rawDetail: detail || h
+      };
+    }
+
     async function loadFordOrders() {
       listError = null;
       const statusParam = statusFilter?.value || '';
-      const query = { pageSize: 50 };
+      const query = { page: currentPage, pageSize: PAGE_SIZE };
       if (statusParam) query.status = statusParam;
 
-      const [ordersRes, variantsRes, colorsRes, vcRes] = await Promise.allSettled([
-        window.pmfApi.getFordOrderRequests(query),
-        window.pmfApi.getVehicleVariants({ pageSize: 100 }),
-        window.pmfApi.getColors({ pageSize: 100 }),
-        window.pmfApi.getVariantColors({ pageSize: 100 })
-      ]);
+      const needCatalog = catalogVariants.length === 0 || catalogColors.length === 0 || variantColors.length === 0;
+      const calls = [window.pmfApi.getFordOrderRequests(query)];
+      if (needCatalog) {
+        calls.push(
+          window.pmfApi.getVehicleVariants({ pageSize: 100 }),
+          window.pmfApi.getColors({ pageSize: 100 }),
+          window.pmfApi.getVariantColors({ pageSize: 100 })
+        );
+      }
 
-      if (variantsRes.status === 'fulfilled') catalogVariants = variantsRes.value?.data || [];
-      if (colorsRes.status === 'fulfilled') catalogColors = colorsRes.value?.data || [];
-      if (vcRes.status === 'fulfilled') variantColors = vcRes.value?.data || [];
+      const [ordersRes, variantsRes, colorsRes, vcRes] = await Promise.allSettled(calls);
+
+      if (needCatalog) {
+        if (variantsRes && variantsRes.status === 'fulfilled') catalogVariants = variantsRes.value?.data || [];
+        if (colorsRes && colorsRes.status === 'fulfilled') catalogColors = colorsRes.value?.data || [];
+        if (vcRes && vcRes.status === 'fulfilled') variantColors = vcRes.value?.data || [];
+      }
 
       if (ordersRes.status === 'rejected') {
         batches = [];
         listError = ordersRes.reason;
         showToast(window.pmfApi.formatApiError(ordersRes.reason), 'error', 'Không thể tải danh sách đặt xe');
         updateKpis();
+        renderPagination();
         renderTable();
         renderCreateModalItems();
         return;
       }
 
-      const headers = ordersRes.value?.data || [];
-      // Fetch details for each row to obtain items breakdown, total (if visible), and ETag
-      const detailResults = await Promise.allSettled(
-        headers.map(h => window.pmfApi.getFordOrderRequest(h.id))
-      );
+      const payload = ordersRes.value || {};
+      const headers = payload.data || [];
+      const meta = payload.meta || {};
+      totalCount = typeof meta.total === 'number' ? meta.total : headers.length;
+      totalPages = Math.max(1, typeof meta.totalPages === 'number' ? meta.totalPages : Math.ceil(totalCount / PAGE_SIZE) || 1);
+      if (currentPage > totalPages) currentPage = totalPages;
 
-      batches = headers.map((h, idx) => {
-        const detRes = detailResults[idx];
-        const detail = detRes && detRes.status === 'fulfilled' ? detRes.value?.data : null;
-        const etag = detRes && detRes.status === 'fulfilled' ? detRes.value?.etag : null;
-        const items = detail?.items || [];
-        const qty = items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
-        const breakdown = items.length > 0
-          ? items.map(it => `${it.quantity} ${it.modelCodeSnapshot || it.modelDescriptionSnapshot || ''} (${it.colorDescriptionSnapshot || it.colorCodeSnapshot || ''})`).join(', ')
-          : (h.note || 'Chưa có chi tiết dòng xe');
+      batches = headers.map(mapHeaderToBatch);
 
-        return {
-          id: h.id,
-          etag: etag,
-          code: h.requestNumber || h.id,
-          createdAt: h.requestDate || (h.createdAt ? String(h.createdAt).slice(0, 10) : ''),
-          deliveryEta: h.exportedAt ? `Xuất: ${String(h.exportedAt).slice(0, 10)}` : 'Chưa xuất Excel',
-          exportedAt: h.exportedAt,
-          qty: qty,
-          breakdown: breakdown,
-          total: detail && detail.total !== undefined ? detail.total : undefined,
-          totalWholesale: detail && detail.total !== undefined ? detail.total : null,
-          status: h.status || 'draft',
-          creator: h.createdBy || '---',
-          note: h.note || '',
-          bankDetails: detail?.bankDetails,
-          rawDetail: detail || h
-        };
-      });
+      if (selectedBatchId && !batches.some(b => b.id === selectedBatchId)) {
+        selectedBatchId = null;
+      }
 
       if (statusFilter && isAuthenticated) {
-        const dynamicStatuses = [...new Set(['draft', 'submitted', 'approved', 'exported', ...batches.map(b => b.status).filter(Boolean)])];
+        const dynamicStatuses = [...new Set(['draft', 'submitted', 'approved', 'rejected', 'exported', ...batches.map(b => b.status).filter(Boolean)])];
         const prev = statusFilter.value;
         statusFilter.innerHTML = '<option value="">Tất cả trạng thái duyệt</option>' +
           dynamicStatuses.map(st => `<option value="${escapeHtml(st)}">${escapeHtml((STATUS_MAP[st] || { label: translateStatus(st) }).label)}</option>`).join('');
@@ -575,8 +768,23 @@
       }
 
       updateKpis();
+      renderPagination();
       renderCreateModalItems();
       renderTable();
+    }
+
+    async function fetchDetailAndCache(id) {
+      const res = await window.pmfApi.getFordOrderRequest(id);
+      if (res && res.data) {
+        detailCache.set(id, { data: res.data, etag: res.etag });
+        const idx = batches.findIndex(b => b.id === id);
+        if (idx >= 0) {
+          batches[idx] = mapHeaderToBatch(res.data);
+          updateKpis();
+          renderTable();
+        }
+      }
+      return res;
     }
 
     function renderTable() {
@@ -599,7 +807,7 @@
       const m = monthFilter?.value || '';
 
       const filtered = batches.filter(b => {
-        if (q && !(b.code || '').toLowerCase().includes(q) && !(b.breakdown || '').toLowerCase().includes(q) && !(b.creator || '').toLowerCase().includes(q)) {
+        if (q && !(b.code || '').toLowerCase().includes(q) && !(b.breakdown || '').toLowerCase().includes(q) && !(b.creator || '').toLowerCase().includes(q) && !(b.note || '').toLowerCase().includes(q)) {
           return false;
         }
         if (st && b.status !== st) {
@@ -624,20 +832,37 @@
 
       tbody.innerHTML = filtered.map(b => {
         const stInfo = STATUS_MAP[b.status] || { label: b.statusLabel || translateStatus(b.status), class: 'badge-ok-xe' };
-        let wholesaleText = 'Ẩn theo quyền';
+        let wholesaleText = 'Xem trong chi tiết';
         if (isAuthenticated) {
-          wholesaleText = (b.total !== undefined && b.total !== null)
-            ? window.pmfApi.formatMoney(b.total)
-            : 'Ẩn theo quyền';
+          if (b.hasDetail) {
+            wholesaleText = (b.total !== undefined && b.total !== null)
+              ? formatMoneyDisplay(b.total)
+              : 'Ẩn theo quyền';
+          }
         } else {
-          wholesaleText = window.pmfMock ? window.pmfMock.formatCurrency(b.totalWholesale) : `${b.totalWholesale} đ`;
+          wholesaleText = formatMoneyDisplay(b.totalWholesale || '0');
         }
 
+        const isSelected = selectedBatchId && selectedBatchId === b.id;
+        const qtyLine = b.qty !== null && b.qty !== undefined
+          ? `<div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.95rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(b.qty)} Xe</div>`
+          : '';
+
+        const canAdminEditOrSubmit = isAuthenticated && isAdmin && (b.status === 'draft' || b.status === 'rejected');
+        const canManagerDecide = isAuthenticated && isManager && b.status === 'submitted';
+        const canAdminExport = isAuthenticated && isAdmin && b.status === 'approved';
+        const canPrintPreview = isAuthenticated && (isAdmin || isManager) && b.id;
+
         return `
-          <tr>
+          <tr data-row-id="${escapeHtml(b.id || '')}"${isSelected ? ' style="background: var(--pmf-ford-blue-50);"' : ''}>
             <td data-label="Mã Đợt Đặt">
-              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; font-size: 1rem;">${escapeHtml(b.code)}</strong>
-              <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Người tạo: ${escapeHtml(b.creator)}</div>
+              <div style="display: flex; align-items: flex-start; gap: 0.5rem;">
+                ${isAuthenticated && b.id ? `<input type="radio" name="ford-selected-batch" class="ford-select-radio" value="${escapeHtml(b.id)}" ${isSelected ? 'checked' : ''} aria-label="Chọn phiếu ${escapeHtml(b.code)}" style="margin-top: 0.25rem; width: 18px; height: 18px; flex-shrink: 0; cursor: pointer;">` : ''}
+                <div>
+                  <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; font-size: 1rem;">${escapeHtml(b.code)}</strong>
+                  <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">Người tạo: ${escapeHtml(b.creator)}</div>
+                </div>
+              </div>
             </td>
 
             <td data-label="Ngày Tạo">
@@ -645,15 +870,13 @@
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(b.deliveryEta)}</div>
             </td>
 
-            <td data-label="Cơ Cấu Xe & Số Lượng">
-              <div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.95rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-                ${escapeHtml(b.qty)} Xe
-              </div>
+            <td data-label="Cơ Cấu Xe &amp; Ghi Chú">
+              ${qtyLine}
               <div style="font-size: 0.8rem; color: var(--pmf-gray-600);">${escapeHtml(b.breakdown)}</div>
             </td>
 
             <td data-label="Tổng Giá Trị" style="text-align: right;">
-              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1rem;">${escapeHtml(wholesaleText)}</strong>
+              <strong style="color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 0.95rem;">${escapeHtml(wholesaleText)}</strong>
             </td>
 
             <td data-label="Trạng Thái Duyệt" style="text-align: center;">
@@ -664,18 +887,48 @@
             </td>
 
             <td data-label="Thao Tác" style="text-align: center;">
-              <div style="display: inline-flex; gap: 0.35rem;">
-                <button type="button" class="btn btn-outline btn-view-batch" data-id="${escapeHtml(b.id || b.code)}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;" title="Xem chi tiết">
+              <div style="display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem;">
+                <button type="button" class="btn btn-outline btn-view-batch" data-id="${escapeHtml(b.id || b.code)}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.825rem;" title="Xem chi tiết">
                   Chi tiết
                 </button>
-                <button type="button" class="btn btn-primary btn-dl-form" data-id="${escapeHtml(b.id || '')}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;" title="Xuất biểu mẫu thanh toán">
-                  Excel
-                </button>
+                ${canAdminEditOrSubmit ? `
+                  <button type="button" class="btn btn-outline btn-edit-batch" data-id="${escapeHtml(b.id)}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.825rem;">
+                    Sửa
+                  </button>
+                  <button type="button" class="btn btn-primary btn-submit-director" data-id="${escapeHtml(b.id)}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.825rem;">
+                    Gửi Giám đốc duyệt
+                  </button>
+                ` : ''}
+                ${canManagerDecide ? `
+                  <button type="button" class="btn btn-primary btn-approve-batch" data-id="${escapeHtml(b.id)}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.825rem;">
+                    Duyệt bản tổng hợp
+                  </button>
+                  <button type="button" class="btn btn-outline btn-reject-batch" data-id="${escapeHtml(b.id)}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.825rem; color: var(--pmf-error); border-color: var(--pmf-error);">
+                    Từ chối
+                  </button>
+                ` : ''}
+                ${canPrintPreview ? `
+                  <a href="/print/ford-order/${encodeURIComponent(b.id)}" target="_blank" rel="noopener" class="btn btn-outline" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.825rem; display: inline-flex; align-items: center;">
+                    In DPR
+                  </a>
+                ` : ''}
+                ${(!isAuthenticated || canAdminExport) ? `
+                  <button type="button" class="btn btn-primary btn-dl-form" data-id="${escapeHtml(b.id || '')}" data-code="${escapeHtml(b.code)}" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.825rem;" title="Xuất biểu mẫu thanh toán">
+                    Excel
+                  </button>
+                ` : ''}
               </div>
             </td>
           </tr>
         `;
       }).join('');
+
+      tbody.querySelectorAll('.ford-select-radio').forEach(radio => {
+        radio.addEventListener('change', function () {
+          selectedBatchId = this.value || null;
+          renderTable();
+        });
+      });
 
       tbody.querySelectorAll('.btn-view-batch').forEach(btn => {
         btn.addEventListener('click', async function () {
@@ -685,22 +938,23 @@
             showToast(`Đang mở chi tiết tiến trình sản xuất nhà máy cho đợt ${code}...`, 'info');
             return;
           }
+          selectedBatchId = id;
           try {
-            const res = await window.pmfApi.getFordOrderRequest(id);
+            const res = await fetchDetailAndCache(id);
             const d = res?.data;
             if (!d) return;
-            const totalText = d.total !== undefined && d.total !== null ? window.pmfApi.formatMoney(d.total) : 'Ẩn theo quyền';
+            const totalText = d.total !== undefined && d.total !== null ? formatMoneyDisplay(d.total) : 'Ẩn theo quyền';
             const bankText = d.bankDetails !== undefined ? (d.bankDetails || '---') : 'Ẩn theo quyền';
             const itemsHtml = (d.items || []).map(it => `
               <li style="margin-bottom: 0.35rem;">
                 <strong>${escapeHtml(it.modelDescriptionSnapshot || it.modelCodeSnapshot)}</strong> — Màu: ${escapeHtml(it.colorDescriptionSnapshot || it.colorCodeSnapshot)} — SL: <strong>${escapeHtml(it.quantity)}</strong>
-                ${it.lineTotal !== undefined ? ` — Thành tiền: <strong>${escapeHtml(window.pmfApi.formatMoney(it.lineTotal))}</strong>` : ''}
+                ${it.lineTotal !== undefined ? ` — Thành tiền: <strong>${escapeHtml(formatMoneyDisplay(it.lineTotal))}</strong>` : ''}
               </li>
             `).join('');
 
             if (window.pmfModal) {
               window.pmfModal({
-                title: `Chi Tiết Đề Nghị ${d.requestNumber}`,
+                title: `Chi Tiết Đề Nghị ${d.requestNumber || code}`,
                 bodyHtml: `
                   <div style="font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.5rem;">
                     <div><strong>Ngày đề nghị:</strong> ${escapeHtml(d.requestDate)}</div>
@@ -708,7 +962,10 @@
                     <div><strong>Tổng giá trị nhập:</strong> ${escapeHtml(totalText)}</div>
                     <div><strong>Ngân hàng:</strong> ${escapeHtml(bankText)}</div>
                     <div><strong>Ghi chú:</strong> ${escapeHtml(d.note || '---')}</div>
-                    <div><strong>Danh sách xe:</strong><ul style="margin: 0.35rem 0 0 1.25rem;">${itemsHtml}</ul></div>
+                    <div><strong>Danh sách xe:</strong><ul style="margin: 0.35rem 0 0 1.25rem;">${itemsHtml || '<li>Chưa có dòng xe</li>'}</ul></div>
+                    <div style="margin-top: 0.35rem; padding-top: 0.5rem; border-top: 1px solid var(--pmf-gray-200);">
+                      <a href="/print/ford-order/${encodeURIComponent(d.id)}" target="_blank" rel="noopener" class="btn btn-outline" style="min-height: 44px; display: inline-flex; align-items: center;">Mở Biểu Mẫu In (DPR)</a>
+                    </div>
                   </div>
                 `,
                 confirmText: 'Đóng'
@@ -717,6 +974,30 @@
           } catch (err) {
             showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể xem chi tiết');
           }
+        });
+      });
+
+      tbody.querySelectorAll('.btn-edit-batch').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          await openEditModal(this.getAttribute('data-id'));
+        });
+      });
+
+      tbody.querySelectorAll('.btn-submit-director').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          await handleSubmitToDirector(this.getAttribute('data-id'), this.getAttribute('data-code'));
+        });
+      });
+
+      tbody.querySelectorAll('.btn-approve-batch').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          await handleApproveBatch(this.getAttribute('data-id'), this.getAttribute('data-code'));
+        });
+      });
+
+      tbody.querySelectorAll('.btn-reject-batch').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          await handleOpenRejectModal(this.getAttribute('data-id'), this.getAttribute('data-code'));
         });
       });
 
@@ -729,12 +1010,179 @@
       });
     }
 
+    async function handleSubmitToDirector(id, code) {
+      if (!isAuthenticated || !isAdmin || !id) return;
+      try {
+        const res = await fetchDetailAndCache(id);
+        const d = res?.data;
+        const etag = res?.etag;
+        if (!d || !etag) {
+          showToast('Không lấy được phiên bản dữ liệu (ETag) mới nhất.', 'error');
+          return;
+        }
+        const totalText = d.total !== undefined && d.total !== null ? formatMoneyDisplay(d.total) : 'Ẩn theo quyền';
+        const totalQty = (d.items || []).reduce((s, it) => s + (parseInt(it.quantity, 10) || 0), 0);
+
+        if (window.pmfModal) {
+          window.pmfModal({
+            title: 'Gửi Giám Đốc Duyệt Phiếu Đặt Xe',
+            bodyHtml: `
+              <div style="font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                <div>Xác nhận gửi bản tổng hợp đặt xe nhà máy <strong>${escapeHtml(d.requestNumber || code)}</strong> lên Giám đốc phê duyệt?</div>
+                <div><strong>Ngày yêu cầu:</strong> ${escapeHtml(d.requestDate)} &bull; <strong>Tổng SL:</strong> ${escapeHtml(totalQty)} xe &bull; <strong>Tổng giá:</strong> ${escapeHtml(totalText)}</div>
+                <div style="background: var(--pmf-info-bg); border: 1px solid #bfdbfe; color: var(--pmf-ford-blue); padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.825rem;">
+                  Lưu ý: Quy trình gửi và phê duyệt bản tổng hợp đặt xe nhà máy (thu mua) tách biệt hoàn toàn với việc duyệt đơn hàng khách hàng.
+                </div>
+              </div>
+            `,
+            confirmText: 'Gửi Giám đốc duyệt',
+            onConfirm: async () => {
+              const key = window.pmfApi.createIntentKey('ford-order-submit', { id, etag });
+              await window.pmfApi.submitFordOrderRequest(id, etag, key);
+              detailCache.delete(id);
+              showToast(`Đã gửi phiếu ${d.requestNumber || code} lên Giám đốc phê duyệt.`, 'success');
+              await loadFordOrders();
+            }
+          });
+        }
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể gửi duyệt');
+      }
+    }
+
+    async function handleApproveBatch(id, code) {
+      if (!isAuthenticated || !isManager || !id) return;
+      try {
+        const res = await fetchDetailAndCache(id);
+        const d = res?.data;
+        const etag = res?.etag;
+        if (!d || !etag) {
+          showToast('Không lấy được ETag hợp lệ của phiếu.', 'error');
+          return;
+        }
+        const totalText = d.total !== undefined && d.total !== null ? formatMoneyDisplay(d.total) : 'Ẩn theo quyền';
+        const totalQty = (d.items || []).reduce((s, it) => s + (parseInt(it.quantity, 10) || 0), 0);
+
+        if (window.pmfModal) {
+          window.pmfModal({
+            title: 'Duyệt Bản Tổng Hợp Đặt Xe Nhà Máy',
+            bodyHtml: `
+              <div style="font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                <div>Xác nhận <strong>duyệt bản tổng hợp</strong> đặt xe nhà máy <strong>${escapeHtml(d.requestNumber || code)}</strong>?</div>
+                <div><strong>Ngày đề nghị:</strong> ${escapeHtml(d.requestDate)} &bull; <strong>Số lượng:</strong> ${escapeHtml(totalQty)} xe &bull; <strong>Tổng giá trị:</strong> ${escapeHtml(totalText)}</div>
+                <div style="background: var(--pmf-info-bg); border: 1px solid #bfdbfe; color: var(--pmf-ford-blue); padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.825rem;">
+                  <strong>Phân tách nghiệp vụ:</strong> Phê duyệt bản tổng hợp đặt xe nhà máy (thu mua từ Ford VN) tách biệt hoàn toàn với việc phê duyệt đơn hàng của khách hàng.
+                </div>
+              </div>
+            `,
+            confirmText: 'Duyệt bản tổng hợp',
+            onConfirm: async () => {
+              const key = window.pmfApi.createIntentKey('ford-order-approve', { id, etag });
+              await window.pmfApi.decideFordOrderRequest(id, 'approve', {}, etag, key);
+              detailCache.delete(id);
+              showToast(`Đã duyệt bản tổng hợp đặt xe ${d.requestNumber || code}.`, 'success');
+              await loadFordOrders();
+            }
+          });
+        }
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể duyệt phiếu');
+      }
+    }
+
+    function closeRejectModal() {
+      if (!rejectModal) return;
+      rejectModal.classList.remove('is-open');
+      rejectModal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      pendingRejectBatch = null;
+    }
+
+    async function handleOpenRejectModal(id, code) {
+      if (!isAuthenticated || !isManager || !id) return;
+      try {
+        const res = await fetchDetailAndCache(id);
+        const d = res?.data;
+        const etag = res?.etag;
+        if (!d || !etag) {
+          showToast('Không lấy được ETag hợp lệ của phiếu.', 'error');
+          return;
+        }
+        pendingRejectBatch = { id, code: d.requestNumber || code, etag };
+        const descEl = document.getElementById('ford-reject-desc');
+        const errEl = document.getElementById('ford-reject-error');
+        const reasonEl = document.getElementById('ford-reject-reason');
+        if (descEl) {
+          descEl.innerHTML = `Từ chối bản tổng hợp đặt xe nhà máy <strong>${escapeHtml(pendingRejectBatch.code)}</strong> để Admin điều chỉnh lại.<br><span style="color: var(--pmf-ford-blue); font-size: 0.8rem;">(Lưu ý: Thao tác này tách biệt hoàn toàn với việc từ chối đơn hàng của khách hàng.)</span>`;
+        }
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.style.display = 'none';
+        }
+        if (reasonEl) reasonEl.value = '';
+        if (rejectModal) {
+          rejectModal.classList.add('is-open');
+          rejectModal.setAttribute('aria-hidden', 'false');
+          document.body.style.overflow = 'hidden';
+          reasonEl?.focus();
+        }
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể mở hộp thoại từ chối');
+      }
+    }
+
+    document.getElementById('btn-close-ford-reject')?.addEventListener('click', closeRejectModal);
+    document.getElementById('btn-cancel-ford-reject')?.addEventListener('click', closeRejectModal);
+    document.getElementById('btn-confirm-ford-reject')?.addEventListener('click', async function () {
+      if (!pendingRejectBatch) return;
+      const reasonEl = document.getElementById('ford-reject-reason');
+      const errEl = document.getElementById('ford-reject-error');
+      const reason = (reasonEl?.value || '').trim();
+      if (!reason) {
+        const msg = 'Lý do từ chối là bắt buộc (không được để trống hoặc chỉ có khoảng trắng).';
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.style.display = 'block';
+        }
+        showToast(msg, 'warning');
+        reasonEl?.focus();
+        return;
+      }
+
+      this.disabled = true;
+      try {
+        const key = window.pmfApi.createIntentKey('ford-order-reject', {
+          id: pendingRejectBatch.id,
+          etag: pendingRejectBatch.etag,
+          reason
+        });
+        await window.pmfApi.decideFordOrderRequest(
+          pendingRejectBatch.id,
+          'reject',
+          { reason },
+          pendingRejectBatch.etag,
+          key
+        );
+        const rejectedCode = pendingRejectBatch.code;
+        detailCache.delete(pendingRejectBatch.id);
+        closeRejectModal();
+        showToast(`Đã từ chối bản tổng hợp ${rejectedCode}.`, 'info');
+        await loadFordOrders();
+      } catch (err) {
+        const msg = window.pmfApi.formatApiError(err);
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.style.display = 'block';
+        }
+        showToast(msg, 'error', 'Từ chối thất bại');
+      } finally {
+        this.disabled = false;
+      }
+    });
+
     async function handleExportBatch(id, code, triggerBtn) {
       if (!isAuthenticated) {
-        showToast(`Đang xuất Phiếu Đề Nghị Đặt Xe cho ${code}...`, 'info');
-        setTimeout(() => {
-          showToast(`Tải xuống thành công Dealer_Payment_Request_${code}.xlsx!`, 'success');
-        }, 600);
+        showToast('Vui lòng đăng nhập để xuất Phiếu Đề Nghị Đặt Xe.', 'warning');
         return;
       }
 
@@ -743,22 +1191,75 @@
         return;
       }
 
-      const batch = batches.find(b => b.id === id);
       if (triggerBtn) triggerBtn.disabled = true;
       try {
-        const res = await window.pmfApi.exportFordOrderRequest(id, batch?.etag || undefined);
+        let etag = detailCache.get(id)?.etag || batches.find(b => b.id === id)?.etag;
+        if (!etag) {
+          const det = await fetchDetailAndCache(id);
+          etag = det?.etag;
+        }
+        const key = window.pmfApi.createIntentKey('ford-order-export', { id, etag });
+        const res = await window.pmfApi.exportFordOrderRequest(id, etag || undefined, key);
         const filename = parseFilenameFromDisposition(res.contentDisposition, `Dealer_Payment_Request_${code || id}.xlsx`);
         if (res.data instanceof Blob) {
           downloadBlob(res.data, filename);
+          detailCache.delete(id);
           showToast(`Đã xuất thành công biểu mẫu ${filename}!`, 'success');
           await loadFordOrders();
         } else {
           showToast('Phản hồi tải xuống không phải tệp nhị phân hợp lệ.', 'error');
         }
       } catch (err) {
-        showToast(window.pmfApi.formatApiError(err), 'error', 'Xuất biểu mẫu thất bại');
+        if (err && (err.code === 'BUSINESS_RULE_UNCONFIGURED' || err.status === 422)) {
+          showToast(
+            'Chưa có mẫu DEALER PAYMENT FORM REQUEST được duyệt (422 BUSINESS_RULE_UNCONFIGURED). Bạn có thể mở bản xem trước để in.',
+            'warning',
+            'Biểu mẫu Excel chưa được kích hoạt'
+          );
+        } else {
+          showToast(window.pmfApi.formatApiError(err), 'error', 'Xuất biểu mẫu thất bại');
+        }
       } finally {
         if (triggerBtn) triggerBtn.disabled = false;
+      }
+    }
+
+    async function openEditModal(id) {
+      if (!isAuthenticated || !isAdmin || !id) return;
+      const errEl = document.getElementById('create-ford-order-error');
+      if (errEl) errEl.style.display = 'none';
+
+      try {
+        const res = await fetchDetailAndCache(id);
+        const d = res?.data;
+        const etag = res?.etag;
+        if (!d || !etag) {
+          showToast('Không tải được chi tiết phiếu để chỉnh sửa.', 'error');
+          return;
+        }
+        if (!['draft', 'rejected'].includes(d.status)) {
+          showToast('Chỉ có thể chỉnh sửa phiếu ở trạng thái Bản nháp hoặc Từ chối.', 'warning');
+          return;
+        }
+
+        editingBatchId = d.id;
+        editingBatchEtag = etag;
+        editingItems = Array.isArray(d.items) ? d.items : [];
+
+        if (createModalTitle) createModalTitle.textContent = `Chỉnh Sửa Đề Nghị Đặt Xe ${d.requestNumber || ''}`;
+        if (submitCreateBtn) submitCreateBtn.textContent = 'Cập Nhật Phiếu Đề Nghị';
+        const codeEl = document.getElementById('new-batch-code');
+        const notesEl = document.getElementById('new-batch-notes');
+        if (codeEl) codeEl.value = d.requestNumber || d.id;
+        if (dateInput) dateInput.value = d.requestDate || new Date().toISOString().slice(0, 10);
+        if (notesEl) notesEl.value = d.note || '';
+
+        renderCreateModalItems();
+        createModal.classList.add('is-open');
+        createModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể mở form chỉnh sửa');
       }
     }
 
@@ -766,19 +1267,35 @@
     createBtn?.addEventListener('click', () => {
       const errEl = document.getElementById('create-ford-order-error');
       if (errEl) errEl.style.display = 'none';
-      if (dateInput && !dateInput.value) {
+      editingBatchId = null;
+      editingBatchEtag = null;
+      editingItems = null;
+      if (createModalTitle) createModalTitle.textContent = 'Tạo Đề Nghị Đặt Xe Ford Việt Nam Mới';
+      if (submitCreateBtn) submitCreateBtn.textContent = 'Lưu Phiếu Đề Nghị';
+      const codeEl = document.getElementById('new-batch-code');
+      const notesEl = document.getElementById('new-batch-notes');
+      if (codeEl) codeEl.value = isAuthenticated ? 'Tạo tự động khi lưu' : 'PMF-FORD-2026-04';
+      if (notesEl) notesEl.value = '';
+      if (dateInput) {
         dateInput.value = new Date().toISOString().slice(0, 10);
+      }
+      if (isAuthenticated) {
+        renderCreateModalItems();
+      } else {
+        calculateTotals();
       }
       createModal.classList.add('is-open');
       createModal.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
-      calculateTotals();
     });
 
     function closeCreateModal() {
       createModal.classList.remove('is-open');
       createModal.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
+      editingBatchId = null;
+      editingBatchEtag = null;
+      editingItems = null;
     }
 
     document.getElementById('btn-close-create-modal')?.addEventListener('click', closeCreateModal);
@@ -786,18 +1303,21 @@
 
     function calculateTotals() {
       let totalQty = 0;
-      let totalWholesale = 0;
+      let totalWholesale = '0.00';
 
       document.querySelectorAll('.batch-qty-input').forEach(input => {
         const qty = parseInt(input.value, 10) || 0;
-        let price = parseFloat(input.getAttribute('data-price'));
-        if (Number.isNaN(price)) {
+        if (qty <= 0) return;
+        let priceStr = input.getAttribute('data-price');
+        if (!priceStr) {
           const idx = input.getAttribute('data-idx');
-          const priceInp = document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`);
-          price = parseFloat(priceInp?.value || '0') || 0;
+          priceStr = (document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`)?.value || '').trim();
         }
         totalQty += qty;
-        totalWholesale += qty * price;
+        if (/^\d{1,16}(?:\.\d{1,2})?$/.test(String(priceStr || '').trim())) {
+          const line = safeMulMoneyQty(String(priceStr).trim(), qty);
+          totalWholesale = safeAddMoney(totalWholesale, line);
+        }
       });
 
       const qtyEl = document.getElementById('modal-total-qty');
@@ -806,7 +1326,7 @@
       if (qtyEl) qtyEl.textContent = `${totalQty} Xe`;
       if (wholeEl) {
         wholeEl.textContent = isAuthenticated
-          ? window.pmfApi.formatMoney(String(totalWholesale))
+          ? formatMoneyDisplay(totalWholesale)
           : (window.pmfMock ? window.pmfMock.formatCurrency(totalWholesale) : `${totalWholesale} đ`);
       }
     }
@@ -815,10 +1335,10 @@
       input.addEventListener('input', calculateTotals);
     });
 
-    document.getElementById('btn-submit-create-ford-order')?.addEventListener('click', async function () {
+    submitCreateBtn?.addEventListener('click', async function () {
       if (!isAuthenticated) {
         closeCreateModal();
-        showToast('Đã gửi đề nghị đặt xe lên Ban Giám Đốc phê duyệt thành công!', 'success', 'Tạo Phiếu Đặt Xe');
+        showToast('Vui lòng đăng nhập với quyền Admin để lưu đề nghị đặt xe.', 'warning', 'Chưa đăng nhập');
         return;
       }
 
@@ -860,12 +1380,22 @@
 
       const payload = { requestDate, items };
       if (note) payload.note = note;
+      else if (editingBatchId) payload.note = null;
 
       this.disabled = true;
       try {
-        await window.pmfApi.createFordOrderRequest(payload);
-        closeCreateModal();
-        showToast('Đã tạo phiếu đề nghị đặt xe Ford VN thành công!', 'success', 'Tạo Phiếu Đặt Xe');
+        if (editingBatchId) {
+          const updatedId = editingBatchId;
+          await window.pmfApi.updateFordOrderRequest(updatedId, payload, editingBatchEtag);
+          detailCache.delete(updatedId);
+          closeCreateModal();
+          showToast('Đã cập nhật phiếu đề nghị đặt xe Ford VN thành công!', 'success', 'Cập Nhật Phiếu Đặt Xe');
+        } else {
+          const key = window.pmfApi.createIntentKey('ford-order-create', payload);
+          await window.pmfApi.createFordOrderRequest(payload, key);
+          closeCreateModal();
+          showToast('Đã tạo phiếu đề nghị đặt xe Ford VN thành công!', 'success', 'Tạo Phiếu Đặt Xe');
+        }
         await loadFordOrders();
       } catch (err) {
         const msg = window.pmfApi.formatApiError(err);
@@ -873,7 +1403,7 @@
           errEl.textContent = msg;
           errEl.style.display = 'block';
         }
-        showToast(msg, 'error', 'Tạo phiếu thất bại');
+        showToast(msg, 'error', editingBatchId ? 'Cập nhật thất bại' : 'Tạo phiếu thất bại');
       } finally {
         this.disabled = false;
       }
@@ -881,23 +1411,77 @@
 
     exportBtn?.addEventListener('click', async function () {
       if (!isAuthenticated) {
-        showToast('Đang kết xuất biểu mẫu Phiếu Đề Nghị Đặt Xe (Ford VN) chuẩn định dạng Excel...', 'info');
-        setTimeout(() => {
-          showToast('Đã tải xuống file Dealer_Payment_Request_PMF_2026.xlsx thành công!', 'success');
-        }, 700);
+        showToast('Vui lòng đăng nhập với quyền Admin hoặc Giám đốc để xem hoặc xuất Phiếu Thanh Toán Ford VN.', 'warning');
         return;
       }
 
-      const firstBatch = batches[0];
-      if (!firstBatch) {
-        showToast('Chưa có đợt đặt xe nào để xuất biểu mẫu Phiếu Đề Nghị Đặt Xe.', 'warning');
+      if (batches.length === 0) {
+        showToast('Chưa có đợt đặt xe nào trong danh sách để xuất biểu mẫu.', 'warning');
         return;
       }
-      await handleExportBatch(firstBatch.id, firstBatch.code, this);
+
+      const optionsHtml = [
+        '<option value="">-- Chọn đợt đặt xe --</option>',
+        ...batches.map(b => `<option value="${escapeHtml(b.id)}" ${selectedBatchId === b.id ? 'selected' : ''}>${escapeHtml(b.code)} (${escapeHtml(STATUS_MAP[b.status]?.label || translateStatus(b.status))})</option>`)
+      ].join('');
+
+      if (window.pmfModal) {
+        window.pmfModal({
+          title: 'Mở Biểu Mẫu / Xuất Phiếu Thanh Toán Ford VN',
+          bodyHtml: `
+            <div style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.875rem;">
+              <div>
+                <label for="ford-export-picker" style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Chọn Phiếu Đề Nghị Đặt Xe *</label>
+                <select id="ford-export-picker" class="pmf-filter-select" style="width: 100%; font-size: 16px;">${optionsHtml}</select>
+              </div>
+              <div>
+                <label for="ford-export-action" style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Hành Động</label>
+                <select id="ford-export-action" class="pmf-filter-select" style="width: 100%; font-size: 16px;">
+                  <option value="print">Mở trang xem trước &amp; in (/print/ford-order/:id)</option>
+                  ${isAdmin ? '<option value="xlsx">Xuất trực tiếp file Excel (.xlsx) với If-Match</option>' : ''}
+                </select>
+              </div>
+            </div>
+          `,
+          confirmText: 'Thực Hiện',
+          onConfirm: async () => {
+            const picker = document.getElementById('ford-export-picker');
+            const actionEl = document.getElementById('ford-export-action');
+            const targetId = picker?.value || '';
+            if (!targetId) {
+              showToast('Vui lòng chọn một đợt đặt xe cụ thể.', 'warning');
+              return false;
+            }
+            selectedBatchId = targetId;
+            renderTable();
+            const chosen = batches.find(b => b.id === targetId);
+            if (actionEl?.value === 'xlsx' && isAdmin) {
+              await handleExportBatch(targetId, chosen?.code || targetId, exportBtn);
+            } else {
+              window.open(`/print/ford-order/${encodeURIComponent(targetId)}`, '_blank', 'noopener');
+            }
+          }
+        });
+      }
+    });
+
+    prevPageBtn?.addEventListener('click', () => {
+      if (isAuthenticated && currentPage > 1) {
+        currentPage -= 1;
+        loadFordOrders();
+      }
+    });
+
+    nextPageBtn?.addEventListener('click', () => {
+      if (isAuthenticated && currentPage < totalPages) {
+        currentPage += 1;
+        loadFordOrders();
+      }
     });
 
     searchInput?.addEventListener('input', renderTable);
     statusFilter?.addEventListener('change', () => {
+      currentPage = 1;
       if (isAuthenticated) loadFordOrders();
       else renderTable();
     });
@@ -906,6 +1490,8 @@
       if (searchInput) searchInput.value = '';
       if (statusFilter) statusFilter.value = '';
       if (monthFilter) monthFilter.value = '';
+      currentPage = 1;
+      detailCache.clear();
       if (isAuthenticated) {
         await loadFordOrders();
       } else {
@@ -926,13 +1512,24 @@
 
       if (session && session.user) {
         isAuthenticated = true;
+        isAdmin = typeof window.pmfApi.hasRole === 'function' ? window.pmfApi.hasRole('admin') : false;
+        isManager = typeof window.pmfApi.hasRole === 'function' ? window.pmfApi.hasRole('manager') : false;
+        if (procurementNoteEl) {
+          procurementNoteEl.style.display = 'block';
+        }
+        if (createBtn && !isAdmin) {
+          createBtn.style.display = 'none';
+        }
         await loadFordOrders();
         return;
       }
 
       isAuthenticated = false;
+      isAdmin = false;
+      isManager = false;
       batches = MOCK_FORD_BATCHES.slice();
       updateKpis();
+      renderPagination();
       renderTable();
     }
 

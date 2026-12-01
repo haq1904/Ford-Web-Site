@@ -24,6 +24,9 @@
         </p>
       </div>
       <div class="pmf-page-actions">
+        <button type="button" class="btn btn-outline" id="btn-create-reg-case" style="min-height: 44px; display: none;">
+          + Tạo Hồ Sơ Đăng Ký
+        </button>
         <a href="/registration/checklist" id="btn-open-reg-checklist" class="btn btn-primary" style="text-decoration: none;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 11 12 14 22 4"></polyline>
@@ -241,6 +244,7 @@
 <script>
   (function () {
     let regData = [];
+    let allOrders = [];
     let isKanbanView = false;
     let currentSession = null;
     let isAuthenticatedMode = false;
@@ -374,6 +378,7 @@
         stepLabel: mapped.label,
         rawStatus: row.status,
         plate: row.licensePlate || '',
+        resultFileId: row.resultFileId || null,
         location: 'Điểm ĐK theo hồ sơ',
         appointmentDate: row.estimatedCompletionDate || (row.updatedAt ? String(row.updatedAt).slice(0, 10) : 'Chưa hẹn'),
         assignedStaff: row.assignedTo ? row.assignedTo.slice(0, 8) : 'Chưa phân công',
@@ -450,6 +455,8 @@
       }
 
       isAuthenticatedMode = true;
+      const createBtn = document.getElementById('btn-create-reg-case');
+      if (createBtn) createBtn.style.display = 'inline-flex';
       try {
         const [casesRes, ordersRes] = await Promise.allSettled([
           window.pmfApi.getRegistrationCases({ pageSize: 100 }),
@@ -465,11 +472,12 @@
         }
 
         const ordersMap = {};
-        if (ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value?.data)) {
-          ordersRes.value.data.forEach(o => {
-            ordersMap[o.id] = o;
-          });
-        }
+        allOrders = (ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value?.data))
+          ? ordersRes.value.data
+          : [];
+        allOrders.forEach(o => {
+          ordersMap[o.id] = o;
+        });
 
         const rawCases = Array.isArray(casesRes.value?.data) ? casesRes.value.data : [];
         regData = rawCases.map(row => normalizeApiCase(row, ordersMap));
@@ -559,13 +567,27 @@
           ? `<span style="display:inline-block; border: 2px solid var(--pmf-ford-midnight); border-radius: 6px; padding: 2px 8px; font-weight: 800; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 0.95rem; background:#fff; color: var(--pmf-ford-blue); letter-spacing: 0.05em;">${escapeHtml(item.plate)}</span>`
           : '<span style="color: var(--pmf-gray-400); font-size: 0.75rem;">Chưa có biển</span>';
 
+        const resultFileHtml = item.resultFileId
+          ? `<div style="margin-top: 0.25rem;"><a href="/api/v1/files/${encodeURIComponent(item.resultFileId)}/download" target="_blank" rel="noopener" style="font-size: 0.725rem; font-weight: 700; color: var(--pmf-success); text-decoration: underline;">Đã có file kết quả / giấy hẹn</a></div>`
+          : (item.isApi ? '<div style="margin-top: 0.2rem; font-size: 0.7rem; color: var(--pmf-gray-500);">Chưa tải file kết quả</div>' : '');
+
         const checklistHref = isAuthenticatedMode
           ? `/registration/checklist?caseId=${encodeURIComponent(item.id)}`
           : '/registration/checklist';
 
         let actionBtnHtml = '';
-        if (item.step < 3) {
+        if (item.isApi && item.rawStatus === 'completed') {
           actionBtnHtml = `
+            <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
+              Hồ sơ (Hoàn tất)
+            </a>
+          `;
+        } else if (item.step < 3) {
+          const acceptBtn = (item.isApi && item.rawStatus === 'pending')
+            ? `<button type="button" class="btn btn-outline btn-accept-reg" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.75rem; font-size: 0.8rem; min-height: 44px;">Tiếp nhận</button>`
+            : '';
+          actionBtnHtml = `
+            ${acceptBtn}
             <button type="button" class="btn btn-primary btn-update-plate" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Bấm Biển Số
             </button>
@@ -576,7 +598,7 @@
         } else if (item.step === 3) {
           actionBtnHtml = `
             <button type="button" class="btn btn-primary btn-update-inspection" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
-              Đăng Kiểm & Giấy Hẹn
+              Đăng Kiểm &amp; Giấy Hẹn
             </button>
             <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.75rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
               Hồ sơ
@@ -615,6 +637,7 @@
           </td>
           <td data-label="Biển Số Xe">
             ${plateHtml}
+            ${resultFileHtml}
           </td>
           <td data-label="Điểm ĐK & Lịch">
             <div style="font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-800);">${escapeHtml(item.location)}</div>
@@ -676,7 +699,16 @@
 
     async function performCaseUpdate(id, payload, successTitle, successMessage) {
       try {
-        const detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(id));
+        let detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(id));
+        if (payload.status === 'completed' && detailRes?.data?.status === 'pending') {
+          const acceptedRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(id) + '/accept', {
+            method: 'POST',
+            body: {},
+            ifMatch: detailRes.etag,
+            idempotent: true,
+          });
+          detailRes = acceptedRes;
+        }
         const etag = detailRes && detailRes.etag;
         await window.pmfApi.updateRegistrationCase(id, payload, etag);
         notifySuccess(successMessage, successTitle);
@@ -687,6 +719,29 @@
     }
 
     function bindActions() {
+      // Tiếp nhận hồ sơ (pending -> accepted)
+      document.querySelectorAll('.btn-accept-reg').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          const id = this.getAttribute('data-id');
+          btn.disabled = true;
+          try {
+            const detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(id));
+            await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(id) + '/accept', {
+              method: 'POST',
+              body: {},
+              ifMatch: detailRes.etag,
+              idempotent: true,
+            });
+            notifySuccess('Đã tiếp nhận hồ sơ đăng ký xe!', 'Tiếp Nhận Thành Công');
+            await loadRegistrations();
+          } catch (err) {
+            notifyError(err, 'Không thể tiếp nhận hồ sơ');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+
       // Bấm Biển Số
       document.querySelectorAll('.btn-update-plate').forEach(btn => {
         btn.addEventListener('click', function () {
@@ -694,7 +749,7 @@
           const item = regData.find(r => r.id === id);
           if (!item) return;
 
-          const defaultPlate = item.plate || ('51K-' + Math.floor(100 + Math.random() * 900) + '.' + Math.floor(10 + Math.random() * 90));
+          const defaultPlate = item.plate || '';
 
           if (window.pmfModal) {
             window.pmfModal({
@@ -711,37 +766,54 @@
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Biển Số Xe Vừa Bấm Được:
                     </label>
-                    <input type="text" id="modal-plate-input" class="form-input" value="${escapeHtml(defaultPlate)}" style="width: 100%; min-height: 44px; text-transform: uppercase; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.05em; text-align: center; color: var(--pmf-ford-blue);">
+                    <input type="text" id="modal-plate-input" class="form-input" value="${escapeHtml(defaultPlate)}" placeholder="VD: 51K-123.45" style="width: 100%; min-height: 44px; text-transform: uppercase; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 800; letter-spacing: 0.05em; text-align: center; color: var(--pmf-ford-blue);">
                   </div>
 
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Người Bấm Biển Số:
                     </label>
-                    <select id="modal-plate-by" class="pmf-filter-select" style="width: 100%;">
+                    <select id="modal-plate-by" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">
                       <option value="Khách hàng tự bấm trực tiếp">Khách hàng tự bấm trực tiếp</option>
                       <option value="Đại lý Phú Mỹ Ford bấm hộ theo giấy ủy quyền">Đại lý Phú Mỹ Ford bấm hộ theo giấy ủy quyền</option>
                     </select>
                   </div>
                 </div>
               `,
-              confirmText: 'Lưu Biển Số & Chuyển Bước 3',
+              confirmText: 'Lưu Biển Số',
               onConfirm: async () => {
-                const plate = (document.getElementById('modal-plate-input').value || defaultPlate).trim().toUpperCase();
+                const plate = (document.getElementById('modal-plate-input')?.value || '').trim().toUpperCase();
+                if (!plate) {
+                  notifyError({ code: 'VALIDATION_ERROR', message: 'Vui lòng nhập biển số xe.' }, 'Thiếu biển số xe');
+                  return;
+                }
                 const byText = document.getElementById('modal-plate-by')?.value || '';
 
                 if (isAuthenticatedMode) {
-                  await performCaseUpdate(
-                    item.id,
-                    {
-                      licensePlate: plate,
-                      status: 'plate_issued',
-                      note: byText ? ('Bấm biển: ' + byText) : undefined,
-                      reason: 'Cập nhật biển số xe mới',
-                    },
-                    'Cập Nhật Biển Số Thành Công',
-                    `Đã cập nhật biển số [${plate}] cho hồ sơ ${item.orderNumber}.`
-                  );
+                  try {
+                    let detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(item.id));
+                    if (detailRes?.data?.status === 'pending') {
+                      detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(item.id) + '/accept', {
+                        method: 'POST',
+                        body: {},
+                        ifMatch: detailRes.etag,
+                        idempotent: true,
+                      });
+                    }
+                    await window.pmfApi.updateRegistrationCase(
+                      item.id,
+                      {
+                        licensePlate: plate,
+                        note: byText ? ('Bấm biển: ' + byText) : undefined,
+                        reason: 'Cập nhật biển số xe mới',
+                      },
+                      detailRes.etag
+                    );
+                    notifySuccess(`Đã cập nhật biển số [${plate}] cho hồ sơ ${item.orderNumber}.`, 'Cập Nhật Biển Số Thành Công');
+                    await loadRegistrations();
+                  } catch (err) {
+                    notifyError(err, 'Không thể cập nhật biển số');
+                  }
                   return;
                 }
 
@@ -757,7 +829,7 @@
         });
       });
 
-      // Cập nhật Đăng kiểm & Giấy hẹn
+      // Cập nhật Đăng kiểm & Giấy hẹn (Bắt buộc cả Biển số + File kết quả registration-result trước khi completed)
       document.querySelectorAll('.btn-update-inspection').forEach(btn => {
         btn.addEventListener('click', function () {
           const id = this.getAttribute('data-id');
@@ -769,9 +841,28 @@
 
           if (window.pmfModal) {
             window.pmfModal({
-              title: `Cập Nhật Giấy Hẹn & Đăng Kiểm - Biển ${item.plate || ''}`,
+              title: `Hoàn Tất Đăng Kiểm & Giấy Hẹn - ${item.orderNumber}`,
               bodyHtml: `
                 <div style="font-size: 0.875rem;">
+                  <div style="margin-bottom: 0.75rem; padding: 0.65rem 0.75rem; border-radius: var(--radius-md); background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); color: var(--pmf-ford-blue); font-size: 0.8rem;">
+                    Bắt buộc phải có đủ <strong>Biển số xe</strong> và <strong>File giấy hẹn / kết quả</strong> trước khi chuyển sang Hoàn tất.
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      Biển Số Xe (*):
+                    </label>
+                    <input type="text" id="modal-insp-plate" class="form-input" value="${escapeHtml(item.plate || '')}" placeholder="VD: 51K-123.45" style="width: 100%; min-height: 44px; font-size: 16px; text-transform: uppercase; font-weight: 700;">
+                  </div>
+
+                  <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
+                      File Giấy Hẹn / Kết Quả Đăng Ký (PDF/PNG/JPEG) (*):
+                    </label>
+                    <input type="file" id="modal-result-file" accept="application/pdf,image/png,image/jpeg" class="form-input" style="width: 100%; min-height: 44px; font-size: 16px; padding: 0.45rem 0.65rem;">
+                    ${item.resultFileId ? `<div style="margin-top: 0.25rem; font-size: 0.75rem; color: var(--pmf-success);">Đã có file đính kèm trên hồ sơ (${escapeHtml(String(item.resultFileId).slice(0, 8))}...). Chọn file mới nếu muốn thay thế.</div>` : ''}
+                  </div>
+
                   <div style="margin-bottom: 0.75rem;">
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Số Giấy Hẹn Lấy Đăng Ký Gốc (CSGT cấp):
@@ -790,7 +881,7 @@
                     <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">
                       Trạm Đăng Kiểm Thực Hiện:
                     </label>
-                    <select id="modal-inspection-station" class="pmf-filter-select" style="width: 100%;">
+                    <select id="modal-inspection-station" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">
                       <option>Trung tâm Đăng kiểm 50-06V (Huỳnh Tấn Phát, Q7)</option>
                       <option>Trung tâm Đăng kiểm 50-03V (Bình Thạnh)</option>
                       <option>Miễn kiểm định lần đầu (Dán tem lưu hành 36 tháng)</option>
@@ -798,27 +889,59 @@
                   </div>
                 </div>
               `,
-              confirmText: 'Hoàn Tất Đăng Kiểm & Bàn Giao',
+              confirmText: 'Hoàn Tất Đăng Kiểm & Lưu Kết Quả',
               onConfirm: async () => {
+                const plate = (document.getElementById('modal-insp-plate')?.value || '').trim().toUpperCase();
+                const fileInput = document.getElementById('modal-result-file');
+                const file = fileInput && fileInput.files && fileInput.files[0];
                 const docNo = (document.getElementById('modal-doc-no')?.value || defaultDocNo).trim();
                 const docDate = document.getElementById('modal-doc-date')?.value || defaultDate;
                 const station = document.getElementById('modal-inspection-station')?.value || '';
 
                 if (isAuthenticatedMode) {
-                  await performCaseUpdate(
-                    item.id,
-                    {
-                      status: 'completed',
-                      estimatedCompletionDate: docDate,
-                      note: `Giấy hẹn: ${docNo} | ${station}`,
-                      reason: 'Hoàn tất đăng kiểm và giấy hẹn CSGT',
-                    },
-                    'Hoàn Tất Đăng Kiểm',
-                    `Đã hoàn tất đăng kiểm cho hồ sơ ${item.orderNumber}.`
-                  );
+                  if (!plate) {
+                    notifyError({ code: 'VALIDATION_ERROR', message: 'Cần nhập Biển số xe trước khi chuyển trạng thái Hoàn tất.' }, 'Thiếu biển số xe');
+                    return;
+                  }
+                  if (!file && !item.resultFileId) {
+                    notifyError({ code: 'VALIDATION_ERROR', message: 'Cần tải lên File giấy hẹn / kết quả đăng ký trước khi chuyển trạng thái Hoàn tất.' }, 'Thiếu file kết quả');
+                    return;
+                  }
+
+                  try {
+                    let resultFileId = item.resultFileId || null;
+                    if (file) {
+                      if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) {
+                        throw new Error('Chỉ hỗ trợ PDF, PNG hoặc JPEG cho file giấy hẹn/kết quả.');
+                      }
+                      const fd = new FormData();
+                      fd.append('accessScope', 'registration-result');
+                      fd.append('file', file);
+                      const upRes = await window.pmfApi.uploadFile(fd);
+                      resultFileId = upRes?.data?.id;
+                      if (!resultFileId) throw new Error('Không nhận được mã tệp kết quả từ máy chủ.');
+                    }
+
+                    await performCaseUpdate(
+                      item.id,
+                      {
+                        status: 'completed',
+                        licensePlate: plate,
+                        resultFileId,
+                        estimatedCompletionDate: docDate,
+                        note: `Giấy hẹn: ${docNo} | ${station}`,
+                        reason: 'Hoàn tất đăng kiểm và giấy hẹn CSGT',
+                      },
+                      'Hoàn Tất Đăng Kiểm',
+                      `Đã hoàn tất đăng kiểm cho hồ sơ ${item.orderNumber}.`
+                    );
+                  } catch (err) {
+                    notifyError(err, 'Không thể hoàn tất hồ sơ đăng ký');
+                  }
                   return;
                 }
 
+                item.plate = plate || item.plate;
                 item.step = 4;
                 item.stepLabel = 'Đã có giấy hẹn & Đăng kiểm';
 
@@ -831,8 +954,63 @@
       });
     }
 
+    function openCreateRegistrationModal() {
+      const existingOrderIds = new Set(regData.map(r => r.orderId));
+      const eligibleOrders = allOrders.filter(o => !existingOrderIds.has(o.id));
+      const listToShow = eligibleOrders.length > 0 ? eligibleOrders : allOrders;
+
+      if (!window.pmfModal) return;
+      if (listToShow.length === 0) {
+        notifyError({ message: 'Chưa có đơn hàng nào để tạo hồ sơ đăng ký.' }, 'Không có đơn hàng');
+        return;
+      }
+
+      const optionsHtml = listToShow.map(o => {
+        const hasCase = existingOrderIds.has(o.id);
+        return `<option value="${escapeHtml(o.id)}">${escapeHtml(o.orderCode || o.id.slice(0, 8))} (${escapeHtml(trStatus(o.status))})${hasCase ? ' [Đã có hồ sơ ĐK]' : ''}</option>`;
+      }).join('');
+
+      window.pmfModal({
+        title: 'Tạo Hồ Sơ Đăng Ký Biển Số Mới',
+        bodyHtml: `
+          <div style="font-size: 0.875rem;">
+            <div style="margin-bottom: 0.85rem; padding: 0.75rem; border-radius: var(--radius-md); background: var(--pmf-warning-bg); border: 1px solid var(--pmf-warning-border); color: var(--pmf-gray-800); font-size: 0.8rem;">
+              <strong>Điều kiện mở hồ sơ (Mục 3.4):</strong> Đơn hàng phải <strong>đã xuất Hóa đơn GTGT</strong> và Sale đã xác nhận <strong>Kiểm tra xe đạt</strong> trên hồ sơ bàn giao.
+            </div>
+            <div style="margin-bottom: 0.75rem;">
+              <label for="modal-create-reg-order" style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Chọn đơn hàng:</label>
+              <select id="modal-create-reg-order" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">${optionsHtml}</select>
+            </div>
+            <div>
+              <label for="modal-create-reg-note" style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.3rem;">Ghi chú chuyển đăng ký:</label>
+              <input type="text" id="modal-create-reg-note" class="form-input" placeholder="VD: Hồ sơ đủ hóa đơn và ảnh kiểm tra xe đạt" style="width: 100%; min-height: 44px; font-size: 16px;">
+            </div>
+          </div>
+        `,
+        confirmText: 'Tạo Hồ Sơ Đăng Ký',
+        onConfirm: async () => {
+          const orderId = document.getElementById('modal-create-reg-order')?.value;
+          const note = (document.getElementById('modal-create-reg-note')?.value || '').trim();
+          if (!orderId) return;
+          try {
+            const payload = note ? { note } : {};
+            await window.pmfApi.createRegistrationCase(orderId, payload);
+            notifySuccess('Đã khởi tạo hồ sơ đăng ký biển số thành công!', 'Tạo Hồ Sơ Đăng Ký');
+            await loadRegistrations();
+          } catch (err) {
+            const apiMsg = window.pmfApi.formatApiError(err);
+            const blockerMsg = 'Không thể tạo hồ sơ đăng ký: Đơn hàng chưa xuất Hóa đơn GTGT hoặc chưa xác nhận Kiểm tra xe đạt (hoặc đã có hồ sơ đăng ký). Chi tiết: ' + apiMsg;
+            notifyError({ message: blockerMsg }, 'Chưa đủ điều kiện tạo hồ sơ đăng ký');
+          }
+        }
+      });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
       loadRegistrations();
+
+      const createBtn = document.getElementById('btn-create-reg-case');
+      if (createBtn) createBtn.addEventListener('click', openCreateRegistrationModal);
 
       const searchInput = document.getElementById('reg-search');
       if (searchInput) searchInput.addEventListener('input', renderViews);

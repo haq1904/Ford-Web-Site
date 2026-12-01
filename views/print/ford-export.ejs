@@ -23,11 +23,12 @@
   for (const it of items) {
     const qty = BigInt(parseInt(it.quantity || 0, 10) || 0);
     totalQty += qty;
-    const amtRaw = String(it.totalAmount || it.wsPrice || '0').trim();
+    const hasLineTotal = it.totalAmount !== null && it.totalAmount !== undefined && String(it.totalAmount).trim() !== '';
+    const amtRaw = String(hasLineTotal ? it.totalAmount : (it.wsPrice || '0')).trim();
     const m = /^(\d+)(?:\.(\d+))?$/.exec(amtRaw);
     if (m) {
       const cents = BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0').slice(0, 2));
-      totalAmountCents += cents;
+      totalAmountCents += hasLineTotal ? cents : (cents * qty);
     }
   }
   const totalAmountDisplay = items.length > 0
@@ -330,26 +331,33 @@
     if (btn) btn.disabled = true;
     try {
       await window.pmfApi.ensureSession();
-      const res = await window.pmfApi.requestRaw(
-        '/api/v1/ford-order-requests/' + encodeURIComponent(FORD_ORDER_ID) + '/export',
-        { method: 'POST', body: {}, idempotent: true, responseType: 'blob' }
-      );
+      const detailRes = await window.pmfApi.getFordOrderRequest(FORD_ORDER_ID);
+      const etag = detailRes && detailRes.etag ? detailRes.etag : undefined;
+      const idempotencyKey = typeof window.pmfApi.createIntentKey === 'function'
+        ? window.pmfApi.createIntentKey('ford-export-print', { id: FORD_ORDER_ID, etag })
+        : undefined;
+      const res = await window.pmfApi.exportFordOrderRequest(FORD_ORDER_ID, etag, idempotencyKey);
       if (res && res.data instanceof Blob) {
+        let filename = `DPR_${FORD_ORDER_ID}.xlsx`;
+        if (res.contentDisposition) {
+          const m = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i.exec(res.contentDisposition);
+          if (m && m[1]) filename = m[1].replace(/['"]/g, '').trim() || filename;
+        }
         const url = URL.createObjectURL(res.data);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `DPR_${FORD_ORDER_ID}.xlsx`;
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
-        URL.revokeObjectURL(url);
-        showExportStatus('Đã xuất file Excel thành công.', 'success');
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showExportStatus(`Đã xuất file Excel (${filename}) thành công.`, 'success');
       } else {
         showExportStatus('Đã gửi yêu cầu xuất biểu mẫu thành công.', 'success');
       }
     } catch (err) {
-      if (err && err.code === 'BUSINESS_RULE_UNCONFIGURED') {
-        showExportStatus('Chưa có mẫu DEALER PAYMENT FORM REQUEST được duyệt.', 'warning');
+      if (err && (err.code === 'BUSINESS_RULE_UNCONFIGURED' || err.status === 422)) {
+        showExportStatus('Chưa có mẫu DEALER PAYMENT FORM REQUEST được duyệt (422 BUSINESS_RULE_UNCONFIGURED).', 'warning');
       } else {
         const msg = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
           ? window.pmfApi.formatApiError(err)

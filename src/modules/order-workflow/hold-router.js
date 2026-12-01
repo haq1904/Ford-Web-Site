@@ -10,6 +10,7 @@ function createHoldRouter({service,authenticate,verifyCsrf}) {
     const result=await service.start(req.auth.user.id,req.get('Idempotency-Key'),req.params.id);
     res.status(201).location(`/api/v1/vehicle-holds/${result.data.id}`).json(result);
   });
+  r.get('/vehicle-holds/active',async(req,res)=>res.json(await service.active(req.auth.user.id)));
   r.get('/vehicle-holds/:id',async(req,res)=>res.json(await service.get(req.auth.user.id,req.params.id)));
   return r;
 }

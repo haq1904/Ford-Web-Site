@@ -49,6 +49,19 @@ function createHoldStore(db) {
     async expiredCandidates(limit) {
       return (await db.query('SELECT id FROM public.vehicle_holds WHERE ended_at IS NULL AND expires_at<=clock_timestamp() ORDER BY expires_at,id LIMIT $1', [limit])).rows.map(r=>r.id);
     },
+    async overdueOwned(saleId) {
+      return (await db.query('SELECT id FROM public.vehicle_holds WHERE sale_id=$1 AND ended_at IS NULL AND expires_at<=clock_timestamp() ORDER BY expires_at,id LIMIT 100', [saleId])).rows.map(r=>r.id);
+    },
+    async activeOwned(client, saleId) {
+      return (await (client || db).query(
+        `SELECT h.*, v.internal_code AS vehicle_internal_code, v.variant_id, v.color_id, clock_timestamp() AS checked_at
+         FROM public.vehicle_holds h
+         JOIN public.vehicles v ON v.id=h.vehicle_id
+         WHERE h.sale_id=$1 AND h.ended_at IS NULL AND h.expires_at>clock_timestamp()
+         ORDER BY h.started_at DESC, h.id DESC`,
+        [saleId]
+      )).rows;
+    },
   };
 }
 module.exports={createHoldStore};

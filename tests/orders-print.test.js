@@ -2,6 +2,7 @@ require('dotenv').config();
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const express = require('express');
 const { createApp } = require('../src/app');
 const { loadConfig } = require('../src/config');
 const { createDatabase } = require('../src/db');
@@ -197,5 +198,183 @@ test('Subagent 3: Orders & Printable Documents Frontend Views (7 Screens)', asyn
   } finally {
     server.close();
     await db.close();
+  }
+});
+
+test('Orders UUID detail loading state and mocked DB contract/handover print routes', async () => {
+  const config = loadConfig();
+  const saleToken = 'x'.repeat(43);
+  const saleTokenHash = createHash('sha256').update(saleToken).digest('hex');
+  const saleUserId = '11111111-1111-4111-8111-111111111111';
+  const orderUuid = '00000000-0000-4000-8000-000000000001';
+  const custUuid = '33333333-3333-4333-8333-333333333333';
+  const varUuid = '44444444-4444-4444-8444-444444444444';
+  const colUuid = '55555555-5555-4555-8555-555555555555';
+  const vehUuid = '66666666-6666-4666-8666-666666666666';
+
+  const mockStore = {
+    async getSession(hash) {
+      if (hash !== saleTokenHash) return null;
+      return {
+        id: saleUserId,
+        username: 'sale_print_mock',
+        full_name: 'Nhân Viên Sale Mock',
+        is_active: true,
+        must_change_password: false,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        last_login_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+    },
+    async getRolesAndPermissions(userId) {
+      if (userId === saleUserId) {
+        return { roles: ['sale'], permissions: ['customers.view_sensitive'] };
+      }
+      return { roles: [], permissions: [] };
+    },
+  };
+
+  const mockDb = {
+    async query(sql) {
+      if (sql.includes('FROM public.sales_orders WHERE id = $1')) {
+        return {
+          rowCount: 1,
+          rows: [{
+            id: orderUuid,
+            order_code: 'PMF-DH-261202',
+            purchase_type: 'bank_loan',
+            sale_price: '1250000000.00',
+            customer_id: custUuid,
+            variant_id: varUuid,
+            color_id: colUuid,
+            sale_id: saleUserId,
+          }],
+        };
+      }
+      if (sql.includes('FROM public.customers WHERE id = $1')) {
+        return {
+          rowCount: 1,
+          rows: [{
+            id: custUuid,
+            customer_type: 'company',
+            legal_name: 'CÔNG TY CỔ PHẦN VẬN TẢI MINH ANH',
+            phone: '0909888777',
+            email: 'contact@minhanh.vn',
+            address: '45 Lê Lợi, Q1, TP.HCM',
+            identity_number: null,
+            tax_code: '0309998887',
+            representative_name: 'Lê Minh Anh',
+            representative_title: 'Giám đốc',
+          }],
+        };
+      }
+      if (sql.includes('FROM public.vehicle_variants WHERE id = $1')) {
+        return { rowCount: 1, rows: [{ id: varUuid, name: 'Ford Territory Titanium X' }] };
+      }
+      if (sql.includes('FROM public.colors WHERE id = $1')) {
+        return { rowCount: 1, rows: [{ id: colUuid, name: 'Đen Huyền Bí' }] };
+      }
+      if (sql.includes('FROM public.vehicle_allocations va')) {
+        return {
+          rowCount: 1,
+          rows: [{
+            id: vehUuid,
+            internal_code: 'PMF-XE-2026-099',
+            vin: 'RLL99988877766655',
+            engine_number: 'ENG-2026-099',
+          }],
+        };
+      }
+      if (sql.includes('FROM public.users WHERE id = $1')) {
+        return { rowCount: 1, rows: [{ id: saleUserId, username: 'sale_print_mock', full_name: 'Nhân Viên Sale Mock' }] };
+      }
+      if (sql.includes('FROM public.bank_loans WHERE order_id = $1')) {
+        return {
+          rowCount: 1,
+          rows: [{ bank_name: 'Vietcombank', status: 'tbct_issued', expected_financed_amount: '800000000.00' }],
+        };
+      }
+      if (sql.includes('FROM public.documents d')) {
+        return {
+          rowCount: 1,
+          rows: [{
+            id: '77777777-7777-4777-8777-777777777777',
+            document_number: 'HD-2026-099',
+            document_type: 'contract',
+            status: 'draft',
+            version_number: 1,
+            template_code: 'company_bank_loan',
+            is_signed: false,
+          }],
+        };
+      }
+      if (sql.includes('FROM public.order_items')) {
+        return {
+          rowCount: 2,
+          rows: [
+            {
+              item_type: 'accessory',
+              description: 'Phim cách nhiệt 3M Crystalline',
+              quantity: '1',
+              unit_price: '15000000.00',
+              amount: '15000000.00',
+            },
+            {
+              item_type: 'insurance',
+              description: 'Bảo hiểm vật chất Liberty',
+              quantity: '1',
+              unit_price: '18500000.00',
+              amount: '18500000.00',
+            },
+          ],
+        };
+      }
+      if (sql.includes('FROM public.registration_cases')) {
+        return { rowCount: 1, rows: [{ license_plate: '51K-888.99', status: 'completed' }] };
+      }
+      if (sql.includes('FROM public.handovers')) {
+        return { rowCount: 1, rows: [{ id: 'ho-1', status: 'completed', handover_at: '2026-12-01T10:00:00Z', note: 'OK' }] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+  };
+
+  const app = createApp({ config, store: mockStore, db: mockDb, apiRouter: express.Router() });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const authHeaders = { Cookie: `pmf_session=${saleToken}` };
+
+  try {
+    // 1. UUID order detail route renders .pmf-spinner loading state without PMF-DH-260312
+    const rUuidDetail = await fetch(`${baseUrl}/orders/${orderUuid}`, { headers: authHeaders });
+    assert.equal(rUuidDetail.status, 200);
+    const htmlUuidDetail = await rUuidDetail.text();
+    assert.ok(htmlUuidDetail.includes('pmf-spinner'), 'UUID order detail must render .pmf-spinner loading state');
+    assert.equal(htmlUuidDetail.includes('PMF-DH-260312'), false, 'UUID order detail must not flash PMF-DH-260312');
+
+    // 2. /print/contract/:uuid locks template for company + bank_loan + company_bank_loan
+    const rLockedContract = await fetch(`${baseUrl}/print/contract/${orderUuid}`, { headers: authHeaders });
+    assert.equal(rLockedContract.status, 200);
+    const htmlLockedContract = await rLockedContract.text();
+    assert.ok(htmlLockedContract.includes('data-locked-template="true"'), 'Locked contract must set data-locked-template="true"');
+    assert.ok(htmlLockedContract.includes('Mẫu cố định do hệ thống chọn'), 'Locked contract must display locked template label');
+    assert.ok(htmlLockedContract.includes('company_bank_loan'), 'Locked contract must display company_bank_loan templateCode');
+    assert.equal(htmlLockedContract.includes('class="contract-type-pill"'), false, 'Locked contract must hide arbitrary mode switching pills');
+    assert.equal(htmlLockedContract.includes('onclick="switchContractMode('), false, 'Locked contract must hide mode switching click handlers');
+
+    // 3. /print/handover/:uuid renders real items, vehicle.internalCode, and registration.plateNumber
+    const rRealHandover = await fetch(`${baseUrl}/print/handover/${orderUuid}`, { headers: authHeaders });
+    assert.equal(rRealHandover.status, 200);
+    const htmlRealHandover = await rRealHandover.text();
+    assert.ok(htmlRealHandover.includes('PMF-XE-2026-099'), 'Handover print must render vehicle.internalCode');
+    assert.ok(htmlRealHandover.includes('51K-888.99'), 'Handover print must render registration.plateNumber');
+    assert.ok(htmlRealHandover.includes('Phim cách nhiệt 3M Crystalline'), 'Handover print must render first order item');
+    assert.ok(htmlRealHandover.includes('Bảo hiểm vật chất Liberty'), 'Handover print must render second order item');
+    assert.ok(htmlRealHandover.includes('33.500.000 VNĐ'), 'Handover print must render summed items total');
+  } finally {
+    await new Promise(resolve => server.close(resolve));
   }
 });

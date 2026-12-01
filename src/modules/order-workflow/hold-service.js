@@ -71,6 +71,25 @@ function createHoldService({ db, store, authorize, executeIdempotent, recordEven
       }
       return {data:{...holdDto(hold),serverTime:iso(hold.checked_at)}};
     },
+    async active(actor) {
+      await auth(actor,'start');
+      if (typeof store.overdueOwned === 'function') {
+        const overdue = await store.overdueOwned(actor);
+        for (const holdId of overdue) {
+          try { await expireOne(holdId); } catch { /* best-effort */ }
+        }
+      }
+      const rows = typeof store.activeOwned === 'function' ? await store.activeOwned(db, actor) : [];
+      return {
+        data: rows.map(h => ({
+          ...holdDto(h),
+          vehicleInternalCode: h.vehicle_internal_code ?? null,
+          variantId: h.variant_id ?? null,
+          colorId: h.color_id ?? null,
+          serverTime: iso(h.checked_at),
+        })),
+      };
+    },
     /** Caller must already hold order row lock; never invoke after locking vehicle first. */
     async attachToLockedOrder(client,{actor,order,holdId}) {
       await auth(actor,'start'); requireId(holdId); requireId(order?.id,'orderId');

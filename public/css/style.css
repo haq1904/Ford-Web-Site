@@ -526,11 +526,13 @@ h1, h2, h3, h4 {
 }
 
 .demo-account-chip {
-  display: inline-block;
-  padding: 0.2rem 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
   background: #ffffff;
   border: 1px solid var(--pmf-gray-300);
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
   font-family: monospace;
   margin: 0.15rem;
@@ -972,7 +974,7 @@ h1, h2, h3, h4 {
   .ford-demo-chip {
     padding: 0.35rem 0.65rem;
     font-size: 0.825rem;
-    min-height: 36px;
+    min-height: 44px;
   }
 
   .ford-login-footer {

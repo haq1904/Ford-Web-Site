@@ -17,11 +17,11 @@
           Đơn Hàng & Hợp Đồng
         </h1>
         <p class="pmf-page-subtitle">
-          Theo dõi tiến độ đặt cọc, giữ VIN, hồ sơ vay, đăng ký biển số và bàn giao xe.
+          Theo dõi tiến độ đặt cọc, giữ xe 30p, duyệt 3 bước (Kế toán &rarr; Admin &rarr; Giám đốc), hàng chờ FIFO, đăng ký biển số và bàn giao xe.
         </p>
       </div>
       <div class="pmf-page-actions">
-        <button type="button" class="btn btn-outline" id="btn-export-excel">
+        <button type="button" class="btn btn-outline" id="btn-export-excel" style="min-height: 44px;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -29,7 +29,7 @@
           </svg>
           <span>Xuất Excel</span>
         </button>
-        <a href="/orders/create" class="btn btn-primary">
+        <a href="/orders/create" class="btn btn-primary" style="min-height: 44px;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -62,10 +62,10 @@
           </div>
         </div>
 
-        <!-- KPI 2: Chờ duyệt cọc -->
+        <!-- KPI 2: Chờ duyệt / Chờ cọc -->
         <div class="pmf-kpi-card">
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Chờ Duyệt Cọc</span>
+            <span class="pmf-kpi-title">Mới Tạo / Chờ Duyệt</span>
             <div class="pmf-kpi-icon" style="background: #ffedd5; color: #c2410c;">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -75,14 +75,14 @@
           </div>
           <div class="pmf-kpi-value" id="kpi-pending-deposit" style="color: #c2410c;"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span>Đợi xác nhận cọc</span>
+            <span>Nháp &amp; đang duyệt 3 bước</span>
           </div>
         </div>
 
-        <!-- KPI 3: Đang xử lý hồ sơ -->
+        <!-- KPI 3: Vay NH & Hồ sơ -->
         <div class="pmf-kpi-card">
           <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đang Xử Lý Hồ Sơ</span>
+            <span class="pmf-kpi-title">Đơn Vay Ngân Hàng</span>
             <div class="pmf-kpi-icon" style="background: var(--pmf-info-bg); color: var(--pmf-info);">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 21h18"></path>
@@ -95,7 +95,7 @@
           </div>
           <div class="pmf-kpi-value" id="kpi-processing" style="color: var(--pmf-info);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
           <div class="pmf-kpi-footer">
-            <span>Vay ngân hàng & đăng ký</span>
+            <span>Theo dõi hồ sơ vay</span>
           </div>
         </div>
 
@@ -132,33 +132,33 @@
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </span>
-          <input type="text" id="order-search-input" class="pmf-search-input" placeholder="Mã đơn, tên khách, số điện thoại..." aria-label="Tìm kiếm đơn hàng" />
+          <input type="text" id="order-search-input" class="pmf-search-input" placeholder="Tìm theo mã đơn hàng..." aria-label="Tìm kiếm đơn hàng" style="font-size: 16px;" />
         </div>
 
         <!-- Lọc theo Trạng thái -->
-        <select id="order-status-filter" class="pmf-filter-select" aria-label="Lọc theo trạng thái">
+        <select id="order-status-filter" class="pmf-filter-select" aria-label="Lọc theo trạng thái" style="font-size: 16px; min-height: 44px;">
           <option value="">Tất cả trạng thái</option>
-          <option value="CHO_COC">Chờ cọc</option>
-          <option value="DA_COC">Đã nhận cọc</option>
-          <option value="CHO_DUYET">Chờ duyệt ngoại lệ</option>
-          <option value="CHO_GIAO">Chờ bàn giao</option>
-          <option value="DA_GIAO">Đã bàn giao</option>
-          <option value="HUY">Đã hủy cọc</option>
+          <option value="new">Mới tạo</option>
+          <option value="deposited">Đã đặt cọc</option>
+          <option value="allocated">Đã khóa VIN</option>
+          <option value="ready_for_handover">Sẵn sàng giao xe</option>
+          <option value="delivered">Đã bàn giao</option>
+          <option value="cancelled">Đã hủy / Xóa mềm</option>
         </select>
 
         <!-- Lọc theo Phương thức thanh toán -->
-        <select id="order-payment-filter" class="pmf-filter-select" aria-label="Lọc theo phương thức">
+        <select id="order-payment-filter" class="pmf-filter-select" aria-label="Lọc theo phương thức" style="font-size: 16px; min-height: 44px;">
           <option value="">Tất cả phương thức</option>
           <option value="TIEN_MAT">Tiền mặt / Chuyển khoản</option>
           <option value="VAY_NGAN_HANG">Vay ngân hàng</option>
         </select>
 
         <!-- Lọc theo Thời gian -->
-        <select id="order-period-filter" class="pmf-filter-select" aria-label="Lọc theo thời gian">
-          <option value="ALL">Tất cả thời gian</option>
+        <select id="order-period-filter" class="pmf-filter-select" aria-label="Lọc theo thời gian" style="font-size: 16px; min-height: 44px;">
+          <option value="ALL" selected>Tất cả thời gian</option>
           <option value="TODAY">Hôm nay</option>
-          <option value="WEEK">Tuần này</option>
-          <option value="MONTH" selected>Tháng 02/2026</option>
+          <option value="WEEK">7 ngày qua</option>
+          <option value="MONTH">30 ngày qua</option>
         </select>
       </div>
 
@@ -178,12 +178,12 @@
       <table class="pmf-table-card" id="orders-table">
         <thead>
           <tr>
-            <th style="width: 140px;">Mã Đơn / Ngày Tạo</th>
+            <th style="width: 150px;">Mã Đơn / Ngày Tạo</th>
             <th>Khách Hàng</th>
-            <th>Xe & Số VIN</th>
-            <th style="min-width: 170px;">Tiền Cọc & Giá Trị</th>
-            <th>Hình Thức & Phụ Trách</th>
-            <th style="width: 130px; text-align: center;">Trạng Thái</th>
+            <th>Xe &amp; Giữ / Phân Bổ</th>
+            <th style="min-width: 170px;">Tiền Cọc &amp; Giá Trị</th>
+            <th>Hình Thức &amp; Phụ Trách</th>
+            <th style="min-width: 190px; text-align: center;">Trạng Thái &amp; Duyệt 3 Bước</th>
             <th style="width: 120px; text-align: right;">Thao Tác</th>
           </tr>
         </thead>
@@ -209,7 +209,7 @@
         </div>
         <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.25rem;">Không tìm thấy đơn hàng phù hợp</h3>
         <p style="color: var(--pmf-gray-500); font-size: 0.875rem; margin-bottom: 1.25rem;">Thử thay đổi từ khóa tìm kiếm hoặc điều chỉnh lại các tiêu chí lọc.</p>
-        <button type="button" class="btn btn-outline" onclick="resetFilters()">Xóa bộ lọc tìm kiếm</button>
+        <button type="button" class="btn btn-outline" style="min-height: 44px;" onclick="resetFilters()">Xóa bộ lọc tìm kiếm</button>
       </div>
 
       <!-- Phân trang & Đếm số lượng -->
@@ -218,9 +218,9 @@
           Hiển thị <strong id="order-count-shown">0</strong> trong tổng số <strong id="order-count-total">0</strong> đơn hàng
         </div>
         <div style="display: flex; gap: 0.35rem;">
-          <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.9rem; min-height: 44px; font-size: 0.8rem;" disabled>&larr; Trước</button>
-          <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.75rem; min-width: 44px; min-height: 44px; font-size: 0.8rem;">1</button>
-          <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.9rem; min-height: 44px; font-size: 0.8rem;" disabled>Sau &rarr;</button>
+          <button type="button" id="orders-prev-page" class="btn btn-outline" style="padding: 0.35rem 0.9rem; min-height: 44px; font-size: 0.8rem;" disabled>&larr; Trước</button>
+          <button type="button" id="orders-curr-page" class="btn btn-primary" style="padding: 0.35rem 0.75rem; min-width: 44px; min-height: 44px; font-size: 0.8rem;">1</button>
+          <button type="button" id="orders-next-page" class="btn btn-outline" style="padding: 0.35rem 0.9rem; min-height: 44px; font-size: 0.8rem;" disabled>Sau &rarr;</button>
         </div>
       </div>
     </div>
@@ -236,105 +236,11 @@
   (function () {
     'use strict';
 
-    // Mock data đơn hàng đầy đủ (chỉ dùng khi chưa đăng nhập / preview)
-    const DEFAULT_ORDERS = [
-      {
-        id: 'ORD-2026-0312',
-        orderNumber: 'PMF-DH-260312',
-        createdAt: '2026-02-26 14:30',
-        customerName: 'Nguyễn Thành Long',
-        customerPhone: '0903123456',
-        customerType: 'Cá nhân',
-        vehicleName: 'Ford Ranger Wildtrak 2.0L 4x4 AT',
-        color: 'Vàng Luxe',
-        vin: 'VNPMF2026WT00189',
-        totalAmount: 979000000,
-        depositAmount: 50000000,
-        paidAmount: 50000000,
-        status: 'DA_COC',
-        statusLabel: 'Đã nhận cọc',
-        paymentMethod: 'VAY_NGAN_HANG',
-        bankName: 'Vietcombank',
-        saleName: 'Nguyễn Văn Hùng'
-      },
-      {
-        id: 'ORD-2026-0310',
-        orderNumber: 'PMF-DH-260310',
-        createdAt: '2026-02-27 09:15',
-        customerName: 'Công ty CP Vận tải An Phát',
-        customerPhone: '0918765432',
-        customerType: 'Doanh nghiệp',
-        vehicleName: 'Ford Transit Trend 16 Chỗ',
-        color: 'Bạc Nhũ',
-        vin: 'VNPMF2026TT00712',
-        totalAmount: 895000000,
-        depositAmount: 30000000,
-        paidAmount: 0,
-        status: 'CHO_COC',
-        statusLabel: 'Chờ chuyển khoản cọc',
-        paymentMethod: 'TIEN_MAT',
-        saleName: 'Trần Thị Thu'
-      },
-      {
-        id: 'ORD-2026-0298',
-        orderNumber: 'PMF-DH-260298',
-        createdAt: '2026-02-15 10:00',
-        customerName: 'Trần Quốc Bảo',
-        customerPhone: '0908889999',
-        customerType: 'Cá nhân',
-        vehicleName: 'Ford Everest Titanium+ 4x4',
-        color: 'Đen Absolute',
-        vin: 'VNPMF2026EV00235',
-        totalAmount: 1468000000,
-        depositAmount: 100000000,
-        paidAmount: 1468000000,
-        status: 'CHO_GIAO',
-        statusLabel: 'Sẵn sàng giao xe',
-        paymentMethod: 'VAY_NGAN_HANG',
-        bankName: 'Techcombank',
-        saleName: 'Trần Thị Thu'
-      },
-      {
-        id: 'ORD-2026-0275',
-        orderNumber: 'PMF-DH-260275',
-        createdAt: '2026-01-20 16:45',
-        customerName: 'Võ Hoàng Yến',
-        customerPhone: '0938555999',
-        customerType: 'Cá nhân',
-        vehicleName: 'Ford Territory Titanium X',
-        color: 'Đỏ Ruby',
-        vin: 'VNPMF2026TR00552',
-        totalAmount: 929000000,
-        depositAmount: 50000000,
-        paidAmount: 929000000,
-        status: 'DA_GIAO',
-        statusLabel: 'Đã hoàn tất bàn giao',
-        paymentMethod: 'TIEN_MAT',
-        saleName: 'Lê Hoàng Nam'
-      },
-      {
-        id: 'ORD-2026-0315',
-        orderNumber: 'PMF-DH-260315',
-        createdAt: '2026-02-28 11:20',
-        customerName: 'Lê Thanh Thảo',
-        customerPhone: '0944112233',
-        customerType: 'Cá nhân',
-        vehicleName: 'Ford Explorer Limited',
-        color: 'Xanh Stone Blue',
-        vin: 'VNPMF2026EX00091',
-        totalAmount: 2099000000,
-        depositAmount: 100000000,
-        paidAmount: 100000000,
-        status: 'CHO_DUYET',
-        statusLabel: 'Chờ GĐ duyệt chiết khấu',
-        paymentMethod: 'TIEN_MAT',
-        saleName: 'Nguyễn Văn Hùng'
-      }
-    ];
-
     let isAuthenticated = false;
     let currentOrders = [];
     let totalOrdersCount = 0;
+    let currentPage = 1;
+    let totalPages = 1;
     const customerMap = new Map();
     const variantMap = new Map();
     const colorMap = new Map();
@@ -395,36 +301,11 @@
       if (window.pmfApi && typeof window.pmfApi.translateStatus === 'function') {
         return window.pmfApi.translateStatus(status);
       }
-      const map = {
-        new: 'Mới tạo',
-        pending_deposit: 'Chờ đặt cọc',
-        deposited: 'Đã đặt cọc',
-        allocated: 'Đã khóa xe',
-        ready_for_handover: 'Sẵn sàng giao xe',
-        pending_approval: 'Chờ duyệt',
-        delivered: 'Đã bàn giao',
-        completed: 'Hoàn tất',
-        cancelled: 'Đã hủy',
-        canceled: 'Đã hủy',
-        pending: 'Chờ xử lý',
-        draft: 'Nháp',
-        active: 'Đang hoạt động'
-      };
-      const k = String(status || '').trim().toLowerCase();
-      return map[k] || status || 'Đang xử lý';
+      return status || 'Đang xử lý';
     }
 
     function getStatusInfo(status) {
       const s = String(status || '').toLowerCase();
-      switch (status) {
-        case 'CHO_COC': return { cls: 'badge-cho-coc', label: 'Chờ chuyển khoản cọc' };
-        case 'DA_COC': return { cls: 'badge-da-coc', label: 'Đã nhận cọc' };
-        case 'CHO_GIAO': return { cls: 'badge-cho-giao', label: 'Sẵn sàng giao xe' };
-        case 'DA_GIAO': return { cls: 'badge-da-giao', label: 'Đã hoàn tất bàn giao' };
-        case 'CHO_DUYET': return { cls: 'badge-cho-duyet', label: 'Chờ duyệt ngoại lệ' };
-        case 'HUY': return { cls: 'badge-huy', label: 'Đã hủy cọc' };
-        default: break;
-      }
       if (s === 'new' || s === 'pending_deposit') return { cls: 'badge-cho-coc', label: 'Mới tạo / Chờ cọc' };
       if (s === 'deposited' || s === 'allocated') return { cls: 'badge-da-coc', label: s === 'allocated' ? 'Đã khóa VIN' : 'Đã đặt cọc' };
       if (s === 'ready_for_handover' || s === 'ready_delivery') return { cls: 'badge-cho-giao', label: 'Sẵn sàng giao xe' };
@@ -434,13 +315,77 @@
       return { cls: 'badge-da-coc', label: status ? translateStatusVi(status) : 'Đang xử lý' };
     }
 
-    function mapApiOrder(o) {
+    function computeDateRange(periodVal) {
+      if (!periodVal || periodVal === 'ALL') return {};
+      const now = new Date();
+      const to = now.toISOString().slice(0, 10);
+      const fromDate = new Date(now);
+      if (periodVal === 'WEEK') fromDate.setDate(now.getDate() - 7);
+      else if (periodVal === 'MONTH') fromDate.setDate(now.getDate() - 30);
+      const from = fromDate.toISOString().slice(0, 10);
+      return { from, to };
+    }
+
+    function deriveWorkflowBadges(order, summary) {
+      const badges = [];
+      const steps = summary && Array.isArray(summary.approvalSteps) ? summary.approvalSteps : [];
+      const activeHold = summary && summary.activeHold && summary.activeHold.endedAt === null ? summary.activeHold : null;
+      const allocation = summary && summary.allocation && !summary.allocation.releasedAt ? summary.allocation : null;
+      const deletions = summary && Array.isArray(summary.deletionRequests) ? summary.deletionRequests : [];
+      const isSoftDeleted = Boolean(order.deletedAt) || deletions.some(d => d.status === 'approved');
+      const hasPendingDeletion = deletions.some(d => d.status === 'pending');
+      const isCancelled = order.status === 'cancelled' || order.status === 'canceled';
+      const hasApprovedStep = steps.some(s => s.status === 'approved');
+      const isLocked = hasApprovedStep || ['delivered', 'closed', 'completed'].includes(order.status);
+
+      // 3-step approval status badge
+      if (steps.length > 0) {
+        const rejected = steps.find(s => s.status === 'rejected');
+        const pending = steps.find(s => s.status === 'pending');
+        if (rejected) {
+          badges.push({ cls: 'badge-huy', label: `Từ chối ở bước ${rejected.stepNo}/3` });
+        } else if (pending) {
+          const stepNames = { 1: 'Kế toán', 2: 'Admin', 3: 'Giám đốc' };
+          badges.push({ cls: 'badge-cho-duyet', label: `Chờ ${stepNames[pending.stepNo] || ('Bước ' + pending.stepNo)} (${pending.stepNo}/3)` });
+        } else if (steps.every(s => s.status === 'approved')) {
+          badges.push({ cls: 'badge-ok', label: 'Đã duyệt 3/3 bước' });
+        }
+      } else if (!isCancelled && !isSoftDeleted) {
+        badges.push({ cls: 'badge-cho-coc', label: 'Chưa gửi duyệt (Nháp)' });
+      }
+
+      // Hold / FIFO waiting-queue / Cancelled / Soft-deleted / Locked badges
+      if (isSoftDeleted) {
+        badges.push({ cls: 'badge-huy', label: 'Đã xóa mềm' });
+      } else if (isCancelled) {
+        badges.push({ cls: 'badge-huy', label: 'Đã hủy' });
+      } else if (activeHold) {
+        badges.push({ cls: 'badge-dang-giu', label: `Giữ xe 30p (${activeHold.vehicleInternalCode || 'Có xe'})` });
+      } else if (!allocation) {
+        badges.push({ cls: 'badge-cho-coc', label: 'Đơn chờ xe (FIFO)' });
+      }
+
+      if (hasPendingDeletion) {
+        badges.push({ cls: 'badge-cho-duyet', label: 'Chờ GĐ duyệt xóa' });
+      }
+      if (isLocked && !isCancelled && !isSoftDeleted) {
+        badges.push({ cls: 'badge-da-coc', label: 'Đã khóa sửa' });
+      }
+
+      return badges;
+    }
+
+    function mapApiOrder(o, summary) {
       const cust = customerMap.get(o.customerId);
       const variant = variantMap.get(o.variantId);
       const color = colorMap.get(o.colorId);
       const sale = userMap.get(o.saleId);
       const statusInfo = getStatusInfo(o.status);
       const isLoan = o.purchaseType === 'bank_loan';
+      const paySum = summary && summary.paymentSummary ? summary.paymentSummary : null;
+      const activeHold = summary && summary.activeHold && summary.activeHold.endedAt === null ? summary.activeHold : null;
+      const allocation = summary && summary.allocation && !summary.allocation.releasedAt ? summary.allocation : null;
+
       return {
         id: o.id,
         orderNumber: o.orderCode || o.id,
@@ -450,17 +395,31 @@
         customerType: cust ? (cust.customerType === 'company' ? 'Doanh nghiệp' : 'Cá nhân') : '-',
         vehicleName: variant ? variant.name : ('Phiên bản #' + String(o.variantId || '').slice(0, 8)),
         color: color ? color.name : ('Màu #' + String(o.colorId || '').slice(0, 8)),
-        vin: o.vin || '',
-        totalAmount: o.salePrice || null,
-        depositAmount: null,
-        paidAmount: null,
-        isApi: true,
+        vinLabel: allocation
+          ? ('Đã khóa xe #' + String(allocation.vehicleId || '').slice(0, 8))
+          : (activeHold ? (`Giữ 30p: ${activeHold.vehicleInternalCode || '#' + String(activeHold.vehicleId || '').slice(0, 8)}`) : 'Đơn chờ xe (FIFO)'),
+        totalAmount: (paySum && paySum.totalDue) || o.salePrice || null,
+        paidAmount: paySum ? paySum.confirmedPaid : null,
+        hasPaymentSummary: Boolean(paySum),
         status: o.status,
         statusLabel: statusInfo.label,
+        workflowBadges: summary ? deriveWorkflowBadges(o, summary) : [],
         paymentMethod: isLoan ? 'VAY_NGAN_HANG' : 'TIEN_MAT',
-        bankName: isLoan ? 'Ngân hàng' : '',
         saleName: sale ? (sale.fullName || sale.username) : (o.saleName || ('NV #' + String(o.saleId || '').slice(0, 8)))
       };
+    }
+
+    async function enrichOrdersWithSummary(rows) {
+      const results = new Map();
+      const batchSize = 5;
+      for (let i = 0; i < rows.length; i += batchSize) {
+        const slice = rows.slice(i, i + batchSize);
+        const fetched = await Promise.all(
+          slice.map(o => window.pmfApi.getOrderSummary(o.id).then(r => [o.id, r ? r.data : null]).catch(() => [o.id, null]))
+        );
+        fetched.forEach(([id, data]) => results.set(id, data));
+      }
+      return results;
     }
 
     const tbody = document.getElementById('orders-tbody');
@@ -468,6 +427,7 @@
     const searchInput = document.getElementById('order-search-input');
     const statusFilter = document.getElementById('order-status-filter');
     const paymentFilter = document.getElementById('order-payment-filter');
+    const periodFilter = document.getElementById('order-period-filter');
     const countShown = document.getElementById('order-count-shown');
     const countTotal = document.getElementById('order-count-total');
 
@@ -477,9 +437,9 @@
       const kpiProcessing = document.getElementById('kpi-processing');
       const kpiReady = document.getElementById('kpi-ready-delivery');
 
-      const pendingCount = list.filter(o => ['CHO_COC', 'new', 'pending_deposit'].includes(o.status)).length;
+      const pendingCount = list.filter(o => ['new', 'pending_deposit', 'pending_approval'].includes(o.status)).length;
       const loanCount = list.filter(o => o.paymentMethod === 'VAY_NGAN_HANG').length;
-      const readyCount = list.filter(o => ['CHO_GIAO', 'ready_for_handover', 'ready_delivery'].includes(o.status)).length;
+      const readyCount = list.filter(o => ['ready_for_handover', 'ready_delivery'].includes(o.status)).length;
 
       if (kpiTotal) kpiTotal.innerHTML = `${esc(total)} <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span>`;
       if (kpiPending) kpiPending.innerHTML = `${esc(pendingCount)} <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span>`;
@@ -505,7 +465,7 @@
       list.forEach(order => {
         const badgeInfo = getStatusInfo(order.status);
         const safeId = encodeURIComponent(order.id);
-        const hasSummaryNumbers = !order.isApi && order.paidAmount !== null && order.paidAmount !== undefined && Number(order.totalAmount) > 0;
+        const hasSummaryNumbers = order.hasPaymentSummary && order.paidAmount !== null && order.paidAmount !== undefined && Number(order.totalAmount) > 0;
         const percent = hasSummaryNumbers
           ? Math.min(100, Math.round((Number(order.paidAmount || 0) / Number(order.totalAmount)) * 100))
           : 0;
@@ -513,14 +473,14 @@
           ? `
             <div>
               <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-900); margin-bottom: 3px;">
-                <span>${esc(formatMoney(order.paidAmount || order.depositAmount))}</span>
+                <span>${esc(formatMoney(order.paidAmount))}</span>
                 <span style="font-size: 0.75rem; font-weight: 500; color: var(--pmf-gray-500);">${percent}%</span>
               </div>
               <div style="width: 100%; height: 6px; background: var(--pmf-gray-200); border-radius: 9999px; overflow: hidden; margin-bottom: 3px;">
                 <div style="width: ${percent}%; height: 100%; background: ${percent === 100 ? 'var(--pmf-success)' : 'var(--pmf-ford-blue)'}; border-radius: 9999px;"></div>
               </div>
               <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">
-                Tổng xe: ${order.totalAmount ? esc(formatMoney(order.totalAmount)) : 'Theo quyền xem giá'}
+                Tổng đơn: ${order.totalAmount ? esc(formatMoney(order.totalAmount)) : 'Theo quyền xem giá'}
               </div>
             </div>
           `
@@ -534,6 +494,11 @@
               </div>
             </div>
           `;
+
+        const extraBadgesHtml = (order.workflowBadges || []).map(b => `
+          <span class="pmf-badge ${esc(b.cls)}" style="font-size: 0.68rem; padding: 0.15rem 0.5rem;">${esc(b.label)}</span>
+        `).join('');
+
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td data-label="Mã Đơn / Ngày">
@@ -559,11 +524,11 @@
           <td data-label="Xe & Số VIN">
             <div>
               <div style="font-weight: 600; font-size: 0.875rem; color: var(--pmf-gray-900);">${esc(order.vehicleName)}</div>
-              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 2px; display: flex; align-items: center; gap: 0.35rem;">
+              <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 2px; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                 <span>Màu: <strong>${esc(order.color)}</strong></span>
                 <span>&bull;</span>
                 <span style="font-family: monospace; background: var(--pmf-gray-100); padding: 0.1rem 0.35rem; border-radius: 4px; font-weight: 600; color: var(--pmf-ford-blue);">
-                  ${esc(order.vin || 'Chờ phân bổ VIN')}
+                  ${esc(order.vinLabel)}
                 </span>
               </div>
             </div>
@@ -574,7 +539,7 @@
           <td data-label="Hình Thức & Phụ Trách">
             <div>
               <div style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-800);">
-                ${order.paymentMethod === 'VAY_NGAN_HANG' ? `Vay ${esc(order.bankName || 'Ngân hàng')}` : 'Tiền mặt / Ủy nhiệm chi'}
+                ${order.paymentMethod === 'VAY_NGAN_HANG' ? 'Vay ngân hàng' : 'Trả thẳng / CK'}
               </div>
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 2px;">
                 Phụ trách: <strong>${esc(order.saleName)}</strong>
@@ -582,10 +547,15 @@
             </div>
           </td>
           <td data-label="Trạng Thái" style="text-align: center;">
-            <span class="pmf-badge ${badgeInfo.cls}">
-              <span class="pmf-badge-dot"></span>
-              ${esc(order.statusLabel || badgeInfo.label)}
-            </span>
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 0.3rem;">
+              <span class="pmf-badge ${badgeInfo.cls}">
+                <span class="pmf-badge-dot"></span>
+                ${esc(order.statusLabel || badgeInfo.label)}
+              </span>
+              <div style="display: flex; flex-wrap: wrap; gap: 0.25rem; justify-content: center;">
+                ${extraBadgesHtml}
+              </div>
+            </div>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
             <div style="display: flex; justify-content: flex-end; gap: 0.4rem; align-items: center;">
@@ -616,19 +586,35 @@
       });
     }
 
-    async function fetchApiOrders() {
+    function updatePaginationControls() {
+      const prevBtn = document.getElementById('orders-prev-page');
+      const currBtn = document.getElementById('orders-curr-page');
+      const nextBtn = document.getElementById('orders-next-page');
+      if (currBtn) currBtn.textContent = String(currentPage);
+      if (prevBtn) prevBtn.disabled = currentPage <= 1;
+      if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+    }
+
+    async function fetchApiOrders(page = 1) {
+      currentPage = page;
       const q = searchInput ? searchInput.value.trim() : '';
       const status = statusFilter ? statusFilter.value : '';
+      const range = periodFilter ? computeDateRange(periodFilter.value) : {};
       try {
-        const res = await window.pmfApi.getOrders({ q, status, pageSize: 50 });
+        const res = await window.pmfApi.getOrders({ q, status, ...range, page: currentPage, pageSize: 20 });
         const rows = Array.isArray(res.data) ? res.data : [];
-        currentOrders = rows.map(mapApiOrder);
+        const summaryById = await enrichOrdersWithSummary(rows);
+        currentOrders = rows.map(o => mapApiOrder(o, summaryById.get(o.id) || null));
         totalOrdersCount = res.meta && typeof res.meta.total === 'number' ? res.meta.total : currentOrders.length;
+        totalPages = res.meta && typeof res.meta.totalPages === 'number' ? Math.max(1, res.meta.totalPages) : 1;
+        updatePaginationControls();
         updateKpis(currentOrders, totalOrdersCount);
         applyClientPaymentFilter();
       } catch (err) {
         currentOrders = [];
         totalOrdersCount = 0;
+        totalPages = 1;
+        updatePaginationControls();
         updateKpis([], 0);
         renderOrders([]);
         showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được danh sách đơn hàng');
@@ -670,7 +656,7 @@
 
     function filterData() {
       if (isAuthenticated) {
-        fetchApiOrders();
+        fetchApiOrders(1);
         return;
       }
       renderAuthRequiredState();
@@ -680,8 +666,9 @@
       if (searchInput) searchInput.value = '';
       if (statusFilter) statusFilter.value = '';
       if (paymentFilter) paymentFilter.value = '';
+      if (periodFilter) periodFilter.value = 'ALL';
       if (isAuthenticated) {
-        fetchApiOrders();
+        fetchApiOrders(1);
       } else {
         renderAuthRequiredState();
       }
@@ -692,10 +679,11 @@
       searchInput.addEventListener('input', function () {
         if (!isAuthenticated) return filterData();
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(fetchApiOrders, 300);
+        searchTimer = setTimeout(() => fetchApiOrders(1), 300);
       });
     }
     if (statusFilter) statusFilter.addEventListener('change', filterData);
+    if (periodFilter) periodFilter.addEventListener('change', filterData);
     if (paymentFilter) {
       paymentFilter.addEventListener('change', function () {
         if (isAuthenticated) applyClientPaymentFilter();
@@ -705,7 +693,11 @@
     const resetBtn = document.getElementById('btn-reset-filters');
     if (resetBtn) resetBtn.addEventListener('click', window.resetFilters);
 
-    // Modal thao tác in nhanh chứng từ
+    const prevBtn = document.getElementById('orders-prev-page');
+    const nextBtn = document.getElementById('orders-next-page');
+    if (prevBtn) prevBtn.addEventListener('click', () => { if (currentPage > 1) fetchApiOrders(currentPage - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', () => { if (currentPage < totalPages) fetchApiOrders(currentPage + 1); });
+
     function openOrderActionModal(orderId) {
       const order = currentOrders.find(o => o.id === orderId) || currentOrders[0];
       if (!order) return;
@@ -719,13 +711,13 @@
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.65rem;">
             <a href="/orders/${safeId}" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
-              <span>Xem chi tiết & Tiến trình liên phòng ban</span>
+              <span>Xem chi tiết &amp; Duyệt 3 bước</span>
             </a>
             <a href="/print/receipt/${safeId}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
               <span>In Biên nhận đặt cọc (Mẫu P1 A4)</span>
             </a>
             <a href="/print/contract/${safeId}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
-              <span>Soạn & In Hợp đồng mua bán 4 trang (Mẫu P2)</span>
+              <span>Xem &amp; In Hợp đồng mua bán 4 trang (Mẫu P2)</span>
             </a>
             <a href="/print/handover/${safeId}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
               <span>Biên bản bàn giao xe 5 trang (Mẫu P3)</span>
@@ -739,7 +731,7 @@
     const exportBtn = document.getElementById('btn-export-excel');
     if (exportBtn) {
       exportBtn.addEventListener('click', function () {
-        showToast('Đang khởi tạo file Excel báo cáo danh sách đơn hàng Phú Mỹ Ford...', 'success');
+        showToast('Chức năng xuất Excel danh sách đơn hàng hiện chưa được kích hoạt trên máy chủ.', 'info');
       });
     }
 
@@ -775,25 +767,8 @@
           return;
         }
         isAuthenticated = true;
-        if (statusFilter) {
-          const apiStatuses = [
-            { value: 'new', label: 'Mới tạo' },
-            { value: 'deposited', label: 'Đã đặt cọc' },
-            { value: 'allocated', label: 'Đã khóa VIN' },
-            { value: 'delivered', label: 'Đã bàn giao' },
-            { value: 'cancelled', label: 'Đã hủy' }
-          ];
-          apiStatuses.forEach(optData => {
-            if (!statusFilter.querySelector(`option[value="${optData.value}"]`)) {
-              const opt = document.createElement('option');
-              opt.value = optData.value;
-              opt.textContent = optData.label;
-              statusFilter.appendChild(opt);
-            }
-          });
-        }
         await loadLookupMaps(session);
-        await fetchApiOrders();
+        await fetchApiOrders(1);
       } catch (err) {
         currentOrders = [];
         totalOrdersCount = 0;

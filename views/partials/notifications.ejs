@@ -47,6 +47,8 @@
     const markAllBtn = document.getElementById('pmf-noti-mark-all-btn');
 
     let currentRole = 'sale';
+    let sseConnection = null;
+    let isAuthenticatedUser = false;
 
     function escapeHtml(value) {
       if (value === null || value === undefined) return '';
@@ -80,7 +82,7 @@
       const msg = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
         ? window.pmfApi.formatApiError(err)
         : (err && err.message ? err.message : 'Đã xảy ra lỗi.');
-      showToast(msg, 'error');
+      showToast(escapeHtml(msg), 'error');
       return msg;
     }
 
@@ -118,6 +120,8 @@
           }
         }
       }
+
+      window.dispatchEvent(new CustomEvent('pmf:unread-count', { detail: { count } }));
     }
 
     function formatTimeText(isoStr) {
@@ -129,16 +133,388 @@
 
     function getEventStyle(eventType) {
       const t = String(eventType || '').toLowerCase();
-      if (t.includes('reject') || t.includes('cancel') || t.includes('error') || t.includes('fail')) {
-        return { iconBg: 'var(--pmf-error-bg)', iconColor: 'var(--pmf-error)' };
+      if (t.includes('reject') || t.includes('cancel') || t.includes('error') || t.includes('fail') || t.includes('expired')) {
+        return {
+          iconBg: 'var(--pmf-error-bg)',
+          iconColor: 'var(--pmf-error)',
+          badgeBg: 'var(--pmf-error-bg)',
+          badgeColor: 'var(--pmf-error)',
+          badgeBorder: 'var(--pmf-error-border)'
+        };
       }
-      if (t.includes('warn') || t.includes('overdue') || t.includes('sla') || t.includes('pending')) {
-        return { iconBg: 'var(--pmf-warning-bg)', iconColor: 'var(--pmf-warning)' };
+      if (t.includes('warn') || t.includes('overdue') || t.includes('sla') || t.includes('pending') || t.includes('requested') || t.includes('submitted') || t.includes('request-more') || t.includes('exception_requested')) {
+        return {
+          iconBg: 'var(--pmf-warning-bg)',
+          iconColor: 'var(--pmf-warning)',
+          badgeBg: 'var(--pmf-warning-bg)',
+          badgeColor: 'var(--pmf-warning)',
+          badgeBorder: 'var(--pmf-warning-border)'
+        };
       }
-      if (t.includes('approve') || t.includes('confirm') || t.includes('complete') || t.includes('success')) {
-        return { iconBg: 'var(--pmf-success-bg)', iconColor: 'var(--pmf-success)' };
+      if (t.includes('approve') || t.includes('confirm') || t.includes('complete') || t.includes('delivered') || t.includes('success')) {
+        return {
+          iconBg: 'var(--pmf-success-bg)',
+          iconColor: 'var(--pmf-success)',
+          badgeBg: 'var(--pmf-success-bg)',
+          badgeColor: 'var(--pmf-success)',
+          badgeBorder: 'var(--pmf-success-border)'
+        };
       }
-      return { iconBg: 'var(--pmf-ford-blue-50)', iconColor: 'var(--pmf-ford-blue)' };
+      return {
+        iconBg: 'var(--pmf-ford-blue-50)',
+        iconColor: 'var(--pmf-ford-blue)',
+        badgeBg: 'var(--pmf-ford-blue-50)',
+        badgeColor: 'var(--pmf-ford-blue)',
+        badgeBorder: 'var(--pmf-ford-blue-100)'
+      };
+    }
+
+    function resolveByTarget(noti) {
+      if (!noti || !noti.targetType) return null;
+      const tt = String(noti.targetType).trim().toLowerCase();
+      const tid = noti.targetId ? String(noti.targetId).trim() : '';
+      if (tt === 'order' && tid) return '/orders/' + encodeURIComponent(tid);
+      if (tt === 'ford_order') return '/ford-orders';
+      if (tt === 'approval') return '/approvals';
+      if (tt === 'refund') return '/approvals#refunds';
+      if (tt === 'vehicle_proposal') return '/approvals#proposals';
+      if (tt === 'registration') return tid ? '/registration?caseId=' + encodeURIComponent(tid) : '/registration';
+      if (tt === 'handover') return tid ? '/handover/checklist?handoverId=' + encodeURIComponent(tid) : '/handover';
+      return null;
+    }
+
+    function orderTargetUrl(noti, role, fallbackUrl) {
+      const byTarget = resolveByTarget(noti);
+      if (byTarget) return byTarget;
+      if (noti && noti.targetType === 'order' && noti.targetId) {
+        return '/orders/' + encodeURIComponent(noti.targetId);
+      }
+      return fallbackUrl || '/orders';
+    }
+
+    function roleSafeDefaultUrl(role, preferredByRole) {
+      return preferredByRole[role] || '/';
+    }
+
+    const EVENT_CONFIG = {
+      'order.submitted': {
+        badge: 'Đơn chờ duyệt',
+        desc: 'Đơn hàng đã gửi vào quy trình duyệt 3 bước (Kế toán -> Admin -> Giám đốc).',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, role === 'ketoan' ? '/orders' : '/orders')
+      },
+      'order.approval.approve': {
+        badge: 'Duyệt bước đơn hàng',
+        desc: 'Một bước phê duyệt đơn hàng đã được thông qua.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'order.approval.reject': {
+        badge: 'Từ chối duyệt đơn',
+        desc: 'Đơn hàng bị từ chối duyệt. Kiểm tra lý do và đối soát hoàn tiền nếu đã thu tiền.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'vehicle_hold.expired': {
+        badge: 'Hết hạn giữ xe',
+        desc: 'Lượt giữ xe 30 phút đã hết hạn; kiểm tra hoàn tiền nếu khách đã nộp tiền.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId)
+          ? orderTargetUrl(noti, role, '/orders')
+          : (role === 'sale' || role === 'admin' ? '/vehicles' : '/orders')
+      },
+      'loan.rejected': {
+        badge: 'Từ chối hồ sơ vay',
+        desc: 'Ngân hàng từ chối khoản vay; đơn đã hủy, cần đối soát hoàn tiền nếu có khoản thu.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, role === 'ketoan' ? '/finance/loans' : '/orders')
+      },
+      'order_deletion.requested': {
+        badge: 'Yêu cầu xóa đơn',
+        desc: 'Có đề nghị xóa mềm đơn hàng đang chờ Giám đốc phê duyệt.',
+        getUrl: (noti, role) => role === 'quanly'
+          ? (noti && noti.targetType === 'order' && noti.targetId ? orderTargetUrl(noti, role, '/approvals') : '/approvals')
+          : orderTargetUrl(noti, role, '/orders')
+      },
+      'order_deletion.approved': {
+        badge: 'Đã duyệt xóa đơn',
+        desc: 'Giám đốc đã duyệt xóa đơn hàng; kiểm tra đối soát hoàn tiền nếu có.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'order_deletion.rejected': {
+        badge: 'Từ chối xóa đơn',
+        desc: 'Giám đốc đã từ chối yêu cầu xóa đơn hàng.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'refund.requested': {
+        badge: 'Yêu cầu hoàn tiền',
+        desc: 'Có đề nghị hoàn tiền mới chờ Giám đốc phê duyệt.',
+        getUrl: (noti, role) => role === 'quanly'
+          ? (noti && noti.targetType === 'order' && noti.targetId ? orderTargetUrl(noti, role, '/approvals') : '/approvals')
+          : orderTargetUrl(noti, role, '/orders')
+      },
+      'refund.approved': {
+        badge: 'Đã duyệt hoàn tiền',
+        desc: 'Giám đốc đã duyệt hoàn tiền; Kế toán thực hiện chi hoàn và ghi nhận chứng từ.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId)
+          ? orderTargetUrl(noti, role, '/orders')
+          : (role === 'ketoan' ? '/finance/receipts' : '/orders')
+      },
+      'refund.rejected': {
+        badge: 'Từ chối hoàn tiền',
+        desc: 'Yêu cầu hoàn tiền đã bị từ chối.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'refund.completed': {
+        badge: 'Đã hoàn tiền xong',
+        desc: 'Kế toán đã xác nhận hoàn tất chi hoàn tiền cho khách hàng.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'vehicle_proposal.created': {
+        badge: 'Đề xuất phân bổ xe',
+        desc: 'Có đề xuất giữ/phân bổ xe theo thứ tự chờ Admin duyệt.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId)
+          ? orderTargetUrl(noti, role, '/orders')
+          : (role === 'admin' ? '/vehicles' : '/orders')
+      },
+      'vehicle_proposal.exception_requested': {
+        badge: 'Ngoại lệ phân bổ xe',
+        desc: 'Admin xin duyệt ngoại lệ phân bổ xe ngoài thứ tự hàng chờ Giám đốc.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId)
+          ? orderTargetUrl(noti, role, '/approvals')
+          : (role === 'quanly' ? '/approvals' : '/orders')
+      },
+      'vehicle_proposal.exception_approved': {
+        badge: 'Duyệt ngoại lệ phân bổ',
+        desc: 'Giám đốc đã duyệt ngoại lệ phân bổ xe; Admin có thể tiến hành gán VIN.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId)
+          ? orderTargetUrl(noti, role, '/orders')
+          : (role === 'admin' ? '/vehicles' : '/orders')
+      },
+      'vehicle_proposal.exception_rejected': {
+        badge: 'Từ chối ngoại lệ phân bổ',
+        desc: 'Giám đốc đã từ chối yêu cầu ngoại lệ phân bổ xe.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId)
+          ? orderTargetUrl(noti, role, '/orders')
+          : (role === 'admin' ? '/vehicles' : '/orders')
+      },
+      'vehicle_proposal.approved': {
+        badge: 'Đề xuất xe đã duyệt',
+        desc: 'Admin đã phân bổ xe và duyệt đơn; chuyển tiếp chờ Giám đốc duyệt.',
+        getUrl: (noti, role) => resolveByTarget(noti) || '/approvals#proposals'
+      },
+      'vehicle_proposal.rejected': {
+        badge: 'Từ chối đề xuất xe',
+        desc: 'Đề xuất phân bổ xe đã bị từ chối; xe được trả lại hàng chờ.',
+        getUrl: (noti, role) => resolveByTarget(noti) || '/approvals#proposals'
+      },
+      'ford_procurement.submitted': {
+        badge: 'Đặt xe Ford chờ duyệt',
+        desc: 'Phiếu đề nghị đặt xe nhà máy Ford mới chờ Giám đốc phê duyệt.',
+        getUrl: (_noti, role) => ['admin', 'quanly'].includes(role) ? '/ford-orders' : '/'
+      },
+      'ford_procurement.approved': {
+        badge: 'Đã duyệt đặt xe Ford',
+        desc: 'Giám đốc đã phê duyệt phiếu đặt xe nhà máy Ford.',
+        getUrl: (_noti, role) => ['admin', 'quanly'].includes(role) ? '/ford-orders' : '/'
+      },
+      'ford_procurement.rejected': {
+        badge: 'Từ chối đặt xe Ford',
+        desc: 'Giám đốc đã từ chối phiếu đặt xe nhà máy Ford.',
+        getUrl: (_noti, role) => ['admin', 'quanly'].includes(role) ? '/ford-orders' : '/'
+      },
+      'payment.requested': {
+        badge: 'Yêu cầu thu tiền',
+        desc: 'Sale gửi phiếu yêu cầu thu tiền chờ Kế toán xác nhận thực thu.',
+        getUrl: (noti, role) => role === 'ketoan' ? '/finance/receipts' : orderTargetUrl(noti, role, '/orders')
+      },
+      'payment.confirm': {
+        badge: 'Đã xác nhận thu tiền',
+        desc: 'Kế toán đã xác nhận khoản thu hợp lệ trên đơn hàng.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, role === 'ketoan' ? '/finance/receipts' : '/orders')
+      },
+      'payment.reject': {
+        badge: 'Từ chối phiếu thu',
+        desc: 'Kế toán đã từ chối yêu cầu thu tiền.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, role === 'ketoan' ? '/finance/receipts' : '/orders')
+      },
+      'allocation_request.created': {
+        badge: 'Yêu cầu giữ xe',
+        desc: 'Có yêu cầu giữ xe / phân bổ VIN mới chờ Admin xử lý.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId)
+          ? orderTargetUrl(noti, role, '/orders')
+          : (role === 'admin' ? '/vehicles' : '/orders')
+      },
+      'allocation_request.cancelled': {
+        badge: 'Hủy yêu cầu giữ xe',
+        desc: 'Yêu cầu giữ xe đã được hủy.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'allocation_request.approved': {
+        badge: 'Đã phân bổ VIN',
+        desc: 'Xe đã được phân bổ chính thức cho đơn hàng.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'allocation_request.rejected': {
+        badge: 'Từ chối giữ xe',
+        desc: 'Yêu cầu giữ xe / phân bổ VIN đã bị từ chối.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'approval.requested': {
+        badge: 'Yêu cầu duyệt ngoại lệ',
+        desc: 'Có yêu cầu phê duyệt ngoại lệ mới chờ Giám đốc xem xét.',
+        getUrl: (noti, role) => role === 'quanly'
+          ? '/approvals'
+          : orderTargetUrl(noti, role, '/approvals')
+      },
+      'approval.approve': {
+        badge: 'Đã duyệt ngoại lệ',
+        desc: 'Giám đốc đã phê duyệt yêu cầu ngoại lệ.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'approval.reject': {
+        badge: 'Từ chối ngoại lệ',
+        desc: 'Giám đốc đã từ chối yêu cầu ngoại lệ.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/orders')
+      },
+      'invoice.requested': {
+        badge: 'Đề nghị xuất hóa đơn',
+        desc: 'Sale gửi đề nghị xuất hóa đơn GTGT chờ Kế toán xử lý.',
+        getUrl: (noti, role) => role === 'ketoan' ? '/finance/invoices' : orderTargetUrl(noti, role, '/orders')
+      },
+      'invoice.complete': {
+        badge: 'Đã xuất hóa đơn GTGT',
+        desc: 'Kế toán đã ghi nhận hóa đơn GTGT cho đơn hàng.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, role === 'ketoan' ? '/finance/invoices' : '/orders')
+      },
+      'invoice.reject': {
+        badge: 'Từ chối xuất hóa đơn',
+        desc: 'Kế toán đã từ chối đề nghị xuất hóa đơn GTGT.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, role === 'ketoan' ? '/finance/invoices' : '/orders')
+      },
+      'invoice.request-more': {
+        badge: 'Hóa đơn cần bổ sung',
+        desc: 'Kế toán yêu cầu bổ sung thông tin trước khi xuất hóa đơn GTGT.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, role === 'ketoan' ? '/finance/invoices' : '/orders')
+      },
+      'registration.assigned': {
+        badge: 'Phân công đăng ký xe',
+        desc: 'Hồ sơ đăng ký biển số đã được phân công cho nhân viên Đăng ký.',
+        getUrl: (noti, role) => role === 'dangky' ? '/registration' : orderTargetUrl(noti, role, '/registration')
+      },
+      'registration.create': {
+        badge: 'Tạo hồ sơ đăng ký',
+        desc: 'Đã khởi tạo hồ sơ đăng ký biển số cho đơn hàng.',
+        getUrl: (noti, role) => role === 'dangky' ? '/registration' : orderTargetUrl(noti, role, '/registration')
+      },
+      'registration.update': {
+        badge: 'Cập nhật đăng ký xe',
+        desc: 'Hồ sơ đăng ký biển số vừa được cập nhật tiến độ.',
+        getUrl: (noti, role) => role === 'dangky' ? '/registration' : orderTargetUrl(noti, role, '/registration')
+      },
+      'registration.accept': {
+        badge: 'Tiếp nhận đăng ký xe',
+        desc: 'Tổ Đăng ký đã tiếp nhận hồ sơ để làm thủ tục trước bạ & bấm biển.',
+        getUrl: (noti, role) => role === 'dangky' ? '/registration' : orderTargetUrl(noti, role, '/registration')
+      },
+      'registration.completed': {
+        badge: 'Hoàn tất đăng ký xe',
+        desc: 'Hồ sơ đăng ký biển số đã hoàn tất và có kết quả đăng ký.',
+        getUrl: (noti, role) => role === 'dangky' ? '/registration' : orderTargetUrl(noti, role, '/registration')
+      },
+      'handover.created': {
+        badge: 'Khởi tạo bàn giao xe',
+        desc: 'Hồ sơ bàn giao xe đã được tạo.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId && role !== 'dangky')
+          ? '/handover/checklist?orderId=' + encodeURIComponent(noti.targetId)
+          : '/handover'
+      },
+      'handover.inspection_confirmed': {
+        badge: 'Kiểm tra xe đạt',
+        desc: 'Sale đã xác nhận kiểm tra xe đạt sau hóa đơn.',
+        getUrl: (noti, role) => (noti && noti.targetType === 'order' && noti.targetId && role !== 'dangky')
+          ? '/handover/checklist?orderId=' + encodeURIComponent(noti.targetId)
+          : '/handover'
+      },
+      'handover.completed': {
+        badge: 'Đã bàn giao xe',
+        desc: 'Xe đã bàn giao hoàn tất và khóa đơn hàng.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/handover')
+      },
+      'handover.delivered': {
+        badge: 'Đã bàn giao xe',
+        desc: 'Xe đã bàn giao hoàn tất và khóa đơn hàng.',
+        getUrl: (noti, role) => orderTargetUrl(noti, role, '/handover')
+      }
+    };
+
+    function resolveEventMeta(noti, role) {
+      const rawType = String((noti && noti.eventType) || 'system').trim();
+      const lower = rawType.toLowerCase();
+      const byTarget = resolveByTarget(noti);
+      if (EVENT_CONFIG[lower]) {
+        const cfg = EVENT_CONFIG[lower];
+        return {
+          badge: cfg.badge,
+          desc: cfg.desc,
+          targetUrl: byTarget || (typeof cfg.getUrl === 'function' ? cfg.getUrl(noti, role) : null)
+        };
+      }
+      if (byTarget) {
+        return {
+          badge: rawType || 'Thông báo hệ thống',
+          desc: '',
+          targetUrl: byTarget
+        };
+      }
+      if (lower.startsWith('payment.')) {
+        return {
+          badge: 'Cập nhật thu tiền',
+          desc: 'Có cập nhật mới về phiếu thu trên đơn hàng.',
+          targetUrl: role === 'ketoan' ? '/finance/receipts' : orderTargetUrl(noti, role, '/orders')
+        };
+      }
+      if (lower.startsWith('allocation_request.')) {
+        return {
+          badge: 'Phân bổ xe',
+          desc: 'Có cập nhật về yêu cầu giữ / phân bổ xe.',
+          targetUrl: orderTargetUrl(noti, role, '/orders')
+        };
+      }
+      if (lower.startsWith('approval.')) {
+        return {
+          badge: 'Phê duyệt ngoại lệ',
+          desc: 'Có cập nhật về yêu cầu duyệt ngoại lệ.',
+          targetUrl: role === 'quanly' ? '/approvals' : orderTargetUrl(noti, role, '/approvals')
+        };
+      }
+      if (lower.startsWith('invoice.')) {
+        return {
+          badge: 'Hóa đơn GTGT',
+          desc: 'Có cập nhật về đề nghị xuất hóa đơn GTGT.',
+          targetUrl: role === 'ketoan' ? '/finance/invoices' : orderTargetUrl(noti, role, '/orders')
+        };
+      }
+      if (lower.startsWith('registration.')) {
+        return {
+          badge: 'Đăng ký biển số',
+          desc: 'Có cập nhật về hồ sơ đăng ký biển số xe.',
+          targetUrl: role === 'dangky' ? '/registration' : orderTargetUrl(noti, role, '/registration')
+        };
+      }
+      if (lower.startsWith('ford_procurement.')) {
+        return {
+          badge: 'Đặt xe nhà máy',
+          desc: 'Có cập nhật về phiếu đặt xe Ford.',
+          targetUrl: ['admin', 'quanly'].includes(role) ? '/ford-orders' : '/'
+        };
+      }
+      return {
+        badge: rawType || 'Thông báo hệ thống',
+        desc: '',
+        targetUrl: roleSafeDefaultUrl(role, {
+          sale: '/orders',
+          ketoan: '/finance/receipts',
+          quanly: '/approvals',
+          admin: '/orders',
+          dangky: '/registration'
+        })
+      };
     }
 
     function renderEmptyState() {
@@ -185,7 +561,7 @@
 
     if (closeBtn) closeBtn.addEventListener('click', window.pmfCloseNotifications);
 
-    // Render danh sách thông báo (Real API khi đã đăng nhập, mockData fallback khi chưa đăng nhập)
+    // Render danh sách thông báo (chỉ dùng API thật khi đã đăng nhập, không fallback mock)
     window.pmfRenderNotifications = async function (role) {
       currentRole = normalizeRole(role || currentRole || 'sale');
 
@@ -200,6 +576,13 @@
       }
 
       if (session && session.user) {
+        isAuthenticatedUser = true;
+        const effectiveRole = normalizeRole(
+          (Array.isArray(session.roles) && session.roles[0]) || currentRole || 'sale'
+        );
+        currentRole = effectiveRole;
+        ensureNotificationStream();
+
         try {
           const [listRes, countRes] = await Promise.all([
             window.pmfApi.getNotifications(),
@@ -222,19 +605,56 @@
             return;
           }
 
+          async function markItemRead(noti, itemEl) {
+            if (noti.readAt) return true;
+            const updated = await window.pmfApi.markNotificationRead(noti.id);
+            const resolvedReadAt = (updated && updated.data && updated.data.readAt) || new Date().toISOString();
+            noti.readAt = resolvedReadAt;
+            itemEl.classList.remove('unread');
+            const statusEl = itemEl.querySelector('.pmf-noti-read-status');
+            if (statusEl) {
+              statusEl.textContent = 'Đã đọc: ' + formatTimeText(resolvedReadAt);
+              statusEl.style.color = 'var(--pmf-gray-400)';
+              statusEl.style.fontWeight = '400';
+            }
+            const freshCountRes = await window.pmfApi.getUnreadNotificationCount();
+            syncUnreadBadges(freshCountRes && freshCountRes.data ? freshCountRes.data.count : 0);
+            return true;
+          }
+
           notis.forEach(noti => {
             const isUnread = !noti.readAt;
             const item = document.createElement('div');
             item.className = 'pmf-noti-item' + (isUnread ? ' unread' : '');
 
             const style = getEventStyle(noti.eventType);
-            const titleHtml = escapeHtml(noti.title || 'Thông báo hệ thống');
-            const bodyHtml = escapeHtml(noti.body || '');
-            const eventTypeHtml = escapeHtml(noti.eventType || 'system');
+            const meta = resolveEventMeta(noti, effectiveRole);
+            const rawBody = String(noti.body || '').trim();
+            const displayBody = rawBody || meta.desc;
+            const eventLower = String(noti.eventType || '').toLowerCase();
+
+            const titleHtml = escapeHtml(noti.title || meta.badge || 'Thông báo hệ thống');
+            const bodyHtml = escapeHtml(displayBody);
+            const badgeHtml = escapeHtml(meta.badge);
             const createdAtHtml = escapeHtml(formatTimeText(noti.createdAt));
             const readAtHtml = noti.readAt
               ? 'Đã đọc: ' + escapeHtml(formatTimeText(noti.readAt))
               : 'Chưa đọc';
+
+            let rejectionHighlightHtml = '';
+            if (eventLower === 'order.approval.reject') {
+              const hasRefundReminder = /hoan tien|hoàn tiền|doi soat|đối soát/i.test(rawBody);
+              rejectionHighlightHtml = `
+                <div style="margin-top: 0.45rem; padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); font-size: 0.775rem; line-height: 1.4;">
+                  <div><strong>Lý do từ chối:</strong> ${bodyHtml || 'Không có ghi chú lý do'}</div>
+                  ${hasRefundReminder ? '<div style="margin-top: 0.2rem; font-weight: 700;">Nhắc nhở: Đơn hàng có khoản tiền liên quan — vui lòng đối soát và tạo yêu cầu hoàn tiền nếu cần.</div>' : ''}
+                </div>
+              `;
+            }
+
+            const targetLinkHtml = meta.targetUrl
+              ? `<a href="${escapeHtml(meta.targetUrl)}" class="pmf-noti-target-link" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.6rem; font-size: 0.775rem; font-weight: 700; color: var(--pmf-ford-blue); text-decoration: none; border-radius: var(--radius-sm);">Xem chi tiết &rarr;</a>`
+              : '';
 
             item.innerHTML = `
               <div class="pmf-noti-icon" style="background: ${style.iconBg}; color: ${style.iconColor};">
@@ -245,41 +665,53 @@
               </div>
               <div class="pmf-noti-content">
                 <div class="pmf-noti-title">${titleHtml}</div>
-                ${bodyHtml ? `<div class="pmf-noti-desc">${bodyHtml}</div>` : ''}
-                <div class="pmf-noti-time" style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.25rem;">
-                  <span class="pmf-badge" style="background: #e2e8f0; color: #334155; font-size: 0.65rem;">${eventTypeHtml}</span>
+                ${eventLower === 'order.approval.reject' ? rejectionHighlightHtml : (bodyHtml ? `<div class="pmf-noti-desc">${bodyHtml}</div>` : '')}
+                <div class="pmf-noti-time" style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.35rem;">
+                  <span class="pmf-badge" style="background: ${style.badgeBg}; color: ${style.badgeColor}; border: 1px solid ${style.badgeBorder}; font-size: 0.675rem;">${badgeHtml}</span>
                   ${createdAtHtml ? `<span>${createdAtHtml}</span>` : ''}
                   <span class="pmf-noti-read-status" style="color: ${isUnread ? 'var(--pmf-ford-blue)' : 'var(--pmf-gray-400)'}; font-weight: ${isUnread ? '600' : '400'};">${readAtHtml}</span>
+                  ${targetLinkHtml}
                 </div>
               </div>
             `;
 
-            item.addEventListener('click', async function () {
-              if (noti.readAt) return;
+            async function handleOpenNotification(e) {
+              if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
               try {
-                const updated = await window.pmfApi.markNotificationRead(noti.id);
-                noti.readAt = (updated && updated.data && updated.data.readAt) || new Date().toISOString();
-                item.classList.remove('unread');
-                const statusEl = item.querySelector('.pmf-noti-read-status');
-                if (statusEl) {
-                  statusEl.textContent = 'Đã đọc: ' + formatTimeText(noti.readAt);
-                  statusEl.style.color = 'var(--pmf-gray-400)';
-                  statusEl.style.fontWeight = '400';
+                if (!noti.readAt) {
+                  await markItemRead(noti, item);
                 }
-                const freshCountRes = await window.pmfApi.getUnreadNotificationCount();
-                syncUnreadBadges(freshCountRes && freshCountRes.data ? freshCountRes.data.count : 0);
-                showToast('Đã đọc thông báo: ' + (noti.title || ''), 'info', 2000);
+                if (meta.targetUrl && String(meta.targetUrl).startsWith('/')) {
+                  window.location.assign(meta.targetUrl);
+                } else {
+                  showToast('Đã đọc thông báo: ' + escapeHtml(noti.title || meta.badge || ''), 'info', 2000);
+                }
               } catch (err) {
                 showApiError(err);
               }
-            });
+            }
+
+            const targetLink = item.querySelector('.pmf-noti-target-link');
+            if (targetLink) {
+              targetLink.addEventListener('click', handleOpenNotification);
+            }
+
+            item.style.cursor = 'pointer';
+            item.addEventListener('click', handleOpenNotification);
 
             container.appendChild(item);
           });
         } catch (err) {
           const errMsg = showApiError(err);
+          if (unreadCountBadge) {
+            unreadCountBadge.textContent = 'Lỗi tải';
+            unreadCountBadge.className = 'pmf-badge badge-cho-coc';
+          }
           if (container) {
-            container.innerHTML = `<div style="padding: 1.5rem; color: var(--pmf-error); font-size: 0.875rem;">${escapeHtml(errMsg)}</div>`;
+            container.innerHTML = `<div style="padding: 1.5rem; color: var(--pmf-error); font-size: 0.875rem;">Không thể tải danh sách thông báo: ${escapeHtml(errMsg)}</div>`;
           }
         }
         return;
@@ -298,7 +730,7 @@
       }
     };
 
-    // Đánh dấu đã đọc tất cả
+    // Đánh dấu đã đọc tất cả (chỉ cập nhật UI sau khi API resolve)
     if (markAllBtn) {
       markAllBtn.addEventListener('click', async function () {
         let session = null;
@@ -329,19 +761,83 @@
       });
     }
 
-    // Tự động nạp thông báo ban đầu
+    async function refreshUnreadCount() {
+      if (!isAuthenticatedUser || !window.pmfApi || typeof window.pmfApi.getUnreadNotificationCount !== 'function') {
+        return;
+      }
+      try {
+        const countRes = await window.pmfApi.getUnreadNotificationCount();
+        const count = Number(countRes && countRes.data && countRes.data.count !== undefined ? countRes.data.count : 0);
+        syncUnreadBadges(count);
+      } catch (err) {
+        if (unreadCountBadge) {
+          unreadCountBadge.textContent = 'Lỗi tải';
+          unreadCountBadge.className = 'pmf-badge badge-cho-coc';
+        }
+        showApiError(err);
+      }
+    }
+
+    function ensureNotificationStream() {
+      if (!isAuthenticatedUser || sseConnection) return;
+      if (!window.pmfApi || typeof window.pmfApi.connectNotificationStream !== 'function') return;
+      sseConnection = window.pmfApi.connectNotificationStream({
+        onNotification: async function (payload) {
+          await refreshUnreadCount();
+          if (backdrop && backdrop.classList.contains('is-open')) {
+            await window.pmfRenderNotifications(currentRole);
+          } else if (payload && payload.title) {
+            showToast(escapeHtml(payload.title), 'info', 3500);
+          }
+        },
+        onOpen: function () {
+          refreshUnreadCount();
+        },
+        onError: function () {
+          // EventSource tự kết nối lại; khi có mạng sẽ đồng bộ qua sự kiện online
+        }
+      });
+    }
+
+    window.addEventListener('online', async function () {
+      if (!isAuthenticatedUser) return;
+      await refreshUnreadCount();
+      if (backdrop && backdrop.classList.contains('is-open')) {
+        await window.pmfRenderNotifications(currentRole);
+      }
+    });
+
+    // Tự động nạp số thông báo chưa đọc & kết nối SSE ban đầu (không gọi trùng getUnreadNotificationCount ở header/sidebar)
     document.addEventListener('DOMContentLoaded', async function () {
       try {
         const session = window.pmfApi && typeof window.pmfApi.ensureSession === 'function'
           ? await window.pmfApi.ensureSession()
           : null;
-        if (session && session.roles && session.roles[0]) {
-          currentRole = normalizeRole(session.roles[0]);
+        if (session && session.user) {
+          isAuthenticatedUser = true;
+          if (session.roles && session.roles[0]) {
+            currentRole = normalizeRole(session.roles[0]);
+          }
+          await refreshUnreadCount();
+          ensureNotificationStream();
+          return;
         }
       } catch (e) {
-        currentRole = 'sale';
+        showApiError(e);
+        return;
       }
-      await window.pmfRenderNotifications(currentRole);
+
+      isAuthenticatedUser = false;
+      syncUnreadBadges(0);
+      if (container) {
+        container.innerHTML = `
+          <div style="text-align: center; padding: 3rem 1rem; color: var(--pmf-gray-600);">
+            <p style="font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.35rem;">Vui lòng đăng nhập để xem thông báo</p>
+            <p style="font-size: 0.85rem; color: var(--pmf-gray-500); margin-bottom: 1rem;">Thông báo nghiệp vụ chỉ hiển thị theo phiên làm việc hợp lệ.</p>
+            <a href="/login" class="btn btn-primary" style="min-height: 44px;">Đăng Nhập Hệ Thống</a>
+          </div>
+        `;
+      }
     });
   })();
 </script>

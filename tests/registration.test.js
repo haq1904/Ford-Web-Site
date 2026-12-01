@@ -6,14 +6,14 @@ const {Duplex}=require('node:stream');const http=require('node:http');const expr
 const id='6fc0fbdd-f57e-43ad-b3e5-d4249022030f', orderId='6fc0fbdd-f57e-43ad-b3e5-d4249022030d', fileId='6fc0fbdd-f57e-43ad-b3e5-d4249022030c';
 const actor={id:'6fc0fbdd-f57e-43ad-b3e5-d4249022030e'};
 function setup(){
- const state={allow:true,transition:false,reason:false,file:false,viewFile:false,audits:0,scope:{kind:'assigned',userId:actor.id}};
+ const state={allow:true,transition:false,reason:false,file:false,viewFile:false,audits:0,scope:{kind:'assigned',userId:actor.id},locks:[],orderLocked:false,linkCalls:[]};
  let row={id,version:'1',order_id:orderId,assigned_to:actor.id,status:'pending',estimated_completion_date:null,license_plate:null,result_file_id:fileId,note:null,created_at:'now',updated_at:'now'};
  let item={id:fileId,version:'1',case_id:id,document_type:'id-card',status:'missing',file_id:null,reviewed_by:null,note:null,created_at:'now',updated_at:'now'};
  const policy={canRead:async()=>state.allow,listScope:async()=>state.scope,canCreate:async()=>state.allow,canAssign:async()=>state.allow,canUpdate:async()=>state.allow,canCreateItem:async()=>state.allow,canUpdateItem:async()=>state.allow,canSubmitItem:async()=>state.allow,canViewFileRef:async()=>state.viewFile,canViewSensitiveField:async()=>true,allowInitial:async()=>state.allow,caseTransition:async()=>({allowed:state.transition,requiresReason:state.reason}),itemTransition:async()=>({allowed:state.transition,requiresReason:state.reason})};
- const store={client:{},get:async(_c,i)=>i===id?row:null,order:async(_c,i)=>i===orderId?{id:i,sale_id:actor.id}:null,list:async()=>({rows:[row],total:1}),create:async()=>row,update:async(_c,_id,input)=>{row={...row,status:input.status??row.status,version:'2'};return row;},getItem:async(_c,i)=>i===fileId?item:null,listItems:async()=>({rows:[item],total:1}),createItem:async()=>item,updateItem:async(_c,_id,input)=>{item={...item,status:input.status??item.status,file_id:input.fileId??item.file_id,version:'2'};return item;}};
- const client={transaction:true};const audit=async(c)=>{assert.equal(c,client);state.audits++};const files={canLink:async()=>state.file};
+ const store={client:{},get:async(_c,i,lock)=>{if(lock)state.locks.push('case');return i===id?row:null},order:async(_c,i)=>{state.locks.push('order');return i===orderId?{id:i,sale_id:actor.id,locked_at:state.orderLocked?'locked':null}:null},list:async()=>({rows:[row],total:1}),create:async()=>row,update:async(_c,_id,input)=>{row={...row,status:input.status??row.status,version:'2'};return row;},getItem:async(_c,i,lock)=>{if(lock)state.locks.push('item');return i===fileId?item:null},listItems:async()=>({rows:[item],total:1}),createItem:async()=>item,updateItem:async(_c,_id,input)=>{item={...item,status:input.status??item.status,file_id:input.fileId??item.file_id,version:'2'};return item;}};
+ const client={transaction:true};const audit=async(c)=>{assert.equal(c,client);state.audits++};const files={canLink:async(_actor,_id,_row,_client,context)=>{state.linkCalls.push(context);return state.file}};
  const write=async(d,fn)=>{if(d.requiresKey&&!d.key)throw new Error('KEY_REQUIRED');return fn(client)};
- return {state,service:createRegistrationService({store,policy,files,audit,write})};
+ return {state,policy,service:createRegistrationService({store,policy,files,audit,write})};
 }
 test('service requires fail-closed dependencies and valid scoped reads',async()=>{
  assert.throws(()=>createRegistrationService({}),/dependencies/);assert.throws(()=>createRegistrationRouter({}),/security/);
@@ -33,11 +33,31 @@ test('status changes require matching ETag and approved transition',async()=>{
  state.transition=true;state.reason=true;await assert.rejects(service.change(actor,id,{status:'accepted'},etag),e=>e.status===422);
  const r=await service.change(actor,id,{status:'accepted',reason:'Da duyet'},etag);assert.equal(r.body.data.status,'accepted');assert.equal(state.audits,1);
 });
+test('registration writes lock the order before case and reject completed orders',async()=>{
+ const {state,service}=setup();state.transition=true;
+ const {etag}=await service.get(actor,id);
+ await service.change(actor,id,{status:'accepted'},etag);
+ assert.deepEqual(state.locks,['order','case']);
+ const another=setup();another.state.orderLocked=true;
+ const version=(await another.service.get(actor,id)).etag;
+ await assert.rejects(another.service.change(actor,id,{status:'accepted'},version),e=>e.code==='ORDER_LOCKED');
+ assert.deepEqual(another.state.locks,['order']);
+});
+test('registration completion validates the proposed plate and file in one transaction',async()=>{
+ const {state,policy,service}=setup();state.file=true;
+ policy.caseTransition=async(_actor,candidate,status)=>({allowed:status==='completed'&&candidate.license_plate==='51A'&&candidate.result_file_id===fileId});
+ const {etag}=await service.get(actor,id);
+ const result=await service.change(actor,id,{status:'completed',licensePlate:'51A',resultFileId:fileId},etag);
+ assert.equal(result.body.data.status,'completed');
+ assert.deepEqual(state.locks,['order','case']);
+ assert.deepEqual(state.linkCalls,[{kind:'case'}]);
+});
 test('file linking is checked and submitting does not mark checklist valid',async()=>{
  const {state,service}=setup();state.transition=true;const {etag}=await service.item(actor,fileId);
  await assert.rejects(service.changeItem(actor,fileId,{fileId},etag,id,'submit-document'),e=>e.status===403);
  state.file=true;const result=await service.changeItem(actor,fileId,{fileId},etag,id,'submit-document');
  assert.equal(result.body.data.status,'submitted');assert.equal(result.body.data.fileId,undefined);
+ assert.deepEqual(state.linkCalls,[{kind:'item',itemId:fileId},{kind:'item',itemId:fileId}]);
 });
 test('idempotent replay is denied unless current record and fields remain authorized',async()=>{
  let checked=0;const db={transaction:async fn=>fn({})};

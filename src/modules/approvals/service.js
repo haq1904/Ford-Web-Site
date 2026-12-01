@@ -21,6 +21,7 @@ function createApprovalService({store,authorize,authorizeReferences,approveType,
   async get(actor,approvalId){const sc=await scope(actor,'read');id(approvalId);const row=await store.get(actor,sc,approvalId);if(!row)throw missing();await references(null,actor,'read',row);return {data:dto(row),etag:tag(row)};},
   async create(actor,body,key){
    await scope(actor,'create');id(key,'Idempotency-Key');object(body,['requestType','orderId','dealId','reason']);const data={requestType:text(body.requestType,'requestType',50),reason:text(body.reason,'reason',10000)};
+   if(['order_deletion','ford_procurement'].includes(data.requestType))throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Su dung quy trinh phe duyet rieng.');
    for(const k of ['orderId','dealId'])if(body[k]!==undefined)data[k]=body[k]===null?null:id(body[k],k);
    if(!data.orderId&&!data.dealId)throw invalid(null,'Can don hang hoac giao dich lien quan.');
    const st=state();if(typeof approveType!=='function')throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh loai phe duyet.');
@@ -31,6 +32,7 @@ function createApprovalService({store,authorize,authorizeReferences,approveType,
    const sc=await scope(actor,action);id(approvalId);id(key,'Idempotency-Key');if(!['approve','reject'].includes(action))throw invalid('action','Khong hop le.');object(body,['reason']);const reason=text(body.reason,'reason',10000);if(!ifMatch)throw new ApiError(428,'PRECONDITION_REQUIRED','Can If-Match.');const st=state();
    const row=await idempotency.run({actorId:actor,key,operation:`approval.${action}`,resourceId:approvalId,body,ifMatch},async tx=>{
     const old=await store.get(actor,sc,approvalId,tx,true);if(!old)throw missing();await references(tx,actor,action,old);version(ifMatch,old);
+    if(['order_deletion','ford_procurement'].includes(old.request_type))throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Su dung quy trinh phe duyet rieng.');
     if(old.status!==st.pending)throw new ApiError(409,'INVALID_TRANSITION','Yeu cau da duoc xu ly.');
     if(typeof approveDecision!=='function'||await approveDecision(tx,actor,old,action)!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh quyen phe duyet ngoai le.');
     const result=await store.decide(tx,actor,approvalId,action==='approve'?st.approved:st.rejected,reason);await events(tx,actor,`approval.${action}`,result,reason);return result;

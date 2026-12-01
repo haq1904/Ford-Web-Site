@@ -97,7 +97,7 @@ function createOrderPrintLoader({ db }) {
     const isSaleOwner = roles.includes('sale') && order.sale_id === ssrAuth.userId;
     const canViewSensitiveId = isSaleOwner || perms.includes('customers.view_sensitive');
 
-    const [custRes, varRes, colRes, allocRes, saleRes, loanRes, payRes, docRes, regRes, hoRes] = await Promise.all([
+    const [custRes, varRes, colRes, allocRes, holdVehRes, saleRes, loanRes, payRes, docRes, itemsRes, regRes, hoRes] = await Promise.all([
       db.query('SELECT * FROM public.customers WHERE id = $1', [order.customer_id]),
       db.query('SELECT * FROM public.vehicle_variants WHERE id = $1', [order.variant_id]),
       db.query('SELECT * FROM public.colors WHERE id = $1', [order.color_id]),
@@ -106,6 +106,13 @@ function createOrderPrintLoader({ db }) {
          JOIN public.vehicles v ON v.id = va.vehicle_id
          WHERE va.order_id = $1 AND va.released_at IS NULL
          ORDER BY va.allocated_at DESC NULLS LAST, va.created_at DESC LIMIT 1`,
+        [order.id]
+      ),
+      db.query(
+        `SELECT v.* FROM public.vehicle_holds vh
+         JOIN public.vehicles v ON v.id = vh.vehicle_id
+         WHERE vh.order_id = $1 AND vh.ended_at IS NULL
+         ORDER BY vh.started_at DESC LIMIT 1`,
         [order.id]
       ),
       db.query('SELECT id, username, full_name FROM public.users WHERE id = $1', [order.sale_id]),
@@ -117,11 +124,37 @@ function createOrderPrintLoader({ db }) {
             `SELECT id, payment_type, amount::numeric(18,2)::text AS amount, payment_date, method, status, note
              FROM public.payment_requests
              WHERE order_id = $1 AND status IN ('confirmed', 'pending')
-             ORDER BY CASE WHEN payment_type = 'deposit' THEN 0 ELSE 1 END, created_at ASC LIMIT 1`,
+             ORDER BY CASE WHEN status = 'confirmed' THEN 0 ELSE 1 END,
+                      CASE WHEN payment_type = 'deposit' THEN 0 ELSE 1 END,
+                      created_at ASC
+             LIMIT 1`,
             [order.id]
           )
         : Promise.resolve({ rows: [] }),
-      db.query('SELECT document_number, document_type, status FROM public.documents WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1', [order.id]),
+      db.query(
+        `SELECT d.id, d.document_number, d.document_type, d.status,
+                dv.version_number, dv.template_code, dv.is_signed
+         FROM public.documents d
+         LEFT JOIN LATERAL (
+           SELECT version_number, template_code, is_signed
+           FROM public.document_versions
+           WHERE document_id = d.id
+           ORDER BY version_number DESC
+           LIMIT 1
+         ) dv ON true
+         WHERE d.order_id = $1 AND d.document_type = 'contract'
+         ORDER BY d.created_at DESC LIMIT 1`,
+        [order.id]
+      ),
+      canViewPrice
+        ? db.query(
+            `SELECT item_type, description, quantity::text, unit_price::numeric(18,2)::text AS unit_price, amount::numeric(18,2)::text AS amount
+             FROM public.order_items
+             WHERE order_id = $1
+             ORDER BY created_at, id`,
+            [order.id]
+          )
+        : Promise.resolve({ rows: [] }),
       db.query('SELECT license_plate, status FROM public.registration_cases WHERE order_id = $1 LIMIT 1', [order.id]),
       db.query('SELECT id, status, handover_at, note FROM public.handovers WHERE order_id = $1 LIMIT 1', [order.id]),
     ]);
@@ -129,17 +162,19 @@ function createOrderPrintLoader({ db }) {
     const c = custRes.rows[0] || null;
     const v = varRes.rows[0] || null;
     const col = colRes.rows[0] || null;
-    const veh = allocRes.rows[0] || null;
+    const veh = allocRes.rows[0] || holdVehRes.rows[0] || null;
     const sUser = saleRes.rows[0] || null;
     const loan = loanRes.rows[0] || null;
     const pay = payRes.rows[0] || null;
     const doc = docRes.rows[0] || null;
+    const items = itemsRes.rows || [];
     const reg = regRes.rows[0] || null;
     const ho = hoRes.rows[0] || null;
 
     return {
       status: 200,
       data: {
+        lockedTemplate: Boolean(c && order),
         order: {
           id: order.id,
           orderCode: order.order_code,
@@ -160,18 +195,33 @@ function createOrderPrintLoader({ db }) {
         } : null,
         variant: v ? { id: v.id, name: v.name } : null,
         color: col ? { id: col.id, name: col.name } : null,
-        vehicle: veh ? { id: veh.id, vin: veh.vin, engineNumber: veh.engine_number } : null,
+        vehicle: veh ? { id: veh.id, internalCode: veh.internal_code || null, vin: veh.vin, engineNumber: veh.engine_number } : null,
         sale: sUser ? { id: sUser.id, username: sUser.username, fullName: sUser.full_name } : null,
         bankLoan: loan ? { bankName: loan.bank_name, status: loan.status, expectedFinancedAmount: loan.expected_financed_amount } : null,
         payment: pay ? {
           id: pay.id,
           paymentType: pay.payment_type,
           amount: pay.amount,
+          status: pay.status || 'pending',
           paymentDate: pay.payment_date ? String(pay.payment_date).slice(0, 10) : null,
           method: pay.method,
           note: pay.note,
         } : null,
-        contract: doc ? { documentNumber: doc.document_number, documentType: doc.document_type, status: doc.status } : null,
+        items: items.map(it => ({
+          itemType: it.item_type,
+          description: it.description,
+          quantity: it.quantity,
+          unitPrice: it.unit_price,
+          amount: it.amount,
+        })),
+        contract: doc ? {
+          documentNumber: doc.document_number,
+          documentType: doc.document_type,
+          status: doc.status,
+          versionNumber: doc.version_number ?? null,
+          templateCode: doc.template_code ?? null,
+          isSigned: Boolean(doc.is_signed),
+        } : null,
         registration: reg ? { plateNumber: reg.license_plate, status: reg.status } : null,
         handover: ho ? {
           handoverNumber: order.order_code,

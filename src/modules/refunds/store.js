@@ -13,6 +13,28 @@ function createRefundStore(db) {
       const rows=await db.query('SELECT r.*,r.amount::text AS amount FROM public.refund_requests r WHERE order_id=$1 ORDER BY created_at DESC,id LIMIT $2 OFFSET $3',[orderId,limit,offset]);
       return {rows:rows.rows,total:count.rows[0].total};
     },
+    async listQueue({ saleId = null, status = null, limit = 20, offset = 0 } = {}) {
+      const count = await db.query(
+        `SELECT count(*)::integer AS total
+         FROM public.refund_requests r
+         JOIN public.sales_orders o ON o.id=r.order_id
+         WHERE ($1::uuid IS NULL OR o.sale_id=$1::uuid)
+           AND ($2::text IS NULL OR r.status=$2::text)`,
+        [saleId, status]
+      );
+      const rows = await db.query(
+        `SELECT r.*, r.amount::text AS amount, o.order_code, u.full_name AS sale_name
+         FROM public.refund_requests r
+         JOIN public.sales_orders o ON o.id=r.order_id
+         LEFT JOIN public.users u ON u.id=o.sale_id
+         WHERE ($1::uuid IS NULL OR o.sale_id=$1::uuid)
+           AND ($2::text IS NULL OR r.status=$2::text)
+         ORDER BY r.created_at DESC, r.id DESC
+         LIMIT $3 OFFSET $4`,
+        [saleId, status, limit, offset]
+      );
+      return { rows: rows.rows, total: count.rows[0].total };
+    },
     async payments(client, orderId) {
       const rows = (await client.query(`SELECT p.id,p.status,p.payment_type,p.amount::text AS amount FROM public.payment_requests p WHERE p.order_id=$1 ORDER BY p.id FOR UPDATE`, [orderId])).rows;
       const audit = await client.query(`SELECT EXISTS (
