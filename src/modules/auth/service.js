@@ -1,6 +1,7 @@
 const { createHash, createHmac, randomBytes } = require('node:crypto');
 const { ApiError } = require('../../shared/errors');
 const { hashPassword, verifyPassword } = require('./password');
+const { computeCapabilities } = require('../../shared/ui-capabilities');
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const unauthorized = () => new ApiError(401, 'UNAUTHENTICATED', 'Thong tin dang nhap hoac phien khong hop le.');
@@ -11,7 +12,8 @@ function createAuthService({ store, config }) {
     const authz = await store.getRolesAndPermissions(user.id);
     return { user: { id: user.id, username: user.username, fullName: user.full_name, isActive: user.is_active,
       lastLoginAt: user.last_login_at, createdAt: user.created_at, updatedAt: user.updated_at },
-      ...authz, expiresAt: user.expires_at, csrfToken: csrf(token), mustChangePassword: user.must_change_password };
+      ...authz, capabilities: computeCapabilities(authz.roles, authz.permissions, { mustChangePassword: user.must_change_password }),
+      expiresAt: user.expires_at, csrfToken: csrf(token), mustChangePassword: user.must_change_password };
   }
   function throwIfBlocked(results) {
     const blocked = results.find(x => !x.allowed);

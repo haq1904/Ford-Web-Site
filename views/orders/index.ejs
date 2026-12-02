@@ -20,8 +20,13 @@
           Theo dõi tiến độ đặt cọc, giữ xe 30p, duyệt 3 bước (Kế toán &rarr; Admin &rarr; Giám đốc), hàng chờ FIFO, đăng ký biển số và bàn giao xe.
         </p>
       </div>
+      <%
+        const _ordSsrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, capabilities: {} };
+        const _ordCaps = _ordSsrAuth.capabilities || {};
+        const _ordCanCreate = _ordSsrAuth.authenticated && Boolean(_ordCaps.canCreateOrder);
+      %>
       <div class="pmf-page-actions">
-        <button type="button" class="btn btn-outline" id="btn-export-excel" style="min-height: 44px;">
+        <button type="button" class="btn btn-outline" id="btn-export-excel" style="display: none; min-height: 44px;" disabled>
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -29,7 +34,7 @@
           </svg>
           <span>Xuất Excel</span>
         </button>
-        <a href="/orders/create" class="btn btn-primary" style="min-height: 44px;">
+        <a href="/orders/create" id="btn-create-order" class="btn btn-primary" style="min-height: 44px;<%= _ordCanCreate ? '' : ' display: none;' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -237,6 +242,7 @@
     'use strict';
 
     let isAuthenticated = false;
+    let currentCaps = null;
     let currentOrders = [];
     let totalOrdersCount = 0;
     let currentPage = 1;
@@ -484,13 +490,20 @@
               </div>
             </div>
           `
-          : `
+          : (currentCaps && currentCaps.canReadPayments) ? `
             <div>
               <div style="margin-bottom: 4px;">
                 <a href="/orders/${safeId}" style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-ford-blue); text-decoration: underline;">Xem chi tiết công nợ</a>
               </div>
               <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">
                 Tổng xe: ${order.totalAmount ? esc(formatMoney(order.totalAmount)) : 'Theo quyền xem giá'}
+              </div>
+            </div>
+          ` : `
+            <div>
+              <div style="font-size: 0.825rem; color: var(--pmf-gray-500);">Theo phân quyền</div>
+              <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">
+                Tổng xe: ${order.totalAmount ? esc(formatMoney(order.totalAmount)) : 'Ẩn theo quyền'}
               </div>
             </div>
           `;
@@ -595,6 +608,23 @@
       if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
     }
 
+    function renderOrdersErrorState(err) {
+      if (emptyState) emptyState.style.display = 'none';
+      if (countShown) countShown.textContent = '0';
+      if (countTotal) countTotal.textContent = '0';
+      if (tbody) {
+        const msg = esc(window.pmfApi ? window.pmfApi.formatApiError(err) : (err?.message || 'Không tải được danh sách đơn hàng.'));
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              <div style="font-weight: 700; margin-bottom: 0.35rem;">Không thể tải danh sách đơn hàng</div>
+              <div style="font-size: 0.875rem;">${msg}</div>
+            </td>
+          </tr>
+        `;
+      }
+    }
+
     async function fetchApiOrders(page = 1) {
       currentPage = page;
       const q = searchInput ? searchInput.value.trim() : '';
@@ -616,7 +646,7 @@
         totalPages = 1;
         updatePaginationControls();
         updateKpis([], 0);
-        renderOrders([]);
+        renderOrdersErrorState(err);
         showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được danh sách đơn hàng');
       }
     }
@@ -699,9 +729,35 @@
     if (nextBtn) nextBtn.addEventListener('click', () => { if (currentPage < totalPages) fetchApiOrders(currentPage + 1); });
 
     function openOrderActionModal(orderId) {
-      const order = currentOrders.find(o => o.id === orderId) || currentOrders[0];
+      const order = currentOrders.find(o => o.id === orderId);
       if (!order) return;
       const safeId = encodeURIComponent(order.id);
+      const caps = currentCaps || {};
+      const stLower = String(order.status || '').toLowerCase();
+      const canSeeWorkflow = Boolean(caps.isSale || caps.canReadApprovalsOrders);
+      const canPrintHandover = Boolean(caps.canPrintHandover && !['cancelled', 'canceled', 'deleted'].includes(stLower));
+
+      const links = [
+        `<a href="/orders/${safeId}" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+          <span>${canSeeWorkflow ? 'Xem chi tiết &amp; Duyệt 3 bước' : 'Xem chi tiết đơn hàng'}</span>
+        </a>`
+      ];
+      if (caps.canPrintReceipt) {
+        links.push(`<a href="/print/receipt/${safeId}" target="_blank" rel="noopener" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+          <span>In Biên nhận đặt cọc (Mẫu P1 A4)</span>
+        </a>`);
+      }
+      if (caps.canPrintContract) {
+        links.push(`<a href="/print/contract/${safeId}" target="_blank" rel="noopener" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+          <span>Xem &amp; In Hợp đồng mua bán 4 trang (Mẫu P2)</span>
+        </a>`);
+      }
+      if (canPrintHandover) {
+        links.push(`<a href="/print/handover/${safeId}" target="_blank" rel="noopener" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+          <span>Biên bản bàn giao xe 5 trang (Mẫu P3)</span>
+        </a>`);
+      }
+
       showModal({
         title: `Tùy chọn thao tác - Đơn ${order.orderNumber}`,
         bodyHtml: `
@@ -710,18 +766,7 @@
             Dòng xe: <strong>${esc(order.vehicleName)}</strong>
           </div>
           <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-            <a href="/orders/${safeId}" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
-              <span>Xem chi tiết &amp; Duyệt 3 bước</span>
-            </a>
-            <a href="/print/receipt/${safeId}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
-              <span>In Biên nhận đặt cọc (Mẫu P1 A4)</span>
-            </a>
-            <a href="/print/contract/${safeId}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
-              <span>Xem &amp; In Hợp đồng mua bán 4 trang (Mẫu P2)</span>
-            </a>
-            <a href="/print/handover/${safeId}" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
-              <span>Biên bản bàn giao xe 5 trang (Mẫu P3)</span>
-            </a>
+            ${links.join('')}
           </div>
         `,
         confirmText: 'Đóng'
@@ -756,24 +801,37 @@
     }
 
     document.addEventListener('DOMContentLoaded', async function () {
+      const createOrderBtn = document.getElementById('btn-create-order');
       if (!window.pmfApi) {
+        if (createOrderBtn) createOrderBtn.style.display = 'none';
         renderAuthRequiredState();
         return;
       }
       try {
         const session = await window.pmfApi.ensureSession();
         if (!session || !session.user) {
+          currentCaps = null;
+          if (createOrderBtn) createOrderBtn.style.display = 'none';
           renderAuthRequiredState();
           return;
         }
         isAuthenticated = true;
+        currentCaps = window.pmfApi.getCapabilities(session);
+        if (createOrderBtn) {
+          createOrderBtn.style.display = currentCaps.canCreateOrder ? 'inline-flex' : 'none';
+        }
+        if (!currentCaps.canReadOrders) {
+          renderOrdersErrorState({ status: 403, code: 'FORBIDDEN', message: 'Tài khoản chưa được phân vai trò để xem danh sách đơn hàng.' });
+          return;
+        }
         await loadLookupMaps(session);
         await fetchApiOrders(1);
       } catch (err) {
         currentOrders = [];
         totalOrdersCount = 0;
+        if (createOrderBtn) createOrderBtn.style.display = 'none';
         updateKpis([], 0);
-        renderOrders([]);
+        renderOrdersErrorState(err);
         showToast(window.pmfApi.formatApiError(err), 'error');
       }
     });

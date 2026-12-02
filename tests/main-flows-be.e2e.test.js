@@ -1595,8 +1595,9 @@ test('Main BE E2E: All 6 core workflows against real wired createApiRouter (no e
     const reg = await call('sale', 'POST', `/api/v1/orders/${o1Id}/registration-case`, { note: 'DK bien so' });
     assert.equal(reg.status, 201);
     const regId = reg.body.data.id;
-    let regEtag = reg.headers.etag;
+    let regEtag = (await call('admin', 'GET', `/api/v1/registration-cases/${regId}`)).headers.etag;
     regEtag = (await call('admin', 'POST', `/api/v1/registration-cases/${regId}/assign`, { assignedTo: IDS.dangky }, { ifMatch: regEtag })).headers.etag;
+    regEtag = (await call('dangky', 'GET', `/api/v1/registration-cases/${regId}`)).headers.etag;
     regEtag = (await call('dangky', 'POST', `/api/v1/registration-cases/${regId}/accept`, {}, { ifMatch: regEtag })).headers.etag;
     const regImg = await uploadFile('dangky', 'registration-result', 'plate.jpg', 'image/jpeg', JPG_BYTES);
     const regDone = await call('dangky', 'PATCH', `/api/v1/registration-cases/${regId}`, { licensePlate: '51K-12345', resultFileId: regImg, status: 'completed' }, { ifMatch: regEtag });
@@ -1878,7 +1879,9 @@ test('Main BE E2E: All 6 core workflows against real wired createApiRouter (no e
     const l1Get = await call('sale', 'GET', `/api/v1/orders/${l1.id}/bank-loan`);
     const l1Rev = await call('sale', 'PUT', `/api/v1/orders/${l1.id}/bank-loan`, { bankName: 'ACB', status: 'reviewing' }, { ifMatch: l1Get.headers.etag });
     assert.equal(l1Rev.status, 200);
-    const l1Rej = await call('sale', 'PUT', `/api/v1/orders/${l1.id}/bank-loan`, { status: 'rejected', note: 'Ngan hang tu choi ho so' }, { ifMatch: l1Rev.headers.etag });
+    const deniedSaleRejection = await call('sale', 'PUT', `/api/v1/orders/${l1.id}/bank-loan`, { status: 'rejected', note: 'Ngan hang tu choi ho so' }, { ifMatch: l1Rev.headers.etag });
+    assert.equal(deniedSaleRejection.status, 403);
+    const l1Rej = await call('ketoan', 'PUT', `/api/v1/orders/${l1.id}/bank-loan`, { status: 'rejected', note: 'Ngan hang tu choi ho so' }, { ifMatch: l1Rev.headers.etag });
     assert.equal(l1Rej.status, 200);
     assert.equal((await call('sale', 'GET', `/api/v1/orders/${l1.id}`)).body.data.status, 'cancelled');
     assert.equal(getState().vehicles.find(v => v.id === IDS.v4).availability_status, 'available');

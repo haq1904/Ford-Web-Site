@@ -1774,8 +1774,9 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
     const reg = await actors.sale.pmfApi.createRegistrationCase(o1Id, { note: 'DK bien so' });
     assert.equal(reg.status, 201);
     const regId = reg.data.id;
-    let regEtag = reg.etag;
+    let regEtag = (await actors.admin.pmfApi.getRegistrationCase(regId)).etag;
     regEtag = (await actors.admin.pmfApi.assignRegistrationCase(regId, IDS.dangky, regEtag)).etag;
+    regEtag = (await actors.dangky.pmfApi.getRegistrationCase(regId)).etag;
     regEtag = (await actors.dangky.pmfApi.acceptRegistrationCase(regId, regEtag)).etag;
 
     const regFile = new File([JPG_BYTES], 'plate.jpg', { type: 'image/jpeg' });
@@ -2123,7 +2124,7 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
 
     const l1Rev = await actors.sale.pmfApi.putBankLoan(l1.id, { bankName: 'ACB', status: 'reviewing' }, l1Get.etag);
     assert.equal(l1Rev.status, 200);
-    const l1Rej = await actors.sale.pmfApi.putBankLoan(l1.id, { status: 'rejected', note: 'Ngan hang tu choi ho so' }, l1Rev.etag);
+    const l1Rej = await actors.ketoan.pmfApi.putBankLoan(l1.id, { status: 'rejected', note: 'Ngan hang tu choi ho so' }, l1Rev.etag);
     assert.equal(l1Rej.status, 200);
     assert.equal((await actors.sale.pmfApi.getOrder(l1.id)).data.status, 'cancelled');
     assert.equal(getState().vehicles.find(v => v.id === IDS.v4).availability_status, 'available');

@@ -27,7 +27,7 @@
         <a href="/handover" class="btn btn-outline" style="text-decoration: none; min-height: 44px; display: inline-flex; align-items: center;">
           &larr; Hàng Chờ Bàn Giao
         </a>
-        <button type="button" class="btn btn-primary" id="btn-sign-pdi" style="min-height: 44px;">
+        <button type="button" class="btn btn-primary" id="btn-sign-pdi" style="display: none; min-height: 44px;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
@@ -93,13 +93,13 @@
         <div id="stage-a-inspection-info" style="font-size: 0.85rem; color: var(--pmf-gray-700); margin-bottom: 0.85rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;"></div>
 
         <div id="stage-a-actions" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end;">
-          <div id="stage-a-upload-wrap" style="flex: 1; min-width: min(100%, 240px);">
+          <div id="stage-a-upload-wrap" style="display: none; flex: 1; min-width: min(100%, 240px);">
             <label for="input-inspection-photo" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">
               Ảnh kiểm tra xe (PNG / JPEG):
             </label>
             <input type="file" id="input-inspection-photo" accept="image/png,image/jpeg" class="form-input" style="width: 100%; min-height: 44px; font-size: 16px; padding: 0.45rem 0.65rem; background: #fff;">
           </div>
-          <button type="button" class="btn btn-primary" id="btn-confirm-inspection" style="min-height: 44px;">
+          <button type="button" class="btn btn-primary" id="btn-confirm-inspection" style="display: none; min-height: 44px;">
             Xác nhận kiểm tra xe đạt
           </button>
           <button type="button" class="btn btn-outline" id="btn-send-to-registration" style="display: none; min-height: 44px; color: var(--pmf-ford-blue); border-color: var(--pmf-ford-blue);">
@@ -131,7 +131,7 @@
 
         <div id="stage-b-signed-doc-info" style="font-size: 0.85rem; color: var(--pmf-gray-700); margin-bottom: 0.85rem;"></div>
 
-        <div id="stage-b-actions" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0.75rem; align-items: end; padding-top: 0.75rem; border-top: 1px dashed var(--pmf-gray-200);">
+        <div id="stage-b-actions" style="display: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0.75rem; align-items: end; padding-top: 0.75rem; border-top: 1px dashed var(--pmf-gray-200);">
           <div id="stage-b-upload-wrap">
             <label for="input-signed-handover-file" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">
               Tải scan biên bản bàn giao đã ký (PDF/PNG/JPEG):
@@ -444,7 +444,12 @@
       }
     }
 
+    function canWriteHandover() {
+      return Boolean(window.pmfApi?.hasRole('sale') && activeOrder?.saleId && activeOrder.saleId === currentSession?.user?.id);
+    }
+
     function renderStageA(locked) {
+      locked = locked || !canWriteHandover();
       const stageABadge = document.getElementById('stage-a-status-badge');
       const stageAInfo = document.getElementById('stage-a-inspection-info');
       const uploadWrap = document.getElementById('stage-a-upload-wrap');
@@ -521,6 +526,7 @@
     }
 
     function renderStageB(locked) {
+      locked = locked || !canWriteHandover();
       const gatesEl = document.getElementById('handover-readiness-gates');
       const blockersEl = document.getElementById('handover-readiness-blockers');
       const errEl = document.getElementById('handover-readiness-error');
@@ -653,7 +659,7 @@
         }
         if (btnPassAll) btnPassAll.style.display = '';
         if (btnComplete) {
-          btnComplete.disabled = Boolean(readinessError || !activeHandover || isUnconfigured);
+          btnComplete.disabled = Boolean(readinessError || !activeHandover || isUnconfigured || activeReadiness?.ready !== true);
         }
       }
     }
@@ -667,6 +673,7 @@
 
       if (readinessPanel) readinessPanel.style.display = 'block';
       const locked = isHandoverLocked();
+      const readOnly = locked || !canWriteHandover();
 
       if (lockedBanner) {
         if (locked) {
@@ -726,7 +733,7 @@
             row.className = 'pmf-pdi-checkbox';
             if (locked) row.style.cursor = 'default';
             row.innerHTML = `
-              <input type="checkbox" class="api-pdi-item-checkbox" data-item-id="${escapeHtml(item.id)}" ${isPassed ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+              <input type="checkbox" class="api-pdi-item-checkbox" data-item-id="${escapeHtml(item.id)}" ${isPassed ? 'checked' : ''} ${readOnly ? 'disabled' : ''}>
               <div>
                 <div class="pdi-title">[${escapeHtml(item.itemCode)}] ${escapeHtml(item.description)}</div>
                 <div class="pdi-desc">Kết quả: <strong>${escapeHtml(item.result ? trStatus(item.result) : 'Chờ kiểm tra')}</strong>${item.note ? ' • ' + escapeHtml(item.note) : ''}</div>
@@ -735,7 +742,7 @@
             listEl.appendChild(row);
           });
 
-          if (!locked) {
+          if (!readOnly) {
             listEl.querySelectorAll('.api-pdi-item-checkbox').forEach(ch => {
               ch.addEventListener('change', async function () {
                 const itemId = this.getAttribute('data-item-id');
@@ -762,7 +769,9 @@
       updatePdiProgress();
     }
 
-    async function loadOrderSignedHandoverDocument(orderId) {
+    let handoverSelectionSeq = 0;
+
+    async function loadOrderSignedHandoverDocument(orderId, selectionSeq) {
       attachedSignedDocId = null;
       attachedSignedVersion = null;
       if (!orderId) return;
@@ -774,7 +783,7 @@
         const verRes = await window.pmfApi.listDocumentVersions(hoDoc.id);
         const versions = Array.isArray(verRes?.data) ? verRes.data : [];
         const signedVer = versions.find(v => v.isSigned === true);
-        if (signedVer) {
+        if (signedVer && selectionSeq === handoverSelectionSeq) {
           attachedSignedDocId = hoDoc.id;
           attachedSignedVersion = signedVer;
         }
@@ -784,6 +793,12 @@
     }
 
     async function selectHandover(handoverId) {
+      const selectionSeq = ++handoverSelectionSeq;
+      activeHandover = null;
+      activeOrder = null;
+      activeReadiness = null;
+      activeChecklist = [];
+      renderReadinessAndChecklist();
       showBanner('');
       readinessError = null;
       activeRegistrationCase = null;
@@ -810,6 +825,7 @@
           window.pmfApi.getHandoverChecklist(handoverId),
         ]);
 
+        if (selectionSeq !== handoverSelectionSeq) return;
         if (hoRes.status === 'fulfilled' && hoRes.value?.data) {
           activeHandover = { ...hoRes.value.data, orderCode: cached?.orderCode || hoRes.value.data.orderId?.slice(0, 8) };
           activeHandoverEtag = hoRes.value.etag || null;
@@ -839,8 +855,9 @@
           const [orderRes, regRes] = await Promise.allSettled([
             window.pmfApi.getOrder(activeHandover.orderId),
             window.pmfApi.getRegistrationCases({ orderId: activeHandover.orderId, pageSize: 10 }),
-            loadOrderSignedHandoverDocument(activeHandover.orderId),
+            loadOrderSignedHandoverDocument(activeHandover.orderId, selectionSeq),
           ]);
+          if (selectionSeq !== handoverSelectionSeq) return;
           if (orderRes.status === 'fulfilled' && orderRes.value?.data) {
             activeOrder = orderRes.value.data;
             activeOrderEtag = orderRes.value.etag || null;
@@ -855,6 +872,7 @@
 
         renderReadinessAndChecklist();
       } catch (err) {
+        if (selectionSeq !== handoverSelectionSeq) return;
         readinessError = notifyError(err, 'Không thể tải dữ liệu bàn giao');
         activeReadiness = null;
         renderReadinessAndChecklist();
@@ -1146,7 +1164,7 @@
       const btnComplete = document.getElementById('btn-complete-handover');
       if (btnComplete) {
         btnComplete.addEventListener('click', async function () {
-          if (!activeHandover || isHandoverLocked() || readinessError) return;
+          if (!activeHandover || !canWriteHandover() || isHandoverLocked() || readinessError || activeReadiness?.ready !== true) return;
           const signedDocumentId = activeHandover.signedDocumentId || attachedSignedDocId;
           if (!signedDocumentId) {
             notifyError({ code: 'VALIDATION_ERROR', message: 'Vui lòng tải lên biên bản bàn giao đã ký trước khi xác nhận bàn giao xe.' }, 'Thiếu biên bản đã ký');

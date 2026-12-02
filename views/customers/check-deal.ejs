@@ -58,6 +58,10 @@
         Nhập Số Điện Thoại Để Kiểm Tra Trùng Lặp
       </h2>
 
+      <%
+        const _cdSsrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false };
+      %>
+      <div id="check-deal-scope-notice" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: 10px; background: var(--pmf-warning-bg); border: 1px solid #fcd34d; color: #92400e; font-size: 0.875rem;"></div>
       <form id="check-deal-form" onsubmit="return false;" style="display: flex; flex-direction: column; gap: 1rem;">
         <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
           <div style="flex: 1; min-width: 280px; position: relative;">
@@ -81,8 +85,8 @@
           </button>
         </div>
 
-        <!-- Thử nghiệm nhanh các số mẫu -->
-        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.825rem; color: var(--pmf-gray-500);">
+        <!-- Thử nghiệm nhanh các số mẫu (chỉ hiển thị ở chế độ xem trước chưa đăng nhập) -->
+        <div id="quick-sample-box" style="display: <%= _cdSsrAuth.authenticated ? 'none' : 'flex' %>; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.825rem; color: var(--pmf-gray-500);">
           <span>Gợi ý thử nhanh dữ liệu mẫu:</span>
           <button type="button" class="btn-quick-sample" data-phone="0903123456" style="display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; background: var(--pmf-error-bg); color: var(--pmf-error); border: 1px solid var(--pmf-error-border); border-radius: 9999px; padding: 0.45rem 1rem; font-size: 0.825rem; cursor: pointer; font-weight: 600;">
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
@@ -165,7 +169,7 @@
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Lý Do Khiếu Nại Quyền Tiếp Cận</label>
-        <select id="dispute-reason" class="pmf-filter-select" style="width: 100%;">
+        <select id="dispute-reason" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;">
           <option value="EXPIRED_DEAL">Nhân viên phụ trách hiện tại đã quá 30 ngày không tương tác</option>
           <option value="CUSTOMER_CALLED_ME">Khách hàng chủ động liên hệ tôi yêu cầu báo giá mới</option>
           <option value="ACQUAINTANCE">Khách hàng là người quen / đối tác trực tiếp của tôi</option>
@@ -180,8 +184,8 @@
     </div>
 
     <div class="pmf-modal-footer">
-      <button type="button" class="btn btn-outline" id="btn-cancel-dispute">Hủy Bỏ</button>
-      <button type="button" class="btn btn-primary" id="btn-submit-dispute" style="background: var(--pmf-warning); border-color: var(--pmf-warning); color: #ffffff;">
+      <button type="button" class="btn btn-outline" id="btn-cancel-dispute" style="min-height: 44px;">Hủy Bỏ</button>
+      <button type="button" class="btn btn-primary" id="btn-submit-dispute" style="min-height: 44px; background: var(--pmf-warning); border-color: var(--pmf-warning); color: #ffffff;">
         Gửi Đề Xuất Phân Xử
       </button>
     </div>
@@ -228,6 +232,10 @@
     ];
 
     let isAuthenticated = false;
+    let currentCaps = null;
+    let canReadCustomers = false;
+    let canCheckDeal = false;
+    let canCreateOrder = false;
     let recentChecks = [];
     let currentConflictData = null;
 
@@ -300,19 +308,55 @@
 
     async function init() {
       let session = null;
+      const sampleBox = document.getElementById('quick-sample-box');
+      const scopeNotice = document.getElementById('check-deal-scope-notice');
+
       if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
         try {
           session = await window.pmfApi.ensureSession();
         } catch (err) {
+          isAuthenticated = true;
+          canReadCustomers = false;
+          canCheckDeal = false;
+          canCreateOrder = false;
+          if (sampleBox) sampleBox.style.display = 'none';
+          if (submitBtn) submitBtn.disabled = true;
+          if (scopeNotice) {
+            scopeNotice.style.display = 'block';
+            scopeNotice.textContent = window.pmfApi.formatApiError(err);
+          }
           showToast(window.pmfApi.formatApiError(err), 'error');
+          renderHistory();
+          return;
         }
       }
 
       if (session && session.user) {
         isAuthenticated = true;
+        currentCaps = window.pmfApi.getCapabilities(session);
+        canReadCustomers = Boolean(currentCaps.canReadCustomers);
+        canCheckDeal = Boolean(currentCaps.canCheckDeal);
+        canCreateOrder = Boolean(currentCaps.canCreateOrder);
+        if (sampleBox) sampleBox.style.display = 'none';
         recentChecks = [];
+
+        if (!canReadCustomers) {
+          if (submitBtn) submitBtn.disabled = true;
+          if (scopeNotice) {
+            scopeNotice.style.display = 'block';
+            scopeNotice.textContent = 'Tài khoản chưa được phân vai trò để tra cứu khách hàng hoặc deal.';
+          }
+        } else if (!canCheckDeal && scopeNotice) {
+          scopeNotice.style.display = 'block';
+          scopeNotice.innerHTML = '<strong>Phạm vi vai trò:</strong> Tài khoản hiện tại chỉ kiểm tra trùng hồ sơ khách hàng trong phạm vi được cấp, không có quyền tra cứu lịch sử Deal LMS.';
+        }
       } else {
         isAuthenticated = false;
+        currentCaps = null;
+        canReadCustomers = false;
+        canCheckDeal = false;
+        canCreateOrder = false;
+        if (sampleBox) sampleBox.style.display = 'flex';
         recentChecks = MOCK_RECENT_CHECKS.slice();
       }
 
@@ -363,19 +407,26 @@
         return;
       }
 
+      if (!canReadCustomers) {
+        showToast('Tài khoản hiện tại không có quyền tra cứu khách hàng.', 'error');
+        return;
+      }
+
       if (submitBtn) submitBtn.disabled = true;
       try {
-        const [custSettled, dealSettled] = await Promise.allSettled([
-          window.pmfApi.checkCustomerDuplicate({ phone: cleanPhone }),
-          window.pmfApi.checkDealDuplicate(cleanPhone)
-        ]);
+        const custPromise = window.pmfApi.checkCustomerDuplicate({ phone: cleanPhone });
+        const dealPromise = canCheckDeal
+          ? window.pmfApi.checkDealDuplicate(cleanPhone)
+          : Promise.reject({ status: 403, code: 'FORBIDDEN', message: 'Vai trò hiện tại không có quyền tra cứu Deal LMS.' });
+
+        const [custSettled, dealSettled] = await Promise.allSettled([custPromise, dealPromise]);
 
         const custData = custSettled.status === 'fulfilled' ? (custSettled.value?.data || null) : null;
         const custErr = custSettled.status === 'rejected' ? custSettled.reason : null;
         const dealData = dealSettled.status === 'fulfilled' ? (dealSettled.value?.data || null) : null;
         const dealErr = dealSettled.status === 'rejected' ? dealSettled.reason : null;
 
-        if (dealErr) {
+        if (canCheckDeal && dealErr) {
           showToast(formatErrorVi(dealErr), 'error', 'Lỗi kiểm tra trùng');
         }
         if (custErr) {
@@ -477,9 +528,9 @@
                   ${custBlockHtml}
                   ${dealBlockHtml}
                 </div>
-                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                  <button type="button" id="btn-open-dispute-modal" class="btn btn-outline" style="border-color: var(--pmf-error); color: var(--pmf-error); min-height: 44px;">
-                    <span>Gửi Yêu Cầu Quản Lý Giải Quyết Tranh Chấp</span>
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                  <button type="button" id="btn-open-dispute-modal" class="btn btn-outline" style="border-color: var(--pmf-error); color: var(--pmf-error); min-height: 44px;" disabled title="Chức năng tranh chấp chưa được kích hoạt trên máy chủ">
+                    <span>Tranh chấp / Chuyển nhượng (Chưa kích hoạt — Liên hệ Quản lý)</span>
                   </button>
                 </div>
               </div>
@@ -541,12 +592,14 @@
                 ${custBlockHtml}
                 ${dealBlockHtml}
               </div>
+              ${canCreateOrder ? `
               <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
                 <a href="/orders/create?phone=${encodeURIComponent(phone)}" class="btn btn-primary" style="min-height: 44px; background: var(--pmf-success); border-color: var(--pmf-success);">
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                   <span>+ Tạo Đơn Hàng Mới Cho Khách Này</span>
                 </a>
               </div>
+              ` : ''}
             </div>
           </div>
         </div>
@@ -690,17 +743,17 @@
             </td>
 
             <td data-label="Hành Động" style="text-align: center;">
-              ${isConflict ? `
-                <button type="button" class="btn btn-outline btn-re-dispute" data-phone="${escapeHtml(item.phone)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem; border-color: var(--pmf-error); color: var(--pmf-error);">
-                  Tranh chấp
-                </button>
-              ` : (isError ? `
+              ${isConflict ? (
+                isAuthenticated
+                  ? `<span style="font-size: 0.8rem; color: var(--pmf-error);">Liên hệ Quản lý</span>`
+                  : `<button type="button" class="btn btn-outline btn-re-dispute" data-phone="${escapeHtml(item.phone)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem; border-color: var(--pmf-error); color: var(--pmf-error);">Tranh chấp</button>`
+              ) : (isError ? `
                 <span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Chưa thể tạo đơn</span>
-              ` : `
-                <a href="/orders/create?phone=${encodeURIComponent(item.phone)}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
+              ` : (!isAuthenticated || canCreateOrder) ? `
+                <a href="/orders/create?phone=${encodeURIComponent(item.phone)}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem; display: inline-flex; align-items: center;">
                   Tạo đơn
                 </a>
-              `)}
+              ` : `<span style="font-size: 0.8rem; color: var(--pmf-gray-500);">Chỉ tra cứu</span>`)}
             </td>
           </tr>
         `;

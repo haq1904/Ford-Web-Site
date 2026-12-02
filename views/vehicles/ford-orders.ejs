@@ -22,8 +22,14 @@
         </p>
       </div>
 
+      <%
+        const _foSsrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, capabilities: {} };
+        const _foCaps = _foSsrAuth.capabilities || {};
+        const _foCanView = _foSsrAuth.authenticated && Boolean(_foCaps.canViewFordOrders);
+        const _foCanManage = _foSsrAuth.authenticated && Boolean(_foCaps.canManageFordOrders);
+      %>
       <div class="pmf-page-actions">
-        <button type="button" id="btn-export-payment-form" class="btn btn-outline">
+        <button type="button" id="btn-export-payment-form" class="btn btn-outline" style="<%= _foCanView ? '' : 'display: none;' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -31,7 +37,7 @@
           </svg>
           <span>Xuất Phiếu Thanh Toán</span>
         </button>
-        <button type="button" id="btn-open-create-ford-order" class="btn btn-primary">
+        <button type="button" id="btn-open-create-ford-order" class="btn btn-primary" style="<%= _foCanManage ? '' : 'display: none;' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -238,37 +244,8 @@
               </tr>
             </thead>
             <tbody id="create-ford-order-tbody">
-              <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
-                <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Ranger Wildtrak 4x4</td>
-                <td style="padding: 0.65rem 0.85rem;">Vàng Luxe, Đen Panther</td>
-                <td style="padding: 0.65rem 0.85rem; text-align: center;">
-                  <input type="number" class="pmf-search-input batch-qty-input" data-price="890000000" min="0" value="5" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-                </td>
-                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">890.000.000đ</td>
-              </tr>
-              <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
-                <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Everest Titanium+ 4WD</td>
-                <td style="padding: 0.65rem 0.85rem;">Trắng Tuyết, Đen Absolute</td>
-                <td style="padding: 0.65rem 0.85rem; text-align: center;">
-                  <input type="number" class="pmf-search-input batch-qty-input" data-price="1335000000" min="0" value="4" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-                </td>
-                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">1.335.000.000đ</td>
-              </tr>
-              <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
-                <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Territory Titanium X</td>
-                <td style="padding: 0.65rem 0.85rem;">Trắng Kim Cương, Đỏ Ruby</td>
-                <td style="padding: 0.65rem 0.85rem; text-align: center;">
-                  <input type="number" class="pmf-search-input batch-qty-input" data-price="845000000" min="0" value="3" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-                </td>
-                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">845.000.000đ</td>
-              </tr>
               <tr>
-                <td style="padding: 0.65rem 0.85rem; font-weight: 600;">Ford Transit Trend 16 Chỗ</td>
-                <td style="padding: 0.65rem 0.85rem;">Bạc Nhũ</td>
-                <td style="padding: 0.65rem 0.85rem; text-align: center;">
-                  <input type="number" class="pmf-search-input batch-qty-input" data-price="820000000" min="0" value="2" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
-                </td>
-                <td style="padding: 0.65rem 0.85rem; text-align: right; color: var(--pmf-gray-700); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-weight: 600;">820.000.000đ</td>
+                <td colspan="4" style="padding: 1rem; text-align: center; color: var(--pmf-gray-500);">Đang tải danh mục phiên bản &amp; màu sắc từ hệ thống...</td>
               </tr>
             </tbody>
           </table>
@@ -280,11 +257,11 @@
       <div style="background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100); border-radius: 12px; padding: 0.9rem 1.1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <div>
           <span style="font-size: 0.85rem; color: var(--pmf-ford-blue);">Tổng số lượng xe đặt:</span>
-          <strong id="modal-total-qty" style="font-size: 1.15rem; color: var(--pmf-ford-blue); margin-left: 0.35rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">14 Xe</strong>
+          <strong id="modal-total-qty" style="font-size: 1.15rem; color: var(--pmf-ford-blue); margin-left: 0.35rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0 Xe</strong>
         </div>
         <div>
           <span style="font-size: 0.85rem; color: var(--pmf-ford-blue);">Tổng giá trị nhập dự kiến:</span>
-          <strong id="modal-total-wholesale" style="font-size: 1.2rem; color: var(--pmf-ford-blue); margin-left: 0.35rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">13.965.000.000 đ</strong>
+          <strong id="modal-total-wholesale" style="font-size: 1.2rem; color: var(--pmf-ford-blue); margin-left: 0.35rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0 đ</strong>
         </div>
       </div>
 
@@ -790,6 +767,19 @@
     function renderTable() {
       if (!tbody) return;
 
+      if (!isAuthenticated) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              <div style="font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.35rem;">Vui lòng đăng nhập để xem Đề nghị đặt xe Ford</div>
+              <div style="font-size: 0.85rem; margin-bottom: 1rem;">Chỉ Admin và Giám đốc có quyền xem hoặc xử lý tổng hợp đặt xe nhà máy.</div>
+              <a href="/login?next=/ford-orders" class="btn btn-primary" style="min-height: 44px; display: inline-flex; align-items: center;">Đăng Nhập Hệ Thống</a>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       if (isAuthenticated && listError) {
         tbody.innerHTML = `
           <tr>
@@ -963,9 +953,11 @@
                     <div><strong>Ngân hàng:</strong> ${escapeHtml(bankText)}</div>
                     <div><strong>Ghi chú:</strong> ${escapeHtml(d.note || '---')}</div>
                     <div><strong>Danh sách xe:</strong><ul style="margin: 0.35rem 0 0 1.25rem;">${itemsHtml || '<li>Chưa có dòng xe</li>'}</ul></div>
+                    ${canPrintPreview ? `
                     <div style="margin-top: 0.35rem; padding-top: 0.5rem; border-top: 1px solid var(--pmf-gray-200);">
                       <a href="/print/ford-order/${encodeURIComponent(d.id)}" target="_blank" rel="noopener" class="btn btn-outline" style="min-height: 44px; display: inline-flex; align-items: center;">Mở Biểu Mẫu In (DPR)</a>
                     </div>
+                    ` : ''}
                   </div>
                 `,
                 confirmText: 'Đóng'
@@ -1181,8 +1173,8 @@
     });
 
     async function handleExportBatch(id, code, triggerBtn) {
-      if (!isAuthenticated) {
-        showToast('Vui lòng đăng nhập để xuất Phiếu Đề Nghị Đặt Xe.', 'warning');
+      if (!isAuthenticated || !isAdmin) {
+        showToast('Chỉ Admin mới có quyền xuất file Excel Phiếu Đề Nghị Đặt Xe.', 'error');
         return;
       }
 
@@ -1265,6 +1257,10 @@
 
     // Modal Create
     createBtn?.addEventListener('click', () => {
+      if (!isAuthenticated || !isAdmin) {
+        showToast('Chỉ Admin mới có quyền tạo phiếu đề nghị đặt xe Ford.', 'error');
+        return;
+      }
       const errEl = document.getElementById('create-ford-order-error');
       if (errEl) errEl.style.display = 'none';
       editingBatchId = null;
@@ -1336,9 +1332,9 @@
     });
 
     submitCreateBtn?.addEventListener('click', async function () {
-      if (!isAuthenticated) {
+      if (!isAuthenticated || !isAdmin) {
         closeCreateModal();
-        showToast('Vui lòng đăng nhập với quyền Admin để lưu đề nghị đặt xe.', 'warning', 'Chưa đăng nhập');
+        showToast('Chỉ Admin mới có quyền lưu đề nghị đặt xe.', 'error');
         return;
       }
 
@@ -1410,8 +1406,8 @@
     });
 
     exportBtn?.addEventListener('click', async function () {
-      if (!isAuthenticated) {
-        showToast('Vui lòng đăng nhập với quyền Admin hoặc Giám đốc để xem hoặc xuất Phiếu Thanh Toán Ford VN.', 'warning');
+      if (!isAuthenticated || (!isAdmin && !isManager)) {
+        showToast('Chỉ Admin hoặc Giám đốc mới có quyền xem hoặc xuất Phiếu Thanh Toán Ford VN.', 'error');
         return;
       }
 
@@ -1420,6 +1416,7 @@
         return;
       }
 
+      const approvedBatches = batches.filter(b => b.status === 'approved');
       const optionsHtml = [
         '<option value="">-- Chọn đợt đặt xe --</option>',
         ...batches.map(b => `<option value="${escapeHtml(b.id)}" ${selectedBatchId === b.id ? 'selected' : ''}>${escapeHtml(b.code)} (${escapeHtml(STATUS_MAP[b.status]?.label || translateStatus(b.status))})</option>`)
@@ -1438,7 +1435,7 @@
                 <label for="ford-export-action" style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Hành Động</label>
                 <select id="ford-export-action" class="pmf-filter-select" style="width: 100%; font-size: 16px;">
                   <option value="print">Mở trang xem trước &amp; in (/print/ford-order/:id)</option>
-                  ${isAdmin ? '<option value="xlsx">Xuất trực tiếp file Excel (.xlsx) với If-Match</option>' : ''}
+                  ${isAdmin && approvedBatches.length > 0 ? '<option value="xlsx">Xuất trực tiếp file Excel (.xlsx) với phiếu đã duyệt</option>' : ''}
                 </select>
               </div>
             </div>
@@ -1456,7 +1453,11 @@
             renderTable();
             const chosen = batches.find(b => b.id === targetId);
             if (actionEl?.value === 'xlsx' && isAdmin) {
-              await handleExportBatch(targetId, chosen?.code || targetId, exportBtn);
+              if (!chosen || chosen.status !== 'approved') {
+                showToast('Chỉ được xuất Excel sau khi Giám đốc duyệt bản tổng hợp.', 'warning');
+                return false;
+              }
+              await handleExportBatch(targetId, chosen.code || targetId, exportBtn);
             } else {
               window.open(`/print/ford-order/${encodeURIComponent(targetId)}`, '_blank', 'noopener');
             }
@@ -1506,20 +1507,45 @@
         try {
           session = await window.pmfApi.ensureSession();
         } catch (err) {
+          isAuthenticated = true;
+          isAdmin = false;
+          isManager = false;
+          listError = err;
+          if (createBtn) createBtn.style.display = 'none';
+          if (exportBtn) exportBtn.style.display = 'none';
+          if (procurementNoteEl) procurementNoteEl.style.display = 'none';
+          updateKpis();
+          renderTable();
           showToast(window.pmfApi.formatApiError(err), 'error');
+          return;
         }
       }
 
       if (session && session.user) {
         isAuthenticated = true;
-        isAdmin = typeof window.pmfApi.hasRole === 'function' ? window.pmfApi.hasRole('admin') : false;
-        isManager = typeof window.pmfApi.hasRole === 'function' ? window.pmfApi.hasRole('manager') : false;
+        const caps = window.pmfApi.getCapabilities(session);
+        isAdmin = Boolean(caps.canManageFordOrders);
+        isManager = Boolean(caps.canDecideFordOrders);
+        const canView = Boolean(caps.canViewFordOrders);
+
         if (procurementNoteEl) {
-          procurementNoteEl.style.display = 'block';
+          procurementNoteEl.style.display = canView ? 'block' : 'none';
         }
-        if (createBtn && !isAdmin) {
-          createBtn.style.display = 'none';
+        if (createBtn) {
+          createBtn.style.display = isAdmin ? 'inline-flex' : 'none';
         }
+        if (exportBtn) {
+          exportBtn.style.display = canView ? 'inline-flex' : 'none';
+        }
+
+        if (!canView) {
+          listError = { status: 403, code: 'FORBIDDEN', message: 'Chỉ Admin hoặc Giám đốc mới có quyền xem và xử lý Đề nghị đặt xe Ford.' };
+          updateKpis();
+          renderPagination();
+          renderTable();
+          return;
+        }
+
         await loadFordOrders();
         return;
       }
@@ -1527,7 +1553,10 @@
       isAuthenticated = false;
       isAdmin = false;
       isManager = false;
-      batches = MOCK_FORD_BATCHES.slice();
+      if (createBtn) createBtn.style.display = 'none';
+      if (exportBtn) exportBtn.style.display = 'none';
+      if (procurementNoteEl) procurementNoteEl.style.display = 'none';
+      batches = [];
       updateKpis();
       renderPagination();
       renderTable();

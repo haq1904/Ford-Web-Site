@@ -38,7 +38,7 @@ test('Visual chart library, styles, and all 5 chart groups render across 7 views
     id: 'user-admin-charts',
     username: 'admin',
     fullName: 'Quản Trị Viên',
-    roles: ['admin'],
+    roles: ['manager'],
   });
   const config = {
     secure: false,

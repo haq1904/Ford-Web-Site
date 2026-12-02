@@ -39,7 +39,7 @@
 
     <!-- 1. LƯỚI CHỈ SỐ HÀNG CHỜ PHÊ DUYỆT -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.25rem;">
-      <div class="pmf-kpi-card">
+      <div class="pmf-kpi-card" style="display: none;">
         <div>
           <div class="pmf-kpi-header">
             <span class="pmf-kpi-title">Duyệt Đơn Hàng (3 Bước)</span>
@@ -54,7 +54,7 @@
         </div>
       </div>
 
-      <div class="pmf-kpi-card">
+      <div class="pmf-kpi-card" style="display: none;">
         <div>
           <div class="pmf-kpi-header">
             <span class="pmf-kpi-title">Đề Xuất &amp; Ngoại Lệ Xe</span>
@@ -69,7 +69,7 @@
         </div>
       </div>
 
-      <div class="pmf-kpi-card">
+      <div class="pmf-kpi-card" style="display: none;">
         <div>
           <div class="pmf-kpi-header">
             <span class="pmf-kpi-title">Xóa Mềm &amp; Hoàn Tiền</span>
@@ -84,7 +84,7 @@
         </div>
       </div>
 
-      <div class="pmf-kpi-card">
+      <div class="pmf-kpi-card" style="display: none;">
         <div>
           <div class="pmf-kpi-header">
             <span class="pmf-kpi-title">Đặt Xe Ford</span>
@@ -102,27 +102,27 @@
 
     <!-- 2. 6-TAB WORKFLOW HUB -->
     <div class="pmf-workflow-tabs" id="hub-tabs" role="tablist" aria-label="Hàng chờ phê duyệt nghiệp vụ">
-      <button type="button" role="tab" aria-selected="true" class="pmf-workflow-tab active" data-tab="orders" id="tab-orders">
+      <button type="button" role="tab" aria-selected="true" class="pmf-workflow-tab active" data-tab="orders" id="tab-orders" hidden style="display: none;">
         <span>1. Duyệt đơn 3 bước</span>
         <span class="pmf-tab-badge" id="badge-orders">0</span>
       </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="proposals" id="tab-proposals">
+      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="proposals" id="tab-proposals" hidden style="display: none;">
         <span>2. Đề xuất &amp; Ngoại lệ xe (FIFO)</span>
         <span class="pmf-tab-badge" id="badge-proposals">0</span>
       </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="deletions" id="tab-deletions">
+      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="deletions" id="tab-deletions" hidden style="display: none;">
         <span>3. Xóa mềm đơn</span>
         <span class="pmf-tab-badge" id="badge-deletions">0</span>
       </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="refunds" id="tab-refunds">
+      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="refunds" id="tab-refunds" hidden style="display: none;">
         <span>4. Hoàn tiền</span>
         <span class="pmf-tab-badge" id="badge-refunds">0</span>
       </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="procurement" id="tab-procurement">
+      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="procurement" id="tab-procurement" hidden style="display: none;">
         <span>5. Tổng hợp đặt xe Ford</span>
         <span class="pmf-tab-badge" id="badge-procurement">0</span>
       </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="other" id="tab-other">
+      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="other" id="tab-other" hidden style="display: none;">
         <span>6. Đề xuất khác (Chỉ đọc)</span>
         <span class="pmf-tab-badge" id="badge-other">0</span>
       </button>
@@ -344,6 +344,12 @@
       }
     }
 
+    function allowedTabs() {
+      if (!state.isAuthenticated || !window.pmfApi) return [];
+      const c = window.pmfApi.getCapabilities(state.session);
+      return TAB_KEYS.filter(k => ({ orders: c.canReadApprovalsOrders, proposals: c.canReadProposals, deletions: c.canReadDeletions, refunds: c.canReadRefunds, procurement: c.canViewFordOrders, other: c.canReadApprovalsOther })[k]);
+    }
+
     function syncTabButtons() {
       document.querySelectorAll('#hub-tabs .pmf-workflow-tab').forEach(btn => {
         const active = btn.getAttribute('data-tab') === state.activeTab;
@@ -369,7 +375,7 @@
       if (pEl) pEl.textContent = `${state.totals.proposals || state.data.proposals.length} Đề xuất`;
       const delCount = state.totals.deletions || state.data.deletions.length;
       const refCount = state.totals.refunds || state.data.refunds.length;
-      if (drEl) drEl.textContent = `${delCount} Xóa / ${refCount} Hoàn`;
+      if (drEl) drEl.textContent = allowedTabs().includes('deletions') ? `${delCount} Xóa / ${refCount} Hoàn` : `${refCount} Hoàn`;
       if (prEl) prEl.textContent = `${state.totals.procurement || state.data.procurement.length} Phiếu`;
     }
 
@@ -480,7 +486,7 @@
         updateSummaryBadges();
         return;
       }
-      await Promise.allSettled(TAB_KEYS.map(k => fetchTab(k)));
+      await Promise.allSettled(allowedTabs().map(k => fetchTab(k)));
       updateSummaryBadges();
       renderActiveTab();
     }
@@ -538,9 +544,9 @@
       if (tab === 'orders') {
         extraControls = `
           <select id="hub-order-step-select" class="pmf-filter-select" aria-label="Bước duyệt đơn hàng" style="min-height: 44px; font-size: 16px;">
-            <option value="1" ${state.orderStep === 1 ? 'selected' : ''}>Bước 1 — Kế toán</option>
-            <option value="2" ${state.orderStep === 2 ? 'selected' : ''}>Bước 2 — Admin</option>
-            <option value="3" ${state.orderStep === 3 ? 'selected' : ''}>Bước 3 — Giám đốc</option>
+            ${(hasRole('accountant') || hasRole('manager')) ? `<option value="1" ${state.orderStep === 1 ? 'selected' : ''}>Bước 1 — Kế toán</option>` : ''}
+            ${(hasRole('admin') || hasRole('manager')) ? `<option value="2" ${state.orderStep === 2 ? 'selected' : ''}>Bước 2 — Admin</option>` : ''}
+            ${hasRole('manager') ? `<option value="3" ${state.orderStep === 3 ? 'selected' : ''}>Bước 3 — Giám đốc</option>` : ''}
           </select>
         `;
         notice.style.display = 'block';
@@ -1937,10 +1943,26 @@
         else if (hasRole('manager')) state.orderStep = 3;
       }
 
+      const allowed = allowedTabs();
+      for (const [id, show] of [
+        ['kpi-hub-orders', allowed.includes('orders')],
+        ['kpi-hub-proposals', allowed.includes('proposals')],
+        ['kpi-hub-del-refund', allowed.includes('deletions') || allowed.includes('refunds')],
+        ['kpi-hub-procurement', allowed.includes('procurement')],
+      ]) {
+        const card = document.getElementById(id)?.closest('.pmf-kpi-card');
+        if (card) card.style.display = show ? '' : 'none';
+      }
+      const combinedKpi = document.getElementById('kpi-hub-del-refund');
+      const combinedTitle = combinedKpi?.closest('.pmf-kpi-card')?.querySelector('.pmf-kpi-title');
+      if (combinedTitle && !allowed.includes('deletions')) combinedTitle.textContent = 'Hoàn tiền';
+      if (!allowed.includes(state.activeTab)) state.activeTab = allowed[0] || '';
       document.querySelectorAll('#hub-tabs .pmf-workflow-tab').forEach(btn => {
+        btn.hidden = !allowed.includes(btn.getAttribute('data-tab'));
+        btn.style.display = btn.hidden ? 'none' : '';
         btn.addEventListener('click', function () {
           const nextTab = this.getAttribute('data-tab');
-          if (!nextTab || !TAB_KEYS.includes(nextTab)) return;
+          if (!nextTab || !allowedTabs().includes(nextTab)) return;
           state.activeTab = nextTab;
           if (window.location.hash !== '#' + nextTab) {
             window.history.replaceState(null, '', '#' + nextTab);
@@ -1952,6 +1974,7 @@
       window.addEventListener('hashchange', () => {
         const prev = state.activeTab;
         setTabFromHash();
+        if (!allowedTabs().includes(state.activeTab)) state.activeTab = prev;
         if (state.activeTab !== prev) loadActiveTab(true);
       });
 
@@ -1960,7 +1983,13 @@
         refreshHubBtn.addEventListener('click', () => refreshAllCounts());
       }
 
-      await refreshAllCounts();
+      syncTabButtons();
+      if (allowed.length) await refreshAllCounts();
+      else {
+        showBanner(state.isAuthenticated ? 'Tài khoản chưa được cấp quyền xem hàng chờ phê duyệt.' : 'Vui lòng đăng nhập để xem hàng chờ phê duyệt.');
+        const tbody = document.getElementById('hub-table-body');
+        if (tbody) tbody.innerHTML = '';
+      }
     });
   })();
 </script>

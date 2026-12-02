@@ -15,6 +15,19 @@ function setup(){
  const write=async(d,fn)=>{if(d.requiresKey&&!d.key)throw new Error('KEY_REQUIRED');return fn(client)};
  return {state,policy,service:createRegistrationService({store,policy,files,audit,write})};
 }
+test('registration responses expose record-specific actions without granting writes',async()=>{
+ const {policy,service}=setup();
+ policy.canAssign=async()=>false;policy.canUpdate=async()=>true;policy.canCreateItem=async()=>false;
+ policy.canUpdateItem=async()=>false;policy.canSubmitItem=async()=>true;
+ const record=await service.get(actor,id);
+ assert.deepEqual(record.data.actionCapabilities,{assign:false,update:true,updateResult:false,createItem:false});
+ const list=await service.items(actor,id,{});
+ assert.deepEqual(list.data[0].actionCapabilities,{review:false,submit:true});
+ policy.canUpdate=async()=>false;
+ const changed=await service.get(actor,id);
+ assert.notEqual(changed.etag,record.etag);
+ await assert.rejects(service.change(actor,id,{note:'test'},record.etag,id),e=>e.status===412);
+});
 test('service requires fail-closed dependencies and valid scoped reads',async()=>{
  assert.throws(()=>createRegistrationService({}),/dependencies/);assert.throws(()=>createRegistrationRouter({}),/security/);
  const {state,service}=setup();const result=await service.list(actor,{});assert.equal(result.data.length,1);assert.equal(result.data[0].resultFileId,undefined);

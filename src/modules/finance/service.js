@@ -27,13 +27,14 @@ function createFinanceService({store,authorize,authorizeOrder,verifyFile,canView
   async putLoan(actor,orderId,body,ifMatch,key){
    await scope(actor,'loan.write');id(orderId,'orderId');id(key,'Idempotency-Key');object(body,['bankName','status','approvalNoticeFileId','approvalNoticeDate','expectedFinancedAmount','note']);
    text(body.status,'status',50);if(body.status==='disbursed')throw new ApiError(422,'BUSINESS_RULE_UNMET','Giai ngan chi duoc xac nhan qua thanh toan.');
+   if(body.status==='rejected')await scope(actor,'loan.reject');
    const d={status:body.status};for(const [k,max] of [['bankName',200],['note',10000]])if(body[k]!==undefined)d[k]=body[k]===null?null:text(body[k],k,max);
    if(body.approvalNoticeFileId!==undefined)d.approvalNoticeFileId=body.approvalNoticeFileId===null?null:id(body.approvalNoticeFileId,'approvalNoticeFileId');
    if(body.approvalNoticeDate!==undefined)d.approvalNoticeDate=body.approvalNoticeDate===null?null:date(body.approvalNoticeDate,'approvalNoticeDate');
    if(body.expectedFinancedAmount!==undefined)d.expectedFinancedAmount=body.expectedFinancedAmount===null?null:decimal(body.expectedFinancedAmount,'expectedFinancedAmount');
    if(!ifMatch)throw new ApiError(428,'PRECONDITION_REQUIRED','Can If-Match.');
    const row=await idempotency.run({actorId:actor,key,operation:'loan.put',resourceId:orderId,body,ifMatch},async tx=>{
-    await check(tx,actor,'loan.write',orderId);const order=await store.lockOrder(tx,orderId);if(!order)throw missing();await check(tx,actor,'loan.write',orderId);const old=await store.getLoan(orderId,tx,true);
+    if(d.status==='rejected')await scope(actor,'loan.reject');await check(tx,actor,'loan.write',orderId);const order=await store.lockOrder(tx,orderId);if(!order)throw missing();await check(tx,actor,'loan.write',orderId);const old=await store.getLoan(orderId,tx,true);
     if(old)version(ifMatch,old);else if(ifMatch!==absentLoanTag(orderId))throw new ApiError(412,'VERSION_CONFLICT','Ho so vay da thay doi.');
     await file(tx,actor,orderId,d.approvalNoticeFileId);
     if(typeof loanTransition!=='function'||await loanTransition(tx,actor,old,d,order)!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh chuyen trang thai vay.');

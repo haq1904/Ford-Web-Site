@@ -46,7 +46,8 @@
     const unreadCountBadge = document.getElementById('pmf-drawer-unread-count');
     const markAllBtn = document.getElementById('pmf-noti-mark-all-btn');
 
-    let currentRole = 'sale';
+    let currentRole = '';
+    let currentCaps = null;
     let sseConnection = null;
     let isAuthenticatedUser = false;
 
@@ -61,12 +62,44 @@
     }
 
     function normalizeRole(role) {
-      const r = String(role || 'sale').trim().toLowerCase();
-      if (r === 'accountant') return 'ketoan';
-      if (r === 'manager') return 'quanly';
-      if (r === 'registration') return 'dangky';
-      return r || 'sale';
+      if (window.pmfApi && typeof window.pmfApi.normalizeRole === 'function') {
+        return window.pmfApi.normalizeRole(role);
+      }
+      const r = String(role || '').trim().toLowerCase();
+      if (r === 'accountant' || r === 'ketoan') return 'ketoan';
+      if (r === 'manager' || r === 'quanly') return 'quanly';
+      if (r === 'registration' || r === 'dangky') return 'dangky';
+      if (r === 'admin' || r === 'sale') return r;
+      return '';
     }
+
+    function getCaps() {
+      if (currentCaps) return currentCaps;
+      if (window.pmfApi && typeof window.pmfApi.computeCapabilities === 'function') {
+        return window.pmfApi.computeCapabilities(currentRole ? [currentRole] : [], []);
+      }
+      return {
+        canReadOrders: false, canReadPayments: false, canReadLoans: false, canReadInvoices: false,
+        canReadApprovalsOrders: false, canReadProposals: false, canReadRefunds: false,
+        canViewFordOrders: false, canReadRegistration: false, canReadHandover: false,
+        canWriteHandover: false, isAdmin: false, isSale: false, isManager: false,
+        isAccountant: false, isRegistration: false, hasAnyRole: false,
+      };
+    }
+
+    function resetNotificationSession() {
+      isAuthenticatedUser = false;
+      currentRole = '';
+      currentCaps = null;
+      if (sseConnection && typeof sseConnection.close === 'function') {
+        try { sseConnection.close(); } catch (_err) {}
+      }
+      sseConnection = null;
+      syncUnreadBadges(0);
+    }
+
+    window.addEventListener('pmf:session-expired', resetNotificationSession);
+    window.addEventListener('pmf:session-cleared', resetNotificationSession);
 
     function showToast(msg, type, duration) {
       if (type === 'error' && window.pmfToast && typeof window.pmfToast.error === 'function') {
@@ -169,31 +202,55 @@
       };
     }
 
+    function safeUrlForCaps(url, caps) {
+      if (!url) return '/';
+      if (url.startsWith('/ford-orders')) return caps.canViewFordOrders ? url : '/';
+      if (url.startsWith('/finance/receipts')) return caps.canReadPayments ? url : (caps.canReadOrders ? '/orders' : '/');
+      if (url.startsWith('/finance/loans')) return caps.canReadLoans ? url : (caps.canReadOrders ? '/orders' : '/');
+      if (url.startsWith('/finance/invoices')) return caps.canReadInvoices ? url : (caps.canReadOrders ? '/orders' : '/');
+      if (url.startsWith('/approvals#proposals')) return caps.canReadProposals ? url : (caps.canReadOrders ? '/orders' : '/');
+      if (url.startsWith('/approvals#refunds')) return caps.canReadRefunds ? url : (caps.canReadOrders ? '/orders' : '/');
+      if (url.startsWith('/approvals#orders')) return caps.canReadApprovalsOrders ? url : (caps.canReadOrders ? '/orders' : '/');
+      if (url.startsWith('/approvals')) return (caps.canReadApprovalsOrders || caps.canReadProposals || caps.canReadDeletions || caps.canReadRefunds || caps.canViewFordOrders || caps.canReadApprovalsOther) ? url : '/';
+      if (url.startsWith('/handover')) return caps.canReadHandover ? url : (caps.canReadRegistration ? '/registration' : '/');
+      if (url.startsWith('/registration')) return caps.canReadRegistration ? url : '/';
+      if (url.startsWith('/vehicles')) return (caps.isSale || caps.isAdmin || caps.isManager || caps.isAccountant || caps.isRegistration) ? url : '/';
+      if (url.startsWith('/orders')) return caps.canReadOrders ? url : '/';
+      return url;
+    }
+
     function resolveByTarget(noti) {
       if (!noti || !noti.targetType) return null;
+      const caps = getCaps();
       const tt = String(noti.targetType).trim().toLowerCase();
       const tid = noti.targetId ? String(noti.targetId).trim() : '';
-      if (tt === 'order' && tid) return '/orders/' + encodeURIComponent(tid);
-      if (tt === 'ford_order') return '/ford-orders';
-      if (tt === 'approval') return '/approvals';
-      if (tt === 'refund') return '/approvals#refunds';
-      if (tt === 'vehicle_proposal') return '/approvals#proposals';
-      if (tt === 'registration') return tid ? '/registration?caseId=' + encodeURIComponent(tid) : '/registration';
-      if (tt === 'handover') return tid ? '/handover/checklist?handoverId=' + encodeURIComponent(tid) : '/handover';
+      if (tt === 'order' && tid) return safeUrlForCaps('/orders/' + encodeURIComponent(tid), caps);
+      if (tt === 'ford_order') return safeUrlForCaps('/ford-orders', caps);
+      if (tt === 'approval') return safeUrlForCaps('/approvals', caps);
+      if (tt === 'refund') return safeUrlForCaps('/approvals#refunds', caps);
+      if (tt === 'vehicle_proposal') return safeUrlForCaps('/approvals#proposals', caps);
+      if (tt === 'registration') return safeUrlForCaps(tid ? '/registration?caseId=' + encodeURIComponent(tid) : '/registration', caps);
+      if (tt === 'handover') return safeUrlForCaps(tid ? '/handover/checklist?handoverId=' + encodeURIComponent(tid) : '/handover', caps);
       return null;
     }
 
     function orderTargetUrl(noti, role, fallbackUrl) {
+      const caps = getCaps();
       const byTarget = resolveByTarget(noti);
       if (byTarget) return byTarget;
       if (noti && noti.targetType === 'order' && noti.targetId) {
-        return '/orders/' + encodeURIComponent(noti.targetId);
+        return safeUrlForCaps('/orders/' + encodeURIComponent(noti.targetId), caps);
       }
-      return fallbackUrl || '/orders';
+      return safeUrlForCaps(fallbackUrl || '/orders', caps);
     }
 
-    function roleSafeDefaultUrl(role, preferredByRole) {
-      return preferredByRole[role] || '/';
+    function roleSafeDefaultUrl(_role, _preferredByRole) {
+      const caps = getCaps();
+      if (caps.canReadPayments && !caps.isSale && !caps.isManager) return '/finance/receipts';
+      if (caps.isManager) return '/approvals';
+      if (caps.isRegistration && !caps.canReadOrders) return '/registration';
+      if (caps.canReadOrders) return '/orders';
+      return '/';
     }
 
     const EVENT_CONFIG = {
@@ -444,76 +501,72 @@
     };
 
     function resolveEventMeta(noti, role) {
+      const caps = getCaps();
       const rawType = String((noti && noti.eventType) || 'system').trim();
       const lower = rawType.toLowerCase();
       const byTarget = resolveByTarget(noti);
       if (EVENT_CONFIG[lower]) {
         const cfg = EVENT_CONFIG[lower];
+        const rawUrl = byTarget || (typeof cfg.getUrl === 'function' ? cfg.getUrl(noti, role) : null);
         return {
           badge: cfg.badge,
           desc: cfg.desc,
-          targetUrl: byTarget || (typeof cfg.getUrl === 'function' ? cfg.getUrl(noti, role) : null)
+          targetUrl: safeUrlForCaps(rawUrl, caps)
         };
       }
       if (byTarget) {
         return {
           badge: rawType || 'Thông báo hệ thống',
           desc: '',
-          targetUrl: byTarget
+          targetUrl: safeUrlForCaps(byTarget, caps)
         };
       }
       if (lower.startsWith('payment.')) {
         return {
           badge: 'Cập nhật thu tiền',
           desc: 'Có cập nhật mới về phiếu thu trên đơn hàng.',
-          targetUrl: role === 'ketoan' ? '/finance/receipts' : orderTargetUrl(noti, role, '/orders')
+          targetUrl: safeUrlForCaps(caps.canConfirmPayments ? '/finance/receipts' : orderTargetUrl(noti, role, '/orders'), caps)
         };
       }
       if (lower.startsWith('allocation_request.')) {
         return {
           badge: 'Phân bổ xe',
           desc: 'Có cập nhật về yêu cầu giữ / phân bổ xe.',
-          targetUrl: orderTargetUrl(noti, role, '/orders')
+          targetUrl: safeUrlForCaps(orderTargetUrl(noti, role, '/orders'), caps)
         };
       }
       if (lower.startsWith('approval.')) {
         return {
           badge: 'Phê duyệt ngoại lệ',
           desc: 'Có cập nhật về yêu cầu duyệt ngoại lệ.',
-          targetUrl: role === 'quanly' ? '/approvals' : orderTargetUrl(noti, role, '/approvals')
+          targetUrl: safeUrlForCaps(caps.isManager ? '/approvals' : orderTargetUrl(noti, role, '/approvals'), caps)
         };
       }
       if (lower.startsWith('invoice.')) {
         return {
           badge: 'Hóa đơn GTGT',
           desc: 'Có cập nhật về đề nghị xuất hóa đơn GTGT.',
-          targetUrl: role === 'ketoan' ? '/finance/invoices' : orderTargetUrl(noti, role, '/orders')
+          targetUrl: safeUrlForCaps(caps.canDecideInvoices ? '/finance/invoices' : orderTargetUrl(noti, role, '/orders'), caps)
         };
       }
       if (lower.startsWith('registration.')) {
         return {
           badge: 'Đăng ký biển số',
           desc: 'Có cập nhật về hồ sơ đăng ký biển số xe.',
-          targetUrl: role === 'dangky' ? '/registration' : orderTargetUrl(noti, role, '/registration')
+          targetUrl: safeUrlForCaps(caps.isRegistration ? '/registration' : orderTargetUrl(noti, role, '/registration'), caps)
         };
       }
       if (lower.startsWith('ford_procurement.')) {
         return {
           badge: 'Đặt xe nhà máy',
           desc: 'Có cập nhật về phiếu đặt xe Ford.',
-          targetUrl: ['admin', 'quanly'].includes(role) ? '/ford-orders' : '/'
+          targetUrl: safeUrlForCaps('/ford-orders', caps)
         };
       }
       return {
         badge: rawType || 'Thông báo hệ thống',
         desc: '',
-        targetUrl: roleSafeDefaultUrl(role, {
-          sale: '/orders',
-          ketoan: '/finance/receipts',
-          quanly: '/approvals',
-          admin: '/orders',
-          dangky: '/registration'
-        })
+        targetUrl: roleSafeDefaultUrl(role, {})
       };
     }
 
@@ -563,7 +616,7 @@
 
     // Render danh sách thông báo (chỉ dùng API thật khi đã đăng nhập, không fallback mock)
     window.pmfRenderNotifications = async function (role) {
-      currentRole = normalizeRole(role || currentRole || 'sale');
+      currentRole = normalizeRole(role || currentRole || '');
 
       let session = null;
       try {
@@ -577,9 +630,11 @@
 
       if (session && session.user) {
         isAuthenticatedUser = true;
-        const effectiveRole = normalizeRole(
-          (Array.isArray(session.roles) && session.roles[0]) || currentRole || 'sale'
-        );
+        currentCaps = window.pmfApi && typeof window.pmfApi.getCapabilities === 'function'
+          ? window.pmfApi.getCapabilities(session)
+          : getCaps();
+        const sessionNormRoles = (Array.isArray(session.roles) ? session.roles : []).map(normalizeRole).filter(Boolean);
+        const effectiveRole = sessionNormRoles[0] || currentRole || '';
         currentRole = effectiveRole;
         ensureNotificationStream();
 
@@ -815,9 +870,11 @@
           : null;
         if (session && session.user) {
           isAuthenticatedUser = true;
-          if (session.roles && session.roles[0]) {
-            currentRole = normalizeRole(session.roles[0]);
-          }
+          currentCaps = window.pmfApi && typeof window.pmfApi.getCapabilities === 'function'
+            ? window.pmfApi.getCapabilities(session)
+            : getCaps();
+          const sessionNormRoles = (Array.isArray(session.roles) ? session.roles : []).map(normalizeRole).filter(Boolean);
+          currentRole = sessionNormRoles[0] || '';
           await refreshUnreadCount();
           ensureNotificationStream();
           return;

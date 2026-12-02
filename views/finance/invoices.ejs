@@ -504,7 +504,7 @@
 
         const isPendingDecision = stKey === 'pending';
         let actionsHtml = '';
-        if (isPendingDecision) {
+        if (isPendingDecision && window.pmfApi?.hasRole('accountant')) {
           actionsHtml = `
             <button type="button" class="btn btn-primary btn-issue-invoice" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.9rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
               Ghi Nhận Hóa Đơn
@@ -516,6 +516,8 @@
               Từ Chối
             </button>
           `;
+        } else if (isPendingDecision) {
+          actionsHtml = '<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Chờ xử lý hóa đơn</span>';
         } else if (['completed', 'issued'].includes(stKey)) {
           actionsHtml = `
             <button type="button" class="btn btn-outline btn-download-pdf" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px; color: var(--pmf-ford-blue);">

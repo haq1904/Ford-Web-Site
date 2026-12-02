@@ -1,13 +1,14 @@
 <%
-  const _ssrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, role: null, roles: [], permissions: [], canManageUsers: false, displayName: null };
-  const _initialRole = _ssrAuth.authenticated && _ssrAuth.role ? _ssrAuth.role : null;
+  const _ssrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, role: null, roles: [], permissions: [], canManageUsers: false, mustChangePassword: false, displayName: null };
   const _isSectionVisible = (sectionRole) => Boolean(
     _ssrAuth.authenticated &&
+    !_ssrAuth.mustChangePassword &&
     Array.isArray(_ssrAuth.roles) &&
-    (_ssrAuth.roles.length ? _ssrAuth.roles.includes(sectionRole) : _initialRole === sectionRole)
+    _ssrAuth.roles.includes(sectionRole)
   );
   const _canManageUsers = Boolean(
     _ssrAuth.authenticated &&
+    !_ssrAuth.mustChangePassword &&
     (_ssrAuth.canManageUsers === true || (Array.isArray(_ssrAuth.permissions) && _ssrAuth.permissions.includes('user.manage')))
   );
 %>
@@ -136,6 +137,30 @@
             </svg>
           </span>
           <span class="pmf-nav-label">Yêu cầu xóa &amp; hoàn tiền</span>
+        </a>
+      </li>
+      <li class="pmf-nav-item">
+        <a href="/registration" class="pmf-nav-link" data-route="/registration">
+          <span class="pmf-nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <line x1="7" y1="8" x2="17" y2="8"></line>
+              <line x1="7" y1="12" x2="17" y2="12"></line>
+              <line x1="7" y1="16" x2="13" y2="16"></line>
+            </svg>
+          </span>
+          <span class="pmf-nav-label">Đăng Ký Biển Số</span>
+        </a>
+      </li>
+      <li class="pmf-nav-item">
+        <a href="/handover" class="pmf-nav-link" data-route="/handover">
+          <span class="pmf-nav-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          </span>
+          <span class="pmf-nav-label">Bàn Giao Xe</span>
         </a>
       </li>
       <li class="pmf-nav-item">
@@ -345,25 +370,25 @@
           <span class="pmf-nav-label">Đặt Xe Nhà Máy</span>
         </a>
       </li>
-      <li class="pmf-nav-item" id="pmf-nav-admin-users-item" data-requires-permission="user.manage" style="<%= _canManageUsers ? '' : 'display: none;' %>">
-        <a href="/admin/users" class="pmf-nav-link" data-route="/admin/users">
+      <li class="pmf-nav-item">
+        <a href="/registration" class="pmf-nav-link" data-route="/registration">
           <span class="pmf-nav-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <line x1="19" y1="8" x2="19" y2="14"></line>
-              <line x1="22" y1="11" x2="16" y2="11"></line>
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <line x1="7" y1="8" x2="17" y2="8"></line>
+              <line x1="7" y1="12" x2="17" y2="12"></line>
+              <line x1="7" y1="16" x2="13" y2="16"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Tài Khoản & Quyền</span>
+          <span class="pmf-nav-label">Đăng Ký Biển Số</span>
         </a>
       </li>
     </ul>
   </div>
 
-  <!-- NHÓM MENU: PHÂN HỆ ĐĂNG KÝ & BÀN GIAO (Kiểm Tra Kỹ Thuật / Vận Hành) -->
+  <!-- NHÓM MENU: PHÂN HỆ ĐĂNG KÝ (Kiểm Tra & Thủ Tục Biển Số) -->
   <div class="pmf-nav-group pmf-role-section<%= _isSectionVisible('dangky') ? ' is-visible' : '' %>" data-role="dangky">
-    <div class="pmf-nav-title">ĐĂNG KÝ & BÀN GIAO</div>
+    <div class="pmf-nav-title">ĐĂNG KÝ BIỂN SỐ</div>
     <ul class="pmf-nav-list">
       <li class="pmf-nav-item">
         <a href="/registration" class="pmf-nav-link" data-route="/registration">
@@ -378,15 +403,24 @@
           <span class="pmf-nav-label">Đăng Ký Biển Số</span>
         </a>
       </li>
-      <li class="pmf-nav-item">
-        <a href="/handover" class="pmf-nav-link" data-route="/handover">
+    </ul>
+  </div>
+
+  <!-- NHÓM MENU: QUẢN TRỊ TÀI KHOẢN (Permission user.manage riêng biệt, không gắn cứng role Admin) -->
+  <div class="pmf-nav-group" id="pmf-nav-group-user-manage" style="<%= _canManageUsers ? '' : 'display: none;' %>">
+    <div class="pmf-nav-title">QUẢN TRỊ TÀI KHOẢN</div>
+    <ul class="pmf-nav-list">
+      <li class="pmf-nav-item" id="pmf-nav-admin-users-item" data-requires-permission="user.manage" style="<%= _canManageUsers ? '' : 'display: none;' %>">
+        <a href="/admin/users" class="pmf-nav-link" data-route="/admin/users">
           <span class="pmf-nav-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <line x1="19" y1="8" x2="19" y2="14"></line>
+              <line x1="22" y1="11" x2="16" y2="11"></line>
             </svg>
           </span>
-          <span class="pmf-nav-label">Bàn Giao Xe</span>
+          <span class="pmf-nav-label">Tài Khoản & Quyền</span>
         </a>
       </li>
     </ul>
@@ -454,13 +488,32 @@
     window.addEventListener('hashchange', highlightActiveLink);
 
     let hasRealSession = false;
+    let lastPermissions = [];
 
     function normalizeRole(role) {
-      const r = String(role || 'sale').trim().toLowerCase();
-      if (r === 'accountant') return 'ketoan';
-      if (r === 'manager') return 'quanly';
-      if (r === 'registration') return 'dangky';
-      return r || 'sale';
+      if (window.pmfApi && typeof window.pmfApi.normalizeRole === 'function') {
+        return window.pmfApi.normalizeRole(role);
+      }
+      const r = String(role || '').trim().toLowerCase();
+      if (r === 'accountant' || r === 'ketoan') return 'ketoan';
+      if (r === 'manager' || r === 'quanly') return 'quanly';
+      if (r === 'registration' || r === 'dangky') return 'dangky';
+      if (r === 'admin' || r === 'sale') return r;
+      return '';
+    }
+
+    function clearSidebarState() {
+      hasRealSession = false;
+      lastPermissions = [];
+      roleSections.forEach(section => {
+        section.classList.remove('is-visible');
+        section.style.display = 'none';
+      });
+      const adminUsersGroup = document.getElementById('pmf-nav-group-user-manage');
+      if (adminUsersGroup) adminUsersGroup.style.display = 'none';
+      const adminUsersItem = document.getElementById('pmf-nav-admin-users-item');
+      if (adminUsersItem) adminUsersItem.style.display = 'none';
+      window.pmfUpdateSidebarUnreadCount(0);
     }
 
     function showSidebarError(err) {
@@ -489,11 +542,14 @@
     };
 
     // Lọc menu theo vai trò (Role filtering)
-    window.pmfSetSidebarRole = function (roleOrRoles, permissions = []) {
+    window.pmfSetSidebarRole = function (roleOrRoles, permissions) {
       const rawList = Array.isArray(roleOrRoles) ? roleOrRoles : (roleOrRoles ? [roleOrRoles] : []);
       const normalizedRoles = rawList.map(normalizeRole).filter(Boolean);
+      if (Array.isArray(permissions)) {
+        lastPermissions = permissions.slice();
+      }
 
-      // Ẩn/Hiện các nhóm nghiệp vụ (chỉ hiện các phân hệ khớp vai trò được cấp, không bypass admin)
+      // Ẩn/Hiện các nhóm nghiệp vụ (chỉ hiện các phân hệ khớp vai trò được cấp, không fallback Sale)
       roleSections.forEach(section => {
         const sectionRole = section.getAttribute('data-role');
         const shouldShow = normalizedRoles.includes(sectionRole);
@@ -501,9 +557,13 @@
         section.style.display = shouldShow ? 'block' : 'none';
       });
 
+      const canManage = Array.isArray(lastPermissions) && lastPermissions.includes('user.manage');
+      const adminUsersGroup = document.getElementById('pmf-nav-group-user-manage');
+      if (adminUsersGroup) {
+        adminUsersGroup.style.display = canManage ? '' : 'none';
+      }
       const adminUsersItem = document.getElementById('pmf-nav-admin-users-item');
       if (adminUsersItem) {
-        const canManage = Array.isArray(permissions) && permissions.includes('user.manage');
         adminUsersItem.style.display = canManage ? '' : 'none';
       }
     };
@@ -511,6 +571,8 @@
     window.addEventListener('pmf:unread-count', function (evt) {
       window.pmfUpdateSidebarUnreadCount(evt && evt.detail ? evt.detail.count : 0);
     });
+    window.addEventListener('pmf:session-expired', clearSidebarState);
+    window.addEventListener('pmf:session-cleared', clearSidebarState);
 
     // Khởi tạo trạng thái ban đầu
     document.addEventListener('DOMContentLoaded', async function () {
@@ -523,8 +585,9 @@
 
         if (session && session.user) {
           hasRealSession = true;
-          const roles = Array.isArray(session.roles) && session.roles.length ? session.roles : ['sale'];
-          const permissions = Array.isArray(session.permissions) ? session.permissions : [];
+          const mustChange = Boolean(session.mustChangePassword);
+          const roles = mustChange ? [] : (Array.isArray(session.roles) ? session.roles : []);
+          const permissions = mustChange ? [] : (Array.isArray(session.permissions) ? session.permissions : []);
           window.pmfSetSidebarRole(roles, permissions);
           return;
         }
@@ -532,16 +595,7 @@
         showSidebarError(err);
       }
 
-      hasRealSession = false;
-      roleSections.forEach(section => {
-        section.classList.remove('is-visible');
-        section.style.display = 'none';
-      });
-      const adminUsersItem = document.getElementById('pmf-nav-admin-users-item');
-      if (adminUsersItem) {
-        adminUsersItem.style.display = 'none';
-      }
-      window.pmfUpdateSidebarUnreadCount(0);
+      clearSidebarState();
     });
   })();
 </script>

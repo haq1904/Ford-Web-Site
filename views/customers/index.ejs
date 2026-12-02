@@ -22,15 +22,22 @@
         </p>
       </div>
 
+      <%
+        const _custSsrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, capabilities: {} };
+        const _custCaps = _custSsrAuth.capabilities || {};
+        const _custCanCheckDeal = _custSsrAuth.authenticated && Boolean(_custCaps.canCheckDeal);
+        const _custCanWrite = _custSsrAuth.authenticated && Boolean(_custCaps.canWriteCustomers);
+        const _custCanCreateOrder = _custSsrAuth.authenticated && Boolean(_custCaps.canCreateOrder);
+      %>
       <div class="pmf-page-actions">
-        <a href="/customers/check-deal" class="btn btn-outline">
+        <a href="/customers/check-deal" id="btn-link-check-deal" class="btn btn-outline" style="<%= _custCanCheckDeal ? '' : 'display: none;' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
           <span>Chống Trùng Khách</span>
         </a>
-        <button type="button" id="btn-open-create-customer" class="btn btn-primary">
+        <button type="button" id="btn-open-create-customer" class="btn btn-primary" style="<%= _custCanWrite ? '' : 'display: none;' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -184,8 +191,8 @@
     </div>
 
     <div class="pmf-modal-footer">
-      <button type="button" class="btn btn-outline" id="btn-close-cust-footer">Đóng</button>
-      <button type="button" class="btn btn-primary" id="btn-cust-create-order">
+      <button type="button" class="btn btn-outline" id="btn-close-cust-footer" style="min-height: 44px;">Đóng</button>
+      <button type="button" class="btn btn-primary" id="btn-cust-create-order" style="min-height: 44px;<%= _custCanCreateOrder ? '' : ' display: none;' %>">
         + Tạo Đơn Hàng Cho Khách Này
       </button>
     </div>
@@ -219,43 +226,38 @@
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Họ Và Tên / Tên Doanh Nghiệp *</label>
-        <input type="text" id="new-cust-name" class="pmf-search-input" placeholder="Ví dụ: Nguyễn Văn An / Cty TNHH Phú Mỹ" style="width: 100%; padding: 0 1.1rem;">
+        <input type="text" id="new-cust-name" class="pmf-search-input" placeholder="Ví dụ: Nguyễn Văn An / Cty TNHH Phú Mỹ" style="width: 100%; padding: 0 1.1rem; font-size: 16px; min-height: 44px;">
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem;">
+      <div class="pmf-grid-2" style="gap: 0.75rem;">
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số Điện Thoại (Bắt buộc) *</label>
-          <input type="tel" inputmode="tel" id="new-cust-phone" class="pmf-search-input" placeholder="090XXXXXXX" style="width: 100%; padding: 0 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+          <input type="tel" inputmode="tel" id="new-cust-phone" class="pmf-search-input" placeholder="090XXXXXXX" style="width: 100%; padding: 0 1.1rem; font-size: 16px; min-height: 44px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
         </div>
         <div>
           <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số CCCD / Mã Số Thuế</label>
-          <input type="text" id="new-cust-idcard" class="pmf-search-input" placeholder="079... / 031..." style="width: 100%; padding: 0 1.1rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
+          <input type="text" id="new-cust-idcard" class="pmf-search-input" placeholder="079... / 031..." style="width: 100%; padding: 0 1.1rem; font-size: 16px; min-height: 44px; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
         </div>
       </div>
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Email Liên Hệ</label>
-        <input type="email" inputmode="email" id="new-cust-email" class="pmf-search-input" placeholder="khachhang@gmail.com" style="width: 100%; padding: 0 1.1rem;">
+        <input type="email" inputmode="email" id="new-cust-email" class="pmf-search-input" placeholder="khachhang@gmail.com" style="width: 100%; padding: 0 1.1rem; font-size: 16px; min-height: 44px;">
       </div>
 
       <div>
         <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Địa Chỉ Thường Trú / Trụ Sở</label>
-        <input type="text" id="new-cust-address" class="pmf-search-input" placeholder="Số nhà, đường, phường, quận..." style="width: 100%; padding: 0 1.1rem;">
+        <input type="text" id="new-cust-address" class="pmf-search-input" placeholder="Số nhà, đường, phường, quận..." style="width: 100%; padding: 0 1.1rem; font-size: 16px; min-height: 44px;">
       </div>
 
-      <div>
-        <label style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Nhân Viên Phụ Trách</label>
-        <select id="new-cust-sale" class="pmf-filter-select" style="width: 100%;">
-          <option value="Nguyễn Văn Hùng">Nguyễn Văn Hùng (NV 01)</option>
-          <option value="Trần Thị Thu">Trần Thị Thu (NV 02)</option>
-          <option value="Lê Hoàng Nam">Lê Hoàng Nam (NV 03)</option>
-        </select>
+      <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: 10px; padding: 0.65rem 0.9rem; font-size: 0.825rem; color: var(--pmf-gray-600);">
+        <strong>Nhân viên phụ trách:</strong> Tự động gán theo tài khoản đang đăng nhập tạo hồ sơ.
       </div>
     </div>
 
     <div class="pmf-modal-footer">
-      <button type="button" class="btn btn-outline" id="btn-cancel-create-cust">Hủy Bỏ</button>
-      <button type="button" class="btn btn-primary" id="btn-save-customer">
+      <button type="button" class="btn btn-outline" id="btn-cancel-create-cust" style="min-height: 44px;">Hủy Bỏ</button>
+      <button type="button" class="btn btn-primary" id="btn-save-customer" style="min-height: 44px;">
         Lưu Khách Hàng
       </button>
     </div>
@@ -272,6 +274,10 @@
     'use strict';
 
     let isAuthenticated = false;
+    let currentCaps = null;
+    let canWriteCustomers = false;
+    let canCreateOrder = false;
+    let canCheckDeal = false;
     let customers = [];
     let currentCustomer = null;
     let currentCustomerEtag = null;
@@ -349,6 +355,7 @@
         representativeName: hasField('representativeName') ? (c.representativeName || '') : null,
         representativeTitle: hasField('representativeTitle') ? (c.representativeTitle || '') : null,
         assignedSale: c.createdBy || '---',
+        createdBy: c.createdBy || null,
         status: 'CRM_ACTIVE',
         isApi: true
       };
@@ -404,21 +411,52 @@
 
     async function init() {
       let session = null;
+      const checkDealBtn = document.getElementById('btn-link-check-deal');
+      const createOrderFooterBtn = document.getElementById('btn-cust-create-order');
+
       if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
         try {
           session = await window.pmfApi.ensureSession();
         } catch (err) {
+          isAuthenticated = true;
+          currentCaps = null;
+          canWriteCustomers = false;
+          canCreateOrder = false;
+          canCheckDeal = false;
+          if (checkDealBtn) checkDealBtn.style.display = 'none';
+          if (openCreateBtn) openCreateBtn.style.display = 'none';
+          if (createOrderFooterBtn) createOrderFooterBtn.style.display = 'none';
+          listError = err;
+          updateKpis();
+          renderTable();
           showToast(window.pmfApi.formatApiError(err), 'error');
+          return;
         }
       }
 
       if (session && session.user) {
         isAuthenticated = true;
+        currentCaps = window.pmfApi.getCapabilities(session);
+        canWriteCustomers = Boolean(currentCaps.canWriteCustomers);
+        canCreateOrder = Boolean(currentCaps.canCreateOrder);
+        canCheckDeal = Boolean(currentCaps.canCheckDeal);
+
+        if (checkDealBtn) checkDealBtn.style.display = canCheckDeal ? 'inline-flex' : 'none';
+        if (openCreateBtn) openCreateBtn.style.display = canWriteCustomers ? 'inline-flex' : 'none';
+        if (createOrderFooterBtn) createOrderFooterBtn.style.display = canCreateOrder ? 'inline-flex' : 'none';
+
         await loadCustomers();
         return;
       }
 
       isAuthenticated = false;
+      currentCaps = null;
+      canWriteCustomers = false;
+      canCreateOrder = false;
+      canCheckDeal = false;
+      if (checkDealBtn) checkDealBtn.style.display = 'none';
+      if (openCreateBtn) openCreateBtn.style.display = 'none';
+      if (createOrderFooterBtn) createOrderFooterBtn.style.display = 'none';
       if (window.pmfMock && typeof window.pmfMock.getCustomers === 'function') {
         customers = window.pmfMock.getCustomers();
       }
@@ -529,9 +567,11 @@
                 <button type="button" class="btn btn-outline btn-view-cust" data-id="${escapeHtml(c.id)}" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
                   Hồ sơ
                 </button>
-                <a href="/orders/create?customerId=${encodeURIComponent(c.id)}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem;">
-                  Tạo đơn
-                </a>
+                ${(!isAuthenticated || canCreateOrder) ? `
+                  <a href="/orders/create?customerId=${encodeURIComponent(c.id)}" class="btn btn-primary" style="min-height: 44px; padding: 0.35rem 0.85rem; font-size: 0.825rem; display: inline-flex; align-items: center;">
+                    Tạo đơn
+                  </a>
+                ` : ''}
               </div>
             </td>
           </tr>
@@ -566,6 +606,18 @@
 
       currentCustomer = c;
 
+      const canEditThisCustomer = Boolean(
+        isAuthenticated &&
+        canWriteCustomers &&
+        currentCaps &&
+        (currentCaps.isAdmin || window.pmfApi.isOwner(c.createdBy))
+      );
+
+      const footerCreateBtn = document.getElementById('btn-cust-create-order');
+      if (footerCreateBtn) {
+        footerCreateBtn.style.display = (!isAuthenticated || canCreateOrder) ? 'inline-flex' : 'none';
+      }
+
       document.getElementById('cust-modal-name').textContent = c.name;
       document.getElementById('cust-modal-id').textContent = `Mã hồ sơ: ${c.id}`;
 
@@ -581,7 +633,7 @@
 
       body.innerHTML = `
         <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 1rem; margin-bottom: 1.25rem;">
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.85rem; font-size: 0.875rem;">
+          <div class="pmf-grid-2" style="gap: 0.85rem; font-size: 0.875rem;">
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Phân Loại Khách:</span>
               <strong>${isCompany ? 'Khách Hàng Doanh Nghiệp' : 'Khách Hàng Cá Nhân'}</strong>
@@ -598,46 +650,50 @@
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Email Tiếp Nhận:</span>
               <strong>${escapeHtml(emailText)}</strong>
             </div>
-            <div style="grid-column: span 2;">
+            <div style="grid-column: 1 / -1;">
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Địa Chỉ Đăng Ký Biển Số / Hóa Đơn:</span>
               <strong>${escapeHtml(addrText)}</strong>
             </div>
-            <div style="grid-column: span 2;">
+            <div style="grid-column: 1 / -1;">
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Tư Vấn Bán Hàng Phụ Trách / Người Tạo:</span>
               <strong style="color: var(--pmf-ford-blue);">${escapeHtml(c.assignedSale)}</strong>
             </div>
           </div>
         </div>
 
-        ${isAuthenticated ? `
+        ${canEditThisCustomer ? `
           <div style="border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 1rem; background: #fff;">
             <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.75rem 0;">Chỉnh Sửa Thông Tin Khách Hàng</h4>
             <div id="edit-cust-error-banner" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.825rem; margin-bottom: 0.75rem;"></div>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-bottom: 0.75rem;">
-              <div style="grid-column: span 2;">
+            <div class="pmf-grid-2" style="gap: 0.75rem; margin-bottom: 0.75rem;">
+              <div style="grid-column: 1 / -1;">
                 <label for="edit-cust-name" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Họ Và Tên / Tên Doanh Nghiệp *</label>
-                <input type="text" id="edit-cust-name" class="pmf-search-input" value="${escapeHtml(c.name)}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+                <input type="text" id="edit-cust-name" class="pmf-search-input" value="${escapeHtml(c.name)}" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
               </div>
               <div>
                 <label for="edit-cust-phone" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Số Điện Thoại</label>
-                <input type="tel" id="edit-cust-phone" class="pmf-search-input" value="${escapeHtml(c.phone || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+                <input type="tel" id="edit-cust-phone" class="pmf-search-input" value="${escapeHtml(c.phone || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
               </div>
               <div>
                 <label for="edit-cust-idnum" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">${isCompany ? 'Mã Số Thuế' : 'Số CCCD'}</label>
-                <input type="text" id="edit-cust-idnum" class="pmf-search-input" value="${escapeHtml(isCompany ? (c.taxCode || '') : (c.idCard || ''))}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+                <input type="text" id="edit-cust-idnum" class="pmf-search-input" value="${escapeHtml(isCompany ? (c.taxCode || '') : (c.idCard || ''))}" placeholder="${(isCompany ? c.taxCode : c.idCard) === null ? 'Ẩn theo quyền' : ''}" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
               </div>
               <div>
                 <label for="edit-cust-email" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Email</label>
-                <input type="email" id="edit-cust-email" class="pmf-search-input" value="${escapeHtml(c.email || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+                <input type="email" id="edit-cust-email" class="pmf-search-input" value="${escapeHtml(c.email || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
               </div>
               <div>
                 <label for="edit-cust-address" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Địa Chỉ</label>
-                <input type="text" id="edit-cust-address" class="pmf-search-input" value="${escapeHtml(c.address || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px;">
+                <input type="text" id="edit-cust-address" class="pmf-search-input" value="${escapeHtml(c.address || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
               </div>
             </div>
             <button type="button" id="btn-update-customer" class="btn btn-outline" style="min-height: 44px; font-size: 0.85rem;">
               Lưu Cập Nhật Hồ Sơ
             </button>
+          </div>
+        ` : isAuthenticated ? `
+          <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: 12px; padding: 0.9rem 1rem; font-size: 0.85rem; color: var(--pmf-gray-600);">
+            Chế độ chỉ xem theo phân quyền hiện tại.
           </div>
         ` : `
           <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0 0 0.5rem 0;">Lịch Sử Hợp Đồng Mua Xe</h4>
@@ -655,7 +711,7 @@
 
       const updateBtn = document.getElementById('btn-update-customer');
       updateBtn?.addEventListener('click', async () => {
-        if (!currentCustomer) return;
+        if (!currentCustomer || !canEditThisCustomer) return;
         const errBanner = document.getElementById('edit-cust-error-banner');
         if (errBanner) errBanner.style.display = 'none';
 
@@ -676,9 +732,13 @@
         if (nextEmail !== (currentCustomer.email || '')) patchBody.email = nextEmail || null;
         if (nextAddress !== (currentCustomer.address || '')) patchBody.address = nextAddress || null;
         if (isCompany) {
-          if (nextIdNum !== (currentCustomer.taxCode || '')) patchBody.taxCode = nextIdNum || null;
+          if (currentCustomer.taxCode !== null || nextIdNum) {
+            if (nextIdNum !== (currentCustomer.taxCode || '')) patchBody.taxCode = nextIdNum || null;
+          }
         } else {
-          if (nextIdNum !== (currentCustomer.idCard || '')) patchBody.identityNumber = nextIdNum || null;
+          if (currentCustomer.idCard !== null || nextIdNum) {
+            if (nextIdNum !== (currentCustomer.idCard || '')) patchBody.identityNumber = nextIdNum || null;
+          }
         }
 
         if (Object.keys(patchBody).length === 0) {
@@ -721,6 +781,10 @@
     document.getElementById('btn-close-cust-detail')?.addEventListener('click', closeDetailModal);
     document.getElementById('btn-close-cust-footer')?.addEventListener('click', closeDetailModal);
     document.getElementById('btn-cust-create-order')?.addEventListener('click', () => {
+      if (isAuthenticated && !canCreateOrder) {
+        showToast('Chỉ nhân viên Bán hàng (Sale) mới được phép tạo đơn hàng.', 'error');
+        return;
+      }
       if (currentCustomer) {
         window.location.href = `/orders/create?customerId=${encodeURIComponent(currentCustomer.id)}`;
       }
@@ -728,6 +792,10 @@
 
     // Create Customer Modal
     openCreateBtn?.addEventListener('click', () => {
+      if (!isAuthenticated || !canWriteCustomers) {
+        showToast('Chỉ Sale hoặc Admin mới có quyền thêm khách hàng mới.', 'error');
+        return;
+      }
       const errBanner = document.getElementById('create-cust-error-banner');
       if (errBanner) errBanner.style.display = 'none';
       createModal.classList.add('is-open');
@@ -745,6 +813,10 @@
     document.getElementById('btn-cancel-create-cust')?.addEventListener('click', closeCreateModal);
 
     document.getElementById('btn-save-customer')?.addEventListener('click', async function () {
+      if (isAuthenticated && !canWriteCustomers) {
+        showToast('Chỉ Sale hoặc Admin mới có quyền tạo khách hàng.', 'error');
+        return;
+      }
       const name = document.getElementById('new-cust-name')?.value.trim();
       const phone = document.getElementById('new-cust-phone')?.value.trim();
       const type = document.querySelector('input[name="new-cust-type"]:checked')?.value || 'INDIVIDUAL';

@@ -85,7 +85,7 @@
           </button>
         </div>
         <div style="display: flex; justify-content: flex-end;">
-          <a href="/change-password" class="ford-forgot-link" style="display: inline-flex; align-items: center; min-height: 44px;">Quên mật khẩu?</a>
+          <button type="button" id="btn-forgot-pwd-info" class="ford-forgot-link" style="background: transparent; border: 0; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; font-family: inherit;">Quên mật khẩu?</button>
         </div>
       </div>
 
@@ -109,13 +109,13 @@
         <span>Tài khoản thử nghiệm nhanh (MK: <code>PhuMyFord@2026!</code>):</span>
       </div>
       <div class="ford-demo-chips">
-        <span class="ford-demo-chip" data-user="sale" title="Nhân viên bán hàng">sale</span>
-        <span class="ford-demo-chip" data-user="ketoan" title="Kế toán">ketoan</span>
-        <span class="ford-demo-chip" data-user="admin" title="Quản trị hệ thống">admin</span>
-        <span class="ford-demo-chip" data-user="quanly" title="Quản lý">quanly</span>
-        <span class="ford-demo-chip" data-user="dangky" title="Đăng ký xe">dangky</span>
-        <span class="ford-demo-chip" data-user="sale_new" title="Nhân viên bán hàng mới (Yêu cầu đổi mật khẩu lần đầu)">sale_new</span>
-        <span class="ford-demo-chip" data-user="user_locked" title="Tài khoản bị khóa">user_locked</span>
+        <button type="button" class="ford-demo-chip" data-user="sale" title="Nhân viên bán hàng">sale</button>
+        <button type="button" class="ford-demo-chip" data-user="ketoan" title="Kế toán">ketoan</button>
+        <button type="button" class="ford-demo-chip" data-user="admin" title="Quản trị hệ thống">admin</button>
+        <button type="button" class="ford-demo-chip" data-user="quanly" title="Quản lý">quanly</button>
+        <button type="button" class="ford-demo-chip" data-user="dangky" title="Đăng ký xe">dangky</button>
+        <button type="button" class="ford-demo-chip" data-user="sale_new" title="Nhân viên bán hàng mới (Yêu cầu đổi mật khẩu lần đầu)">sale_new</button>
+        <button type="button" class="ford-demo-chip" data-user="user_locked" title="Tài khoản bị khóa">user_locked</button>
       </div>
     </div>
   </main>
@@ -139,12 +139,38 @@
       const idleLogoutAlert = document.getElementById('idle-logout-alert');
       const togglePasswordBtn = document.getElementById('toggle-password');
 
+      function getSafeNextUrl() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const next = String(params.get('next') || '').trim();
+          if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') && !next.startsWith('/login')) {
+            return next;
+          }
+        } catch (_) {}
+        return '/';
+      }
+
       try {
         const params = new URLSearchParams(window.location.search);
         if (params.get('reason') === 'idle' && idleLogoutAlert) {
           idleLogoutAlert.style.display = 'block';
         }
+        if (params.get('changed') === 'true' && idleLogoutAlert) {
+          idleLogoutAlert.style.display = 'block';
+          idleLogoutAlert.style.borderColor = 'rgba(16, 185, 129, 0.45)';
+          idleLogoutAlert.style.background = 'rgba(16, 185, 129, 0.14)';
+          idleLogoutAlert.style.color = '#d1fae5';
+          idleLogoutAlert.innerHTML = '<strong>Đổi mật khẩu thành công!</strong><br>Vui lòng đăng nhập lại bằng mật khẩu mới.';
+        }
       } catch (_) {}
+
+      const forgotBtn = document.getElementById('btn-forgot-pwd-info');
+      if (forgotBtn) {
+        forgotBtn.addEventListener('click', () => {
+          errorAlert.style.display = 'block';
+          errorMessage.textContent = 'Hệ thống chưa bật tự đặt lại mật khẩu. Vui lòng liên hệ người có quyền quản trị tài khoản để cấp lại mật khẩu.';
+        });
+      }
 
       let countdownInterval = null;
 
@@ -216,7 +242,7 @@
           if (result.mustChangePassword) {
             window.location.href = '/change-password?first=true';
           } else {
-            window.location.href = '/';
+            window.location.href = getSafeNextUrl();
           }
         } catch (err) {
           submitBtn.disabled = false;
@@ -235,12 +261,12 @@
         }
       });
 
-      // Nếu đã có phiên hợp lệ, tự động chuyển về trang chủ (chạy song song để không chặn submit listener)
+      // Nếu đã có phiên hợp lệ, tự động chuyển về trang đích (chạy song song để không chặn submit listener)
       (async () => {
         try {
           const session = await window.authClient.getMe();
           if (session && session.user) {
-            window.location.href = '/';
+            window.location.href = session.mustChangePassword ? '/change-password?first=true' : getSafeNextUrl();
           }
         } catch (_) {}
       })();

@@ -152,11 +152,11 @@
         <span>Xác nhận cọc &amp; thu tiền</span>
         <span class="pmf-tab-count" id="tab-count-payments">0</span>
       </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-pill-tab" data-tab="step1" id="tab-btn-step1">
+      <button type="button" role="tab" aria-selected="false" class="pmf-pill-tab" data-tab="step1" id="tab-btn-step1" style="display: none;">
         <span>Duyệt đơn Bước 1 (Kế toán)</span>
         <span class="pmf-tab-count" id="tab-count-step1">0</span>
       </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-pill-tab" data-tab="refunds" id="tab-btn-refunds">
+      <button type="button" role="tab" aria-selected="false" class="pmf-pill-tab" data-tab="refunds" id="tab-btn-refunds" style="display: none;">
         <span>Hàng chờ hoàn tiền (Kế toán thực hiện hoàn)</span>
         <span class="pmf-tab-count" id="tab-count-refunds">0</span>
       </button>
@@ -653,7 +653,8 @@
       if (isAuthenticated && window.pmfApi) {
         await loadLookups();
       }
-      await Promise.all([loadReceipts(), loadStep1Queue(), loadRefundsQueue()]);
+      const canProcess = Boolean(window.pmfApi?.hasRole('accountant'));
+      await Promise.all([loadReceipts(), ...(canProcess ? [loadStep1Queue(), loadRefundsQueue()] : [])]);
       renderActiveTab();
     }
 
@@ -768,7 +769,7 @@
         const isConfirmed = item.status === 'DA_THU' || item.rawStatus === 'confirmed';
 
         let actionsHtml = '';
-        if (isPending) {
+        if (isPending && window.pmfApi?.hasRole('accountant')) {
           actionsHtml = `
             <button type="button" class="btn btn-primary btn-confirm-receipt" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
               Xác Nhận
@@ -777,6 +778,8 @@
               Từ Chối
             </button>
           `;
+        } else if (isPending) {
+          actionsHtml = '<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Chờ kế toán xử lý</span>';
         } else if (isConfirmed) {
           actionsHtml = `
             <a href="/print/receipt/${encodeURIComponent(item.orderId || item.id)}" target="_blank" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px; text-decoration: none;">
@@ -1069,12 +1072,12 @@
           </td>
           <td data-label="Thao Tác Bước 1" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
-              <button type="button" class="btn btn-primary btn-step1-approve" data-order-id="${escapeHtml(row.orderId)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
+              ${window.pmfApi?.hasRole('accountant') ? `<button type="button" class="btn btn-primary btn-step1-approve" data-order-id="${escapeHtml(row.orderId)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
                 Duyệt Bước 1
               </button>
               <button type="button" class="btn btn-outline btn-step1-reject" data-order-id="${escapeHtml(row.orderId)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; min-width: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
                 Từ chối (bắt buộc lý do)
-              </button>
+              </button>` : ''}
             </div>
           </td>
         `;
@@ -1232,9 +1235,9 @@
             <span class="pmf-badge badge-dang-giu">GĐ đã duyệt — Chờ chi</span>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
-            <button type="button" class="btn btn-primary btn-complete-refund" data-id="${escapeHtml(r.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
+            ${window.pmfApi?.hasRole('accountant') ? `<button type="button" class="btn btn-primary btn-complete-refund" data-id="${escapeHtml(r.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
               Xác nhận đã hoàn tiền
-            </button>
+            </button>` : ''}
           </td>
         `;
         tbody.appendChild(tr);
@@ -1417,6 +1420,11 @@
           const session = await window.pmfApi.ensureSession();
           if (session) {
             isAuthenticated = true;
+            const isAccountant = window.pmfApi.hasRole('accountant');
+            for (const tabId of ['tab-btn-step1', 'tab-btn-refunds']) {
+              const tab = document.getElementById(tabId);
+              if (tab) tab.style.display = isAccountant ? '' : 'none';
+            }
           }
         } catch (err) {
           showToast(window.pmfApi.formatApiError(err), 'error');

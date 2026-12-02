@@ -164,15 +164,15 @@
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
             <div>
               <label for="api-case-plate" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Biển số xe (* bắt buộc khi hoàn tất):</label>
-              <input type="text" id="api-case-plate" class="form-input" placeholder="VD: 51K-123.45" style="width: 100%; min-height: 44px; font-size: 16px; text-transform: uppercase;">
+              <input type="text" id="api-case-plate" disabled class="form-input" placeholder="VD: 51K-123.45" style="width: 100%; min-height: 44px; font-size: 16px; text-transform: uppercase;">
             </div>
             <div>
               <label for="api-case-est-date" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Ngày dự kiến hoàn tất:</label>
-              <input type="date" id="api-case-est-date" class="form-input" style="width: 100%; min-height: 44px; font-size: 16px;">
+              <input type="date" id="api-case-est-date" disabled class="form-input" style="width: 100%; min-height: 44px; font-size: 16px;">
             </div>
             <div>
               <label for="api-case-note" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Ghi chú hồ sơ:</label>
-              <input type="text" id="api-case-note" class="form-input" placeholder="Ghi chú tiến độ..." style="width: 100%; min-height: 44px; font-size: 16px;">
+              <input type="text" id="api-case-note" disabled class="form-input" placeholder="Ghi chú tiến độ..." style="width: 100%; min-height: 44px; font-size: 16px;">
             </div>
           </div>
 
@@ -184,7 +184,7 @@
               </label>
               <div id="api-case-result-file-status" style="font-size: 0.8rem;"></div>
             </div>
-            <div id="api-case-result-upload-controls" style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+            <div id="api-case-result-upload-controls" style="display: none; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
               <input type="file" id="api-case-result-file" accept="application/pdf,image/png,image/jpeg" class="form-input" style="flex: 1; min-width: min(100%, 240px); min-height: 44px; font-size: 16px; padding: 0.45rem 0.65rem; background: #fff;">
               <button type="button" class="btn btn-primary" id="btn-upload-result-file" style="min-height: 44px;">
                 Tải File Kết Quả
@@ -281,6 +281,7 @@
     let currentStatusFilter = '';
     let activeCaseId = null;
     let activeCaseData = null;
+    let activeCaseOrder = null;
     let activeCaseEtag = null;
     let apiChecklistItems = [];
     let pendingResultFileId = null;
@@ -411,6 +412,24 @@
       }
     }
 
+    function isAssignedRegistration() {
+      const assigned = activeCaseData?.assignedTo || activeCaseData?.assigned_to;
+      return hasRole('registration') && Boolean(assigned && currentSession?.user?.id === assigned);
+    }
+
+    function isSaleOwner() {
+      return hasRole('sale') && Boolean(activeCaseOrder?.saleId && activeCaseOrder.saleId === currentSession?.user?.id);
+    }
+
+    function canUpdateActiveCase() {
+      const capability = activeCaseData?.actionCapabilities?.update;
+      return typeof capability === 'boolean' ? capability : (isAssignedRegistration() || hasRole('admin'));
+    }
+
+    function canUpdateRegistrationResult() {
+      return activeCaseData?.actionCapabilities?.updateResult ?? isAssignedRegistration();
+    }
+
     function renderResultFileStatus() {
       const statusEl = document.getElementById('api-case-result-file-status');
       const uploadControls = document.getElementById('api-case-result-upload-controls');
@@ -418,7 +437,7 @@
 
       const caseStatus = String(activeCaseData?.status || '').toLowerCase();
       const isCompleted = caseStatus === 'completed';
-      const canEditResult = (hasRole('registration') || hasRole('admin')) && Boolean(activeCaseData) && !isCompleted;
+      const canEditResult = canUpdateRegistrationResult() && Boolean(activeCaseData) && !isCompleted;
       const resultFileId = pendingResultFileId || activeCaseData?.resultFileId || activeCaseData?.result_file_id || null;
 
       if (uploadControls) {
@@ -477,7 +496,7 @@
       const isSale = hasRole('sale');
 
       if (createBtn) {
-        createBtn.style.display = (isAdmin || isRegistration || isSale) ? 'inline-flex' : 'none';
+        createBtn.style.display = (isAdmin || isSale) ? 'inline-flex' : 'none';
       }
 
       if (!activeCaseData) {
@@ -514,10 +533,10 @@
         `;
       }
 
-      const canEditCaseFields = !isCompleted && (isRegistration || isAdmin);
+      const canEditCaseFields = !isCompleted && canUpdateActiveCase();
       if (plateInput) {
         plateInput.value = activeCaseData.licensePlate || activeCaseData.license_plate || '';
-        plateInput.disabled = !canEditCaseFields;
+        plateInput.disabled = !canUpdateRegistrationResult();
       }
       if (estDateInput) {
         const rawEst = activeCaseData.estimatedCompletionDate || activeCaseData.estimated_completion_date || '';
@@ -532,7 +551,7 @@
       if (readonlyBanner) readonlyBanner.style.display = isCompleted ? 'block' : 'none';
 
       if (assignBox) {
-        assignBox.style.display = (!isCompleted && (isAdmin || isManager)) ? 'block' : 'none';
+        assignBox.style.display = (!isCompleted && (activeCaseData.actionCapabilities?.assign ?? (isAdmin || isManager))) ? 'block' : 'none';
         const assignSelect = document.getElementById('api-assign-user-select');
         const assignManual = document.getElementById('api-assign-user-manual');
         if (assignSelect && assignedTo) assignSelect.value = assignedTo;
@@ -540,12 +559,12 @@
       }
 
       if (acceptBtn) {
-        const canAccept = !isCompleted && ['pending', 'assigned'].includes(caseStatus) && (isRegistration || isAdmin);
+        const canAccept = !isCompleted && ['pending', 'assigned'].includes(caseStatus) && canUpdateActiveCase();
         acceptBtn.style.display = canAccept ? 'inline-flex' : 'none';
       }
 
       if (completeBtn) {
-        const canComplete = !isCompleted && caseStatus === 'accepted' && (isRegistration || isAdmin);
+        const canComplete = !isCompleted && caseStatus === 'accepted' && canUpdateRegistrationResult();
         completeBtn.style.display = canComplete ? 'inline-flex' : 'none';
       }
 
@@ -554,7 +573,7 @@
       }
 
       if (addItemBox) {
-        addItemBox.style.display = (!isCompleted && (isAdmin || isRegistration)) ? 'block' : 'none';
+        addItemBox.style.display = (!isCompleted && (activeCaseData.actionCapabilities?.createItem ?? (isAdmin || isAssignedRegistration()))) ? 'block' : 'none';
       }
 
       renderResultFileStatus();
@@ -617,8 +636,8 @@
              </div>`
           : `<div style="margin-top: 0.25rem; font-size: 0.775rem; color: var(--pmf-gray-500);">Chưa có tệp chứng từ đính kèm</div>`;
 
-        const canSaleSubmit = !caseCompleted && st !== 'valid' && (isSale || isAdmin);
-        const canRegReview = !caseCompleted && (isRegistration || isAdmin);
+        const canSaleSubmit = !caseCompleted && ['missing', 'invalid'].includes(st) && (item.actionCapabilities?.submit ?? isSaleOwner());
+        const canRegReview = !caseCompleted && st === 'submitted' && (item.actionCapabilities?.review ?? isAssignedRegistration());
 
         let actionsHtml = '';
         if (canSaleSubmit) {
@@ -816,7 +835,12 @@
 
     async function loadSelectedCase(caseId) {
       activeCaseId = caseId;
+      activeCaseData = null;
+      activeCaseOrder = null;
+      activeCaseEtag = null;
+      apiChecklistItems = [];
       pendingResultFileId = null;
+      renderApiChecklist();
 
       if (!caseId) {
         activeCaseData = null;
@@ -832,7 +856,12 @@
           window.pmfApi.getRegistrationCase(caseId),
           window.pmfApi.getRegistrationChecklist(caseId),
         ]);
+        if (activeCaseId !== caseId) return;
         activeCaseData = caseRes?.data || null;
+        const selectedOrderId = activeCaseData?.orderId || activeCaseData?.order_id;
+        const orderResult = selectedOrderId ? await window.pmfApi.getOrder(selectedOrderId).catch(() => null) : null;
+        if (activeCaseId !== caseId) return;
+        activeCaseOrder = orderResult?.data || null;
         activeCaseEtag = caseRes?.etag || null;
         apiChecklistItems = Array.isArray(clRes?.data) ? clRes.data : [];
         renderApiChecklist();
@@ -1124,10 +1153,10 @@
           const resultFileId = pendingResultFileId || activeCaseData?.resultFileId || activeCaseData?.result_file_id || null;
 
           const payload = {};
-          if (plateVal) payload.licensePlate = plateVal;
+          if (plateVal && canUpdateRegistrationResult()) payload.licensePlate = plateVal;
           if (estDateVal) payload.estimatedCompletionDate = estDateVal;
           if (noteVal) payload.note = noteVal;
-          if (resultFileId) payload.resultFileId = resultFileId;
+          if (resultFileId && canUpdateRegistrationResult()) payload.resultFileId = resultFileId;
 
           if (Object.keys(payload).length === 0) {
             notifyError({ message: 'Vui lòng nhập ít nhất một thông tin cần lưu.' }, 'Chưa có thay đổi');

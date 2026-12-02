@@ -124,6 +124,7 @@
     </div>
 
     <div class="pmf-print-toolbar-right">
+      <% if (typeof ssrAuth !== 'undefined' && ssrAuth.authenticated && !ssrAuth.mustChangePassword && ssrAuth.roles.includes('admin')) { %>
       <button type="button" class="pmf-print-btn pmf-print-btn-secondary" id="btn-export-dpr-excel" onclick="exportExcel()">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -132,6 +133,7 @@
         </svg>
         <span>Xuất File Excel (.xlsx)</span>
       </button>
+      <% } %>
 
       <button type="button" class="pmf-print-btn pmf-print-btn-primary" onclick="window.print()">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

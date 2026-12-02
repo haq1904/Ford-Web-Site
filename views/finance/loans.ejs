@@ -33,7 +33,7 @@
           <span>Xuất CSV Vay</span>
         </button>
         <a href="/finance/receipts" class="btn btn-primary" style="min-height: 44px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.4rem;">
-          <span>Mở Hàng Chờ Giải Ngân (Thu Tiền)</span>
+          <span><%= (typeof ssrAuth !== 'undefined' && ssrAuth.capabilities?.canConfirmPayments) ? 'Mở hàng chờ giải ngân' : 'Xem các khoản thanh toán' %></span>
         </a>
       </div>
     </div>
@@ -230,6 +230,7 @@
   (function () {
     let loansData = [];
     let isAuthenticated = false;
+    let currentSession = null;
     let allOrdersMix = { cash: 0, bankLoan: 0 };
     const customerMap = new Map();
     const variantMap = new Map();
@@ -343,6 +344,7 @@
       return {
         id: loan ? loan.id : ('LOAN-' + order.id.slice(0, 8).toUpperCase()),
         orderId: order.id,
+        saleId: order.saleId,
         orderNumber: order.orderCode || order.id,
         orderStatus: order.status,
         customerName: cust ? cust.legalName : ('KH #' + String(order.customerId || '').slice(0, 8)),
@@ -568,7 +570,8 @@
             : `<div style="font-size:0.72rem; color:var(--pmf-gray-500); margin-top:0.2rem;">Chưa có phiếu thu giải ngân</div>`);
 
         const isOrderClosed = ['cancelled', 'closed', 'completed', 'delivered'].includes(String(item.orderStatus || '').toLowerCase());
-        const actionsHtml = (item.status === 'rejected' || isOrderClosed)
+        const canEditLoan = Boolean(window.pmfApi?.hasRole('accountant') || (window.pmfApi?.hasRole('sale') && item.saleId && item.saleId === currentSession?.user?.id));
+        const actionsHtml = !canEditLoan ? '' : (item.status === 'rejected' || isOrderClosed)
           ? `<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Hồ sơ đã đóng</span>`
           : `<button type="button" class="btn btn-outline btn-update-loan" data-id="${escapeHtml(item.orderId || item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
                Cập nhật Hồ Sơ Vay
@@ -627,7 +630,7 @@
           const today = new Date().toISOString().slice(0, 10);
           const currentAmount = item.rawLoanAmount || '';
           const currentBank = item.bankName && item.bankName !== 'Chưa cập nhật' ? item.bankName : '';
-          const canReject = item.hasLoanRecord && item.rawStatus === 'reviewing';
+          const canReject = window.pmfApi?.hasRole('accountant') && item.hasLoanRecord && item.rawStatus === 'reviewing';
           const isAlreadyApproved = item.rawStatus === 'approved';
 
           let selectedNoticeFile = null;
@@ -837,6 +840,7 @@
       if (window.pmfApi) {
         try {
           const session = await window.pmfApi.ensureSession();
+          currentSession = session;
           if (session) isAuthenticated = true;
         } catch (err) {
           showToast(window.pmfApi.formatApiError(err), 'error');

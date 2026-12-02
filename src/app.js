@@ -5,15 +5,12 @@ const { createAuthRouter, createAuthMiddleware } = require('./modules/auth/route
 const { createAuthService } = require('./modules/auth/service');
 const { createApiRouter } = require('./api');
 const { ApiError } = require('./shared/errors');
+const { normalizeUiRole, normalizeUiRoles, computeCapabilities } = require('./shared/ui-capabilities');
 
 const PRINT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function normalizeSidebarRole(role) {
-  const r = String(role || 'sale').trim().toLowerCase();
-  if (r === 'accountant') return 'ketoan';
-  if (r === 'manager') return 'quanly';
-  if (r === 'registration') return 'dangky';
-  return r || 'sale';
+  return normalizeUiRole(role);
 }
 
 function createOrderPrintLoader({ db }) {
@@ -93,9 +90,14 @@ function createOrderPrintLoader({ db }) {
     if (!access.allowed) return { status: access.status, data: null };
     const { order, roles } = access;
     const perms = Array.isArray(ssrAuth.permissions) ? ssrAuth.permissions : [];
-    const canViewPrice = !roles.every(r => r === 'dangky');
     const isSaleOwner = roles.includes('sale') && order.sale_id === ssrAuth.userId;
-    const canViewSensitiveId = isSaleOwner || perms.includes('customers.view_sensitive');
+    const isStaffWithOrderScope = roles.some(r => ['admin', 'ketoan', 'quanly'].includes(r));
+    // A registration assignment does not grant another Sale's financial fields,
+    // even when the same account also holds the Sale role.
+    const canViewPrice = isSaleOwner || isStaffWithOrderScope;
+    const canViewFinance = isSaleOwner || roles.some(r => ['ketoan', 'quanly'].includes(r));
+    const canViewCustomerContact = isSaleOwner || isStaffWithOrderScope;
+    const canViewSensitiveId = isSaleOwner || (isStaffWithOrderScope && perms.includes('customers.view_sensitive'));
 
     const [custRes, varRes, colRes, allocRes, holdVehRes, saleRes, loanRes, payRes, docRes, itemsRes, regRes, hoRes] = await Promise.all([
       db.query('SELECT * FROM public.customers WHERE id = $1', [order.customer_id]),
@@ -116,10 +118,10 @@ function createOrderPrintLoader({ db }) {
         [order.id]
       ),
       db.query('SELECT id, username, full_name FROM public.users WHERE id = $1', [order.sale_id]),
-      canViewPrice && roles.some(r => ['sale', 'ketoan', 'quanly'].includes(r))
+      canViewFinance
         ? db.query('SELECT bank_name, status, expected_financed_amount::numeric(18,2)::text AS expected_financed_amount FROM public.bank_loans WHERE order_id = $1 LIMIT 1', [order.id])
         : Promise.resolve({ rows: [] }),
-      canViewPrice && roles.some(r => ['sale', 'ketoan', 'quanly'].includes(r))
+      canViewFinance
         ? db.query(
             `SELECT id, payment_type, amount::numeric(18,2)::text AS amount, payment_date, method, status, note
              FROM public.payment_requests
@@ -186,12 +188,12 @@ function createOrderPrintLoader({ db }) {
           customerType: c.customer_type,
           legalName: c.legal_name,
           phone: c.phone,
-          email: c.email,
+          email: canViewCustomerContact ? c.email : null,
           address: c.address,
           identityNumber: canViewSensitiveId ? c.identity_number : null,
           taxCode: canViewSensitiveId ? c.tax_code : null,
-          representativeName: c.representative_name,
-          representativeTitle: c.representative_title,
+          representativeName: canViewCustomerContact ? c.representative_name : null,
+          representativeTitle: canViewCustomerContact ? c.representative_title : null,
         } : null,
         variant: v ? { id: v.id, name: v.name } : null,
         color: col ? { id: col.id, name: col.name } : null,
@@ -272,7 +274,9 @@ function createApp({ config, store, db, apiRouter }) {
       roles: [],
       permissions: [],
       canManageUsers: false,
+      mustChangePassword: false,
       displayName: null,
+      capabilities: computeCapabilities([], []),
     };
 
     if (req.method !== 'GET' || req.path.startsWith('/api') || !ssrAuthMw) {
@@ -288,17 +292,21 @@ function createApp({ config, store, db, apiRouter }) {
     try {
       const auth = await ssrAuthService.authenticate(token);
       const authz = await store.getRolesAndPermissions(auth.user.id);
-      const normalizedRoles = [...new Set((authz.roles || []).map(normalizeSidebarRole))];
+      const normalizedRoles = normalizeUiRoles(authz.roles || []);
       const permissions = Array.isArray(authz.permissions) ? authz.permissions : [];
-      const primaryRole = normalizedRoles[0] || 'sale';
+      const primaryRole = normalizedRoles[0] || null;
+      const mustChangePassword = Boolean(auth.user.must_change_password);
+      const capabilities = computeCapabilities(normalizedRoles, permissions, { mustChangePassword });
       res.locals.ssrAuth = {
         authenticated: true,
         userId: auth.user.id,
         role: primaryRole,
         roles: normalizedRoles,
         permissions,
-        canManageUsers: permissions.includes('user.manage'),
+        canManageUsers: !mustChangePassword && permissions.includes('user.manage'),
+        mustChangePassword,
         displayName: auth.user.full_name || auth.user.username,
+        capabilities,
       };
     } catch (_err) {
       // Ignore invalid or expired session cookies on page routes
@@ -316,6 +324,9 @@ function createApp({ config, store, db, apiRouter }) {
         }
         return next(new ApiError(401, 'UNAUTHENTICATED', 'Can dang nhap.'));
       }
+      if (res.locals.ssrAuth.mustChangePassword) {
+        return next(new ApiError(403, 'FORBIDDEN', 'Can doi mat khau truoc khi tiep tuc.'));
+      }
       if (Array.isArray(allowedRoles)) {
         const roles = res.locals.ssrAuth.roles || [];
         if (!allowedRoles.some(r => roles.includes(r))) {
@@ -323,6 +334,18 @@ function createApp({ config, store, db, apiRouter }) {
         }
       }
       return next();
+    };
+  }
+
+  // Page-level UI gating complements the API's record-level authorization.
+  function requireUiCapability(capability) {
+    return (req, res, next) => {
+      const auth = res.locals.ssrAuth;
+      // Preserve the existing unauthenticated preview; it never grants API access.
+      if (!auth?.authenticated) return next();
+      if (auth.mustChangePassword) return res.redirect('/change-password');
+      if (auth.capabilities?.[capability]) return next();
+      res.status(403).type('html').send('<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Không có quyền truy cập</title></head><body><main><h1>Không có quyền truy cập</h1><p>Tài khoản của bạn không có quyền mở trang này.</p><a href="/">Quay về bàn làm việc</a></main></body></html>');
     };
   }
 
@@ -334,32 +357,32 @@ function createApp({ config, store, db, apiRouter }) {
   // Phân hệ 1: Xe & Kho
   app.get('/vehicles', (_req, res) => res.render('vehicles/inventory', { title: 'Kho Xe & Quản Lý VIN - Phú Mỹ Ford' }));
   app.get('/stock', (_req, res) => res.render('vehicles/stock', { title: 'Tồn Kho Bán Hàng - Phú Mỹ Ford' }));
-  app.get('/ford-orders', (_req, res) => res.render('vehicles/ford-orders', { title: 'Đề Nghị Đặt Xe Ford - Phú Mỹ Ford' }));
+  app.get('/ford-orders', requireUiCapability('canViewFordOrders'), (_req, res) => res.render('vehicles/ford-orders', { title: 'Đề Nghị Đặt Xe Ford - Phú Mỹ Ford' }));
 
   // Phân hệ 2: Khách hàng & Chống trùng LMS
   app.get('/customers', (_req, res) => res.render('customers/index', { title: 'Quản Lý Khách Hàng - Phú Mỹ Ford' }));
-  app.get('/customers/check-deal', (_req, res) => res.render('customers/check-deal', { title: 'Chống Trùng Khách Hàng - Phú Mỹ Ford' }));
+  app.get('/customers/check-deal', requireUiCapability('canCheckDeal'), (_req, res) => res.render('customers/check-deal', { title: 'Chống Trùng Khách Hàng - Phú Mỹ Ford' }));
 
   // Phân hệ 3: Đơn hàng & Tiến trình
   app.get('/orders', (_req, res) => res.render('orders/index', { title: 'Danh Sách Đơn Hàng - Phú Mỹ Ford' }));
-  app.get('/orders/create', (_req, res) => res.render('orders/create', { title: 'Tạo Đơn Hàng Mới - Phú Mỹ Ford' }));
+  app.get('/orders/create', requireUiCapability('canCreateOrder'), (_req, res) => res.render('orders/create', { title: 'Tạo Đơn Hàng Mới - Phú Mỹ Ford' }));
   app.get('/orders/detail', (_req, res) => res.render('orders/detail', { title: 'Chi Tiết Đơn Hàng - Phú Mỹ Ford', orderId: 'ORD-2026-0312' }));
   app.get('/orders/:id', (req, res) => res.render('orders/detail', { title: `Chi Tiết Đơn Hàng ${req.params.id} - Phú Mỹ Ford`, orderId: req.params.id }));
 
   // Phân hệ 4: Kế toán & Dòng tiền
-  app.get('/finance/receipts', (_req, res) => res.render('finance/receipts', { title: 'Hàng Chờ Duyệt Cọc & Thu Tiền - Phú Mỹ Ford' }));
-  app.get('/finance/loans', (_req, res) => res.render('finance/loans', { title: 'Theo Dõi Vay & Giải Ngân Ngân Hàng - Phú Mỹ Ford' }));
-  app.get('/finance/invoices', (_req, res) => res.render('finance/invoices', { title: 'Hóa Đơn GTGT - Phú Mỹ Ford' }));
+  app.get('/finance/receipts', requireUiCapability('canReadPayments'), (_req, res) => res.render('finance/receipts', { title: 'Hàng Chờ Duyệt Cọc & Thu Tiền - Phú Mỹ Ford' }));
+  app.get('/finance/loans', requireUiCapability('canReadLoans'), (_req, res) => res.render('finance/loans', { title: 'Theo Dõi Vay & Giải Ngân Ngân Hàng - Phú Mỹ Ford' }));
+  app.get('/finance/invoices', requireUiCapability('canReadInvoices'), (_req, res) => res.render('finance/invoices', { title: 'Hóa Đơn GTGT - Phú Mỹ Ford' }));
 
   // Phân hệ 5: Đăng ký & Bàn giao
-  app.get('/registration', (_req, res) => res.render('registration/index', { title: 'Tiến Độ Đăng Ký Biển Số - Phú Mỹ Ford' }));
-  app.get('/registration/checklist', (_req, res) => res.render('registration/checklist', { title: 'Hồ Sơ Đăng Ký Xe - Phú Mỹ Ford' }));
-  app.get('/handover', (_req, res) => res.render('handover/index', { title: 'Hàng Chờ Bàn Giao Xe - Phú Mỹ Ford' }));
-  app.get('/handover/checklist', (_req, res) => res.render('handover/checklist', { title: 'Kiểm Tra Xe Trước Giao - Phú Mỹ Ford' }));
+  app.get('/registration', requireUiCapability('canReadRegistration'), (_req, res) => res.render('registration/index', { title: 'Tiến Độ Đăng Ký Biển Số - Phú Mỹ Ford' }));
+  app.get('/registration/checklist', requireUiCapability('canReadRegistration'), (_req, res) => res.render('registration/checklist', { title: 'Hồ Sơ Đăng Ký Xe - Phú Mỹ Ford' }));
+  app.get('/handover', requireUiCapability('canReadHandover'), (_req, res) => res.render('handover/index', { title: 'Hàng Chờ Bàn Giao Xe - Phú Mỹ Ford' }));
+  app.get('/handover/checklist', requireUiCapability('canReadHandover'), (_req, res) => res.render('handover/checklist', { title: 'Kiểm Tra Xe Trước Giao - Phú Mỹ Ford' }));
 
   // Phân hệ 6: Quản trị & Điều hành
   app.get('/approvals', (_req, res) => res.render('management/approvals', { title: 'Trung Tâm Duyệt Ngoại Lệ - Phú Mỹ Ford' }));
-  app.get('/reports/sales', (_req, res) => res.render('management/reports-sales', { title: 'Báo Cáo Doanh Số & Hoa Hồng - Phú Mỹ Ford' }));
+  app.get('/reports/sales', requireUiCapability('canViewSalesReport'), (_req, res) => res.render('management/reports-sales', { title: 'Báo Cáo Doanh Số & Hoa Hồng - Phú Mỹ Ford' }));
   app.get('/reports/personal-sales', (_req, res) => res.redirect('/admin/profile'));
   app.get('/reports/personal-sales/:userId', async (req, res, next) => {
     try {
@@ -374,7 +397,7 @@ function createApp({ config, store, db, apiRouter }) {
       return res.redirect('/admin/profile');
     } catch (error) { return next(error); }
   });
-  app.get('/admin/users', (_req, res) => res.render('admin/users', { title: 'Quản Trị Người Dùng & Phân Quyền - Phú Mỹ Ford' }));
+  app.get('/admin/users', requireUiCapability('canManageUsers'), (_req, res) => res.render('admin/users', { title: 'Quản Trị Người Dùng & Phân Quyền - Phú Mỹ Ford' }));
   app.get('/admin/profile', (_req, res) => res.render('admin/profile', { title: 'Hồ Sơ Cá Nhân - Phú Mỹ Ford' }));
 
   // Phân hệ 7: Biểu mẫu in chuẩn (Print Views - yêu cầu phiên đăng nhập, dữ liệu từ DB theo quyền)
@@ -452,4 +475,4 @@ function createApp({ config, store, db, apiRouter }) {
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, createOrderPrintLoader };

@@ -24,7 +24,7 @@
         </p>
       </div>
       <div class="pmf-page-actions">
-        <button type="button" class="btn btn-primary" id="btn-create-user">
+        <button type="button" class="btn btn-primary" id="btn-create-user" style="display: none;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
             <circle cx="9" cy="7" r="4"></circle>
@@ -345,10 +345,9 @@
       const createBtn = document.getElementById('btn-create-user');
       if (!currentSession) {
         isAuthenticatedMode = false;
-        if (createBtn) createBtn.disabled = false;
-        if (window.mockData) {
-          usersData = window.mockData.getUsers();
-        }
+        if (createBtn) createBtn.style.display = 'none';
+        usersData = [];
+        showBanner('Vui lòng đăng nhập để quản lý tài khoản.');
         updateKpis();
         renderCatalogSummary();
         renderTable();
@@ -356,6 +355,18 @@
       }
 
       isAuthenticatedMode = true;
+      if (!window.pmfApi.hasPermission('user.manage')) {
+        isForbidden = true;
+        usersData = [];
+        rolesCatalog = [];
+        permissionsCatalog = [];
+        if (createBtn) createBtn.style.display = 'none';
+        showBanner('Tài khoản của bạn chưa được cấp quyền quản lý người dùng.');
+        updateKpis();
+        renderCatalogSummary();
+        renderTable();
+        return;
+      }
       try {
         const [usersRes, rolesRes, permsRes] = await Promise.all([
           window.pmfApi.getUsers({ pageSize: 100 }),
@@ -368,7 +379,7 @@
         permissionsCatalog = Array.isArray(permsRes?.data) ? permsRes.data : [];
         usersData = rows.map(normalizeApiUser);
 
-        if (createBtn) createBtn.disabled = false;
+        if (createBtn) { createBtn.disabled = false; createBtn.style.display = 'inline-flex'; }
         updateKpis();
         renderCatalogSummary();
         renderTable();
@@ -378,7 +389,7 @@
         permissionsCatalog = [];
         if (err && (err.status === 403 || err.code === 'FORBIDDEN')) {
           isForbidden = true;
-          if (createBtn) createBtn.disabled = true;
+          if (createBtn) { createBtn.disabled = true; createBtn.style.display = 'none'; }
           showBanner('Từ chối truy cập (403 FORBIDDEN): Tài khoản của bạn chưa được cấp quyền "user.manage" để quản trị người dùng.');
         } else {
           showBanner(window.pmfApi ? window.pmfApi.formatApiError(err) : (err.message || 'Lỗi tải dữ liệu.'));

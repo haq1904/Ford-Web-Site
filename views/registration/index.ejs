@@ -381,6 +381,8 @@
         resultFileId: row.resultFileId || null,
         location: 'Điểm ĐK theo hồ sơ',
         appointmentDate: row.estimatedCompletionDate || (row.updatedAt ? String(row.updatedAt).slice(0, 10) : 'Chưa hẹn'),
+        actionCapabilities: row.actionCapabilities || null,
+        assignedTo: row.assignedTo || row.assigned_to || null,
         assignedStaff: row.assignedTo ? row.assignedTo.slice(0, 8) : 'Chưa phân công',
         note: row.note || '',
       };
@@ -456,7 +458,7 @@
 
       isAuthenticatedMode = true;
       const createBtn = document.getElementById('btn-create-reg-case');
-      if (createBtn) createBtn.style.display = 'inline-flex';
+      if (createBtn) createBtn.style.display = window.pmfApi?.hasRole(['sale', 'admin']) ? 'inline-flex' : 'none';
       try {
         const [casesRes, ordersRes] = await Promise.allSettled([
           window.pmfApi.getRegistrationCases({ pageSize: 100 }),
@@ -576,10 +578,11 @@
           : '/registration/checklist';
 
         let actionBtnHtml = '';
-        if (item.isApi && item.rawStatus === 'completed') {
+        const canEditCase = item.actionCapabilities?.updateResult ?? Boolean(window.pmfApi?.hasRole('registration') && item.assignedTo && item.assignedTo === currentSession?.user?.id);
+        if (!canEditCase || (item.isApi && item.rawStatus === 'completed')) {
           actionBtnHtml = `
             <a href="${checklistHref}" class="btn btn-outline" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
-              Hồ sơ (Hoàn tất)
+              ${item.rawStatus === 'completed' ? 'Hồ sơ (Hoàn tất)' : 'Xem hồ sơ'}
             </a>
           `;
         } else if (item.step < 3) {

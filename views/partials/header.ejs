@@ -1,7 +1,8 @@
 <%
-  const _ssrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, role: null, roles: [], displayName: null };
+  const _ssrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, role: null, roles: [], mustChangePassword: false, displayName: null };
   const _hasSsrUser = Boolean(_ssrAuth.authenticated && _ssrAuth.displayName);
-  const _ssrRole = _ssrAuth.role || 'sale';
+  const _ssrRoles = (!_ssrAuth.mustChangePassword && Array.isArray(_ssrAuth.roles)) ? _ssrAuth.roles : [];
+  const _ssrRole = _ssrRoles[0] || '';
   const _ROLE_LABELS_SSR = {
     sale: 'Bán hàng',
     ketoan: 'Kế toán',
@@ -12,7 +13,12 @@
     dangky: 'Đăng ký',
     registration: 'Đăng ký',
   };
-  const _ssrRoleLabel = _ROLE_LABELS_SSR[_ssrRole] || 'Nhân viên';
+  const _ssrRoleLabel = _ssrAuth.mustChangePassword
+    ? 'Cần đổi mật khẩu'
+    : (_ssrRole ? (_ROLE_LABELS_SSR[_ssrRole] || 'Nhân viên') : 'Chưa phân vai trò');
+  const _ssrMultiRoleSuffix = (!_ssrAuth.mustChangePassword && _ssrRoles.length > 1) ? (' (+' + (_ssrRoles.length - 1) + ')') : '';
+  const _ssrAllRolesTitle = _ssrRoles.map(r => _ROLE_LABELS_SSR[r] || r).join(', ');
+  const _ssrBadgeClass = _ssrRole ? ('pmf-badge badge-' + _ssrRole) : 'pmf-badge';
 %>
 <header class="pmf-navbar pmf-header">
   <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -50,7 +56,7 @@
       <button type="button" class="user-pill pmf-user-pill-btn" id="nav-user-info" aria-haspopup="menu" aria-expanded="false" aria-controls="pmf-user-dropdown">
         <span class="user-status-dot"></span>
         <span id="nav-user-name"><%= _hasSsrUser ? _ssrAuth.displayName : 'Đang tải...' %></span>
-        <span id="nav-user-role-badge" class="pmf-badge<%= _hasSsrUser ? (' badge-' + _ssrRole) : '' %>" style="display: <%= _hasSsrUser ? 'inline-flex' : 'none' %>; margin-left: 0.25rem; font-size: 0.7rem; padding: 0.15rem 0.5rem;"><%= _hasSsrUser ? _ssrRoleLabel : '' %></span>
+        <span id="nav-user-role-badge" class="<%= _ssrBadgeClass %>" title="<%= _ssrAllRolesTitle %>" style="display: <%= _hasSsrUser ? 'inline-flex' : 'none' %>; margin-left: 0.25rem; font-size: 0.7rem; padding: 0.15rem 0.5rem;"><%= _hasSsrUser ? (_ssrRoleLabel + _ssrMultiRoleSuffix) : '' %></span>
         <svg class="pmf-user-chevron" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="6 9 12 15 18 9"></polyline>
         </svg>
@@ -266,12 +272,35 @@
 <script>
   (function () {
     function normalizeRole(role) {
-      const r = String(role || 'sale').trim().toLowerCase();
-      if (r === 'accountant') return 'ketoan';
-      if (r === 'manager') return 'quanly';
-      if (r === 'registration') return 'dangky';
-      return r || 'sale';
+      if (window.pmfApi && typeof window.pmfApi.normalizeRole === 'function') {
+        return window.pmfApi.normalizeRole(role);
+      }
+      const r = String(role || '').trim().toLowerCase();
+      if (r === 'accountant' || r === 'ketoan') return 'ketoan';
+      if (r === 'manager' || r === 'quanly') return 'quanly';
+      if (r === 'registration' || r === 'dangky') return 'dangky';
+      if (r === 'admin' || r === 'sale') return r;
+      return '';
     }
+
+    function clearHeaderSessionState() {
+      const userMenu = document.getElementById('nav-user-menu');
+      if (userMenu) userMenu.style.display = 'none';
+      updateHeaderUnreadBadge(0);
+    }
+
+    window.addEventListener('pmf:session-expired', clearHeaderSessionState);
+    window.addEventListener('pmf:session-cleared', clearHeaderSessionState);
+    window.addEventListener('pageshow', function (evt) {
+      if (evt && evt.persisted) {
+        window.location.reload();
+      }
+    });
+    window.addEventListener('storage', function (evt) {
+      if (evt && evt.key === 'pmf_session_sync') {
+        window.location.reload();
+      }
+    });
 
     function showHeaderError(err) {
       const msg = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
@@ -305,24 +334,32 @@
 
     // Tự động kiểm tra phiên làm việc và hiển thị user pill
     document.addEventListener('DOMContentLoaded', async function () {
-      // Toggle sidebar handler
+      // Toggle sidebar handler (hide if sidebar is not rendered on standalone pages like /change-password)
       const toggleBtn = document.getElementById('pmf-sidebar-toggle-btn');
       if (toggleBtn) {
-        toggleBtn.addEventListener('click', function () {
-          if (typeof window.pmfToggleSidebar === 'function') {
-            window.pmfToggleSidebar();
-          }
-        });
+        if (!document.getElementById('pmf-sidebar')) {
+          toggleBtn.style.display = 'none';
+        } else {
+          toggleBtn.addEventListener('click', function () {
+            if (typeof window.pmfToggleSidebar === 'function') {
+              window.pmfToggleSidebar();
+            }
+          });
+        }
       }
 
-      // Toggle notification drawer handler
+      // Toggle notification drawer handler (hide if drawer is not present on standalone pages)
       const bellBtn = document.getElementById('pmf-noti-bell-btn');
       if (bellBtn) {
-        bellBtn.addEventListener('click', function () {
-          if (typeof window.pmfToggleNotifications === 'function') {
-            window.pmfToggleNotifications();
-          }
-        });
+        if (!document.getElementById('pmf-noti-drawer-backdrop')) {
+          bellBtn.style.display = 'none';
+        } else {
+          bellBtn.addEventListener('click', function () {
+            if (typeof window.pmfToggleNotifications === 'function') {
+              window.pmfToggleNotifications();
+            }
+          });
+        }
       }
 
       const userMenu = document.getElementById('nav-user-menu');
@@ -381,8 +418,10 @@
           if (userMenu) userMenu.style.display = 'inline-flex';
           if (userName) userName.textContent = session.user.fullName || session.user.username;
 
-          const rawRole = (session.roles && session.roles[0]) ? session.roles[0] : 'sale';
-          const primaryRole = normalizeRole(rawRole);
+          const normRoles = session.mustChangePassword
+            ? []
+            : (Array.isArray(session.roles) ? session.roles.map(normalizeRole).filter(Boolean) : []);
+          const primaryRole = normRoles[0] || '';
           const roleLabels = {
             sale: 'Bán hàng',
             ketoan: 'Kế toán',
@@ -391,8 +430,22 @@
             dangky: 'Đăng ký',
           };
           if (roleBadge) {
-            roleBadge.textContent = roleLabels[primaryRole] || 'Nhân viên';
-            roleBadge.className = 'pmf-badge badge-' + primaryRole;
+            if (session.mustChangePassword) {
+              roleBadge.textContent = 'Cần đổi mật khẩu';
+              roleBadge.className = 'pmf-badge';
+              roleBadge.removeAttribute('title');
+            } else if (!primaryRole) {
+              roleBadge.textContent = 'Chưa phân vai trò';
+              roleBadge.className = 'pmf-badge';
+              roleBadge.removeAttribute('title');
+            } else {
+              const primaryLabel = roleLabels[primaryRole] || 'Nhân viên';
+              roleBadge.textContent = normRoles.length > 1
+                ? `${primaryLabel} (+${normRoles.length - 1})`
+                : primaryLabel;
+              roleBadge.className = 'pmf-badge badge-' + primaryRole;
+              roleBadge.title = normRoles.map(r => roleLabels[r] || r).join(', ');
+            }
             roleBadge.style.display = 'inline-flex';
           }
 

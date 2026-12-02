@@ -33,6 +33,12 @@
       </div>
     </div>
 
+    <%
+      const _ocSsrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, capabilities: {} };
+      const _ocCaps = _ocSsrAuth.capabilities || {};
+      const _ocCanCreate = Boolean(_ocSsrAuth.authenticated && _ocCaps.canCreateOrder);
+      const _ocForbiddenSsr = Boolean(_ocSsrAuth.authenticated && !_ocCaps.canCreateOrder);
+    %>
     <!-- BANNER TRẠNG THÁI TẢI / NHÁNH TẠO ĐƠN (Branch 1: Hold 30p vs Branch 2: Đơn chờ xe) -->
     <div id="creation-branch-banner" class="pmf-card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem;">
       <div class="pmf-loading-state" style="padding: 0.25rem 0;">
@@ -40,10 +46,15 @@
         <span>Đang kiểm tra phiên đăng nhập, danh mục xe và lượt giữ xe 30 phút...</span>
       </div>
     </div>
-    <div id="creation-error-banner" class="pmf-card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem; display: none; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b;"></div>
+    <div id="creation-error-banner" class="pmf-card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem; display: <%= _ocForbiddenSsr ? 'block' : 'none' %>; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b;">
+      <% if (_ocForbiddenSsr) { %>
+        <strong>Không đủ quyền tạo đơn hàng:</strong> Chỉ nhân viên Bán hàng (Sale) mới có quyền khởi tạo đơn hàng mới và giữ xe 30 phút.
+        <a href="/orders" style="text-decoration: underline; font-weight: 700; color: inherit; margin-left: 0.5rem;">Quay lại danh sách đơn &rarr;</a>
+      <% } %>
+    </div>
 
     <!-- 1. STEPPER PROGRESS BAR (Thanh tiến trình 4 bước) -->
-    <div class="pmf-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+    <div class="pmf-card" id="wizard-stepper-card" style="margin-bottom: 1.5rem; padding: 1.25rem;<%= _ocCanCreate ? '' : ' display: none;' %>">
       <div class="pmf-stepper-container" id="wizard-stepper">
         <!-- Bước 1 -->
         <div class="pmf-step-item active" data-step="1" onclick="goToStep(1)">
@@ -87,7 +98,7 @@
     </div>
 
     <!-- 2. FORM WIZARD NỘI DUNG (4 Tab Step tương ứng) -->
-    <form id="order-wizard-form" onsubmit="return false;" novalidate>
+    <form id="order-wizard-form" onsubmit="return false;" novalidate style="<%= _ocCanCreate ? '' : 'display: none;' %>">
 
       <!-- ==================== BƯỚC 1: KHÁCH HÀNG ==================== -->
       <div class="pmf-wizard-step-pane active" id="wizard-step-1">
@@ -661,6 +672,8 @@
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   let currentStep = 1;
   let isAuthenticated = false;
+  let canCreateOrder = false;
+  let currentCaps = null;
   let apiCustomers = [];
   let apiModels = [];
   let apiVariants = [];
@@ -1009,7 +1022,7 @@
   function onVinSelectionChanged(val) {
     const holdBtn = document.getElementById('btn-start-hold-from-create');
     if (!holdBtn) return;
-    if (creationBranch !== 'HOLD' && val && UUID_REGEX.test(val)) {
+    if (canCreateOrder && creationBranch !== 'HOLD' && val && UUID_REGEX.test(val)) {
       holdBtn.style.display = 'inline-flex';
     } else {
       holdBtn.style.display = 'none';
@@ -1017,6 +1030,10 @@
   }
 
   async function startHoldForSelectedVehicle() {
+    if (!isAuthenticated || !canCreateOrder) {
+      showToast('Chỉ nhân viên Bán hàng (Sale) mới có quyền giữ xe.', 'error');
+      return;
+    }
     const vinSelect = document.getElementById('vehicle-vin-select');
     const vehicleId = vinSelect ? vinSelect.value : '';
     if (!vehicleId || !UUID_REGEX.test(vehicleId) || !window.pmfApi) return;
@@ -1436,6 +1453,10 @@
       showToast('Vui lòng đăng nhập để tạo đơn hàng.', 'error');
       return;
     }
+    if (!canCreateOrder) {
+      showToast('Chỉ nhân viên Bán hàng (Sale) mới có quyền tạo đơn hàng.', 'error');
+      return;
+    }
     if (creationBranch === 'HOLD' && holdExpired) {
       showToast('Lượt giữ xe 30 phút đã hết hạn. Không thể tạo đơn theo lượt giữ này.', 'error');
       return;
@@ -1568,6 +1589,10 @@
           window.location.href = '/login?next=%2Forders%2Fcreate';
         }
       });
+      return;
+    }
+    if (!canCreateOrder) {
+      showToast('Chỉ nhân viên Bán hàng (Sale) mới có quyền tạo đơn hàng.', 'error');
       return;
     }
     if (creationBranch === 'HOLD' && holdExpired) {
@@ -1740,16 +1765,33 @@
     const paramMode = urlParams.get('mode');
     const paramVariantId = urlParams.get('variantId');
     const paramColorId = urlParams.get('colorId');
+    const paramCustomerId = urlParams.get('customerId');
+    const paramPhone = urlParams.get('phone');
     const errBanner = document.getElementById('creation-error-banner');
 
-    const [custRes, modRes, varRes, colRes, vcRes, stockRes] = await Promise.all([
-      window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null),
-      window.pmfApi.getVehicleModels({ pageSize: 100, isActive: 'true' }).catch(() => null),
-      window.pmfApi.getVehicleVariants({ pageSize: 100, isActive: 'true' }).catch(() => null),
-      window.pmfApi.getColors({ pageSize: 100, isActive: 'true' }).catch(() => null),
-      window.pmfApi.getVariantColors({ pageSize: 100, isActive: 'true' }).catch(() => null),
-      window.pmfApi.getStock().catch(() => null)
+    const [custSettled, modSettled, varSettled, colSettled, vcSettled, stockSettled] = await Promise.allSettled([
+      window.pmfApi.getCustomers({ pageSize: 100 }),
+      window.pmfApi.getVehicleModels({ pageSize: 100, isActive: 'true' }),
+      window.pmfApi.getVehicleVariants({ pageSize: 100, isActive: 'true' }),
+      window.pmfApi.getColors({ pageSize: 100, isActive: 'true' }),
+      window.pmfApi.getVariantColors({ pageSize: 100, isActive: 'true' }),
+      window.pmfApi.getStock()
     ]);
+
+    const custRes = custSettled.status === 'fulfilled' ? custSettled.value : null;
+    const modRes = modSettled.status === 'fulfilled' ? modSettled.value : null;
+    const varRes = varSettled.status === 'fulfilled' ? varSettled.value : null;
+    const colRes = colSettled.status === 'fulfilled' ? colSettled.value : null;
+    const vcRes = vcSettled.status === 'fulfilled' ? vcSettled.value : null;
+    const stockRes = stockSettled.status === 'fulfilled' ? stockSettled.value : null;
+
+    if (varSettled.status === 'rejected' || colSettled.status === 'rejected') {
+      const firstErr = varSettled.status === 'rejected' ? varSettled.reason : colSettled.reason;
+      if (errBanner) {
+        errBanner.style.display = 'block';
+        errBanner.textContent = `Không tải được đầy đủ danh mục xe: ${window.pmfApi.formatApiError(firstErr)}`;
+      }
+    }
 
     apiCustomers = custRes && Array.isArray(custRes.data) ? custRes.data : [];
     apiModels = modRes && Array.isArray(modRes.data) ? modRes.data : [];
@@ -1769,6 +1811,17 @@
         opt.textContent = `${c.legalName || 'Khách hàng'} - ${c.phone || 'Chưa có SĐT'} (${typeLabel})`;
         custSelect.appendChild(opt);
       });
+    }
+
+    if (paramCustomerId && UUID_REGEX.test(paramCustomerId) && apiCustomers.some(c => c.id === paramCustomerId)) {
+      const existingRadio = document.querySelector('input[name="customer-source"][value="EXISTING"]');
+      if (existingRadio) existingRadio.checked = true;
+      toggleCustomerSource('EXISTING');
+      if (custSelect) custSelect.value = paramCustomerId;
+      selectCrmCustomer(paramCustomerId);
+    } else if (paramPhone) {
+      const phoneEl = document.getElementById('cust-phone');
+      if (phoneEl) phoneEl.value = paramPhone;
     }
 
     // Resolve Branch 1 (explicit ?holdId or unattached open hold) vs Branch 2 (?mode=waiting)
@@ -1905,27 +1958,55 @@
     }
 
     if (!window.pmfApi) return;
+    const stepperCard = document.getElementById('wizard-stepper-card');
+    const wizardForm = document.getElementById('order-wizard-form');
     try {
       const session = await window.pmfApi.ensureSession();
       if (!session) {
+        canCreateOrder = false;
+        if (stepperCard) stepperCard.style.display = 'none';
+        if (wizardForm) wizardForm.style.display = 'none';
         const branchBanner = document.getElementById('creation-branch-banner');
         if (branchBanner) branchBanner.style.display = 'none';
         const errBanner = document.getElementById('creation-error-banner');
         if (errBanner) {
           errBanner.style.display = 'block';
-          errBanner.innerHTML = 'Vui lòng <a href="/login?next=%2Forders%2Fcreate" style="text-decoration:underline;font-weight:700;">đăng nhập</a> để tải danh mục xe và tạo đơn hàng thực tế.';
+          errBanner.innerHTML = 'Vui lòng <a href="/login?next=%2Forders%2Fcreate" style="text-decoration:underline;font-weight:700;">đăng nhập</a> bằng tài khoản Bán hàng (Sale) để tạo đơn hàng.';
         }
         const submitBtn = document.getElementById('wizard-btn-submit');
         if (submitBtn) submitBtn.disabled = true;
         return;
       }
       isAuthenticated = true;
+      currentCaps = window.pmfApi.getCapabilities(session);
+      canCreateOrder = Boolean(currentCaps.canCreateOrder);
+
+      if (!canCreateOrder) {
+        if (stepperCard) stepperCard.style.display = 'none';
+        if (wizardForm) wizardForm.style.display = 'none';
+        const branchBanner = document.getElementById('creation-branch-banner');
+        if (branchBanner) branchBanner.style.display = 'none';
+        const errBanner = document.getElementById('creation-error-banner');
+        if (errBanner) {
+          errBanner.style.display = 'block';
+          errBanner.innerHTML = '<strong>Không đủ quyền tạo đơn hàng:</strong> Chỉ nhân viên Bán hàng (Sale) mới có quyền khởi tạo đơn hàng mới và giữ xe 30 phút. <a href="/orders" style="text-decoration:underline;font-weight:700;color:inherit;margin-left:0.4rem;">Quay lại danh sách đơn &rarr;</a>';
+        }
+        const submitBtn = document.getElementById('wizard-btn-submit');
+        if (submitBtn) submitBtn.disabled = true;
+        return;
+      }
+
+      if (stepperCard) stepperCard.style.display = 'block';
+      if (wizardForm) wizardForm.style.display = 'block';
       if (session.user) {
         const saleEl = document.getElementById('sum-sale-name');
         if (saleEl) saleEl.textContent = session.user.fullName || session.user.username;
       }
       await initAuthenticatedCreate();
     } catch (err) {
+      canCreateOrder = false;
+      if (stepperCard) stepperCard.style.display = 'none';
+      if (wizardForm) wizardForm.style.display = 'none';
       const branchBanner = document.getElementById('creation-branch-banner');
       if (branchBanner) branchBanner.style.display = 'none';
       const errBanner = document.getElementById('creation-error-banner');

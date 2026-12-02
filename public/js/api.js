@@ -168,7 +168,90 @@
 
   function normalizeRole(role) {
     const key = String(role || '').trim().toLowerCase();
-    return ROLE_ALIAS_MAP[key] || key;
+    return ROLE_ALIAS_MAP[key] || '';
+  }
+
+  function normalizeRoles(roles) {
+    if (!Array.isArray(roles)) return [];
+    const seen = [];
+    for (let i = 0; i < roles.length; i++) {
+      const norm = normalizeRole(roles[i]);
+      if (norm && seen.indexOf(norm) === -1) seen.push(norm);
+    }
+    return seen;
+  }
+
+  function computeCapabilities(roles, permissions, opts) {
+    const mustChangePassword = Boolean(opts && opts.mustChangePassword);
+    const normalized = mustChangePassword ? [] : normalizeRoles(roles || []);
+    const permList = mustChangePassword || !Array.isArray(permissions) ? [] : permissions;
+    const hasRoleIn = function (code) { return normalized.indexOf(code) !== -1; };
+    const hasPerm = function (code) { return permList.indexOf(code) !== -1; };
+
+    const isSale = hasRoleIn('sale');
+    const isAccountant = hasRoleIn('ketoan');
+    const isAdmin = hasRoleIn('admin');
+    const isManager = hasRoleIn('quanly');
+    const isRegistration = hasRoleIn('dangky');
+    const hasAnyRole = normalized.length > 0;
+
+    return {
+      isSale,
+      isAccountant,
+      isAdmin,
+      isManager,
+      isRegistration,
+      hasAnyRole,
+      canManageUsers: hasPerm('user.manage'),
+      canViewSensitiveCustomer: hasPerm('customers.view_sensitive'),
+      canCreateOrder: isSale,
+      canHoldVehicle: isSale,
+      canManageVehicles: isAdmin,
+      canExportStock: isAdmin || isSale || isManager,
+      canViewFordOrders: isAdmin || isManager,
+      canManageFordOrders: isAdmin,
+      canDecideFordOrders: isManager,
+      canReadCustomers: hasAnyRole,
+      canWriteCustomers: isAdmin || isSale,
+      canCheckDeal: isAdmin || isSale || isManager,
+      canReadOrders: hasAnyRole,
+      canReadPayments: isAccountant || isManager || isSale,
+      canConfirmPayments: isAccountant,
+      canReadLoans: isAccountant || isManager || isSale,
+      canWriteAnyLoan: isAccountant,
+      canReadInvoices: isAccountant || isManager || isSale,
+      canRequestInvoices: isAccountant || isSale,
+      canDecideInvoices: isAccountant,
+      canReadOrderStep1: isAccountant || isManager,
+      canDecideOrderStep1: isAccountant,
+      canReadOrderStep2: isAdmin || isManager,
+      canDecideOrderStep2: isAdmin,
+      canReadOrderStep3: isManager,
+      canDecideOrderStep3: isManager,
+      canReadApprovalsOrders: isAccountant || isAdmin || isManager,
+      canReadProposals: isAdmin || isManager,
+      canDecideProposals: isAdmin,
+      canDecideProposalExceptions: isManager,
+      canReadDeletions: isManager || isSale,
+      canDecideDeletions: isManager,
+      canReadRefunds: isManager || isAccountant || isSale,
+      canDecideRefunds: isManager,
+      canCompleteRefunds: isAccountant,
+      canReadApprovalsOther: hasAnyRole,
+      canReadRegistration: isAdmin || isManager || isRegistration || isSale,
+      canCreateRegistration: isAdmin || isSale,
+      canAssignRegistration: isAdmin || isManager,
+      canReadHandover: isSale || isAdmin || isManager,
+      canWriteHandover: isSale,
+      canViewSalesReport: isManager || isSale,
+      canViewAllSalesReport: isManager,
+      canViewPersonalSales: isSale,
+      canViewDashboardStock: isManager || isAdmin || isSale,
+      canViewDashboardPendingPayments: isManager || isAccountant || isSale,
+      canPrintContract: isSale || isAccountant || isAdmin || isManager,
+      canPrintReceipt: isSale || isAccountant || isManager,
+      canPrintHandover: isSale || isAdmin || isManager,
+    };
   }
 
   const intentKeyStore = new Map();
@@ -375,6 +458,7 @@
       this.currentUser = null;
       this.roles = [];
       this.permissions = [];
+      this.capabilities = null;
       this.expiresAt = null;
       this.mustChangePassword = false;
       this._mePromise = null;
@@ -453,6 +537,12 @@
         }
 
         if (!response.ok) {
+          if (response.status === 401) {
+            this.clearLocalState();
+            if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+              global.dispatchEvent(new global.CustomEvent('pmf:session-expired'));
+            }
+          }
           const error = new Error(payload?.error?.message || 'Yêu cầu không thành công.');
           error.status = response.status;
           error.code = payload?.error?.code || 'UNKNOWN_ERROR';
@@ -498,6 +588,7 @@
       this.currentUser = data.user;
       this.roles = data.roles || [];
       this.permissions = data.permissions || [];
+      this.capabilities = data.capabilities || null;
       this.csrfToken = data.csrfToken;
       this.expiresAt = data.expiresAt;
       this.mustChangePassword = !!data.mustChangePassword;
@@ -512,6 +603,7 @@
           user: this.currentUser,
           roles: this.roles,
           permissions: this.permissions,
+          capabilities: this.capabilities,
           csrfToken: this.csrfToken,
           expiresAt: this.expiresAt,
           mustChangePassword: this.mustChangePassword,
@@ -525,6 +617,7 @@
           this.currentUser = data.user;
           this.roles = data.roles || [];
           this.permissions = data.permissions || [];
+          this.capabilities = data.capabilities || null;
           this.csrfToken = data.csrfToken;
           this.expiresAt = data.expiresAt;
           this.mustChangePassword = !!data.mustChangePassword;
@@ -557,6 +650,16 @@
         });
       } finally {
         this.clearLocalState();
+        try {
+          if (global.localStorage && typeof global.localStorage.setItem === 'function') {
+            global.localStorage.setItem('pmf_session_sync', String(Date.now()));
+          }
+        } catch (_err) {
+          // ignore storage errors
+        }
+        if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+          global.dispatchEvent(new global.CustomEvent('pmf:session-cleared'));
+        }
       }
     }
 
@@ -564,6 +667,7 @@
       this.currentUser = null;
       this.roles = [];
       this.permissions = [];
+      this.capabilities = null;
       this.csrfToken = null;
       this.expiresAt = null;
       this.mustChangePassword = false;
@@ -571,14 +675,17 @@
     }
 
     hasRole(roleCode) {
+      if (this.mustChangePassword) return false;
       if (Array.isArray(roleCode)) {
         return roleCode.some(r => this.hasRole(r));
       }
       const target = normalizeRole(roleCode);
+      if (!target) return false;
       return this.roles.some(r => normalizeRole(r) === target);
     }
 
     hasPermission(permCode) {
+      if (this.mustChangePassword) return false;
       return this.permissions.includes(permCode);
     }
   }
@@ -597,6 +704,38 @@
     compareMoney,
     escapeHtml,
     normalizeRole,
+    normalizeRoles,
+    computeCapabilities,
+    getCapabilities(session) {
+      const s = session || (authClient.currentUser ? {
+        user: authClient.currentUser,
+        roles: authClient.roles,
+        permissions: authClient.permissions,
+        capabilities: authClient.capabilities,
+        mustChangePassword: authClient.mustChangePassword,
+      } : null);
+      if (!s || !s.user) return computeCapabilities([], []);
+      if (s.mustChangePassword) return computeCapabilities([], []);
+      if (s.capabilities && typeof s.capabilities === 'object') return s.capabilities;
+      return computeCapabilities(s.roles || [], s.permissions || [], {
+        mustChangePassword: Boolean(s.mustChangePassword),
+      });
+    },
+    getSessionUserId(session) {
+      return (session && session.user && session.user.id) || (authClient.currentUser && authClient.currentUser.id) || null;
+    },
+    isOwner(ownerId, session) {
+      const uid = pmfApi.getSessionUserId(session);
+      return Boolean(ownerId && uid && String(ownerId).toLowerCase() === String(uid).toLowerCase());
+    },
+    async refreshSession() {
+      try {
+        return await authClient.getMe(true);
+      } catch (err) {
+        if (err && err.status === 401) return null;
+        throw err;
+      }
+    },
     createIntentKey,
     clearIntentKey,
     hasRole: roleCode => authClient.hasRole(roleCode),

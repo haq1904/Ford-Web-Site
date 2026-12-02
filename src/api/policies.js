@@ -474,6 +474,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
       authorize: async (actorId, action) => {
         const ctx = await ctxLoader.forActor(actorId);
         if (ctx.roleSet.has('accountant')) return 'all';
+        if (action === 'loan.reject') return null;
         if (ctx.roleSet.has('manager') && ['loan.read', 'invoice.read'].includes(action)) return 'all';
         if (ctx.roleSet.has('sale') && ['loan.read', 'loan.write', 'invoice.read', 'invoice.create'].includes(action)) return 'own';
         return null;
@@ -493,10 +494,10 @@ function createPolicies({ db, authStore, overrides = {} }) {
       resolvePolicy: async (req, action) => {
         const ctx = await ctxLoader.forRequest(req);
         const readActions = ['listDocuments', 'getDocument', 'listVersions', 'getVersion', 'getDraft', 'preview'];
-        if (ctx.roleSet.has('sale')) return { scope: { kind: 'sale', userId: ctx.userId } };
         if (hasAnyRole(ctx, ['manager', 'accountant', 'admin']) && readActions.includes(action)) {
           return { scope: { kind: 'all' } };
         }
+        if (ctx.roleSet.has('sale')) return { scope: { kind: 'sale', userId: ctx.userId } };
         throw forbidden();
       },
       assertOrderVersion: orderVersionCheck,
@@ -535,8 +536,15 @@ function createPolicies({ db, authStore, overrides = {} }) {
         const ctx = await ctxLoader.forActor(actor);
         return registrationWorkflow.canEditCase(row) && hasAnyRole(ctx, ['admin', 'manager']);
       },
-      canUpdate: async (actor, row) => {
+      canUpdateResult: async (actor, row) => {
         const ctx = await ctxLoader.forActor(actor);
+        return registrationWorkflow.canEditCase(row) && ctx.roleSet.has('registration') && row.assigned_to === ctx.userId;
+      },
+      canUpdate: async (actor, row, _action, input = {}) => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (Object.hasOwn(input, 'licensePlate') || Object.hasOwn(input, 'resultFileId') || input.status === 'completed') {
+          return registrationWorkflow.canEditCase(row) && ctx.roleSet.has('registration') && row.assigned_to === ctx.userId;
+        }
         return registrationWorkflow.canEditCase(row) && (hasAnyRole(ctx, ['admin']) || (ctx.roleSet.has('registration') && row.assigned_to === ctx.userId));
       },
       canCreateItem: async (actor, row) => {
@@ -567,10 +575,10 @@ function createPolicies({ db, authStore, overrides = {} }) {
     handovers: {
       resolvePolicy: async (req, action) => {
         const ctx = await ctxLoader.forRequest(req);
-        if (ctx.roleSet.has('sale')) return { scope: { kind: 'sale', userId: ctx.userId } };
         if (hasAnyRole(ctx, ['manager', 'admin']) && ['get', 'checklist', 'getItem', 'readiness'].includes(action)) {
           return { scope: { kind: 'all' } };
         }
+        if (ctx.roleSet.has('sale')) return { scope: { kind: 'sale', userId: ctx.userId } };
         throw forbidden();
       },
       assertOrderVersion: orderVersionCheck,

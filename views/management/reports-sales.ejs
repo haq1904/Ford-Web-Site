@@ -20,7 +20,7 @@
           Báo Cáo Doanh Số
         </h1>
         <p class="pmf-page-subtitle">
-          Thống kê doanh số đại lý, cơ cấu dòng xe và thành tích tư vấn bán hàng.
+          <%= (typeof ssrAuth !== 'undefined' && ssrAuth.capabilities?.canViewAllSalesReport) ? 'Thống kê doanh số theo phạm vi được phân quyền.' : 'Theo dõi doanh số cá nhân theo phạm vi được phân quyền.' %>
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -56,7 +56,7 @@
           <input type="date" id="report-date-from" class="form-input" aria-label="Từ ngày" style="min-height: 44px; font-size: 16px;">
           <input type="date" id="report-date-to" class="form-input" aria-label="Đến ngày" style="min-height: 44px; font-size: 16px;">
 
-          <select id="select-team" class="pmf-filter-select" style="min-width: 170px;" aria-label="Phòng kinh doanh">
+          <select id="select-team" class="pmf-filter-select" style="display: none;" aria-label="Phòng kinh doanh" disabled>
             <option value="all">Toàn bộ Đại lý Phú Mỹ Ford</option>
             <option value="team_1">Nhóm Kinh Doanh 1 (Nam Sài Gòn)</option>
             <option value="team_2">Nhóm Kinh Doanh 2 (Doanh Nghiệp)</option>

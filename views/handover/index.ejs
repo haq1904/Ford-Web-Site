@@ -381,6 +381,7 @@
         scheduledAt: handover.handoverAt
           ? formatDateVi(handover.handoverAt, true)
           : (order && order.estimatedDeliveryDate ? formatDateVi(order.estimatedDeliveryDate, false) : 'Chưa ấn định'),
+        saleId: handover.saleId || (order && order.saleId),
         saleName: resolveSaleName(handover.saleId || (order && order.saleId)),
         rawStatus: handover.status,
         status: uiStatus,
@@ -479,6 +480,7 @@
               phone: order.purchaseType === 'bank_loan' ? 'Vay ngân hàng' : 'Tiền mặt',
               vehicle: order.note || ('Đơn hàng (' + trStatus(order.status) + ')'),
               scheduledAt: order.estimatedDeliveryDate ? formatDateVi(order.estimatedDeliveryDate, false) : 'Chưa hẹn',
+              saleId: order.saleId,
               saleName: resolveSaleName(order.saleId),
               status: 'CHUA_TAO',
               rawStatus: order.status,
@@ -615,7 +617,10 @@
         const conditionsHtml = renderConditionsCell(item);
 
         let actionsHtml = '';
-        if (item.isApi && !item.hasHandover) {
+        const canWrite = Boolean(window.pmfApi?.hasRole('sale') && item.saleId && item.saleId === currentSession?.user?.id);
+        if (item.isApi && !canWrite && !item.hasHandover) {
+          actionsHtml = '<span>Chưa tạo hồ sơ bàn giao</span>';
+        } else if (item.isApi && !item.hasHandover) {
           actionsHtml = item.isLocked
             ? '<span class="pmf-badge badge-ok-xe">Đơn đã khóa</span>'
             : `<button type="button" class="btn btn-primary btn-create-handover" data-order-id="${escapeHtml(item.orderId)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">Tạo Bàn Giao</button>`;
@@ -632,8 +637,8 @@
           `;
         } else if (item.isApi) {
           const checklistHref = `/handover/checklist?handoverId=${encodeURIComponent(item.id)}`;
-          const completeDisabled = Boolean(item.readinessError || !item.readiness);
-          const regActionBtn = (item.inspectionConfirmedAt && !item.registrationCase)
+          const completeDisabled = Boolean(item.readinessError || item.readiness?.ready !== true);
+          const regActionBtn = (canWrite && item.inspectionConfirmedAt && !item.registrationCase)
             ? `<button type="button" class="btn btn-outline btn-send-reg" data-order-id="${escapeHtml(item.orderId)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; color: var(--pmf-ford-blue); border-color: var(--pmf-ford-blue);">Chuyển hồ sơ sang Đăng ký</button>`
             : '';
           actionsHtml = `
@@ -644,9 +649,9 @@
             <a href="/print/handover/${encodeURIComponent(item.orderId)}" target="_blank" rel="noopener" class="btn btn-outline" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; text-decoration: none;">
               In biên bản bàn giao
             </a>
-            <button type="button" class="btn btn-primary btn-confirm-handover" data-id="${escapeHtml(item.id)}" ${completeDisabled ? 'disabled title="Lỗi kiểm tra điều kiện bàn giao"' : ''} style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
+            ${canWrite ? `<button type="button" class="btn btn-primary btn-confirm-handover" data-id="${escapeHtml(item.id)}" ${completeDisabled ? 'disabled title="Chưa đủ điều kiện bàn giao"' : ''} style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px;">
               Xác nhận đã bàn giao xe
-            </button>
+            </button>` : ''}
           `;
         } else {
           actionsHtml = `

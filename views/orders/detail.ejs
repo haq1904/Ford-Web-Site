@@ -316,6 +316,17 @@
         </div>
       </div>
 
+      <%
+        const _odSsrAuth = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : { authenticated: false, capabilities: {} };
+        const _odCaps = _odSsrAuth.capabilities || {};
+        const _odAuthed = Boolean(_odSsrAuth.authenticated);
+        const _odCanPrintContract = _odAuthed && Boolean(_odCaps.canPrintContract);
+        const _odCanPrintReceipt = _odAuthed && Boolean(_odCaps.canPrintReceipt);
+        const _odCanPrintHandover = _odAuthed && Boolean(_odCaps.canPrintHandover);
+        const _odCanSeeContractOrWorkflow = !_odAuthed || Boolean(_odCaps.isSale || _odCaps.isAccountant || _odCaps.isAdmin || _odCaps.isManager);
+        const _odCanSeeFinance = !_odAuthed || Boolean(_odCaps.isSale || _odCaps.isAccountant || _odCaps.isManager);
+        const _odCanSeeHandoverReg = !_odAuthed || Boolean(_odCaps.isSale || _odCaps.isAdmin || _odCaps.isManager || _odCaps.isRegistration);
+      %>
       <!-- ==================== CỘT PHẢI (IN ẤN & NHẬT KÝ) ==================== -->
       <div style="display: flex; flex-direction: column; gap: 1.5rem; min-width: 0;">
         <div class="pmf-card" style="padding: 1.5rem;">
@@ -324,31 +335,31 @@
           </h2>
 
           <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-            <a id="link-print-contract" href="/print/contract/<%= safeOrderIdUrl %>" target="_blank" class="btn btn-primary" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="link-print-contract" href="/print/contract/<%= safeOrderIdUrl %>" target="_blank" class="btn btn-primary" style="justify-content: flex-start; text-align: left; min-height: 44px;<%= _odCanPrintContract ? '' : ' display: none;' %>">
               <span>In Hợp Đồng Mua Bán (Mẫu P2)</span>
             </a>
 
-            <a id="link-print-receipt" href="/print/receipt/<%= safeOrderIdUrl %>" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="link-print-receipt" href="/print/receipt/<%= safeOrderIdUrl %>" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;<%= _odCanPrintReceipt ? '' : ' display: none;' %>">
               <span>In Biên Nhận Cọc (Mẫu P1)</span>
             </a>
 
-            <a id="link-print-handover" href="/print/handover/<%= safeOrderIdUrl %>" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="link-print-handover" href="/print/handover/<%= safeOrderIdUrl %>" target="_blank" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;<%= _odCanPrintHandover ? '' : ' display: none;' %>">
               <span>In Biên Bản Bàn Giao Xe (Mẫu P3)</span>
             </a>
 
-            <a href="#section-contract" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="jump-section-contract" href="#section-contract" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;<%= _odCanSeeContractOrWorkflow ? '' : ' display: none;' %>">
               <span>Đi tới Hợp đồng &amp; Bản cứng</span>
             </a>
 
-            <a href="#section-approvals" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="jump-section-approvals" href="#section-approvals" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;<%= _odCanSeeContractOrWorkflow ? '' : ' display: none;' %>">
               <span>Đi tới Duyệt 3 bước &amp; Xóa mềm</span>
             </a>
 
-            <a href="#section-finance" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="jump-section-finance" href="#section-finance" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;<%= _odCanSeeFinance ? '' : ' display: none;' %>">
               <span>Đi tới Thu tiền, Vay, Hoàn tiền, HĐ</span>
             </a>
 
-            <a href="#section-handover-reg" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;">
+            <a id="jump-section-handover-reg" href="#section-handover-reg" class="btn btn-outline" style="justify-content: flex-start; text-align: left; min-height: 44px;<%= _odCanSeeHandoverReg ? '' : ' display: none;' %>">
               <span>Đi tới Kiểm xe, Đăng ký &amp; Giao xe</span>
             </a>
           </div>
@@ -764,10 +775,45 @@
   }
 
   function hasAnyApprovedStep() {
-    const steps = (detailState.summary && Array.isArray(detailState.summary.approvalSteps))
+    if (detailState.summaryState !== 'ready' || !detailState.summary) return true;
+    const steps = Array.isArray(detailState.summary.approvalSteps)
       ? detailState.summary.approvalSteps
       : [];
     return steps.some(s => s.status === 'approved');
+  }
+
+  function hasAllThreeApprovedSteps() {
+    if (detailState.summaryState !== 'ready' || !detailState.summary) return false;
+    const steps = Array.isArray(detailState.summary.approvalSteps) ? detailState.summary.approvalSteps : [];
+    return steps.length === 3 && steps.every(s => s.status === 'approved');
+  }
+
+  function syncSidebarLinksAndSections() {
+    const roles = detailState.roles || {};
+    const owner = isSaleOwner();
+    const { isCancelled } = getOrderLockState();
+    const canSeeFinance = owner || roles.isAccountant || roles.isManager;
+    const canSeeWorkflow = owner || roles.isAccountant || roles.isAdmin || roles.isManager;
+    const canSeeHandoverReg = owner || roles.isAdmin || roles.isManager || roles.isRegistration;
+    const canPrintContract = owner || roles.isAccountant || roles.isAdmin || roles.isManager;
+    const canPrintReceipt = owner || roles.isAccountant || roles.isManager;
+    const canPrintHandover = (owner || roles.isAdmin || roles.isManager) && !isCancelled;
+
+    const toggleEl = (id, show) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show ? '' : 'none';
+    };
+    toggleEl('link-print-contract', canPrintContract);
+    toggleEl('link-print-receipt', canPrintReceipt);
+    toggleEl('link-print-handover', canPrintHandover);
+    toggleEl('jump-section-contract', canSeeWorkflow);
+    toggleEl('jump-section-approvals', canSeeWorkflow);
+    toggleEl('jump-section-finance', canSeeFinance);
+    toggleEl('jump-section-handover-reg', canSeeHandoverReg);
+    toggleEl('section-contract', canSeeWorkflow);
+    toggleEl('section-approvals', canSeeWorkflow);
+    toggleEl('section-finance', canSeeFinance);
+    toggleEl('section-handover-reg', canSeeHandoverReg);
   }
 
   function resolveContractTemplateInfo() {
@@ -1405,10 +1451,15 @@
     }
 
     const summary = detailState.summary;
+    const roles = detailState.roles || {};
+    if ((summary.sections && summary.sections.workflow === false) || (!isSaleOwner() && !roles.isAccountant && !roles.isAdmin && !roles.isManager)) {
+      if (slot) slot.innerHTML = '';
+      body.innerHTML = renderSectionFeedback('forbidden', null, null, 'Vai trò hiện tại không thuộc phạm vi xem quy trình duyệt 3 bước.');
+      return;
+    }
     const steps = Array.isArray(summary.approvalSteps) ? summary.approvalSteps : [];
     const deletions = Array.isArray(summary.deletionRequests) ? summary.deletionRequests : [];
     const { isOpen } = getOrderLockState();
-    const roles = detailState.roles || {};
 
     const stepTitles = {
       1: 'Bước 1: Kế toán (Xác nhận tiền & Hold)',
@@ -1671,13 +1722,14 @@
         loanBox.innerHTML = `<div class="pmf-sub-box">${renderSectionFeedback('error', detailState.loanError, null, null, 'loadOrderDetail')}</div>`;
       } else {
         const l = detailState.loan;
-        const canEditLoan = isOpen && (isSaleOwner() || roles.isAccountant);
+        const canEditLoan = isOpen && (isSaleOwner() || roles.isAccountant) && (!l || l.status !== 'rejected');
+        const canOpenLoansPage = isSaleOwner() || roles.isAccountant || roles.isManager;
         loanBox.innerHTML = `
           <div class="pmf-sub-box">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
               <h3 style="font-size:0.9rem;font-weight:700;color:var(--pmf-ford-blue);margin:0;">Hồ sơ vay ngân hàng</h3>
               <div class="pmf-inline-actions">
-                <a href="/finance/loans" class="btn btn-outline" style="min-height:44px;">Theo dõi vay NH</a>
+                ${canOpenLoansPage ? `<a href="/finance/loans" class="btn btn-outline" style="min-height:44px;">Theo dõi vay NH</a>` : ''}
                 ${canEditLoan ? `<button type="button" class="btn btn-primary" style="min-height:44px;" onclick="openBankLoanModal()">Cập nhật hồ sơ vay</button>` : ''}
               </div>
             </div>
@@ -1768,12 +1820,13 @@
         const invoices = detailState.invoices || [];
         const invReqs = detailState.invoiceRequests || [];
         const canReqInvoice = isOpen && (isSaleOwner() || roles.isAccountant);
+        const canOpenInvoicesPage = isSaleOwner() || roles.isAccountant || roles.isManager;
         invBox.innerHTML = `
           <div class="pmf-sub-box">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
               <h3 style="font-size:0.9rem;font-weight:700;color:var(--pmf-ford-blue);margin:0;">Hóa đơn GTGT (VAT)</h3>
               <div class="pmf-inline-actions">
-                <a href="/finance/invoices" class="btn btn-outline" style="min-height:44px;">Quản lý hóa đơn</a>
+                ${canOpenInvoicesPage ? `<a href="/finance/invoices" class="btn btn-outline" style="min-height:44px;">Quản lý hóa đơn</a>` : ''}
                 ${canReqInvoice ? `<button type="button" class="btn btn-primary" style="min-height:44px;" onclick="openCreateInvoiceRequestModal()">Yêu cầu xuất hóa đơn</button>` : ''}
               </div>
             </div>
@@ -1820,14 +1873,24 @@
 
     const order = detailState.order;
     const summary = detailState.summary;
-    const { isOpen, isDelivered } = getOrderLockState();
+    const roles = detailState.roles || {};
+    const { isOpen, isDelivered, isCancelled } = getOrderLockState();
     const saleOwner = isSaleOwner();
+
+    if (detailState.handoverState === 'forbidden' && !roles.isRegistration && !saleOwner && !roles.isAdmin && !roles.isManager) {
+      if (badge) badge.textContent = 'Ngoài phạm vi';
+      body.innerHTML = renderSectionFeedback('forbidden', null, null, 'Vai trò Kế toán không thuộc phạm vi phân bổ, đăng ký và bàn giao xe.');
+      return;
+    }
+
     const alloc = summary.allocation || null;
     const veh = detailState.vehicle;
     const reg = summary.registration || null;
     const ho = detailState.handover || summary.handover || null;
-    const hasIssuedInvoice = (detailState.invoices || []).some(i => i.status === 'issued');
+    const canSeeInvoices = detailState.invoicesState !== 'forbidden';
+    const hasIssuedInvoice = canSeeInvoices && (detailState.invoices || []).some(i => i.status === 'issued');
     const inspectionConfirmed = Boolean(ho && ho.inspectionConfirmedAt && ho.inspectionPhotoFileId);
+    const all3Approved = hasAllThreeApprovedSteps();
 
     const handoverDoc = (detailState.documents || []).find(d => d.documentType === 'handover') || null;
     const handoverVersions = handoverDoc && Array.isArray(detailState.docVersionsMap[handoverDoc.id])
@@ -1838,7 +1901,7 @@
     if (badge) {
       badge.style.background = isDelivered ? '#dcfce7' : 'var(--pmf-ford-blue-50)';
       badge.style.color = isDelivered ? '#166534' : 'var(--pmf-ford-blue)';
-      badge.textContent = ho ? translateStatusVi(ho.status) : 'Chưa khởi tạo';
+      badge.textContent = ho ? translateStatusVi(ho.status) : (roles.isRegistration ? 'Theo dõi đăng ký' : 'Chưa khởi tạo');
     }
 
     // Allocation block
@@ -1855,20 +1918,22 @@
       </div>
     `;
 
-    // Inspection block
-    const inspectionHtml = `
+    // Inspection block (ẩn hoàn toàn chi tiết hóa đơn/kiểm xe với vai trò Đăng ký chỉ đọc)
+    const canUploadInspectionPhoto = Boolean(saleOwner && isOpen && hasIssuedInvoice && alloc);
+    const inspectionHtml = (saleOwner || roles.isAdmin || roles.isManager) ? `
       <div class="pmf-sub-box" style="margin-bottom:0.85rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
           <div style="font-weight:700;font-size:0.875rem;">Kiểm tra xe thực tế (Sau khi có Hóa đơn GTGT)</div>
           ${inspectionConfirmed ? '<span class="pmf-badge badge-ok">Đã xác nhận kiểm tra xe đạt</span>' : ''}
         </div>
-        ${!hasIssuedInvoice ? `
+        ${canSeeInvoices && !hasIssuedInvoice ? `
           <div class="pmf-alert-box pmf-alert-warning" style="margin-bottom:0.5rem;">Cần xuất Hóa đơn GTGT (<code>issued</code>) trước khi xác nhận kiểm tra xe.</div>
         ` : ''}
         ${!ho && saleOwner && isOpen ? `
-          <button type="button" class="btn btn-outline" style="min-height:44px;" onclick="handleCreateHandover()">
+          <button type="button" class="btn btn-outline" style="min-height:44px;" ${all3Approved ? '' : 'disabled'} onclick="handleCreateHandover()" title="${all3Approved ? '' : 'Cần duyệt đủ 3 bước trước khi tạo bàn giao'}">
             Khởi tạo hồ sơ kiểm tra &amp; bàn giao
           </button>
+          ${!all3Approved ? '<div style="font-size:0.78rem;color:var(--pmf-gray-600);margin-top:0.3rem;">Cần duyệt đủ 3 bước (Kế toán &rarr; Admin &rarr; Giám đốc) trước khi tạo hồ sơ bàn giao.</div>' : ''}
         ` : ''}
         ${ho ? `
           <div style="font-size:0.85rem;">
@@ -1877,9 +1942,9 @@
             ` : `
               ${saleOwner && isOpen ? `
                 <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-top:0.35rem;">
-                  <input type="file" id="inspection-photo-input" accept="image/png,image/jpeg" style="font-size:16px;min-height:44px;max-width:100%;" />
-                  <button type="button" class="btn btn-outline" style="min-height:44px;" onclick="handleUploadInspectionPhoto()">1. Tải ảnh kiểm tra (PNG/JPG)</button>
-                  <button type="button" class="btn btn-primary" style="min-height:44px;" ${(!hasIssuedInvoice || !alloc || !detailState.pendingInspectionFileId) ? 'disabled' : ''} onclick="handleConfirmInspection()">
+                  <input type="file" id="inspection-photo-input" accept="image/png,image/jpeg" ${canUploadInspectionPhoto ? '' : 'disabled'} style="font-size:16px;min-height:44px;max-width:100%;" />
+                  <button type="button" class="btn btn-outline" style="min-height:44px;" ${canUploadInspectionPhoto ? '' : 'disabled'} onclick="handleUploadInspectionPhoto()">1. Tải ảnh kiểm tra (PNG/JPG)</button>
+                  <button type="button" class="btn btn-primary" style="min-height:44px;" ${(!canUploadInspectionPhoto || !detailState.pendingInspectionFileId) ? 'disabled' : ''} onclick="handleConfirmInspection()">
                     Xác nhận kiểm tra xe đạt
                   </button>
                 </div>
@@ -1889,12 +1954,13 @@
           </div>
         ` : ''}
       </div>
-    `;
+    ` : '';
 
     // Registration block
-    const canSendReg = saleOwner && isOpen && !reg && hasIssuedInvoice && inspectionConfirmed;
+    const canSendReg = (saleOwner || roles.isAdmin) && isOpen && !reg && hasIssuedInvoice && inspectionConfirmed;
+    const canOpenRegScreen = Boolean(roles.isRegistration || roles.isAdmin || roles.isManager || saleOwner);
     let regBlocker = '';
-    if (!reg) {
+    if (!reg && (saleOwner || roles.isAdmin)) {
       if (!hasIssuedInvoice) regBlocker = 'Chưa có Hóa đơn GTGT đã xuất.';
       else if (!inspectionConfirmed) regBlocker = 'Cần xác nhận kiểm tra xe đạt trước khi chuyển Đăng ký.';
     }
@@ -1902,7 +1968,7 @@
       <div class="pmf-sub-box" style="margin-bottom:0.85rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
           <div style="font-weight:700;font-size:0.875rem;">Đăng ký biển số xe</div>
-          <a href="/registration" class="btn btn-outline" style="min-height:44px;">Mở màn hình Đăng ký</a>
+          ${canOpenRegScreen ? `<a href="/registration" class="btn btn-outline" style="min-height:44px;">Mở màn hình Đăng ký</a>` : ''}
         </div>
         ${reg ? `
           <div class="pmf-grid-2" style="font-size:0.85rem;">
@@ -1913,7 +1979,7 @@
           </div>
         ` : `
           ${regBlocker ? `<div style="font-size:0.825rem;color:var(--pmf-warning);margin-bottom:0.5rem;">Chặn chuyển Đăng ký: ${esc(regBlocker)}</div>` : ''}
-          ${saleOwner && isOpen ? `
+          ${(saleOwner || roles.isAdmin) && isOpen ? `
             <button type="button" class="btn btn-primary" style="min-height:44px;" ${canSendReg ? '' : 'disabled'} onclick="openCreateRegistrationModal()">
               Chuyển bộ phận Đăng ký
             </button>
@@ -1922,11 +1988,13 @@
       </div>
     `;
 
-    // Readiness & Complete Handover block
+    // Readiness & Complete Handover block (chỉ tin cậy kết quả readiness từ máy chủ)
     let readinessHtml = '';
     let canCompleteHandover = false;
     if (ho) {
-      if (detailState.readinessState === 'error') {
+      if (detailState.readinessState === 'forbidden') {
+        readinessHtml = `<div class="pmf-alert-box pmf-alert-info">Không có quyền kiểm tra điều kiện hoàn tất bàn giao.</div>`;
+      } else if (detailState.readinessState === 'error') {
         readinessHtml = `
           <div class="pmf-alert-box pmf-alert-danger" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
             <span>Lỗi kiểm tra điều kiện bàn giao: ${esc(detailState.readinessError || 'Không xác định')}. Đã tạm khóa nút hoàn tất bàn giao.</span>
@@ -1935,45 +2003,40 @@
         `;
       } else if (detailState.readinessState === 'ready' && detailState.readiness) {
         const blockers = Array.isArray(detailState.readiness.blockers) ? detailState.readiness.blockers : [];
-        const otherBlockers = blockers.filter(b => b.code !== 'HANDOVER_SIGNED_DOCUMENT_UNMET');
-        const readyWithoutSignedDoc = otherBlockers.length === 0;
         canCompleteHandover = Boolean(
           isOpen &&
           saleOwner &&
           !isDelivered &&
-          (detailState.readiness.ready === true || (readyWithoutSignedDoc && handoverDoc && signedHandoverVersion))
+          detailState.readiness.ready === true
         );
 
         const blockerDescMap = {
           HANDOVER_PAYMENT_UNMET: 'Chưa đủ 100% thực thu / giải ngân hoặc còn khoản chờ đối soát / hoàn tiền.',
           HANDOVER_DOCUMENTS_UNMET: 'Thiếu hóa đơn GTGT đã xuất hoặc hồ sơ đăng ký biển số chưa hoàn tất.',
           HANDOVER_VEHICLE_UNMET: 'Chưa có xe phân bổ khớp phiên bản & màu của đơn.',
-          HANDOVER_SIGNED_DOCUMENT_UNMET: signedHandoverVersion
-            ? 'Đã gắn biên bản bàn giao đã ký — sẵn sàng bấm xác nhận hoàn tất.'
-            : 'Chưa tải lên & gắn Biên bản bàn giao xe đã ký.',
+          HANDOVER_SIGNED_DOCUMENT_UNMET: 'Chưa tải lên & gắn Biên bản bàn giao xe đã ký hợp lệ.',
           HANDOVER_CHECKLIST_UNMET: 'Chưa duyệt đủ 3 bước hoặc chưa xác nhận kiểm tra xe đạt.'
         };
 
         readinessHtml = blockers.length ? `
           <ul class="pmf-blocker-list" style="margin-bottom:0.75rem;">
-            ${blockers.map(b => {
-              const isResolvedLocally = b.code === 'HANDOVER_SIGNED_DOCUMENT_UNMET' && signedHandoverVersion;
-              return `
-                <li class="pmf-blocker-item ${isResolvedLocally ? 'is-ok' : ''}">
-                  <span><strong>${esc(b.code)}:</strong> ${esc(blockerDescMap[b.code] || b.message)}</span>
-                </li>
-              `;
-            }).join('')}
+            ${blockers.map(b => `
+              <li class="pmf-blocker-item">
+                <span><strong>${esc(b.code)}:</strong> ${esc(blockerDescMap[b.code] || b.message)}</span>
+              </li>
+            `).join('')}
           </ul>
         ` : `<div class="pmf-alert-box pmf-alert-success">Tất cả điều kiện bàn giao đã đạt.</div>`;
       }
     }
+    detailState.canCompleteHandover = canCompleteHandover;
 
-    const handoverHtml = `
+    const canPrintHandoverInline = Boolean((saleOwner || roles.isAdmin || roles.isManager) && !isCancelled);
+    const handoverHtml = (saleOwner || roles.isAdmin || roles.isManager) ? `
       <div class="pmf-sub-box">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
           <div style="font-weight:700;font-size:0.875rem;">Biên bản bàn giao &amp; Khóa đơn vĩnh viễn</div>
-          <a href="/print/handover/${encodeURIComponent(order.id)}" target="_blank" class="btn btn-outline" style="min-height:44px;">In Biên bản bàn giao (P3)</a>
+          ${canPrintHandoverInline ? `<a href="/print/handover/${encodeURIComponent(order.id)}" target="_blank" class="btn btn-outline" style="min-height:44px;">In Biên bản bàn giao (P3)</a>` : ''}
         </div>
         ${readinessHtml}
         ${handoverVersions.length ? `
@@ -2004,7 +2067,7 @@
           </div>
         ` : ''}
       </div>
-    `;
+    ` : '';
 
     body.innerHTML = `${allocHtml}${inspectionHtml}${regHtml}${handoverHtml}`;
   }
@@ -2102,6 +2165,7 @@
   }
 
   function renderAllSections() {
+    syncSidebarLinksAndSections();
     renderBanners();
     renderHeader();
     renderLifecycleStepper();
@@ -2129,8 +2193,15 @@
     let session = null;
     try {
       session = await window.pmfApi.ensureSession();
-    } catch (_err) {
-      session = null;
+    } catch (err) {
+      renderMainNotice({
+        title: 'Lỗi xác minh phiên làm việc',
+        message: window.pmfApi.formatApiError(err),
+        showRetry: true,
+        ctaHref: '/orders',
+        ctaLabel: 'Danh sách Đơn'
+      });
+      return;
     }
     detailState.session = session;
 
@@ -2158,13 +2229,19 @@
 
     const roles = getRoleFlags(session);
     detailState.roles = roles;
+    if (!roles.hasAnyRole || session.mustChangePassword) {
+      renderMainNotice({
+        title: 'Không thể truy cập đơn hàng',
+        message: session.mustChangePassword
+          ? 'Vui lòng đổi mật khẩu lần đầu trước khi truy cập dữ liệu đơn hàng.'
+          : 'Tài khoản chưa được phân vai trò để xem đơn hàng.',
+        ctaHref: session.mustChangePassword ? '/change-password?first=true' : '/',
+        ctaLabel: session.mustChangePassword ? 'Đổi mật khẩu ngay' : 'Về Trang chủ'
+      });
+      return;
+    }
 
-    const canViewPaymentSummary = roles.isSale || roles.isAccountant || roles.isManager;
-    const canViewInvoices = roles.isSale || roles.isAccountant || roles.isManager;
-    const canViewHandover = roles.isSale || roles.isAdmin || roles.isManager;
-    const canViewDocuments = roles.isSale || roles.isAdmin || roles.isAccountant || roles.isManager;
-
-    detailState.paymentSummaryState = canViewPaymentSummary ? 'loading' : 'forbidden';
+    detailState.paymentSummaryState = 'loading';
     renderPaymentsTable({ paymentSummaryState: detailState.paymentSummaryState });
 
     try {
@@ -2192,6 +2269,14 @@
     }
 
     const order = detailState.order;
+    const ownerNow = isSaleOwner();
+    const canViewPaymentSummary = ownerNow || roles.isAccountant || roles.isManager;
+    const canViewInvoices = ownerNow || roles.isAccountant || roles.isManager;
+    const canViewHandover = ownerNow || roles.isAdmin || roles.isManager;
+    const canViewDocuments = ownerNow || roles.isAdmin || roles.isAccountant || roles.isManager;
+
+    detailState.paymentSummaryState = canViewPaymentSummary ? 'loading' : 'forbidden';
+    renderPaymentsTable({ paymentSummaryState: detailState.paymentSummaryState });
 
     const tasks = {
       summary: window.pmfApi.getOrderSummary(orderId),
@@ -2392,7 +2477,7 @@
         detailState.readinessError = null;
       } catch (e) {
         detailState.readiness = null;
-        detailState.readinessState = 'error';
+        detailState.readinessState = (e && e.status === 403) ? 'forbidden' : 'error';
         detailState.readinessError = window.pmfApi.formatApiError(e);
       }
     } else {
@@ -3050,6 +3135,16 @@
       return;
     }
 
+    if (freshLoan && freshLoan.status === 'rejected') {
+      showToast('Hồ sơ vay đã bị ngân hàng từ chối, không thể chỉnh sửa.', 'warning');
+      return;
+    }
+    const { isOpen } = getOrderLockState();
+    if (!isOpen || (!isSaleOwner() && !detailState.roles?.isAccountant)) {
+      showToast('Bạn không có quyền cập nhật hồ sơ vay trên đơn hàng này.', 'error');
+      return;
+    }
+
     showModal({
       title: `Cập nhật hồ sơ vay ngân hàng - ${order.orderCode || ''}`,
       bodyHtml: `
@@ -3059,7 +3154,7 @@
             <select id="loan-modal-status" class="form-select" style="width:100%;min-height:44px;font-size:16px;">
               <option value="reviewing" ${!freshLoan || freshLoan.status === 'reviewing' ? 'selected' : ''}>Đang thẩm định (reviewing)</option>
               <option value="approved" ${freshLoan && freshLoan.status === 'approved' ? 'selected' : ''}>Đã duyệt cho vay (approved)</option>
-              <option value="rejected" ${freshLoan && freshLoan.status === 'rejected' ? 'selected' : ''}>Ngân hàng từ chối (rejected — sẽ hủy đơn &amp; mở xe)</option>
+              ${detailState.roles?.isAccountant ? `<option value="rejected">Ngân hàng từ chối (sẽ hủy đơn &amp; mở xe)</option>` : ''}
             </select>
           </div>
           <div>
@@ -3416,6 +3511,10 @@
   function handleCompleteHandover() {
     const ho = detailState.handover;
     const handoverDoc = (detailState.documents || []).find(d => d.documentType === 'handover');
+    if (!isSaleOwner() || !detailState.canCompleteHandover || detailState.readinessState !== 'ready' || !detailState.readiness || detailState.readiness.ready !== true) {
+      showToast('Chưa đủ điều kiện bàn giao theo kiểm tra từ máy chủ.', 'error');
+      return;
+    }
     if (!ho || !handoverDoc) {
       showToast('Cần gắn biên bản bàn giao đã ký trước khi hoàn tất.', 'error');
       return;

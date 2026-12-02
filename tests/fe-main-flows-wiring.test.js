@@ -244,7 +244,7 @@ test('FE main flow routes return HTTP 200 and locked contract print renders serv
 
     for (const route of routes) {
       const res = await fetch(`${baseUrl}${route}`, { headers: authHeaders });
-      assert.equal(res.status, 200, `Expected HTTP 200 for ${route}`);
+      assert.equal(res.status, route === '/ford-orders' ? 403 : 200, `Unexpected access for ${route}`);
     }
 
     const lockedRes = await fetch(`${baseUrl}/print/contract/${orderUuid}`, { headers: authHeaders });
