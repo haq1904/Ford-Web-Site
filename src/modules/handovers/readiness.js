@@ -19,6 +19,7 @@ async function lockRelated(client, orderId, signedDocumentId) {
 async function checkHandoverConditions(client, { order, handover, checklist, signedDocumentId, lock }) {
   if (!client || !order?.id || !handover?.id) throw new TypeError('Order and handover required');
   if (lock) await lockRelated(client, order.id, signedDocumentId);
+  const signedDocFilter = lock ? 'd.id=$2' : '($2::uuid IS NULL OR d.id=$2)';
   const { rows } = await client.query(`
     WITH payment AS (
       SELECT p.id,p.status,p.payment_type,p.amount,
@@ -47,7 +48,7 @@ async function checkHandoverConditions(client, { order, handover, checklist, sig
           AND v.variant_id=(SELECT variant_id FROM public.sales_orders WHERE id=$1)
           AND v.color_id=(SELECT color_id FROM public.sales_orders WHERE id=$1)) AS vehicle,
       EXISTS (SELECT 1 FROM public.documents d JOIN public.document_versions dv ON dv.document_id=d.id
-        JOIN public.stored_files f ON f.id=dv.file_id WHERE d.id=$2 AND d.order_id=$1
+        JOIN public.stored_files f ON f.id=dv.file_id WHERE ${signedDocFilter} AND d.order_id=$1
           AND d.document_type='handover' AND dv.is_signed=true) AS signed_document`,
   [order.id,signedDocumentId??null,handover.vehicle_id??null]);
   const row=rows[0];

@@ -7,6 +7,9 @@ const isoTimestamp = value => value instanceof Date ? value.toISOString() : valu
 function dto(resource,row) {
   const output={id:row.id,createdAt:isoTimestamp(row.created_at),updatedAt:isoTimestamp(row.updated_at)};
   for (const [key,col] of Object.entries(fields[resource])) output[key] = key.endsWith('Date') ? isoDate(row[col]) : (key === 'internalCode' ? row[col] ?? null : row[col]);
+  if (resource === 'vehicles' && Object.hasOwn(row, 'has_active_claim')) {
+    output.hasActiveClaim = Boolean(row.has_active_claim);
+  }
   return output;
 }
 const denied = () => new ApiError(403,'FORBIDDEN','Khong du quyen.');

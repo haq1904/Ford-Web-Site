@@ -559,6 +559,12 @@ test('Real PostgreSQL rollback integration across all core workflows via createA
     order1Etag = hoDocOrder.headers.etag;
     const hoDoc = await call('sale', 'POST', `/api/v1/orders/${order1Id}/documents`, { documentType: 'handover' }, { ifMatch: order1Etag });
     assert.equal(hoDoc.status, 201);
+
+    const readyBeforeSigned = await call('sale', 'GET', `/api/v1/handovers/${hoId}/readiness`);
+    assert.equal(readyBeforeSigned.status, 200);
+    assert.equal(readyBeforeSigned.body.data.ready, false);
+    assert.deepEqual(readyBeforeSigned.body.data.blockers.map(b => b.code), ['HANDOVER_SIGNED_DOCUMENT_UNMET']);
+
     const hoSignedFileId = await uploadFile('sale', 'handover', 'handover-signed.pdf', 'application/pdf', PDF_BYTES);
     const hoSigned = await call('sale', 'POST', `/api/v1/documents/${hoDoc.body.data.id}/signed-versions`, {
       fileId: hoSignedFileId, signedAt: '2026-12-01T11:00:00.000Z',
@@ -567,7 +573,8 @@ test('Real PostgreSQL rollback integration across all core workflows via createA
 
     const readyRes = await call('sale', 'GET', `/api/v1/handovers/${hoId}/readiness`);
     assert.equal(readyRes.status, 200);
-    assert.deepEqual(readyRes.body.data.blockers.map(b => b.code), ['HANDOVER_SIGNED_DOCUMENT_UNMET']);
+    assert.equal(readyRes.body.data.ready, true);
+    assert.deepEqual(readyRes.body.data.blockers, []);
 
     const hoComplete = await call('sale', 'POST', `/api/v1/handovers/${hoId}/complete`, {
       handoverAt: '2026-12-01T11:30:00.000Z',

@@ -776,6 +776,7 @@
         v.id &&
         v.status === 'available' &&
         v.sourceStatus === 'Sẵn' &&
+        !v.hasActiveClaim &&
         v.internalCode &&
         String(v.internalCode).trim()
       );
@@ -816,6 +817,7 @@
         estimatedArrivalDate: v.estimatedArrivalDate || '',
         actualArrivalDate: v.actualArrivalDate || '',
         createdAt: v.createdAt ? String(v.createdAt).slice(0, 10) : '',
+        hasActiveClaim: Boolean(v.hasActiveClaim),
         isApi: true
       };
     }
@@ -1180,6 +1182,7 @@
                 <span class="pmf-badge-dot"></span>
                 ${escapeHtml(st.label)}
               </span>
+              ${v.status === 'available' && v.hasActiveClaim ? `<div style="margin-top: 0.25rem;"><span class="pmf-badge badge-dang-giu" style="font-size: 0.7rem;">Đang giữ tạm / Đề xuất</span></div>` : ''}
               ${v.sourceStatus ? `<div style="font-size: 0.72rem; color: var(--pmf-gray-600); margin-top: 0.25rem;">Nguồn: <strong>${escapeHtml(v.sourceStatus)}</strong></div>` : ''}
               ${v.assignedSale ? `<div style="font-size: 0.7rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">${escapeHtml(v.assignedSale)}</div>` : ''}
             </td>
@@ -1237,13 +1240,17 @@
       let v = allVehicles.find(x => x.id === key || x.vin === key);
       if (!v) return;
 
+      const listHasActiveClaim = Boolean(v.hasActiveClaim);
       currentSelectedEtag = null;
       if (isAuthenticated && v.id) {
         try {
           const detailRes = await window.pmfApi.getVehicle(v.id);
           currentSelectedEtag = detailRes.etag || null;
           if (detailRes.data) {
-            v = mapApiVehicle(detailRes.data);
+            v = mapApiVehicle({
+              ...detailRes.data,
+              hasActiveClaim: detailRes.data.hasActiveClaim !== undefined ? detailRes.data.hasActiveClaim : listHasActiveClaim
+            });
           }
         } catch (err) {
           showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể tải chi tiết xe');
@@ -1265,7 +1272,7 @@
         if (!isAuthenticated) {
           createOrderBtn.style.display = 'inline-flex';
           createOrderBtn.querySelector('span').textContent = 'Tạo Đơn Gắn VIN Này';
-        } else if (isSale && !['held', 'allocated', 'sold', 'delivered'].includes(v.status)) {
+        } else if (isSale && !['held', 'allocated', 'sold', 'delivered'].includes(v.status) && !v.hasActiveClaim) {
           createOrderBtn.style.display = 'inline-flex';
           createOrderBtn.querySelector('span').textContent = canStartHoldOnVehicle(v)
             ? 'Tạo đơn (Giữ xe 30p)'
@@ -1317,6 +1324,7 @@
             <div>
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Trạng Thái:</span>
               <span class="pmf-badge ${escapeHtml(st.class)}">${escapeHtml(st.label)}</span>
+              ${v.status === 'available' && v.hasActiveClaim ? `<div style="margin-top: 0.25rem;"><span class="pmf-badge badge-dang-giu" style="font-size: 0.7rem;">Đang giữ tạm / Đề xuất</span></div>` : ''}
             </div>
           </div>
         </div>
@@ -1450,7 +1458,7 @@
     document.getElementById('btn-close-detail-footer')?.addEventListener('click', closeDetailModal);
     document.getElementById('btn-create-order-from-vin')?.addEventListener('click', async function () {
       if (!currentSelectedVin) return;
-      if (['DANG_GIU', 'DA_GIAO', 'held', 'allocated', 'sold', 'delivered'].includes(currentSelectedVin.status)) {
+      if (['DANG_GIU', 'DA_GIAO', 'held', 'allocated', 'sold', 'delivered'].includes(currentSelectedVin.status) || currentSelectedVin.hasActiveClaim) {
         showToast(`Xe số VIN ${currentSelectedVin.vin} đang có hợp đồng giữ xe hoặc đã giao, không thể tạo đơn mới!`, 'error');
         return;
       }

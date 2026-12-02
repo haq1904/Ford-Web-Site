@@ -574,11 +574,21 @@ function createPolicies({ db, authStore, overrides = {} }) {
         throw forbidden();
       },
       assertOrderVersion: orderVersionCheck,
-      assertHandoverEditable: overrides.assertHandoverEditable || (async (_client, { order, handover, action }) => {
+      assertHandoverEditable: overrides.assertHandoverEditable || (async (client, { order, handover, action }) => {
         if (order.locked_at || order.completed_at || order.cancelled_at || order.deleted_at || ['cancelled', 'closed', 'completed', 'delivered'].includes(order.status) || ['delivered', 'completed'].includes(handover?.status)) {
           throw new ApiError(409, 'ORDER_LOCKED', 'Don hang da ket thuc hoac bi khoa.');
         }
-        if (['create', 'update', 'inspection', 'complete'].includes(action)) return true;
+        if (action === 'create') {
+          const { rows } = await client.query(
+            'SELECT * FROM public.order_approval_steps WHERE order_id=$1 ORDER BY step_no',
+            [order.id]
+          );
+          if (rows.length !== 3 || !rows.every(s => s.status === 'approved')) {
+            throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Don hang can duoc duyet du 3 buoc truoc khi tao ho so ban giao.');
+          }
+          return true;
+        }
+        if (['update', 'inspection', 'complete'].includes(action)) return true;
         throw unconfigured('Quy trinh ban giao chua duoc phe duyet.');
       }),
       assertChecklistUpdate: overrides.assertChecklistUpdate || (async () => { throw unconfigured('Danh muc checklist ban giao chua duoc phe duyet.'); }),

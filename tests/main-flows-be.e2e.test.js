@@ -1126,7 +1126,7 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       const hasInv = state.invoices.some(i => i.order_id === orderId && i.status === 'issued' && i.confirmed_by && i.issued_date && i.invoice_number?.trim());
       const hasReg = state.registration_cases.some(r => r.order_id === orderId && r.status === 'completed' && r.license_plate?.trim() && state.stored_files.some(f => f.id === r.result_file_id));
       const hasVeh = state.vehicle_allocations.some(a => a.order_id === orderId && a.released_at === null && a.vehicle_id === vehicleId && (() => { const v = state.vehicles.find(x => x.id === a.vehicle_id); return v && v.variant_id === o?.variant_id && v.color_id === o?.color_id; })());
-      const hasSigned = state.documents.some(d => d.id === signedDocId && d.order_id === orderId && d.document_type === 'handover' && state.document_versions.some(dv => dv.document_id === d.id && dv.is_signed && state.stored_files.some(f => f.id === dv.file_id)));
+      const hasSigned = state.documents.some(d => (!signedDocId || d.id === signedDocId) && d.order_id === orderId && d.document_type === 'handover' && state.document_versions.some(dv => dv.document_id === d.id && dv.is_signed && state.stored_files.some(f => f.id === dv.file_id)));
       return { rows: [{ approved, payment, documents: hasInv && hasReg, vehicle: hasVeh, signed_document: hasSigned }], rowCount: 1 };
     }
     if (/^UPDATE public\.handovers SET status='delivered'/i.test(sql)) {

@@ -42,3 +42,18 @@ test('readiness denies missing or incomplete approval steps', async () => {
   const out=await checkHandoverConditions(f.client,{order,handover,checklist:[],signedDocumentId:'signed',lock:false});
   assert.equal(out.conditions.checklist.passed,false);
 });
+
+test('readiness matches any signed handover document when lock is false and signedDocumentId is null, and requires exact document id when lock is true', async () => {
+  const unlocked=setup(passing);
+  const outUnlocked=await checkHandoverConditions(unlocked.client,{order,handover,checklist:[],signedDocumentId:null,lock:false});
+  assert.equal(outUnlocked.conditions.signedDocument.passed,true);
+  assert.equal(unlocked.calls.length,1);
+  assert.deepEqual(unlocked.calls[0].params,['order',null,'vehicle']);
+  assert.ok(unlocked.calls[0].sql.includes('($2::uuid IS NULL OR d.id=$2)'));
+
+  const locked=setup(passing);
+  await checkHandoverConditions(locked.client,{order,handover,checklist:[],signedDocumentId:'signed',lock:true});
+  const lockQuery=locked.calls.at(-1);
+  assert.ok(!lockQuery.sql.includes('$2::uuid IS NULL'));
+  assert.match(lockQuery.sql,/WHERE d\.id=\$2 AND d\.order_id=\$1/);
+});

@@ -42,7 +42,7 @@
       Phiên làm việc đã kết thúc do không có thao tác trong 5 phút. Vui lòng đăng nhập lại.
     </div>
 
-    <form id="login-form" novalidate>
+    <form id="login-form" method="post" novalidate>
       <div class="ford-input-group">
         <label for="username" class="ford-input-label">Số di động / Tên đăng nhập</label>
         <div class="ford-phone-wrapper">
@@ -125,16 +125,7 @@
   </footer>
 
   <script>
-    document.addEventListener('DOMContentLoaded', async () => {
-      // Nếu đã có phiên hợp lệ, tự động chuyển về trang chủ
-      try {
-        const session = await window.authClient.getMe();
-        if (session && session.user) {
-          window.location.href = '/';
-          return;
-        }
-      } catch (_) {}
-
+    document.addEventListener('DOMContentLoaded', () => {
       const form = document.getElementById('login-form');
       const usernameInput = document.getElementById('username');
       const passwordInput = document.getElementById('password');
@@ -243,6 +234,16 @@
           }
         }
       });
+
+      // Nếu đã có phiên hợp lệ, tự động chuyển về trang chủ (chạy song song để không chặn submit listener)
+      (async () => {
+        try {
+          const session = await window.authClient.getMe();
+          if (session && session.user) {
+            window.location.href = '/';
+          }
+        } catch (_) {}
+      })();
     });
   </script>
 </body>

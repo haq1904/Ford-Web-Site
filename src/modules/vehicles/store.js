@@ -34,7 +34,15 @@ function createVehicleStore(db, audit) {
       }
       const filter=where.length ? `WHERE ${where.join(' AND ')}` : '';
       const count=await db.query(`SELECT count(*)::integer AS total FROM public.${t} v ${filter}`,values);
-      const data=await db.query(`SELECT v.* FROM public.${t} v ${filter} ORDER BY v.created_at ${params.sort.startsWith('-')?'DESC':'ASC'}, v.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,params.pageSize,params.offset]);
+      const selectColumns = resource === 'vehicles'
+        ? `v.*,
+          (
+            EXISTS (SELECT 1 FROM public.vehicle_holds h WHERE h.vehicle_id = v.id AND h.ended_at IS NULL AND h.expires_at > now())
+            OR EXISTS (SELECT 1 FROM public.vehicle_proposals p WHERE p.vehicle_id = v.id AND p.status IN ('pending', 'exception_pending'))
+            OR EXISTS (SELECT 1 FROM public.vehicle_allocations a WHERE a.vehicle_id = v.id AND a.released_at IS NULL)
+          ) AS has_active_claim`
+        : 'v.*';
+      const data=await db.query(`SELECT ${selectColumns} FROM public.${t} v ${filter} ORDER BY v.created_at ${params.sort.startsWith('-')?'DESC':'ASC'}, v.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,params.pageSize,params.offset]);
       return { rows:data.rows, total:count.rows[0].total };
     },
     async create(resource,input,actor) {
