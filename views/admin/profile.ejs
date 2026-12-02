@@ -254,12 +254,23 @@
     <!-- 1. BẢNG THÔNG TIN HỒ SƠ & PHÂN QUYỀN HIỆU LỰC -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
       <!-- THẺ 1: THÔNG TIN TÀI KHOẢN -->
+      <%
+        const _pSsr = (typeof ssrAuth !== 'undefined' && ssrAuth) ? ssrAuth : {};
+        const _pAuth = Boolean(_pSsr.authenticated);
+        const _pName = (_pAuth && _pSsr.displayName) ? String(_pSsr.displayName) : 'Đang tải hồ sơ...';
+        const _pParts = (_pAuth && _pSsr.displayName) ? String(_pSsr.displayName).trim().split(/\s+/).filter(Boolean) : [];
+        const _pInitials = _pParts.length >= 2
+          ? (_pParts[0][0] + _pParts[_pParts.length - 1][0]).toUpperCase()
+          : (_pParts.length === 1 ? _pParts[0].slice(0, 2).toUpperCase() : '—');
+        const _pRoles = (_pAuth && !_pSsr.mustChangePassword && Array.isArray(_pSsr.roles)) ? _pSsr.roles : [];
+        const _pRoleLabels = { sale: 'Bán hàng', ketoan: 'Kế toán', quanly: 'Quản lý', admin: 'Quản trị', dangky: 'Đăng ký' };
+      %>
       <section class="pmf-card profile-contact-card" aria-labelledby="profile-full-name">
         <div class="profile-identity">
           <div class="profile-avatar-panel">
             <div class="profile-avatar" id="profile-avatar" aria-label="Ảnh đại diện tài khoản">
               <img id="profile-avatar-image" alt="" hidden>
-              <span class="profile-avatar-initials" id="profile-avatar-char" aria-hidden="true">NV</span>
+              <span class="profile-avatar-initials" id="profile-avatar-char" aria-hidden="true"><%= _pInitials %></span>
             </div>
             <button type="button" class="profile-avatar-action" id="btn-profile-avatar" disabled aria-controls="profile-avatar-input">
               Thay ảnh
@@ -269,14 +280,22 @@
           </div>
           <div class="profile-identity-details">
             <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0;" id="profile-full-name">
-              Nguyễn Văn Hùng
+              <%= _pName %>
             </h2>
             <div style="font-size: 0.85rem; color: var(--pmf-gray-500); margin: 0.15rem 0;">
-              Tên đăng nhập: <strong style="color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="profile-username">sale</strong>
+              Tên đăng nhập: <strong style="color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;" id="profile-username">—</strong>
             </div>
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem;" id="profile-role-badges">
-              <span class="pmf-badge badge-sale">Bán hàng</span>
-              <span class="pmf-badge badge-ok">Đang hoạt động</span>
+              <% if (_pAuth && _pRoles.length > 0) { %>
+                <% _pRoles.forEach(function (r) { %>
+                  <span class="pmf-badge badge-<%= r %>"><%= _pRoleLabels[r] || r %></span>
+                <% }); %>
+                <span class="pmf-badge badge-ok">Đang hoạt động</span>
+              <% } else if (_pAuth) { %>
+                <span class="pmf-badge">Chưa phân vai trò</span>
+              <% } else { %>
+                <span class="pmf-badge">Chưa đăng nhập</span>
+              <% } %>
             </div>
           </div>
         </div>
@@ -301,7 +320,7 @@
 
           <div class="profile-contact-field">
             <label for="profile-department">Phòng ban công tác</label>
-            <input type="text" id="profile-department" class="form-input" value="Phòng Kinh Doanh Đại Lý - Phú Mỹ Ford Quận 7" readonly aria-readonly="true">
+            <input type="text" id="profile-department" class="form-input" value="Phú Mỹ Ford" readonly aria-readonly="true">
           </div>
 
           <div class="profile-form-actions">
@@ -461,7 +480,7 @@
           addBadge(container, ROLE_LABELS[code] || String(role), className);
         });
       } else {
-        addBadge(container, 'Nhân viên');
+        addBadge(container, 'Chưa phân vai trò');
       }
       addBadge(container, state.auth?.user?.isActive === false ? 'Đã khóa' : 'Đang hoạt động', state.auth?.user?.isActive === false ? 'badge-huy' : 'badge-ok');
     }
@@ -471,7 +490,12 @@
       const section = byId('profile-personal-sales');
       if (!section) return;
       const roles = Array.isArray(state.auth?.roles) ? state.auth.roles : [];
-      const canView = Boolean(state.auth?.user?.id) && roles.some(role => String(role || '').toLowerCase() === 'sale');
+      const caps = (window.pmfApi && typeof window.pmfApi.getCapabilities === 'function')
+        ? window.pmfApi.getCapabilities(state.auth)
+        : null;
+      const canView = Boolean(state.auth?.user?.id) && (caps
+        ? caps.canViewPersonalSales
+        : (!state.auth?.mustChangePassword && roles.some(role => String(role || '').toLowerCase() === 'sale')));
       section.hidden = !canView;
       if (canView && !salesInitialized) {
         salesInitialized = true;

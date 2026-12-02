@@ -124,7 +124,7 @@
     </div>
 
     <div class="pmf-print-toolbar-right">
-      <% if (typeof ssrAuth !== 'undefined' && ssrAuth.authenticated && !ssrAuth.mustChangePassword && ssrAuth.roles.includes('admin')) { %>
+      <% if (typeof ssrAuth !== 'undefined' && ssrAuth.authenticated && !ssrAuth.mustChangePassword && ssrAuth.capabilities?.canManageFordOrders && (!fordOrder || fordOrder.status === 'approved')) { %>
       <button type="button" class="pmf-print-btn pmf-print-btn-secondary" id="btn-export-dpr-excel" onclick="exportExcel()">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -332,7 +332,11 @@
     const btn = document.getElementById('btn-export-dpr-excel');
     if (btn) btn.disabled = true;
     try {
-      await window.pmfApi.ensureSession();
+      const session = await window.pmfApi.ensureSession();
+      if (!session || !window.pmfApi.getCapabilities(session).canManageFordOrders) {
+        showExportStatus('Chỉ Quản trị (Admin) mới có quyền xuất file Excel đặt xe Ford.', 'error');
+        return;
+      }
       const detailRes = await window.pmfApi.getFordOrderRequest(FORD_ORDER_ID);
       const etag = detailRes && detailRes.etag ? detailRes.etag : undefined;
       const idempotencyKey = typeof window.pmfApi.createIntentKey === 'function'

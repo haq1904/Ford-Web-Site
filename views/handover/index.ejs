@@ -23,8 +23,9 @@
           Giám sát điều kiện thanh toán, kiểm tra kỹ thuật và lập biên bản bàn giao xe.
         </p>
       </div>
+      <% const _hoCaps = (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.capabilities) ? ssrAuth.capabilities : {}; %>
       <div class="pmf-page-actions">
-        <a href="/handover/checklist" id="btn-open-pdi-checklist" class="btn btn-primary" style="text-decoration: none;">
+        <a href="/handover/checklist" id="btn-open-pdi-checklist" class="btn btn-primary" style="text-decoration: none;<%= (typeof ssrAuth !== 'undefined' && ssrAuth.authenticated && !_hoCaps.canReadHandover) ? ' display: none;' : '' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
           </svg>
@@ -190,6 +191,9 @@
     let handoverData = [];
     let currentSession = null;
     let isAuthenticatedMode = false;
+    let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
+    let hoForbidden = false;
+    let hoError = null;
     const userMap = new Map();
 
     const READINESS_GATES = [
@@ -313,6 +317,21 @@
       const doneEl = document.getElementById('kpi-handover-done');
       const totalEl = document.getElementById('kpi-handover-total');
 
+      if (!isAuthenticatedMode || hoForbidden || hoError) {
+        if (soonEl) soonEl.textContent = '---';
+        if (pdiEl) pdiEl.textContent = '---';
+        if (doneEl) doneEl.textContent = '---';
+        if (totalEl) totalEl.textContent = '---';
+        const funnelElEmpty = document.getElementById('chart-handover-funnel');
+        if (funnelElEmpty && window.pmfCharts) {
+          window.pmfCharts.renderFunnel(funnelElEmpty, {
+            steps: [],
+            emptyText: hoForbidden ? 'Không có quyền xem dữ liệu bàn giao xe.' : 'Vui lòng đăng nhập để xem tiến độ bàn giao xe.'
+          });
+        }
+        return;
+      }
+
       const pendingCount = handoverData.filter(h => h.status !== 'DA_GIAO_XE').length;
       const readyCount = handoverData.filter(h => !h.readinessError && h.readiness && h.readiness.ready === true).length;
       const doneCount = handoverData.filter(h => h.status === 'DA_GIAO_XE').length;
@@ -397,12 +416,15 @@
 
     async function loadHandovers() {
       showBanner('');
+      hoForbidden = false;
+      hoError = null;
       if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
         try {
           currentSession = await window.pmfApi.ensureSession();
         } catch (err) {
           isAuthenticatedMode = false;
           handoverData = [];
+          hoError = window.pmfApi.formatApiError(err);
           updateKpis();
           renderTable();
           notifyError(err, 'Lỗi phiên làm việc');
@@ -410,29 +432,42 @@
         }
       }
 
+      const pdiTopBtn = document.getElementById('btn-open-pdi-checklist');
       if (!currentSession) {
         isAuthenticatedMode = false;
-        if (window.mockData) {
-          handoverData = window.mockData.getHandovers();
-        }
+        handoverData = [];
+        if (pdiTopBtn) pdiTopBtn.style.display = 'none';
         updateKpis();
         renderTable();
         return;
       }
 
       isAuthenticatedMode = true;
+      caps = window.pmfApi.getCapabilities(currentSession);
+      hoForbidden = !caps.canReadHandover;
+      if (pdiTopBtn) pdiTopBtn.style.display = caps.canReadHandover ? '' : 'none';
+
+      if (hoForbidden) {
+        handoverData = [];
+        showBanner('Tài khoản hiện tại không có quyền xem danh sách bàn giao xe.');
+        updateKpis();
+        renderTable();
+        return;
+      }
+
       try {
         const params = new URLSearchParams(window.location.search);
         const queryHandoverId = params.get('handoverId');
 
-        const usersPromise = (window.pmfApi && typeof window.pmfApi.getUsers === 'function')
+        const canFetchUsers = Boolean(window.pmfApi && typeof window.pmfApi.getUsers === 'function' && window.pmfApi.hasPermission('user.manage'));
+        const usersPromise = canFetchUsers
           ? window.pmfApi.getUsers({ pageSize: 100 })
           : Promise.resolve(null);
 
         const [ordersRes, usersResult, regCasesRes] = await Promise.all([
           window.pmfApi.getOrders({ pageSize: 50 }),
           usersPromise.catch(() => null),
-          window.pmfApi.getRegistrationCases({ pageSize: 100 }).catch(() => null),
+          caps.canReadRegistration ? window.pmfApi.getRegistrationCases({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
         ]);
         userMap.clear();
         const usersList = usersResult && Array.isArray(usersResult.data)
@@ -514,6 +549,10 @@
         renderTable();
       } catch (err) {
         handoverData = [];
+        if (err && Number(err.status || err.statusCode) === 403) {
+          hoForbidden = true;
+        }
+        hoError = window.pmfApi.formatApiError(err);
         updateKpis();
         renderTable();
         notifyError(err, 'Không thể tải danh sách bàn giao xe');
@@ -571,6 +610,37 @@
     function renderTable() {
       const tbody = document.getElementById('handover-table-body');
       if (!tbody) return;
+
+      if (!isAuthenticatedMode) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Vui lòng <a href="/login" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">đăng nhập</a> để xem danh sách bàn giao xe.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (hoForbidden) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Tài khoản hiện tại không có quyền xem hoặc xử lý bàn giao xe.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (hoError) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              Không tải được danh sách bàn giao xe: ${escapeHtml(hoError)}
+            </td>
+          </tr>
+        `;
+        return;
+      }
 
       const q = (document.getElementById('handover-search').value || '').trim().toLowerCase();
       const statusFilter = document.getElementById('filter-handover-status').value;
@@ -700,6 +770,8 @@
       document.querySelectorAll('.btn-create-handover').forEach(btn => {
         btn.addEventListener('click', async function () {
           const orderId = this.getAttribute('data-order-id');
+          const item = handoverData.find(h => h.orderId === orderId);
+          if (!isAuthenticatedMode || !item || !window.pmfApi?.hasRole('sale') || !window.pmfApi.isOwner(item.saleId)) return;
           try {
             const orderRes = await window.pmfApi.getOrder(orderId);
             await window.pmfApi.createHandover(orderId, { note: 'Khởi tạo hồ sơ bàn giao' }, orderRes.etag);
@@ -715,6 +787,8 @@
       document.querySelectorAll('.btn-send-reg').forEach(btn => {
         btn.addEventListener('click', async function () {
           const orderId = this.getAttribute('data-order-id');
+          const item = handoverData.find(h => h.orderId === orderId);
+          if (!isAuthenticatedMode || !item || !window.pmfApi?.hasRole('sale') || !window.pmfApi.isOwner(item.saleId) || !item.inspectionConfirmedAt || item.registrationCase) return;
           btn.disabled = true;
           try {
             await window.pmfApi.createRegistrationCase(orderId, {});
@@ -734,7 +808,7 @@
         btn.addEventListener('click', async function () {
           const id = this.getAttribute('data-id');
           const item = handoverData.find(h => h.id === id);
-          if (!item || item.isLocked || item.readinessError || !item.readiness) return;
+          if (!item || !isAuthenticatedMode || !window.pmfApi?.hasRole('sale') || !window.pmfApi.isOwner(item.saleId) || item.isLocked || item.readinessError || item.readiness?.ready !== true) return;
 
           let existingSignedDocId = item.signedDocumentId || '';
           if (isAuthenticatedMode && item.orderId && !existingSignedDocId) {

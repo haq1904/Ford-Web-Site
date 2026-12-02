@@ -158,6 +158,15 @@ test('CSS spinner styles and zero fake KPI/sidebar flashes across main pages', a
         assert.equal(html.includes(bad), false, `Found hardcoded mock string "${bad}" in ${route}`);
       }
     }
+
+    const profileRes = await fetch(`${baseUrl}/admin/profile`, {
+      headers: { Cookie: `pmf_session=${token}` },
+    });
+    assert.equal(profileRes.status, 200);
+    const profileHtml = await profileRes.text();
+    assert.equal(profileHtml.includes('Nguyễn Văn Hùng'), false, 'Profile must not flash fake Sale name');
+    assert.equal(profileHtml.includes('badge-sale'), false, 'Admin profile SSR must not flash Sale role badge');
+    assert.ok(profileHtml.includes('Quản Trị Viên'), 'Profile SSR should display authenticated user displayName');
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

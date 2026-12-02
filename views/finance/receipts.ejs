@@ -23,8 +23,9 @@
           Xác nhận thực thu tiền cọc/thanh toán (bao gồm đối soát đơn đã hủy), duyệt đơn Bước 1 và hoàn tất chi hoàn tiền.
         </p>
       </div>
+      <% const _rcCaps = (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.capabilities) ? ssrAuth.capabilities : {}; %>
       <div class="pmf-page-actions">
-        <button type="button" class="btn btn-outline" id="btn-export-excel" style="min-height: 44px;">
+        <button type="button" class="btn btn-outline" id="btn-export-excel" style="min-height: 44px;<%= !_rcCaps.canReadPayments ? ' display: none;' : '' %>"<%= !_rcCaps.canReadPayments ? ' disabled' : '' %>>
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -305,6 +306,8 @@
     let step1QueueData = [];
     let refundsQueueData = [];
     let isAuthenticated = false;
+    let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
+    let tabErrors = { payments: null, step1: null, refunds: null };
     const orderMap = new Map();
     const customerMap = new Map();
     const variantMap = new Map();
@@ -486,6 +489,16 @@
       const step1El = document.getElementById('kpi-total-receipts');
       const refundEl = document.getElementById('kpi-confirmed-rate');
 
+      if (!isAuthenticated || !caps.canReadPayments) {
+        if (pendingEl) pendingEl.textContent = '---';
+        if (collectedEl) collectedEl.textContent = '---';
+        if (step1El) step1El.textContent = '---';
+        if (refundEl) refundEl.textContent = '---';
+        updateTabCounts();
+        renderReceiptsCharts([]);
+        return;
+      }
+
       const pendingItems = receiptsData.filter(i => i.status === 'CHO_DUYET' || i.rawStatus === 'pending');
       const confirmedItems = receiptsData.filter(i => i.status === 'DA_THU' || i.rawStatus === 'confirmed');
       const confirmedSum = confirmedItems.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
@@ -585,7 +598,8 @@
     }
 
     async function loadReceipts() {
-      if (isAuthenticated && window.pmfApi) {
+      tabErrors.payments = null;
+      if (isAuthenticated && window.pmfApi && caps.canReadPayments) {
         const statusVal = mapStatusFilterToApi(document.getElementById('filter-status')?.value || '');
         const typeVal = mapTypeFilterToApi(document.getElementById('filter-type')?.value || '');
         try {
@@ -599,17 +613,19 @@
           receiptsData = rows.map(mapApiReceipt);
         } catch (err) {
           receiptsData = [];
-          showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được hàng chờ thu tiền');
+          tabErrors.payments = window.pmfApi.formatApiError(err);
+          showToast(tabErrors.payments, 'error', 'Không tải được hàng chờ thu tiền');
         }
-      } else if (window.mockData) {
-        receiptsData = window.mockData.getReceipts();
+      } else {
+        receiptsData = [];
       }
       updateKpis();
       if (activeTab === 'payments') renderActiveTab();
     }
 
     async function loadStep1Queue() {
-      if (!isAuthenticated || !window.pmfApi) {
+      tabErrors.step1 = null;
+      if (!isAuthenticated || !window.pmfApi || !caps.canReadOrderStep1) {
         step1QueueData = [];
         updateKpis();
         if (activeTab === 'step1') renderActiveTab();
@@ -620,8 +636,9 @@
         step1QueueData = Array.isArray(res.data) ? res.data : [];
       } catch (err) {
         step1QueueData = [];
+        tabErrors.step1 = window.pmfApi.formatApiError(err);
         if (activeTab === 'step1') {
-          showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được hàng chờ duyệt đơn Bước 1');
+          showToast(tabErrors.step1, 'error', 'Không tải được hàng chờ duyệt đơn Bước 1');
         }
       }
       updateKpis();
@@ -629,7 +646,8 @@
     }
 
     async function loadRefundsQueue() {
-      if (!isAuthenticated || !window.pmfApi) {
+      tabErrors.refunds = null;
+      if (!isAuthenticated || !window.pmfApi || !caps.canReadRefunds) {
         refundsQueueData = [];
         updateKpis();
         if (activeTab === 'refunds') renderActiveTab();
@@ -640,8 +658,9 @@
         refundsQueueData = Array.isArray(res.data) ? res.data : [];
       } catch (err) {
         refundsQueueData = [];
+        tabErrors.refunds = window.pmfApi.formatApiError(err);
         if (activeTab === 'refunds') {
-          showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được hàng chờ hoàn tiền');
+          showToast(tabErrors.refunds, 'error', 'Không tải được hàng chờ hoàn tiền');
         }
       }
       updateKpis();
@@ -653,8 +672,12 @@
       if (isAuthenticated && window.pmfApi) {
         await loadLookups();
       }
-      const canProcess = Boolean(window.pmfApi?.hasRole('accountant'));
-      await Promise.all([loadReceipts(), ...(canProcess ? [loadStep1Queue(), loadRefundsQueue()] : [])]);
+      await Promise.all([
+        caps.canReadPayments ? loadReceipts() : (receiptsData = [], Promise.resolve()),
+        caps.canReadOrderStep1 ? loadStep1Queue() : (step1QueueData = [], Promise.resolve()),
+        caps.canReadRefunds ? loadRefundsQueue() : (refundsQueueData = [], Promise.resolve())
+      ]);
+      updateKpis();
       renderActiveTab();
     }
 
@@ -714,6 +737,37 @@
       const typeFilter = document.getElementById('filter-type').value;
       const statusFilter = document.getElementById('filter-status').value;
 
+      if (!isAuthenticated) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Vui lòng <a href="/login" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">đăng nhập</a> để xem hàng chờ thu tiền.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (!caps.canReadPayments) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Tài khoản hiện tại không có quyền truy cập hàng chờ thu tiền.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (tabErrors.payments) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              Không tải được dữ liệu thu tiền: ${escapeHtml(tabErrors.payments)}
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       const list = receiptsData.filter(item => {
         if (!isAuthenticated) {
           if (typeFilter && item.type !== typeFilter) return false;
@@ -769,7 +823,7 @@
         const isConfirmed = item.status === 'DA_THU' || item.rawStatus === 'confirmed';
 
         let actionsHtml = '';
-        if (isPending && window.pmfApi?.hasRole('accountant')) {
+        if (isPending && caps.canConfirmPayments) {
           actionsHtml = `
             <button type="button" class="btn btn-primary btn-confirm-receipt" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
               Xác Nhận
@@ -834,6 +888,7 @@
       // Bind Confirm buttons (no random PT-... generation!)
       document.querySelectorAll('.btn-confirm-receipt').forEach(btn => {
         btn.addEventListener('click', function () {
+          if (!isAuthenticated || !caps.canConfirmPayments) return;
           const id = this.getAttribute('data-id');
           const item = receiptsData.find(r => r.id === id);
           if (!item || !window.pmfModal) return;
@@ -890,37 +945,33 @@
                 return;
               }
 
-              if (isAuthenticated && window.pmfApi) {
-                try {
-                  const fresh = await window.pmfApi.getPaymentRequest(item.id);
-                  const etag = fresh.etag;
-                  const evidenceNote = [recNo ? `Tham chiếu: ${recNo}` : '', noteVal].filter(Boolean).join(' - ');
-                  const body = {
-                    confirmedAmount: rawConfirmed,
-                    ...(evidenceNote ? { evidenceNote } : {})
-                  };
-                  await window.pmfApi.confirmPaymentRequest(item.id, body, etag);
-                  showBanner('');
-                  showToast(`Đã xác nhận thực thu ${formatMoney(rawConfirmed)} cho đơn ${item.orderNumber}.`, 'success', 'Duyệt Thu Tiền Thành Công', 5000);
-                  await loadReceipts();
-                } catch (err) {
-                  if (err && err.code === 'DEPOSIT_ALREADY_CONFIRMED') {
-                    const dupMsg = `Đơn hàng ${item.orderNumber} đã có khoản cọc được xác nhận trước đó (DEPOSIT_ALREADY_CONFIRMED). Mỗi đơn hàng chỉ được xác nhận 01 khoản đặt cọc — vui lòng từ chối phiếu thu trùng lặp này.`;
-                    showBanner(dupMsg, true);
-                    showToast(dupMsg, 'error', 'Trùng Khoản Đặt Cọc', 7000);
-                  } else {
-                    const msg = window.pmfApi.formatApiError(err);
-                    showBanner(msg, true);
-                    showToast(msg, 'error', 'Không thể xác nhận thu tiền', 6000);
-                  }
-                }
+              if (!isAuthenticated || !window.pmfApi || !caps.canConfirmPayments) {
+                showToast('Không có quyền xác nhận thu tiền.', 'error');
                 return;
               }
-
-              item.status = 'DA_THU';
-              item.receiptNo = recNo;
-              renderActiveTab();
-              showToast(`Đã duyệt thực thu thành công số tiền ${formatMoney(item.amount)} cho đơn ${item.orderNumber} (Xem thử).`, 'success', 'Duyệt Thu Tiền Thành Công', 5000);
+              try {
+                const fresh = await window.pmfApi.getPaymentRequest(item.id);
+                const etag = fresh.etag;
+                const evidenceNote = [recNo ? `Tham chiếu: ${recNo}` : '', noteVal].filter(Boolean).join(' - ');
+                const body = {
+                  confirmedAmount: rawConfirmed,
+                  ...(evidenceNote ? { evidenceNote } : {})
+                };
+                await window.pmfApi.confirmPaymentRequest(item.id, body, etag);
+                showBanner('');
+                showToast(`Đã xác nhận thực thu ${formatMoney(rawConfirmed)} cho đơn ${item.orderNumber}.`, 'success', 'Duyệt Thu Tiền Thành Công', 5000);
+                await loadReceipts();
+              } catch (err) {
+                if (err && err.code === 'DEPOSIT_ALREADY_CONFIRMED') {
+                  const dupMsg = `Đơn hàng ${item.orderNumber} đã có khoản cọc được xác nhận trước đó (DEPOSIT_ALREADY_CONFIRMED). Mỗi đơn hàng chỉ được xác nhận 01 khoản đặt cọc — vui lòng từ chối phiếu thu trùng lặp này.`;
+                  showBanner(dupMsg, true);
+                  showToast(dupMsg, 'error', 'Trùng Khoản Đặt Cọc', 7000);
+                } else {
+                  const msg = window.pmfApi.formatApiError(err);
+                  showBanner(msg, true);
+                  showToast(msg, 'error', 'Không thể xác nhận thu tiền', 6000);
+                }
+              }
             }
           });
         });
@@ -929,6 +980,7 @@
       // Bind Reject buttons (mandatory non-empty reason)
       document.querySelectorAll('.btn-reject-receipt').forEach(btn => {
         btn.addEventListener('click', function () {
+          if (!isAuthenticated || !caps.canConfirmPayments) return;
           const id = this.getAttribute('data-id');
           const item = receiptsData.find(r => r.id === id);
           if (!item || !window.pmfModal) return;
@@ -964,29 +1016,25 @@
                 return;
               }
 
-              if (isAuthenticated && window.pmfApi) {
-                try {
-                  const fresh = await window.pmfApi.getPaymentRequest(item.id);
-                  const etag = fresh.etag;
-                  const body = { reason };
-                  if (selectVal && noteText) {
-                    body.reason = selectVal;
-                    body.evidenceNote = noteText;
-                  }
-                  await window.pmfApi.rejectPaymentRequest(item.id, body, etag);
-                  showBanner('');
-                  showToast(`Đã từ chối phiếu thu ${item.txCode}.`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
-                  await loadReceipts();
-                } catch (err) {
-                  showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể từ chối phiếu thu', 6000);
-                }
+              if (!isAuthenticated || !window.pmfApi || !caps.canConfirmPayments) {
+                showToast('Không có quyền từ chối phiếu thu.', 'error');
                 return;
               }
-
-              item.status = 'TU_CHOI';
-              item.rejectReason = reason;
-              renderActiveTab();
-              showToast(`Đã từ chối phiếu thu ${item.txCode} (Xem thử).`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
+              try {
+                const fresh = await window.pmfApi.getPaymentRequest(item.id);
+                const etag = fresh.etag;
+                const body = { reason };
+                if (selectVal && noteText) {
+                  body.reason = selectVal;
+                  body.evidenceNote = noteText;
+                }
+                await window.pmfApi.rejectPaymentRequest(item.id, body, etag);
+                showBanner('');
+                showToast(`Đã từ chối phiếu thu ${item.txCode}.`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
+                await loadReceipts();
+              } catch (err) {
+                showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể từ chối phiếu thu', 6000);
+              }
             }
           });
         });
@@ -1016,6 +1064,26 @@
           <tr>
             <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
               Vui lòng <a href="/login" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">đăng nhập</a> bằng tài khoản Kế toán để xem hàng chờ duyệt đơn Bước 1.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (!caps.canReadOrderStep1) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Tài khoản hiện tại không có quyền xem hàng chờ duyệt đơn Bước 1.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (tabErrors.step1) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              Không tải được hàng chờ duyệt Bước 1: ${escapeHtml(tabErrors.step1)}
             </td>
           </tr>
         `;
@@ -1072,12 +1140,12 @@
           </td>
           <td data-label="Thao Tác Bước 1" style="text-align: right;">
             <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
-              ${window.pmfApi?.hasRole('accountant') ? `<button type="button" class="btn btn-primary btn-step1-approve" data-order-id="${escapeHtml(row.orderId)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
+              ${caps.canDecideOrderStep1 ? `<button type="button" class="btn btn-primary btn-step1-approve" data-order-id="${escapeHtml(row.orderId)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
                 Duyệt Bước 1
               </button>
               <button type="button" class="btn btn-outline btn-step1-reject" data-order-id="${escapeHtml(row.orderId)}" style="padding: 0.45rem 0.85rem; font-size: 0.8rem; min-height: 44px; min-width: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">
                 Từ chối (bắt buộc lý do)
-              </button>` : ''}
+              </button>` : '<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Chỉ xem</span>'}
             </div>
           </td>
         `;
@@ -1086,6 +1154,7 @@
 
       document.querySelectorAll('.btn-step1-approve').forEach(btn => {
         btn.addEventListener('click', function () {
+          if (!isAuthenticated || !caps.canDecideOrderStep1) return;
           const orderId = this.getAttribute('data-order-id');
           const row = step1QueueData.find(x => x.orderId === orderId);
           if (!row || !window.pmfModal) return;
@@ -1124,6 +1193,7 @@
 
       document.querySelectorAll('.btn-step1-reject').forEach(btn => {
         btn.addEventListener('click', function () {
+          if (!isAuthenticated || !caps.canDecideOrderStep1) return;
           const orderId = this.getAttribute('data-order-id');
           const row = step1QueueData.find(x => x.orderId === orderId);
           if (!row || !window.pmfModal) return;
@@ -1187,6 +1257,26 @@
         `;
         return;
       }
+      if (!caps.canReadRefunds) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Tài khoản hiện tại không có quyền xem hàng chờ hoàn tiền.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (tabErrors.refunds) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              Không tải được hàng chờ hoàn tiền: ${escapeHtml(tabErrors.refunds)}
+            </td>
+          </tr>
+        `;
+        return;
+      }
 
       const q = (document.getElementById('receipt-search').value || '').trim().toLowerCase();
       const list = refundsQueueData.filter(r => {
@@ -1235,9 +1325,9 @@
             <span class="pmf-badge badge-dang-giu">GĐ đã duyệt — Chờ chi</span>
           </td>
           <td data-label="Thao Tác" style="text-align: right;">
-            ${window.pmfApi?.hasRole('accountant') ? `<button type="button" class="btn btn-primary btn-complete-refund" data-id="${escapeHtml(r.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
+            ${caps.canCompleteRefunds ? `<button type="button" class="btn btn-primary btn-complete-refund" data-id="${escapeHtml(r.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
               Xác nhận đã hoàn tiền
-            </button>` : ''}
+            </button>` : '<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Chờ Kế toán hoàn chi</span>'}
           </td>
         `;
         tbody.appendChild(tr);
@@ -1245,6 +1335,7 @@
 
       document.querySelectorAll('.btn-complete-refund').forEach(btn => {
         btn.addEventListener('click', function () {
+          if (!isAuthenticated || !caps.canCompleteRefunds) return;
           const refundId = this.getAttribute('data-id');
           const r = refundsQueueData.find(x => x.id === refundId);
           if (!r || !window.pmfModal) return;
@@ -1353,8 +1444,8 @@
 
     async function loadLookups() {
       const [ordRes, custRes, varRes] = await Promise.all([
-        window.pmfApi.getOrders({ pageSize: 100 }).catch(() => null),
-        window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null),
+        caps.canReadOrders ? window.pmfApi.getOrders({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
+        caps.canReadCustomers ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
         window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null)
       ]);
       if (ordRes && Array.isArray(ordRes.data)) ordRes.data.forEach(o => orderMap.set(o.id, o));
@@ -1363,6 +1454,7 @@
     }
 
     function exportCurrentTabCsv() {
+      if (!isAuthenticated || !caps.canReadPayments) return;
       let headers = [];
       let rows = [];
       let filename = 'pmf-ke-toan.csv';
@@ -1420,10 +1512,33 @@
           const session = await window.pmfApi.ensureSession();
           if (session) {
             isAuthenticated = true;
-            const isAccountant = window.pmfApi.hasRole('accountant');
-            for (const tabId of ['tab-btn-step1', 'tab-btn-refunds']) {
-              const tab = document.getElementById(tabId);
-              if (tab) tab.style.display = isAccountant ? '' : 'none';
+            caps = window.pmfApi.getCapabilities(session);
+            const tabConfig = {
+              'tab-btn-payments': Boolean(caps.canReadPayments),
+              'tab-btn-step1': Boolean(caps.canReadOrderStep1),
+              'tab-btn-refunds': Boolean(caps.canReadRefunds)
+            };
+            Object.entries(tabConfig).forEach(([id, show]) => {
+              const tab = document.getElementById(id);
+              if (tab) tab.style.display = show ? '' : 'none';
+            });
+            const exportEl = document.getElementById('btn-export-excel');
+            if (exportEl) {
+              exportEl.style.display = caps.canReadPayments ? '' : 'none';
+              exportEl.disabled = !caps.canReadPayments;
+            }
+            const allowedOrder = ['payments', 'step1', 'refunds'].filter(k =>
+              (k === 'payments' && caps.canReadPayments) ||
+              (k === 'step1' && caps.canReadOrderStep1) ||
+              (k === 'refunds' && caps.canReadRefunds)
+            );
+            if (allowedOrder.length && !allowedOrder.includes(activeTab)) {
+              activeTab = allowedOrder[0];
+              document.querySelectorAll('#accountant-tabs .pmf-pill-tab').forEach(b => {
+                const active = b.getAttribute('data-tab') === activeTab;
+                b.classList.toggle('active', active);
+                b.setAttribute('aria-selected', active ? 'true' : 'false');
+              });
             }
           }
         } catch (err) {
@@ -1467,7 +1582,7 @@
         syncBtn.addEventListener('click', async function () {
           await loadAllTabs();
           if (!isAuthenticated) {
-            showToast('Đang ở chế độ xem thử. Đăng nhập để đồng bộ dữ liệu thực từ máy chủ.', 'info');
+            showToast('Vui lòng đăng nhập để đồng bộ dữ liệu thực từ máy chủ.', 'info');
           }
         });
       }

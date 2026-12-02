@@ -65,6 +65,10 @@ test('Sidebar SSR Role Rendering prevents FOUC across all 5 roles, guest, and ex
     [TOKENS.manager]: { id: 'u-ql', username: 'ql1', fullName: 'Lê Văn Quản Lý', roles: ['manager'] },
     [TOKENS.registration]: { id: 'u-dk', username: 'dk1', fullName: 'Phạm Đăng Ký', roles: ['registration'] },
     [TOKENS.admin]: { id: 'u-adm', username: 'adm1', fullName: 'Quản Trị Viên', roles: ['admin'] },
+    [TOKENS.norole = 'n'.repeat(43)]: { id: 'u-none', username: 'none1', fullName: 'Không Vai Trò', roles: [] },
+    [TOKENS.multi = 'm'.repeat(43)]: { id: 'u-multi', username: 'multi1', fullName: 'Sale Kế Toán', roles: ['sale', 'accountant'] },
+    [TOKENS.multiRev = 'r'.repeat(43)]: { id: 'u-multirev', username: 'multirev1', fullName: 'Kế Toán Sale', roles: ['accountant', 'sale'] },
+    [TOKENS.permOnly = 'u'.repeat(43)]: { id: 'u-permonly', username: 'perm1', fullName: 'Ủy Quyền User', roles: ['sale'], permissions: ['user.manage'] },
   });
 
   const config = {
@@ -199,6 +203,107 @@ test('Sidebar SSR Role Rendering prevents FOUC across all 5 roles, guest, and ex
     const expiredHtml = await expiredRes.text();
     for (const r of allRoles) {
       assert.equal(getSectionVisibility(expiredHtml, r), false, `Expired session should not show "${r}"`);
+    }
+
+    // 6. Authenticated user with empty roles shows ZERO role sections (no fallback to sale) & Chưa phân vai trò
+    const noRoleRes = await fetch(`${baseUrl}/customers`, {
+      headers: { Cookie: `pmf_session=${TOKENS.norole}` },
+    });
+    assert.equal(noRoleRes.status, 200);
+    const noRoleHtml = await noRoleRes.text();
+    for (const r of allRoles) {
+      assert.equal(getSectionVisibility(noRoleHtml, r), false, `Empty roles should not show "${r}"`);
+    }
+    assert.match(noRoleHtml, /id="nav-user-role-badge"[^>]*>Chưa phân vai trò</);
+
+    // 7. Multi-role (and reversed order) shows both sale and ketoan sections identically
+    for (const tok of [TOKENS.multi, TOKENS.multiRev]) {
+      const mRes = await fetch(`${baseUrl}/customers`, { headers: { Cookie: `pmf_session=${tok}` } });
+      assert.equal(mRes.status, 200);
+      const mHtml = await mRes.text();
+      assert.equal(getSectionVisibility(mHtml, 'sale'), true, 'Combined role must show sale');
+      assert.equal(getSectionVisibility(mHtml, 'ketoan'), true, 'Combined role must show ketoan');
+      assert.equal(getSectionVisibility(mHtml, 'admin'), false, 'Combined sale+accountant must not show admin');
+    }
+
+    // 8. Non-admin with user.manage permission sees #pmf-nav-admin-users-item
+    const permRes = await fetch(`${baseUrl}/customers`, {
+      headers: { Cookie: `pmf_session=${TOKENS.permOnly}` },
+    });
+    assert.equal(permRes.status, 200);
+    const permHtml = await permRes.text();
+    assert.equal(getSectionVisibility(permHtml, 'sale'), true);
+    assert.doesNotMatch(permHtml, /id="pmf-nav-admin-users-item"[^>]*display:\s*none/);
+
+    // 9. Registration (dangky) sidebar section must not contain /handover
+    const regHtml = await ejs.renderFile(
+      path.join(__dirname, '..', 'views', 'partials', 'sidebar.ejs'),
+      {
+        ssrAuth: {
+          authenticated: true,
+          role: 'dangky',
+          roles: ['dangky'],
+          permissions: [],
+          canManageUsers: false,
+          mustChangePassword: false,
+          displayName: 'Phạm Đăng Ký',
+        },
+      }
+    );
+    const dangkyMatch = /<div class="pmf-nav-group pmf-role-section[^"]*" data-role="dangky">([\s\S]*?)<\/div>\s*<!-- NHÓM MENU: QUẢN TRỊ/.exec(regHtml);
+    assert.ok(dangkyMatch, 'Missing dangky section');
+    assert.equal(dangkyMatch[1].includes('href="/handover"'), false, 'dangky sidebar must not include /handover');
+
+    // 10. must_change_password redirects /customers -> /change-password?first=true and hides sidebar sections
+    const pwdSidebarHtml = await ejs.renderFile(
+      path.join(__dirname, '..', 'views', 'partials', 'sidebar.ejs'),
+      {
+        ssrAuth: {
+          authenticated: true,
+          role: 'admin',
+          roles: ['admin'],
+          permissions: ['user.manage'],
+          canManageUsers: false,
+          mustChangePassword: true,
+          displayName: 'Đổi MK',
+        },
+      }
+    );
+    for (const r of allRoles) {
+      assert.equal(getSectionVisibility(pwdSidebarHtml, r), false, `mustChangePassword must hide "${r}"`);
+    }
+    assert.match(pwdSidebarHtml, /id="pmf-nav-admin-users-item"[^>]*style="display:\s*none;"/);
+
+    const mustChangeToken = 'w'.repeat(43);
+    const mustChangeHash = digest(mustChangeToken);
+    const pwdStore = {
+      async getSession(hash) {
+        if (hash !== mustChangeHash) return null;
+        return {
+          id: 'u-mustpwd',
+          username: 'mustpwd',
+          full_name: 'Must Change',
+          is_active: true,
+          must_change_password: true,
+          expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        };
+      },
+      async getRolesAndPermissions() {
+        return { roles: ['sale'], permissions: [] };
+      },
+    };
+    const pwdApp = createApp({ config, store: pwdStore });
+    const pwdServer = pwdApp.listen(0, '127.0.0.1');
+    await new Promise(resolve => pwdServer.once('listening', resolve));
+    try {
+      const rPwd = await fetch(`http://127.0.0.1:${pwdServer.address().port}/customers`, {
+        headers: { Cookie: `pmf_session=${mustChangeToken}` },
+        redirect: 'manual',
+      });
+      assert.equal(rPwd.status, 302);
+      assert.equal(rPwd.headers.get('location'), '/change-password?first=true');
+    } finally {
+      await new Promise(resolve => pwdServer.close(resolve));
     }
   } finally {
     await new Promise(resolve => server.close(resolve));

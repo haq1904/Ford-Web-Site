@@ -23,8 +23,9 @@
           Kiểm tra công nợ thực thu, điều kiện duyệt 3 bước và ghi nhận hóa đơn phát hành từ hệ thống ngoài.
         </p>
       </div>
+      <% const _invCaps = (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.capabilities) ? ssrAuth.capabilities : {}; %>
       <div class="pmf-page-actions">
-        <button type="button" class="btn btn-outline" id="btn-export-invoices" style="min-height: 44px;">
+        <button type="button" class="btn btn-outline" id="btn-export-invoices" style="min-height: 44px;<%= !_invCaps.canReadInvoices ? ' display: none;' : '' %>"<%= !_invCaps.canReadInvoices ? ' disabled' : '' %>>
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -192,6 +193,9 @@
   (function () {
     let invoicesData = [];
     let isAuthenticated = false;
+    let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
+    let invoicesForbidden = false;
+    let invoicesError = null;
     const orderMap = new Map();
     const customerMap = new Map();
     const variantMap = new Map();
@@ -279,9 +283,9 @@
       const invList = orderInvoicesMap.get(req.orderId) || [];
       const linkedInv = invList.find(inv => inv.requestId === req.id) || invList[0] || null;
 
-      const steps = summary && summary.workflow && Array.isArray(summary.workflow.approvalSteps)
-        ? summary.workflow.approvalSteps
-        : [];
+      const steps = summary && Array.isArray(summary.approvalSteps)
+        ? summary.approvalSteps
+        : (summary && summary.workflow && Array.isArray(summary.workflow.approvalSteps) ? summary.workflow.approvalSteps : []);
       const all3Approved = steps.length === 3 && steps.every(s => s.status === 'approved');
       const approvedStepsCount = steps.filter(s => s.status === 'approved').length;
 
@@ -374,13 +378,14 @@
     async function loadInvoices() {
       orderSummaryMap.clear();
       orderInvoicesMap.clear();
-      if (isAuthenticated && window.pmfApi) {
+      invoicesError = null;
+      if (isAuthenticated && window.pmfApi && !invoicesForbidden && caps.canReadInvoices) {
         const statusVal = document.getElementById('filter-invoice-status')?.value || '';
         try {
           const [reqRes, ordRes, custRes, varRes] = await Promise.all([
             window.pmfApi.getInvoiceRequests({ status: statusVal, pageSize: 100 }),
-            window.pmfApi.getOrders({ pageSize: 100 }).catch(() => null),
-            window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null),
+            caps.canReadOrders ? window.pmfApi.getOrders({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
+            caps.canReadCustomers ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
             window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null)
           ]);
           if (ordRes && Array.isArray(ordRes.data)) ordRes.data.forEach(o => orderMap.set(o.id, o));
@@ -394,9 +399,13 @@
           renderInvoicesTable();
         } catch (err) {
           invoicesData = [];
+          if (err && Number(err.status || err.statusCode) === 403) {
+            invoicesForbidden = true;
+          }
+          invoicesError = window.pmfApi.formatApiError(err);
           updateInvoiceKpis(invoicesData);
           renderInvoicesTable();
-          showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được đề nghị xuất hóa đơn');
+          showToast(invoicesError, 'error', 'Không tải được đề nghị xuất hóa đơn');
         }
         return;
       }
@@ -407,6 +416,10 @@
     }
 
     async function runInvoiceDecision(item, action, body) {
+      if (!isAuthenticated || !caps.canDecideInvoices) {
+        showToast('Chỉ Kế toán mới có quyền xử lý đề nghị hóa đơn GTGT.', 'error');
+        return;
+      }
       try {
         const fresh = await window.pmfApi.requestRaw('/api/v1/invoice-requests/' + encodeURIComponent(item.id));
         const etag = fresh.etag;
@@ -434,6 +447,28 @@
               <div style="font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">Vui lòng đăng nhập để xem và ghi nhận hóa đơn GTGT</div>
               <p style="font-size: 0.875rem; color: var(--pmf-gray-500); margin-bottom: 1rem;">Hệ thống chỉ ghi nhận thông tin hóa đơn phát hành từ hệ thống ngoài sau khi xác thực tài khoản.</p>
               <a href="/login" class="btn btn-primary" style="min-height: 44px; min-width: 44px;">Đăng Nhập Hệ Thống</a>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      if (invoicesForbidden || !caps.canReadInvoices) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Tài khoản hiện tại không có quyền xem danh sách đề nghị xuất hóa đơn.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      if (invoicesError) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              Không tải được dữ liệu hóa đơn: ${escapeHtml(invoicesError)}
             </td>
           </tr>
         `;
@@ -504,7 +539,7 @@
 
         const isPendingDecision = stKey === 'pending';
         let actionsHtml = '';
-        if (isPendingDecision && window.pmfApi?.hasRole('accountant')) {
+        if (isPendingDecision && caps.canDecideInvoices) {
           actionsHtml = `
             <button type="button" class="btn btn-primary btn-issue-invoice" data-id="${escapeHtml(item.id)}" style="padding: 0.45rem 0.9rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
               Ghi Nhận Hóa Đơn
@@ -576,6 +611,7 @@
       // Bind Ghi nhận HĐ phát hành ngoài (complete)
       document.querySelectorAll('.btn-issue-invoice').forEach(btn => {
         btn.addEventListener('click', function () {
+          if (!isAuthenticated || !caps.canDecideInvoices) return;
           const id = this.getAttribute('data-id');
           const item = invoicesData.find(i => i.id === id);
           if (!item || !window.pmfModal) return;
@@ -705,6 +741,7 @@
       // Bind Yêu cầu bổ sung (request-more, mandatory reason)
       document.querySelectorAll('.btn-request-more-invoice').forEach(btn => {
         btn.addEventListener('click', function () {
+          if (!isAuthenticated || !caps.canDecideInvoices) return;
           const id = this.getAttribute('data-id');
           const item = invoicesData.find(i => i.id === id);
           if (!item || !window.pmfModal) return;
@@ -733,6 +770,7 @@
       // Bind Từ chối (reject, mandatory reason)
       document.querySelectorAll('.btn-reject-invoice').forEach(btn => {
         btn.addEventListener('click', function () {
+          if (!isAuthenticated || !caps.canDecideInvoices) return;
           const id = this.getAttribute('data-id');
           const item = invoicesData.find(i => i.id === id);
           if (!item || !window.pmfModal) return;
@@ -775,6 +813,7 @@
     }
 
     function exportInvoicesCsv() {
+      if (!isAuthenticated || invoicesForbidden || !caps.canReadInvoices) return;
       if (!invoicesData.length) {
         showToast('Không có dữ liệu hóa đơn để xuất CSV.', 'info');
         return;
@@ -807,10 +846,20 @@
       if (window.pmfApi) {
         try {
           const session = await window.pmfApi.ensureSession();
-          if (session) isAuthenticated = true;
+          if (session) {
+            isAuthenticated = true;
+            caps = window.pmfApi.getCapabilities(session);
+            invoicesForbidden = !caps.canReadInvoices;
+          }
         } catch (err) {
           showToast(window.pmfApi.formatApiError(err), 'error');
         }
+      }
+      const exportBtnInit = document.getElementById('btn-export-invoices');
+      if (exportBtnInit) {
+        const allowExport = Boolean(isAuthenticated && !invoicesForbidden && caps.canReadInvoices);
+        exportBtnInit.style.display = allowExport ? '' : 'none';
+        exportBtnInit.disabled = !allowExport;
       }
 
       await loadInvoices();

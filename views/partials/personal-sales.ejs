@@ -489,6 +489,18 @@
           setBanner('Phiên đăng nhập đã hết hạn hoặc chưa đăng nhập. Vui lòng đăng nhập lại.');
           return;
         }
+        const caps = typeof window.pmfApi.getCapabilities === 'function'
+          ? window.pmfApi.getCapabilities(session)
+          : null;
+        const canView = caps
+          ? caps.canViewPersonalSales
+          : (typeof window.pmfApi.hasRole === 'function' && window.pmfApi.hasRole('sale'));
+        if (!canView) {
+          resetMetrics();
+          setStatus('Chỉ tài khoản Bán hàng được xem doanh số cá nhân.', false);
+          setBanner('Tài khoản hiện tại không có quyền xem thống kê doanh số cá nhân.');
+          return;
+        }
         const response = await window.pmfApi.requestRaw(`/api/v1/reports/sales/personal?${query}`);
         if (requestNumber !== latestReportRequest) return;
         const data = response && response.data ? response.data : null;

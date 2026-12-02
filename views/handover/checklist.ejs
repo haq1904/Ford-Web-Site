@@ -271,6 +271,7 @@
   (function () {
     let currentSession = null;
     let isAuthenticatedMode = false;
+    let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
     let apiHandovers = [];
     let activeHandover = null;
     let activeHandoverEtag = null;
@@ -655,7 +656,7 @@
         if (actionsEl) actionsEl.style.display = 'grid';
         if (btnSignPdi) {
           btnSignPdi.style.display = '';
-          btnSignPdi.disabled = Boolean(readinessError || !activeHandover);
+          btnSignPdi.disabled = Boolean(readinessError || !activeHandover || isUnconfigured || activeReadiness?.ready !== true);
         }
         if (btnPassAll) btnPassAll.style.display = '';
         if (btnComplete) {
@@ -975,6 +976,19 @@
       }
 
       isAuthenticatedMode = true;
+      caps = window.pmfApi.getCapabilities(currentSession);
+      if (!caps.canReadHandover) {
+        if (apiSection) apiSection.style.display = 'none';
+        if (readinessPanel) readinessPanel.style.display = 'none';
+        if (staticGrid) {
+          staticGrid.style.display = 'block';
+          staticGrid.innerHTML = '<div style="padding: 1rem; color: var(--pmf-gray-700);">Tài khoản hiện tại không có quyền xem hoặc xử lý kiểm tra bàn giao xe.</div>';
+        }
+        showBanner('Tài khoản hiện tại không có quyền truy cập hồ sơ kiểm tra bàn giao.');
+        const bBadgeDeny = document.getElementById('pdi-header-badge');
+        if (bBadgeDeny) bBadgeDeny.textContent = 'Không có quyền';
+        return;
+      }
       if (apiSection) apiSection.style.display = 'block';
       if (readinessPanel) readinessPanel.style.display = 'block';
       if (staticGrid) staticGrid.style.display = 'none';
@@ -1069,7 +1083,7 @@
       const btnConfirmInsp = document.getElementById('btn-confirm-inspection');
       if (btnConfirmInsp) {
         btnConfirmInsp.addEventListener('click', async function () {
-          if (!activeHandover || isHandoverLocked()) return;
+          if (!activeHandover || !canWriteHandover() || isHandoverLocked()) return;
           const fileInput = document.getElementById('input-inspection-photo');
           const file = fileInput && fileInput.files && fileInput.files[0];
 
@@ -1112,7 +1126,7 @@
       const btnSendReg = document.getElementById('btn-send-to-registration');
       if (btnSendReg) {
         btnSendReg.addEventListener('click', async function () {
-          if (!activeHandover || !activeHandover.orderId || isHandoverLocked()) return;
+          if (!activeHandover || !activeHandover.orderId || !canWriteHandover() || isHandoverLocked()) return;
           btnSendReg.disabled = true;
           try {
             const res = await window.pmfApi.createRegistrationCase(activeHandover.orderId, {});
@@ -1139,7 +1153,7 @@
       const btnUploadSigned = document.getElementById('btn-upload-signed-handover');
       if (btnUploadSigned) {
         btnUploadSigned.addEventListener('click', async function () {
-          if (!activeHandover || isHandoverLocked()) return;
+          if (!activeHandover || !canWriteHandover() || isHandoverLocked()) return;
           const fileInput = document.getElementById('input-signed-handover-file');
           const file = fileInput && fileInput.files && fileInput.files[0];
           if (!file) {
@@ -1191,7 +1205,7 @@
       if (passAllBtn) {
         passAllBtn.addEventListener('click', function () {
           if (isAuthenticatedMode) {
-            if (isHandoverLocked()) return;
+            if (!canWriteHandover() || isHandoverLocked()) return;
             const firstCheckbox = document.querySelector('.api-pdi-item-checkbox:not(:checked)');
             if (firstCheckbox) {
               firstCheckbox.click();
@@ -1215,9 +1229,9 @@
       if (signBtn) {
         signBtn.addEventListener('click', function () {
           if (isAuthenticatedMode) {
-            if (isHandoverLocked()) return;
-            if (readinessError) {
-              notifyError({ code: 'READINESS_ERROR', message: 'Không thể hoàn tất khi kiểm tra điều kiện bàn giao đang lỗi.' }, 'Bị chặn hoàn tất');
+            if (!canWriteHandover() || isHandoverLocked()) return;
+            if (readinessError || activeReadiness?.ready !== true) {
+              notifyError({ code: 'READINESS_ERROR', message: 'Chưa đủ điều kiện hoặc kiểm tra điều kiện bàn giao đang lỗi.' }, 'Bị chặn hoàn tất');
               return;
             }
             if (!activeHandover) {

@@ -96,7 +96,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
             </div>
           </div>
-          <div class="pmf-kpi-value">100%</div>
+          <div class="pmf-kpi-value" id="kpi-password-security"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
         </div>
         <div class="pmf-kpi-footer">
           <span class="pmf-kpi-trend up">An toàn</span>
@@ -250,11 +250,13 @@
       const totalEl = document.getElementById('kpi-total-users');
       const activeEl = document.getElementById('kpi-active-users');
       const lockedEl = document.getElementById('kpi-locked-users');
+      const pwdSecEl = document.getElementById('kpi-password-security');
 
-      if (isForbidden) {
+      if (!isAuthenticatedMode || isForbidden) {
         if (totalEl) totalEl.textContent = '---';
         if (activeEl) activeEl.textContent = '---';
         if (lockedEl) lockedEl.textContent = '---';
+        if (pwdSecEl) pwdSecEl.textContent = '---';
         return;
       }
 
@@ -265,6 +267,7 @@
       if (totalEl) totalEl.textContent = `${total} Users`;
       if (activeEl) activeEl.textContent = `${active} Users`;
       if (lockedEl) lockedEl.textContent = `${locked} User${locked === 1 ? '' : 's'}`;
+      if (pwdSecEl) pwdSecEl.textContent = '100%';
     }
 
     function renderCatalogSummary() {
@@ -305,7 +308,7 @@
 
     function normalizeApiUser(u) {
       const rolesArr = Array.isArray(u.roles) ? u.roles : [];
-      const primaryRole = rolesArr[0] || 'sale';
+      const primaryRole = rolesArr[0] || null;
       return {
         id: u.id,
         isApi: true,
@@ -405,6 +408,17 @@
       const tbody = document.getElementById('users-table-body');
       if (!tbody) return;
 
+      if (!isAuthenticatedMode) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Vui lòng <a href="/login" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">đăng nhập</a> bằng tài khoản có quyền quản lý người dùng.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       if (isAuthenticatedMode && isForbidden) {
         tbody.innerHTML = `
           <tr>
@@ -460,10 +474,7 @@
               const key = String(r).toLowerCase();
               return `<span class="pmf-badge badge-${escapeHtml(key)}">${escapeHtml(ROLE_NAME_MAP[key] || r)}</span>`;
             }).join(' ')
-          : (() => {
-              const key = String(item.role || 'sale').toLowerCase();
-              return `<span class="pmf-badge badge-${escapeHtml(key)}">${escapeHtml(ROLE_NAME_MAP[key] || item.role || 'Bán hàng')}</span>`;
-            })();
+          : '<span class="pmf-badge" style="background: var(--pmf-gray-100); color: var(--pmf-gray-600);">Chưa gán vai trò</span>';
 
         const statusBadge = item.status === 'ACTIVE'
           ? '<span class="pmf-badge badge-ok"><span class="pmf-badge-dot"></span>Hoạt động</span>'
@@ -609,20 +620,16 @@
               `,
               confirmText: 'Xác Nhận Đổi Mật Khẩu',
               onConfirm: async () => {
+                if (!isAuthenticatedMode || isForbidden || !window.pmfApi?.hasPermission('user.manage')) return;
                 const newPassword = (document.getElementById('reset-new-password-input')?.value || tempPwd).trim();
-                if (isAuthenticatedMode) {
-                  try {
-                    const detailRes = await window.pmfApi.getUser(item.id);
-                    await window.pmfApi.resetUserPassword(item.id, { newPassword }, detailRes.etag);
-                    notifySuccess(`Đã đặt lại mật khẩu cho tài khoản ${item.username}.`, 'Đặt Lại Mật Khẩu Thành Công');
-                    await loadUsers();
-                  } catch (err) {
-                    notifyError(err, 'Không thể đặt lại mật khẩu');
-                  }
-                  return;
+                try {
+                  const detailRes = await window.pmfApi.getUser(item.id);
+                  await window.pmfApi.resetUserPassword(item.id, { newPassword }, detailRes.etag);
+                  notifySuccess(`Đã đặt lại mật khẩu cho tài khoản ${item.username}.`, 'Đặt Lại Mật Khẩu Thành Công');
+                  await loadUsers();
+                } catch (err) {
+                  notifyError(err, 'Không thể đặt lại mật khẩu');
                 }
-
-                notifySuccess(`Đã đặt lại mật khẩu cho tài khoản ${item.username}. Thông báo mật khẩu tạm đã gửi tới Email ${item.email}!`, 'Đặt Lại Mật Khẩu Thành Công');
               }
             });
           }
@@ -648,22 +655,14 @@
               `,
               confirmText: isLocking ? 'Khóa Tài Khoản' : 'Mở Khóa',
               onConfirm: async () => {
-                if (isAuthenticatedMode) {
-                  try {
-                    const detailRes = await window.pmfApi.getUser(item.id);
-                    await window.pmfApi.updateUser(item.id, { isActive: !detailRes.data.isActive }, detailRes.etag);
-                    notifySuccess(`Đã ${isLocking ? 'khóa' : 'mở khóa'} thành công tài khoản ${item.username}!`, 'Cập Nhật Trạng Thái');
-                    await loadUsers();
-                  } catch (err) {
-                    notifyError(err, 'Không thể cập nhật trạng thái tài khoản');
-                  }
-                  return;
-                }
-
-                item.status = isLocking ? 'LOCKED' : 'ACTIVE';
-                renderTable();
-                if (typeof window.pmfToast === 'function') {
-                  window.pmfToast(escapeHtml(`Đã ${isLocking ? 'khóa' : 'mở khóa'} thành công tài khoản ${item.username}!`), isLocking ? 'warning' : 'success');
+                if (!isAuthenticatedMode || isForbidden || !window.pmfApi?.hasPermission('user.manage')) return;
+                try {
+                  const detailRes = await window.pmfApi.getUser(item.id);
+                  await window.pmfApi.updateUser(item.id, { isActive: !detailRes.data.isActive }, detailRes.etag);
+                  notifySuccess(`Đã ${isLocking ? 'khóa' : 'mở khóa'} thành công tài khoản ${item.username}!`, 'Cập Nhật Trạng Thái');
+                  await loadUsers();
+                } catch (err) {
+                  notifyError(err, 'Không thể cập nhật trạng thái tài khoản');
                 }
               }
             });
@@ -699,7 +698,7 @@
       const createBtn = document.getElementById('btn-create-user');
       if (createBtn) {
         createBtn.addEventListener('click', function () {
-          if (isAuthenticatedMode && isForbidden) {
+          if (!isAuthenticatedMode || isForbidden || !window.pmfApi?.hasPermission('user.manage')) {
             notifyError({ code: 'FORBIDDEN', message: 'Bạn không có quyền tạo người dùng mới.' }, 'Từ chối truy cập');
             return;
           }
@@ -767,48 +766,28 @@
               `,
               confirmText: 'Tạo Tài Khoản',
               onConfirm: async () => {
+                if (!isAuthenticatedMode || isForbidden || !window.pmfApi?.hasPermission('user.manage')) return;
                 const fullName = (document.getElementById('new-fullname')?.value || '').trim();
                 const username = (document.getElementById('new-username')?.value || '').trim();
                 const email = (document.getElementById('new-email')?.value || '').trim();
                 const phone = (document.getElementById('new-phone')?.value || '').trim();
                 const roleVal = document.getElementById('new-role')?.value || '';
-
-                if (isAuthenticatedMode) {
-                  const password = (document.getElementById('new-password')?.value || '').trim();
-                  const payload = {
-                    username,
-                    password,
-                    fullName,
-                    roleIds: roleVal ? [roleVal] : [],
-                  };
-                  if (email) payload.email = email;
-                  if (phone) payload.phone = phone;
-                  try {
-                    await window.pmfApi.createUser(payload);
-                    notifySuccess(`Đã tạo thành công tài khoản ${username}!`, 'Tạo Nhân Sự Thành Công');
-                    await loadUsers();
-                  } catch (err) {
-                    notifyError(err, 'Không thể tạo tài khoản');
-                  }
-                  return;
-                }
-
-                const newObj = {
-                  id: 'USR-0' + (usersData.length + 1),
-                  username: username || ('user_' + Date.now().toString().slice(-4)),
-                  fullName: fullName || 'Nhân Viên Mới',
-                  email: email || 'user@phumyford.com.vn',
-                  phone: phone || '0901234567',
-                  role: roleVal || 'sale',
-                  roleLabel: (roleVal || 'sale').toUpperCase(),
-                  status: 'ACTIVE',
-                  lastLogin: 'Chưa đăng nhập',
-                  mustChangePassword: true
+                const password = (document.getElementById('new-password')?.value || '').trim();
+                const payload = {
+                  username,
+                  password,
+                  fullName,
+                  roleIds: roleVal ? [roleVal] : [],
                 };
-
-                usersData.unshift(newObj);
-                renderTable();
-                notifySuccess(`Đã tạo thành công tài khoản ${newObj.username} với vai trò ${newObj.roleLabel}!`, 'Tạo Nhân Sự Thành Công');
+                if (email) payload.email = email;
+                if (phone) payload.phone = phone;
+                try {
+                  await window.pmfApi.createUser(payload);
+                  notifySuccess(`Đã tạo thành công tài khoản ${username}!`, 'Tạo Nhân Sự Thành Công');
+                  await loadUsers();
+                } catch (err) {
+                  notifyError(err, 'Không thể tạo tài khoản');
+                }
               }
             });
           }

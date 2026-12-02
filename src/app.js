@@ -338,36 +338,44 @@ function createApp({ config, store, db, apiRouter }) {
   }
 
   // Page-level UI gating complements the API's record-level authorization.
+  function requirePasswordChanged(req, res, next) {
+    const auth = res.locals.ssrAuth;
+    if (auth?.authenticated && auth.mustChangePassword) {
+      return res.redirect('/change-password?first=true');
+    }
+    return next();
+  }
+
   function requireUiCapability(capability) {
     return (req, res, next) => {
       const auth = res.locals.ssrAuth;
       // Preserve the existing unauthenticated preview; it never grants API access.
       if (!auth?.authenticated) return next();
-      if (auth.mustChangePassword) return res.redirect('/change-password');
+      if (auth.mustChangePassword) return res.redirect('/change-password?first=true');
       if (auth.capabilities?.[capability]) return next();
       res.status(403).type('html').send('<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Không có quyền truy cập</title></head><body><main><h1>Không có quyền truy cập</h1><p>Tài khoản của bạn không có quyền mở trang này.</p><a href="/">Quay về bàn làm việc</a></main></body></html>');
     };
   }
 
   // Page routes (Frontend - Phú Mỹ Ford 20+ Pages & Print Views)
-  app.get('/', (_req, res) => res.render('index', { title: 'Bàn Làm Việc - Phú Mỹ Ford' }));
+  app.get('/', requirePasswordChanged, (_req, res) => res.render('index', { title: 'Bàn Làm Việc - Phú Mỹ Ford' }));
   app.get('/login', (_req, res) => res.render('login', { title: 'Đăng Nhập - Phú Mỹ Ford' }));
   app.get('/change-password', (_req, res) => res.render('change-password', { title: 'Đổi Mật Khẩu - Phú Mỹ Ford' }));
 
   // Phân hệ 1: Xe & Kho
-  app.get('/vehicles', (_req, res) => res.render('vehicles/inventory', { title: 'Kho Xe & Quản Lý VIN - Phú Mỹ Ford' }));
-  app.get('/stock', (_req, res) => res.render('vehicles/stock', { title: 'Tồn Kho Bán Hàng - Phú Mỹ Ford' }));
+  app.get('/vehicles', requirePasswordChanged, (_req, res) => res.render('vehicles/inventory', { title: 'Kho Xe & Quản Lý VIN - Phú Mỹ Ford' }));
+  app.get('/stock', requirePasswordChanged, (_req, res) => res.render('vehicles/stock', { title: 'Tồn Kho Bán Hàng - Phú Mỹ Ford' }));
   app.get('/ford-orders', requireUiCapability('canViewFordOrders'), (_req, res) => res.render('vehicles/ford-orders', { title: 'Đề Nghị Đặt Xe Ford - Phú Mỹ Ford' }));
 
   // Phân hệ 2: Khách hàng & Chống trùng LMS
-  app.get('/customers', (_req, res) => res.render('customers/index', { title: 'Quản Lý Khách Hàng - Phú Mỹ Ford' }));
+  app.get('/customers', requirePasswordChanged, (_req, res) => res.render('customers/index', { title: 'Quản Lý Khách Hàng - Phú Mỹ Ford' }));
   app.get('/customers/check-deal', requireUiCapability('canCheckDeal'), (_req, res) => res.render('customers/check-deal', { title: 'Chống Trùng Khách Hàng - Phú Mỹ Ford' }));
 
   // Phân hệ 3: Đơn hàng & Tiến trình
-  app.get('/orders', (_req, res) => res.render('orders/index', { title: 'Danh Sách Đơn Hàng - Phú Mỹ Ford' }));
+  app.get('/orders', requirePasswordChanged, (_req, res) => res.render('orders/index', { title: 'Danh Sách Đơn Hàng - Phú Mỹ Ford' }));
   app.get('/orders/create', requireUiCapability('canCreateOrder'), (_req, res) => res.render('orders/create', { title: 'Tạo Đơn Hàng Mới - Phú Mỹ Ford' }));
-  app.get('/orders/detail', (_req, res) => res.render('orders/detail', { title: 'Chi Tiết Đơn Hàng - Phú Mỹ Ford', orderId: 'ORD-2026-0312' }));
-  app.get('/orders/:id', (req, res) => res.render('orders/detail', { title: `Chi Tiết Đơn Hàng ${req.params.id} - Phú Mỹ Ford`, orderId: req.params.id }));
+  app.get('/orders/detail', requirePasswordChanged, (_req, res) => res.render('orders/detail', { title: 'Chi Tiết Đơn Hàng - Phú Mỹ Ford', orderId: 'ORD-2026-0312' }));
+  app.get('/orders/:id', requirePasswordChanged, (req, res) => res.render('orders/detail', { title: `Chi Tiết Đơn Hàng ${req.params.id} - Phú Mỹ Ford`, orderId: req.params.id }));
 
   // Phân hệ 4: Kế toán & Dòng tiền
   app.get('/finance/receipts', requireUiCapability('canReadPayments'), (_req, res) => res.render('finance/receipts', { title: 'Hàng Chờ Duyệt Cọc & Thu Tiền - Phú Mỹ Ford' }));
@@ -381,7 +389,7 @@ function createApp({ config, store, db, apiRouter }) {
   app.get('/handover/checklist', requireUiCapability('canReadHandover'), (_req, res) => res.render('handover/checklist', { title: 'Kiểm Tra Xe Trước Giao - Phú Mỹ Ford' }));
 
   // Phân hệ 6: Quản trị & Điều hành
-  app.get('/approvals', (_req, res) => res.render('management/approvals', { title: 'Trung Tâm Duyệt Ngoại Lệ - Phú Mỹ Ford' }));
+  app.get('/approvals', requirePasswordChanged, (_req, res) => res.render('management/approvals', { title: 'Trung Tâm Duyệt Ngoại Lệ - Phú Mỹ Ford' }));
   app.get('/reports/sales', requireUiCapability('canViewSalesReport'), (_req, res) => res.render('management/reports-sales', { title: 'Báo Cáo Doanh Số & Hoa Hồng - Phú Mỹ Ford' }));
   app.get('/reports/personal-sales', (_req, res) => res.redirect('/admin/profile'));
   app.get('/reports/personal-sales/:userId', async (req, res, next) => {
@@ -398,7 +406,7 @@ function createApp({ config, store, db, apiRouter }) {
     } catch (error) { return next(error); }
   });
   app.get('/admin/users', requireUiCapability('canManageUsers'), (_req, res) => res.render('admin/users', { title: 'Quản Trị Người Dùng & Phân Quyền - Phú Mỹ Ford' }));
-  app.get('/admin/profile', (_req, res) => res.render('admin/profile', { title: 'Hồ Sơ Cá Nhân - Phú Mỹ Ford' }));
+  app.get('/admin/profile', requirePasswordChanged, (_req, res) => res.render('admin/profile', { title: 'Hồ Sơ Cá Nhân - Phú Mỹ Ford' }));
 
   // Phân hệ 7: Biểu mẫu in chuẩn (Print Views - yêu cầu phiên đăng nhập, dữ liệu từ DB theo quyền)
   app.get(['/print/receipt', '/print/receipt/:id'], requirePrintAuth(), async (req, res, next) => {

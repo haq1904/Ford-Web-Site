@@ -23,8 +23,9 @@
           Quản lý hồ sơ vay trả góp, thông báo cho vay và đối chiếu trạng thái giải ngân thực tế.
         </p>
       </div>
+      <% const _caps = (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.capabilities) ? ssrAuth.capabilities : {}; %>
       <div class="pmf-page-actions">
-        <button type="button" class="btn btn-outline" id="btn-export-loans" style="min-height: 44px;">
+        <button type="button" class="btn btn-outline" id="btn-export-loans" style="min-height: 44px;<%= !_caps.canReadLoans ? ' display: none;' : '' %>"<%= !_caps.canReadLoans ? ' disabled' : '' %>>
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -32,8 +33,8 @@
           </svg>
           <span>Xuất CSV Vay</span>
         </button>
-        <a href="/finance/receipts" class="btn btn-primary" style="min-height: 44px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.4rem;">
-          <span><%= (typeof ssrAuth !== 'undefined' && ssrAuth.capabilities?.canConfirmPayments) ? 'Mở hàng chờ giải ngân' : 'Xem các khoản thanh toán' %></span>
+        <a href="/finance/receipts" id="btn-open-receipts-from-loans" class="btn btn-primary" style="min-height: 44px; text-decoration: none; display: <%= _caps.canReadPayments ? 'inline-flex' : 'none' %>; align-items: center; gap: 0.4rem;">
+          <span><%= _caps.canConfirmPayments ? 'Mở hàng chờ giải ngân' : 'Xem các khoản thanh toán' %></span>
         </a>
       </div>
     </div>
@@ -43,7 +44,7 @@
       <strong>Quy tắc hồ sơ vay ngân hàng:</strong>
       <ul style="margin: 0.35rem 0 0 1.25rem; padding: 0;">
         <li><strong>Đang thẩm định (<code>reviewing</code>):</strong> Ngân hàng đang xem xét hồ sơ tín dụng của khách.</li>
-        <li><strong>Ngân hàng duyệt vay — CHƯA phải giải ngân (<code>approved</code>):</strong> Đã có thông báo cho vay, nhưng tiền giải ngân <strong>chưa về tài khoản đại lý</strong>. Giải ngân thực tế phải được tạo phiếu thu loại <code>bank_disbursement</code> và được Kế toán xác nhận thực thu tại <a href="/finance/receipts" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">Duyệt Cọc &amp; Thu Tiền</a>.</li>
+        <li><strong>Ngân hàng duyệt vay — CHƯA phải giải ngân (<code>approved</code>):</strong> Đã có thông báo cho vay, nhưng tiền giải ngân <strong>chưa về tài khoản đại lý</strong>. Giải ngân thực tế phải được tạo phiếu thu loại <code>bank_disbursement</code> và được Kế toán xác nhận thực thu tại <span id="banner-receipts-link-wrap"><% if (_caps.canReadPayments) { %><a href="/finance/receipts" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">Duyệt Cọc &amp; Thu Tiền</a><% } else { %><strong>Duyệt Cọc &amp; Thu Tiền</strong><% } %></span>.</li>
         <li><strong>Ngân hàng từ chối vay (<code>rejected</code>):</strong> Bắt buộc ghi rõ lý do từ chối. Hành động này sẽ <strong>lập tức hủy đơn hàng, giải phóng xe đang giữ/phân bổ và kích hoạt quy trình hoàn tiền</strong>.</li>
       </ul>
     </div>
@@ -231,6 +232,10 @@
     let loansData = [];
     let isAuthenticated = false;
     let currentSession = null;
+    let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
+    let sessionErrorMessage = null;
+    let loansForbidden = false;
+    let loansError = null;
     let allOrdersMix = { cash: 0, bankLoan: 0 };
     const customerMap = new Map();
     const variantMap = new Map();
@@ -373,6 +378,15 @@
       const disbursedAmtEl = document.getElementById('kpi-loans-disbursed-amount');
       const totalCntEl = document.getElementById('kpi-loans-total-count');
 
+      if (!isAuthenticated || sessionErrorMessage || loansForbidden || loansError) {
+        if (pendingAmtEl) pendingAmtEl.textContent = '---';
+        if (approvedCntEl) approvedCntEl.textContent = '---';
+        if (disbursedAmtEl) disbursedAmtEl.textContent = '---';
+        if (totalCntEl) totalCntEl.textContent = '---';
+        renderLoansCharts([]);
+        return;
+      }
+
       let pendingSum = '0.00';
       let disbursedSum = '0.00';
       list.forEach(i => {
@@ -451,7 +465,8 @@
 
     async function loadLoans() {
       disbursementByOrder.clear();
-      if (!isAuthenticated || !window.pmfApi) {
+      loansError = null;
+      if (!isAuthenticated || !window.pmfApi || sessionErrorMessage || loansForbidden || !caps.canReadLoans) {
         loansData = [];
         allOrdersMix = { bankLoan: 0, cash: 0 };
         updateLoanKpis(loansData);
@@ -462,9 +477,9 @@
       try {
         const [orders, custRes, varRes, disbPayments] = await Promise.all([
           fetchAllPages(window.pmfApi.getOrders, {}),
-          window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null),
+          caps.canReadCustomers ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
           window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null),
-          fetchAllPages(window.pmfApi.getPaymentRequests, { paymentType: 'bank_disbursement' }).catch(() => [])
+          caps.canReadPayments ? fetchAllPages(window.pmfApi.getPaymentRequests, { paymentType: 'bank_disbursement' }).catch(() => []) : Promise.resolve([])
         ]);
         if (custRes && Array.isArray(custRes.data)) custRes.data.forEach(c => customerMap.set(c.id, c));
         if (varRes && Array.isArray(varRes.data)) varRes.data.forEach(v => variantMap.set(v.id, v));
@@ -495,9 +510,13 @@
       } catch (err) {
         loansData = [];
         allOrdersMix = { bankLoan: 0, cash: 0 };
+        if (err && Number(err.status || err.statusCode) === 403) {
+          loansForbidden = true;
+        }
+        loansError = window.pmfApi.formatApiError(err);
         updateLoanKpis(loansData);
         renderLoansTable();
-        showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được danh sách hồ sơ vay');
+        showToast(loansError, 'error', 'Không tải được danh sách hồ sơ vay');
       }
     }
 
@@ -505,12 +524,48 @@
       const tbody = document.getElementById('loans-table-body');
       if (!tbody) return;
 
+      if (sessionErrorMessage) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              <div style="font-weight: 700; margin-bottom: 0.45rem;">Không thể xác thực phiên làm việc</div>
+              <div style="font-size: 0.85rem; margin-bottom: 0.9rem;">${escapeHtml(sessionErrorMessage)}</div>
+              <button type="button" class="btn btn-outline" onclick="window.location.reload()" style="min-height: 44px;">Thử tải lại</button>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       if (!isAuthenticated) {
         tbody.innerHTML = `
           <tr>
             <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
               <div style="margin-bottom: 0.75rem;">Vui lòng đăng nhập để xem và cập nhật hồ sơ vay ngân hàng.</div>
               <a href="/login" class="btn btn-primary" style="min-height: 44px; text-decoration: none; display: inline-flex; align-items: center;">Đăng nhập hệ thống</a>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      if (loansForbidden || !caps.canReadLoans) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              <div style="font-weight: 700; color: var(--pmf-gray-900); margin-bottom: 0.4rem;">Bạn không có quyền truy cập hồ sơ vay ngân hàng</div>
+              <div style="font-size: 0.85rem;">Phân hệ này chỉ dành cho vai trò Sale, Kế toán hoặc Quản lý.</div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      if (loansError) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              Không tải được hồ sơ vay: ${escapeHtml(loansError)}
             </td>
           </tr>
         `;
@@ -570,12 +625,15 @@
             : `<div style="font-size:0.72rem; color:var(--pmf-gray-500); margin-top:0.2rem;">Chưa có phiếu thu giải ngân</div>`);
 
         const isOrderClosed = ['cancelled', 'closed', 'completed', 'delivered'].includes(String(item.orderStatus || '').toLowerCase());
-        const canEditLoan = Boolean(window.pmfApi?.hasRole('accountant') || (window.pmfApi?.hasRole('sale') && item.saleId && item.saleId === currentSession?.user?.id));
-        const actionsHtml = !canEditLoan ? '' : (item.status === 'rejected' || isOrderClosed)
+        const isClosedStatus = item.status === 'rejected' || isOrderClosed;
+        const canEditLoan = Boolean(caps.canWriteAnyLoan || (caps.isSale && window.pmfApi && window.pmfApi.isOwner(item.saleId)));
+        const actionsHtml = isClosedStatus
           ? `<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Hồ sơ đã đóng</span>`
-          : `<button type="button" class="btn btn-outline btn-update-loan" data-id="${escapeHtml(item.orderId || item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
-               Cập nhật Hồ Sơ Vay
-             </button>`;
+          : (!canEditLoan
+            ? `<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Chỉ xem</span>`
+            : `<button type="button" class="btn btn-outline btn-update-loan" data-id="${escapeHtml(item.orderId || item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
+                 Cập nhật Hồ Sơ Vay
+               </button>`);
 
         tr.innerHTML = `
           <td data-label="Mã Hồ Sơ / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
@@ -626,11 +684,15 @@
             showToast('Vui lòng đăng nhập để cập nhật hồ sơ vay ngân hàng.', 'info');
             return;
           }
+          if (!(caps && (caps.canWriteAnyLoan || (caps.isSale && window.pmfApi.isOwner(item.saleId))))) {
+            showToast('Bạn chỉ có quyền xem hồ sơ vay này.', 'warning');
+            return;
+          }
 
           const today = new Date().toISOString().slice(0, 10);
           const currentAmount = item.rawLoanAmount || '';
           const currentBank = item.bankName && item.bankName !== 'Chưa cập nhật' ? item.bankName : '';
-          const canReject = window.pmfApi?.hasRole('accountant') && item.hasLoanRecord && item.rawStatus === 'reviewing';
+          const canReject = Boolean(caps.isAccountant && item.hasLoanRecord && item.rawStatus === 'reviewing');
           const isAlreadyApproved = item.rawStatus === 'approved';
 
           let selectedNoticeFile = null;
@@ -701,6 +763,10 @@
               const note = (document.getElementById('modal-loan-note')?.value || '').trim();
 
               if (status === 'rejected') {
+                if (!caps.isAccountant) {
+                  showToast('Chỉ Kế toán mới có quyền xác nhận ngân hàng từ chối vay.', 'error');
+                  return false;
+                }
                 if (!note) {
                   showToast('Vui lòng nhập lý do ngân hàng từ chối vay (bắt buộc).', 'error', 'Thiếu lý do từ chối', 5500);
                   return false;
@@ -815,6 +881,9 @@
     }
 
     function exportLoansCsv() {
+      if (!isAuthenticated || sessionErrorMessage || loansForbidden || !caps.canReadLoans) {
+        return;
+      }
       if (!loansData.length) {
         showToast('Chưa có hồ sơ vay để xuất CSV.', 'info');
         return;
@@ -836,17 +905,46 @@
       URL.revokeObjectURL(url);
     }
 
+    function syncLoanPageCapabilityUi() {
+      const exportBtn = document.getElementById('btn-export-loans');
+      const receiptsBtn = document.getElementById('btn-open-receipts-from-loans');
+      const bannerWrap = document.getElementById('banner-receipts-link-wrap');
+      const allowLoans = Boolean(isAuthenticated && !sessionErrorMessage && !loansForbidden && caps && caps.canReadLoans);
+      const allowPayments = Boolean(isAuthenticated && !sessionErrorMessage && caps && caps.canReadPayments);
+      if (exportBtn) {
+        exportBtn.style.display = allowLoans ? '' : 'none';
+        exportBtn.disabled = !allowLoans;
+      }
+      if (receiptsBtn) {
+        receiptsBtn.style.display = allowPayments ? 'inline-flex' : 'none';
+      }
+      if (bannerWrap) {
+        bannerWrap.innerHTML = allowPayments
+          ? '<a href="/finance/receipts" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">Duyệt Cọc &amp; Thu Tiền</a>'
+          : '<strong>Duyệt Cọc &amp; Thu Tiền</strong>';
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', async function () {
       if (window.pmfApi) {
         try {
           const session = await window.pmfApi.ensureSession();
           currentSession = session;
-          if (session) isAuthenticated = true;
+          if (session) {
+            isAuthenticated = true;
+            caps = window.pmfApi.getCapabilities(session);
+            loansForbidden = !caps.canReadLoans;
+          }
         } catch (err) {
+          const st = Number(err && (err.status || err.statusCode));
+          if (st !== 401) {
+            sessionErrorMessage = window.pmfApi.formatApiError(err);
+          }
           showToast(window.pmfApi.formatApiError(err), 'error');
         }
       }
 
+      syncLoanPageCapabilityUi();
       await loadLoans();
 
       const searchInput = document.getElementById('loan-search');

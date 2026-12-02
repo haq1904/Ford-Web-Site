@@ -23,8 +23,9 @@
           <%= (typeof ssrAuth !== 'undefined' && ssrAuth.capabilities?.canViewAllSalesReport) ? 'Thống kê doanh số theo phạm vi được phân quyền.' : 'Theo dõi doanh số cá nhân theo phạm vi được phân quyền.' %>
         </p>
       </div>
+      <% const _repCaps = (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.capabilities) ? ssrAuth.capabilities : {}; %>
       <div class="pmf-page-actions">
-        <button type="button" class="btn btn-outline" id="btn-export-sales">
+        <button type="button" class="btn btn-outline" id="btn-export-sales" style="<%= !_repCaps.canViewSalesReport ? 'display: none;' : '' %>"<%= !_repCaps.canViewSalesReport ? ' disabled' : '' %>>
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -139,8 +140,8 @@
       <div class="pmf-chart-card">
         <div class="pmf-chart-header">
           <div>
-            <h2 class="pmf-chart-title">Doanh Thu Theo Tư Vấn Bán Hàng</h2>
-            <div class="pmf-chart-sub">Doanh thu và số xe đã giao</div>
+            <h2 class="pmf-chart-title" id="chart-sales-by-rep-title">Doanh Thu Theo Tư Vấn Bán Hàng</h2>
+            <div class="pmf-chart-sub" id="chart-sales-by-rep-sub">Doanh thu và số xe đã giao</div>
           </div>
         </div>
         <div class="pmf-chart-body" id="chart-sales-by-rep">
@@ -183,7 +184,7 @@
     <!-- 4. BẢNG XẾP HẠNG THÀNH TÍCH TƯ VẤN BÁN HÀNG (.pmf-table-card) -->
     <div class="pmf-card" style="margin-bottom: 2rem;">
       <div class="card-header" style="padding: 1.25rem; border-bottom: 1px solid var(--pmf-gray-200); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-        <h2 style="font-size: 1.1rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0;">
+        <h2 style="font-size: 1.1rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0;" id="leaderboard-table-title">
           Bảng Xếp Hạng Tư Vấn Bán Hàng
         </h2>
         <span class="pmf-badge badge-ok">Doanh Số Tháng</span>
@@ -261,6 +262,8 @@
     let reportData = null;
     let currentSession = null;
     let isAuthenticatedMode = false;
+    let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
+    let reportForbidden = false;
 
     function escapeHtml(val) {
       if (val === null || val === undefined) return '';
@@ -336,12 +339,15 @@
 
     async function loadReport() {
       showBanner('');
+      reportForbidden = false;
+      const exportBtnEl = document.getElementById('btn-export-sales');
       if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
         try {
           currentSession = await window.pmfApi.ensureSession();
         } catch (err) {
           isAuthenticatedMode = false;
           reportData = { rows: [] };
+          if (exportBtnEl) { exportBtnEl.style.display = 'none'; exportBtnEl.disabled = true; }
           renderGuestOrErrorKpis();
           renderSalesCharts();
           renderModelBars();
@@ -353,11 +359,8 @@
 
       if (!currentSession) {
         isAuthenticatedMode = false;
-        if (window.mockData) {
-          reportData = window.mockData.getSalesReport();
-        } else {
-          reportData = { rows: [], byModel: [], leaderboard: [] };
-        }
+        reportData = { rows: [] };
+        if (exportBtnEl) { exportBtnEl.style.display = 'none'; exportBtnEl.disabled = true; }
         renderGuestOrErrorKpis();
         renderSalesCharts();
         renderModelBars();
@@ -366,6 +369,34 @@
       }
 
       isAuthenticatedMode = true;
+      caps = window.pmfApi.getCapabilities(currentSession);
+      if (!caps.canViewSalesReport) {
+        reportForbidden = true;
+        reportData = { rows: [] };
+        if (exportBtnEl) { exportBtnEl.style.display = 'none'; exportBtnEl.disabled = true; }
+        showBanner('Tài khoản hiện tại không có quyền xem báo cáo doanh số.');
+        renderGuestOrErrorKpis();
+        renderSalesCharts();
+        renderModelBars();
+        renderLeaderboard();
+        return;
+      }
+
+      if (exportBtnEl) {
+        exportBtnEl.style.display = '';
+        exportBtnEl.disabled = false;
+      }
+
+      const repTitleEl = document.getElementById('chart-sales-by-rep-title');
+      const lbTitleEl = document.getElementById('leaderboard-table-title');
+      if (!caps.canViewAllSalesReport) {
+        if (repTitleEl) repTitleEl.textContent = 'Doanh Thu Cá Nhân';
+        if (lbTitleEl) lbTitleEl.textContent = 'Kết Quả Bán Hàng Cá Nhân';
+      } else {
+        if (repTitleEl) repTitleEl.textContent = 'Doanh Thu Theo Tư Vấn Bán Hàng';
+        if (lbTitleEl) lbTitleEl.textContent = 'Bảng Xếp Hạng Tư Vấn Bán Hàng';
+      }
+
       const range = getActiveRange();
       try {
         const res = await window.pmfApi.getSalesReport(range);
@@ -381,8 +412,11 @@
         renderModelBars();
         renderLeaderboard();
       } catch (err) {
+        if (err && Number(err.status || err.statusCode) === 403) {
+          reportForbidden = true;
+        }
         reportData = { rows: [] };
-        renderApiKpis();
+        renderGuestOrErrorKpis();
         renderSalesCharts();
         renderModelBars();
         renderLeaderboard();
@@ -396,6 +430,24 @@
       const mixEl = document.getElementById('chart-sales-mix');
       const mixTitleEl = document.getElementById('chart-sales-mix-title');
       const palette = ['#003478', '#1D5FBF', '#059669', '#D97706', '#7C3AED'];
+
+      if (!isAuthenticatedMode || reportForbidden) {
+        if (repEl) {
+          window.pmfCharts.renderBarChart(repEl, {
+            items: [],
+            emptyText: reportForbidden ? 'Không có quyền xem báo cáo doanh số.' : 'Vui lòng đăng nhập để xem báo cáo doanh thu.'
+          });
+        }
+        if (mixEl) {
+          window.pmfCharts.renderDonut(mixEl, {
+            centerValue: 0,
+            centerLabel: 'Hợp đồng',
+            segments: [],
+            emptyText: reportForbidden ? 'Không có quyền xem dữ liệu.' : 'Vui lòng đăng nhập để xem báo cáo.'
+          });
+        }
+        return;
+      }
 
       if (isAuthenticatedMode) {
         const rows = Array.isArray(reportData && reportData.rows) ? reportData.rows : [];
@@ -576,6 +628,19 @@
 
       tbody.innerHTML = '';
 
+      if (!isAuthenticatedMode || reportForbidden) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2rem; color: var(--pmf-gray-600);">
+              ${!isAuthenticatedMode
+                ? 'Vui lòng <a href="/login" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">đăng nhập</a> để xem báo cáo doanh số.'
+                : 'Tài khoản hiện tại không có quyền xem bảng xếp hạng doanh số.'}
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
       if (isAuthenticatedMode) {
         const rows = Array.isArray(reportData.rows) ? [...reportData.rows] : [];
         rows.sort((a, b) => Number(b.salesAmount || 0) - Number(a.salesAmount || 0));
@@ -725,31 +790,36 @@
       const exportBtn = document.getElementById('btn-export-sales');
       if (exportBtn) {
         exportBtn.addEventListener('click', async function () {
-          if (isAuthenticatedMode) {
-            try {
-              const range = getActiveRange();
-              const res = await window.pmfApi.exportReport('sales', range);
-              if (res && res.data instanceof Blob) {
-                const url = URL.createObjectURL(res.data);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'sales-report.xlsx';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-                if (typeof window.pmfToast === 'function') {
-                  window.pmfToast('Đã xuất báo cáo doanh số Excel thành công!', 'success', 'Xuất File Excel');
-                }
-              }
-            } catch (err) {
-              notifyError(err, 'Không thể xuất báo cáo Excel');
+          if (!isAuthenticatedMode) {
+            if (typeof window.pmfToast === 'function') {
+              window.pmfToast('Vui lòng đăng nhập để xuất báo cáo doanh số.', 'info');
             }
             return;
           }
-
-          if (typeof window.pmfToast === 'function') {
-            window.pmfToast('Đang kết xuất báo cáo doanh số toàn đại lý và chi tiết hoa hồng nhân sự... File Excel sẽ tải xuống tự động.', 'success', 'Xuất File Excel');
+          if (reportForbidden || !caps.canViewSalesReport) {
+            if (typeof window.pmfToast === 'function') {
+              window.pmfToast('Tài khoản hiện tại không có quyền xuất báo cáo doanh số.', 'error');
+            }
+            return;
+          }
+          try {
+            const range = getActiveRange();
+            const res = await window.pmfApi.exportReport('sales', range);
+            if (res && res.data instanceof Blob) {
+              const url = URL.createObjectURL(res.data);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'sales-report.xlsx';
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              if (typeof window.pmfToast === 'function') {
+                window.pmfToast('Đã xuất báo cáo doanh số Excel thành công!', 'success', 'Xuất File Excel');
+              }
+            }
+          } catch (err) {
+            notifyError(err, 'Không thể xuất báo cáo Excel');
           }
         });
       }

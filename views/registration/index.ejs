@@ -23,11 +23,12 @@
           Điều phối nộp thuế trước bạ, bấm biển số và đăng kiểm lưu hành.
         </p>
       </div>
+      <% const _regCaps = (typeof ssrAuth !== 'undefined' && ssrAuth && ssrAuth.capabilities) ? ssrAuth.capabilities : {}; %>
       <div class="pmf-page-actions">
         <button type="button" class="btn btn-outline" id="btn-create-reg-case" style="min-height: 44px; display: none;">
           + Tạo Hồ Sơ Đăng Ký
         </button>
-        <a href="/registration/checklist" id="btn-open-reg-checklist" class="btn btn-primary" style="text-decoration: none;">
+        <a href="/registration/checklist" id="btn-open-reg-checklist" class="btn btn-primary" style="text-decoration: none;<%= (typeof ssrAuth !== 'undefined' && ssrAuth.authenticated && !_regCaps.canReadRegistration) ? ' display: none;' : '' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 11 12 14 22 4"></polyline>
             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
@@ -199,7 +200,7 @@
         <div style="background: var(--pmf-gray-100); border-radius: var(--radius-lg); padding: 1rem; border: 1px solid var(--pmf-gray-200);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-gray-800);">1. CHỜ NỘP THUẾ TRƯỚC BẠ</div>
-            <span class="pmf-badge" id="kanban-count-step-1" style="background: var(--pmf-gray-200); color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">2</span>
+            <span class="pmf-badge" id="kanban-count-step-1" style="background: var(--pmf-gray-200); color: var(--pmf-gray-800); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0</span>
           </div>
           <div class="kanban-col-cards" id="kanban-col-1" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
         </div>
@@ -208,7 +209,7 @@
         <div style="background: var(--pmf-warning-bg); border-radius: var(--radius-lg); padding: 1rem; border: 1px solid var(--pmf-warning-border);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-warning);">2. CHỜ BẤM BIỂN SỐ</div>
-            <span class="pmf-badge badge-dang-giu" id="kanban-count-step-2" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">1</span>
+            <span class="pmf-badge badge-dang-giu" id="kanban-count-step-2" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0</span>
           </div>
           <div class="kanban-col-cards" id="kanban-col-2" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
         </div>
@@ -217,7 +218,7 @@
         <div style="background: var(--pmf-ford-blue-50); border-radius: var(--radius-lg); padding: 1rem; border: 1px solid var(--pmf-ford-blue-100);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-ford-blue);">3. ĐÃ CÓ BIỂN SỐ</div>
-            <span class="pmf-badge" id="kanban-count-step-3" style="background: var(--pmf-ford-blue-100); color: var(--pmf-ford-blue); border: 1px solid #C9D6F2; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">1</span>
+            <span class="pmf-badge" id="kanban-count-step-3" style="background: var(--pmf-ford-blue-100); color: var(--pmf-ford-blue); border: 1px solid #C9D6F2; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0</span>
           </div>
           <div class="kanban-col-cards" id="kanban-col-3" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
         </div>
@@ -226,7 +227,7 @@
         <div style="background: var(--pmf-success-bg); border-radius: var(--radius-lg); padding: 1rem; border: 1px solid var(--pmf-success-border);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <div style="font-weight: 700; font-size: 0.85rem; color: var(--pmf-success);">4. GIẤY HẸN & ĐĂNG KIỂM</div>
-            <span class="pmf-badge badge-ok" id="kanban-count-step-4" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">1</span>
+            <span class="pmf-badge badge-ok" id="kanban-count-step-4" style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">0</span>
           </div>
           <div class="kanban-col-cards" id="kanban-col-4" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
         </div>
@@ -248,6 +249,9 @@
     let isKanbanView = false;
     let currentSession = null;
     let isAuthenticatedMode = false;
+    let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
+    let regForbidden = false;
+    let regError = null;
     let activeChecklistCountByCase = {};
 
     function escapeHtml(val) {
@@ -401,12 +405,21 @@
       const step2 = regData.filter(r => r.step === 2).length;
       const done = regData.filter(r => r.step >= 3).length;
 
-      if (totalEl) totalEl.textContent = `${total} Xe`;
-      if (totalSubEl && isAuthenticatedMode) totalSubEl.textContent = `Dữ liệu thực tế từ hệ thống`;
-      if (step2El) step2El.textContent = `${step2} Xe`;
-      if (doneEl) doneEl.textContent = `${done} Xe`;
-      if (step1El) step1El.textContent = `${step1} Xe`;
-      if (step1SubEl && isAuthenticatedMode) step1SubEl.textContent = step1 > 0 ? `${step1} hồ sơ mới` : 'Không có tồn đọng';
+      if (!isAuthenticatedMode || regForbidden || regError) {
+        if (totalEl) totalEl.textContent = '---';
+        if (totalSubEl) totalSubEl.textContent = regForbidden ? 'Không có quyền truy cập' : '—';
+        if (step2El) step2El.textContent = '---';
+        if (doneEl) doneEl.textContent = '---';
+        if (step1El) step1El.textContent = '---';
+        if (step1SubEl) step1SubEl.textContent = '—';
+      } else {
+        if (totalEl) totalEl.textContent = `${total} Xe`;
+        if (totalSubEl) totalSubEl.textContent = `Dữ liệu thực tế từ hệ thống`;
+        if (step2El) step2El.textContent = `${step2} Xe`;
+        if (doneEl) doneEl.textContent = `${done} Xe`;
+        if (step1El) step1El.textContent = `${step1} Xe`;
+        if (step1SubEl) step1SubEl.textContent = step1 > 0 ? `${step1} hồ sơ mới` : 'Không có tồn đọng';
+      }
 
       const funnelEl = document.getElementById('chart-registration-funnel');
       if (funnelEl && window.pmfCharts) {
@@ -433,12 +446,15 @@
 
     async function loadRegistrations() {
       showBanner('');
+      regForbidden = false;
+      regError = null;
       if (window.pmfApi && typeof window.pmfApi.ensureSession === 'function') {
         try {
           currentSession = await window.pmfApi.ensureSession();
         } catch (err) {
           isAuthenticatedMode = false;
           regData = [];
+          regError = window.pmfApi.formatApiError(err);
           updateKpis();
           renderViews();
           notifyError(err, 'Lỗi phiên làm việc');
@@ -446,27 +462,46 @@
         }
       }
 
+      const createBtn = document.getElementById('btn-create-reg-case');
+      const checklistTopBtn = document.getElementById('btn-open-reg-checklist');
       if (!currentSession) {
         isAuthenticatedMode = false;
-        if (window.mockData) {
-          regData = window.mockData.getRegistrations();
-        }
+        regData = [];
+        allOrders = [];
+        if (createBtn) createBtn.style.display = 'none';
+        if (checklistTopBtn) checklistTopBtn.style.display = 'none';
         updateKpis();
         renderViews();
         return;
       }
 
       isAuthenticatedMode = true;
-      const createBtn = document.getElementById('btn-create-reg-case');
-      if (createBtn) createBtn.style.display = window.pmfApi?.hasRole(['sale', 'admin']) ? 'inline-flex' : 'none';
+      caps = window.pmfApi.getCapabilities(currentSession);
+      regForbidden = !caps.canReadRegistration;
+      if (createBtn) createBtn.style.display = caps.canCreateRegistration ? 'inline-flex' : 'none';
+      if (checklistTopBtn) checklistTopBtn.style.display = caps.canReadRegistration ? 'inline-flex' : 'none';
+
+      if (regForbidden) {
+        regData = [];
+        allOrders = [];
+        showBanner('Tài khoản hiện tại không có quyền truy cập hồ sơ đăng ký xe.');
+        updateKpis();
+        renderViews();
+        return;
+      }
+
       try {
         const [casesRes, ordersRes] = await Promise.allSettled([
           window.pmfApi.getRegistrationCases({ pageSize: 100 }),
-          window.pmfApi.getOrders({ pageSize: 100 }),
+          caps.canReadOrders ? window.pmfApi.getOrders({ pageSize: 100 }) : Promise.resolve({ data: [] }),
         ]);
 
         if (casesRes.status === 'rejected') {
           regData = [];
+          if (casesRes.reason && Number(casesRes.reason.status || casesRes.reason.statusCode) === 403) {
+            regForbidden = true;
+          }
+          regError = window.pmfApi.formatApiError(casesRes.reason);
           updateKpis();
           renderViews();
           notifyError(casesRes.reason, 'Không thể tải danh sách đăng ký');
@@ -540,6 +575,37 @@
     function renderTableView() {
       const tbody = document.getElementById('registrations-table-body');
       if (!tbody) return;
+
+      if (!isAuthenticatedMode) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Vui lòng <a href="/login" style="color: var(--pmf-ford-blue); font-weight: 700; text-decoration: underline;">đăng nhập</a> để xem tiến độ hồ sơ đăng ký xe.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (regForbidden) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-gray-600);">
+              Tài khoản hiện tại không có quyền xem hoặc xử lý hồ sơ đăng ký xe.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      if (regError) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+              Không tải được dữ liệu đăng ký: ${escapeHtml(regError)}
+            </td>
+          </tr>
+        `;
+        return;
+      }
 
       const list = getFilteredList();
       tbody.innerHTML = '';
@@ -726,6 +792,9 @@
       document.querySelectorAll('.btn-accept-reg').forEach(btn => {
         btn.addEventListener('click', async function () {
           const id = this.getAttribute('data-id');
+          const item = regData.find(r => r.id === id);
+          const canAct = item && (item.actionCapabilities?.update ?? item.actionCapabilities?.updateResult ?? Boolean(window.pmfApi?.hasRole('registration') && item.assignedTo && item.assignedTo === currentSession?.user?.id));
+          if (!isAuthenticatedMode || !canAct) return;
           btn.disabled = true;
           try {
             const detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(id));
@@ -750,7 +819,8 @@
         btn.addEventListener('click', function () {
           const id = this.getAttribute('data-id');
           const item = regData.find(r => r.id === id);
-          if (!item) return;
+          const canUpdateResult = item && (item.actionCapabilities?.updateResult ?? Boolean(window.pmfApi?.hasRole('registration') && item.assignedTo && item.assignedTo === currentSession?.user?.id));
+          if (!item || !isAuthenticatedMode || !canUpdateResult) return;
 
           const defaultPlate = item.plate || '';
 
@@ -792,40 +862,31 @@
                 }
                 const byText = document.getElementById('modal-plate-by')?.value || '';
 
-                if (isAuthenticatedMode) {
-                  try {
-                    let detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(item.id));
-                    if (detailRes?.data?.status === 'pending') {
-                      detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(item.id) + '/accept', {
-                        method: 'POST',
-                        body: {},
-                        ifMatch: detailRes.etag,
-                        idempotent: true,
-                      });
-                    }
-                    await window.pmfApi.updateRegistrationCase(
-                      item.id,
-                      {
-                        licensePlate: plate,
-                        note: byText ? ('Bấm biển: ' + byText) : undefined,
-                        reason: 'Cập nhật biển số xe mới',
-                      },
-                      detailRes.etag
-                    );
-                    notifySuccess(`Đã cập nhật biển số [${plate}] cho hồ sơ ${item.orderNumber}.`, 'Cập Nhật Biển Số Thành Công');
-                    await loadRegistrations();
-                  } catch (err) {
-                    notifyError(err, 'Không thể cập nhật biển số');
+                if (!isAuthenticatedMode) return;
+                try {
+                  let detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(item.id));
+                  if (detailRes?.data?.status === 'pending') {
+                    detailRes = await window.pmfApi.requestRaw('/api/v1/registration-cases/' + encodeURIComponent(item.id) + '/accept', {
+                      method: 'POST',
+                      body: {},
+                      ifMatch: detailRes.etag,
+                      idempotent: true,
+                    });
                   }
-                  return;
+                  await window.pmfApi.updateRegistrationCase(
+                    item.id,
+                    {
+                      licensePlate: plate,
+                      note: byText ? ('Bấm biển: ' + byText) : undefined,
+                      reason: 'Cập nhật biển số xe mới',
+                    },
+                    detailRes.etag
+                  );
+                  notifySuccess(`Đã cập nhật biển số [${plate}] cho hồ sơ ${item.orderNumber}.`, 'Cập Nhật Biển Số Thành Công');
+                  await loadRegistrations();
+                } catch (err) {
+                  notifyError(err, 'Không thể cập nhật biển số');
                 }
-
-                item.plate = plate;
-                item.step = 3;
-                item.stepLabel = 'Đã có biển số';
-
-                renderViews();
-                notifySuccess(`Chúc mừng khách hàng ${item.customerName} đã bấm được biển số [${plate}] cho xe ${item.vehicle}!`, 'Cập Nhật Biển Số Thành Công');
               }
             });
           }
@@ -837,7 +898,8 @@
         btn.addEventListener('click', function () {
           const id = this.getAttribute('data-id');
           const item = regData.find(r => r.id === id);
-          if (!item) return;
+          const canUpdateResult = item && (item.actionCapabilities?.updateResult ?? Boolean(window.pmfApi?.hasRole('registration') && item.assignedTo && item.assignedTo === currentSession?.user?.id));
+          if (!item || !isAuthenticatedMode || !canUpdateResult) return;
 
           const defaultDocNo = 'GH-2026/' + Math.floor(1000 + Math.random() * 9000);
           const defaultDate = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
@@ -901,55 +963,46 @@
                 const docDate = document.getElementById('modal-doc-date')?.value || defaultDate;
                 const station = document.getElementById('modal-inspection-station')?.value || '';
 
-                if (isAuthenticatedMode) {
-                  if (!plate) {
-                    notifyError({ code: 'VALIDATION_ERROR', message: 'Cần nhập Biển số xe trước khi chuyển trạng thái Hoàn tất.' }, 'Thiếu biển số xe');
-                    return;
-                  }
-                  if (!file && !item.resultFileId) {
-                    notifyError({ code: 'VALIDATION_ERROR', message: 'Cần tải lên File giấy hẹn / kết quả đăng ký trước khi chuyển trạng thái Hoàn tất.' }, 'Thiếu file kết quả');
-                    return;
-                  }
-
-                  try {
-                    let resultFileId = item.resultFileId || null;
-                    if (file) {
-                      if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) {
-                        throw new Error('Chỉ hỗ trợ PDF, PNG hoặc JPEG cho file giấy hẹn/kết quả.');
-                      }
-                      const fd = new FormData();
-                      fd.append('accessScope', 'registration-result');
-                      fd.append('file', file);
-                      const upRes = await window.pmfApi.uploadFile(fd);
-                      resultFileId = upRes?.data?.id;
-                      if (!resultFileId) throw new Error('Không nhận được mã tệp kết quả từ máy chủ.');
-                    }
-
-                    await performCaseUpdate(
-                      item.id,
-                      {
-                        status: 'completed',
-                        licensePlate: plate,
-                        resultFileId,
-                        estimatedCompletionDate: docDate,
-                        note: `Giấy hẹn: ${docNo} | ${station}`,
-                        reason: 'Hoàn tất đăng kiểm và giấy hẹn CSGT',
-                      },
-                      'Hoàn Tất Đăng Kiểm',
-                      `Đã hoàn tất đăng kiểm cho hồ sơ ${item.orderNumber}.`
-                    );
-                  } catch (err) {
-                    notifyError(err, 'Không thể hoàn tất hồ sơ đăng ký');
-                  }
+                if (!isAuthenticatedMode) return;
+                if (!plate) {
+                  notifyError({ code: 'VALIDATION_ERROR', message: 'Cần nhập Biển số xe trước khi chuyển trạng thái Hoàn tất.' }, 'Thiếu biển số xe');
+                  return;
+                }
+                if (!file && !item.resultFileId) {
+                  notifyError({ code: 'VALIDATION_ERROR', message: 'Cần tải lên File giấy hẹn / kết quả đăng ký trước khi chuyển trạng thái Hoàn tất.' }, 'Thiếu file kết quả');
                   return;
                 }
 
-                item.plate = plate || item.plate;
-                item.step = 4;
-                item.stepLabel = 'Đã có giấy hẹn & Đăng kiểm';
+                try {
+                  let resultFileId = item.resultFileId || null;
+                  if (file) {
+                    if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) {
+                      throw new Error('Chỉ hỗ trợ PDF, PNG hoặc JPEG cho file giấy hẹn/kết quả.');
+                    }
+                    const fd = new FormData();
+                    fd.append('accessScope', 'registration-result');
+                    fd.append('file', file);
+                    const upRes = await window.pmfApi.uploadFile(fd);
+                    resultFileId = upRes?.data?.id;
+                    if (!resultFileId) throw new Error('Không nhận được mã tệp kết quả từ máy chủ.');
+                  }
 
-                renderViews();
-                notifySuccess(`Đã hoàn tất thủ tục đăng ký & đăng kiểm cho xe ${item.vehicle} (${item.plate}). Xe sẵn sàng bàn giao cho khách!`, 'Hoàn Tất Đăng Kiểm');
+                  await performCaseUpdate(
+                    item.id,
+                    {
+                      status: 'completed',
+                      licensePlate: plate,
+                      resultFileId,
+                      estimatedCompletionDate: docDate,
+                      note: `Giấy hẹn: ${docNo} | ${station}`,
+                      reason: 'Hoàn tất đăng kiểm và giấy hẹn CSGT',
+                    },
+                    'Hoàn Tất Đăng Kiểm',
+                    `Đã hoàn tất đăng kiểm cho hồ sơ ${item.orderNumber}.`
+                  );
+                } catch (err) {
+                  notifyError(err, 'Không thể hoàn tất hồ sơ đăng ký');
+                }
               }
             });
           }
@@ -958,9 +1011,13 @@
     }
 
     function openCreateRegistrationModal() {
+      if (!isAuthenticatedMode || !caps.canCreateRegistration) return;
       const existingOrderIds = new Set(regData.map(r => r.orderId));
-      const eligibleOrders = allOrders.filter(o => !existingOrderIds.has(o.id));
-      const listToShow = eligibleOrders.length > 0 ? eligibleOrders : allOrders;
+      const scopedOrders = (caps.isSale && !caps.isAdmin && window.pmfApi)
+        ? allOrders.filter(o => window.pmfApi.isOwner(o.saleId))
+        : allOrders;
+      const eligibleOrders = scopedOrders.filter(o => !existingOrderIds.has(o.id));
+      const listToShow = eligibleOrders.length > 0 ? eligibleOrders : scopedOrders;
 
       if (!window.pmfModal) return;
       if (listToShow.length === 0) {

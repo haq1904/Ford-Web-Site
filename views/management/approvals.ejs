@@ -230,6 +230,7 @@
       pages: { orders: 1, proposals: 1, deletions: 1, refunds: 1, procurement: 1, other: 1 },
       totals: { orders: 0, proposals: 0, deletions: 0, refunds: 0, procurement: 0, other: 0 },
       data: { orders: [], proposals: [], deletions: [], refunds: [], procurement: [], other: [] },
+      tabErrors: { orders: null, proposals: null, deletions: null, refunds: null, procurement: null, other: null },
       search: { orders: '', proposals: '', deletions: '', refunds: '', procurement: '', other: '' },
       refundStatusFilter: '',
       variants: [],
@@ -257,7 +258,7 @@
     function hasRole(role) {
       const api = window.pmfApi;
       if (api && typeof api.hasRole === 'function') {
-        return api.hasRole(state.session, role) || api.hasRole(role);
+        return api.hasRole(role);
       }
       const roles = (state.session && Array.isArray(state.session.roles)) ? state.session.roles : [];
       const target = String(role || '').toLowerCase();
@@ -413,8 +414,10 @@
       if (!state.isAuthenticated || !window.pmfApi) {
         state.data[tabKey] = [];
         state.totals[tabKey] = 0;
+        state.tabErrors[tabKey] = null;
         return;
       }
+      state.tabErrors[tabKey] = null;
       const api = window.pmfApi;
       const page = state.pages[tabKey] || 1;
       const pageSize = 20;
@@ -469,11 +472,17 @@
     async function loadActiveTab(showSpinner) {
       if (showSpinner) setLoadingTable(8, 'Đang tải dữ liệu hàng chờ...');
       showBanner('');
+      if (!state.activeTab) {
+        updateSummaryBadges();
+        renderActiveTab();
+        return;
+      }
       try {
         await fetchTab(state.activeTab);
       } catch (err) {
         state.data[state.activeTab] = [];
         const msg = formatError(err);
+        state.tabErrors[state.activeTab] = msg;
         showBanner(msg);
         showToast(msg, 'error', 'Không tải được dữ liệu');
       }
@@ -486,7 +495,20 @@
         updateSummaryBadges();
         return;
       }
-      await Promise.allSettled(allowedTabs().map(k => fetchTab(k)));
+      const tabsToFetch = allowedTabs();
+      const results = await Promise.allSettled(tabsToFetch.map(k => fetchTab(k)));
+      results.forEach((res, idx) => {
+        const k = tabsToFetch[idx];
+        if (res.status === 'rejected') {
+          state.data[k] = [];
+          state.tabErrors[k] = formatError(res.reason);
+        }
+      });
+      if (state.activeTab && state.tabErrors[state.activeTab]) {
+        showBanner(state.tabErrors[state.activeTab]);
+      } else {
+        showBanner('');
+      }
       updateSummaryBadges();
       renderActiveTab();
     }
@@ -552,8 +574,9 @@
         notice.style.display = 'block';
         notice.innerHTML = '<strong>Quy trình duyệt đơn 3 bước:</strong> Bước 1 (Kế toán) &rarr; Bước 2 (Admin) &rarr; Bước 3 (Giám đốc). Trước khi duyệt/từ chối, hệ thống luôn lấy <code>ETag</code> mới nhất của đơn hàng; nếu bị xung đột <code>409/412</code>, danh sách sẽ tự tải lại để kiểm tra.';
       } else if (tab === 'proposals') {
+        const canReadProposals = hasRole('admin') || hasRole('manager');
         extraControls = `
-          <button type="button" class="btn btn-outline" id="btn-inspect-fifo-queue" style="min-height: 44px;">Kiểm tra hàng chờ FIFO</button>
+          ${canReadProposals ? '<button type="button" class="btn btn-outline" id="btn-inspect-fifo-queue" style="min-height: 44px;">Kiểm tra hàng chờ FIFO</button>' : ''}
           ${hasRole('admin') ? `<button type="button" class="btn btn-primary" id="btn-trigger-vehicle-proposal" style="min-height: 44px;">Tạo đề xuất từ xe sẵn sàng</button>` : ''}
         `;
         notice.style.display = 'block';
@@ -646,6 +669,23 @@
       renderPagination();
     }
 
+    function renderTabError(colspan, tabKey) {
+      const tbody = document.getElementById('hub-table-body');
+      if (!tbody) return;
+      const msg = state.tabErrors[tabKey] || 'Không thể tải dữ liệu hàng chờ.';
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="${colspan}" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
+            <div style="font-weight: 700; margin-bottom: 0.4rem;">Không tải được dữ liệu tab này</div>
+            <div style="font-size: 0.85rem; margin-bottom: 0.85rem;">${esc(msg)}</div>
+            <button type="button" class="btn btn-outline btn-retry-hub-tab" style="min-height: 44px;">Thử tải lại</button>
+          </td>
+        </tr>
+      `;
+      const retryBtn = tbody.querySelector('.btn-retry-hub-tab');
+      if (retryBtn) retryBtn.addEventListener('click', () => loadActiveTab(true));
+    }
+
     function renderActiveTab() {
       syncTabButtons();
       renderControlsAndNotice();
@@ -685,6 +725,7 @@
         </tr>
       `;
       if (!state.isAuthenticated) return renderUnauthenticated(8);
+      if (state.tabErrors.orders) return renderTabError(8, 'orders');
 
       const q = (state.search.orders || '').trim().toLowerCase();
       const rows = state.data.orders.filter(r => {
@@ -978,6 +1019,7 @@
         </tr>
       `;
       if (!state.isAuthenticated) return renderUnauthenticated(6);
+      if (state.tabErrors.proposals) return renderTabError(6, 'proposals');
 
       const q = (state.search.proposals || '').trim().toLowerCase();
       const rows = state.data.proposals.filter(p => {
@@ -1368,6 +1410,7 @@
         </tr>
       `;
       if (!state.isAuthenticated) return renderUnauthenticated(7);
+      if (state.tabErrors.deletions) return renderTabError(7, 'deletions');
 
       const q = (state.search.deletions || '').trim().toLowerCase();
       const rows = state.data.deletions.filter(r => {
@@ -1518,6 +1561,7 @@
         </tr>
       `;
       if (!state.isAuthenticated) return renderUnauthenticated(7);
+      if (state.tabErrors.refunds) return renderTabError(7, 'refunds');
 
       const q = (state.search.refunds || '').trim().toLowerCase();
       const rows = state.data.refunds.filter(r => {
@@ -1581,8 +1625,9 @@
       });
 
       const callRefundDecision = async (r, action, body, key) => {
-        const etag = `${r.id}:${r.status}`;
         const api = window.pmfApi;
+        const fresh = typeof api.getRefund === 'function' ? await api.getRefund(r.id).catch(() => null) : null;
+        const etag = fresh?.etag || `"${r.id}:${r.status}"`;
         if (action === 'approve' && typeof api.approveRefund === 'function') {
           return api.approveRefund(r.id, etag, key);
         }
@@ -1710,7 +1755,10 @@
                   showToast('Không lấy được mã tệp chứng từ đã tải lên.', 'error');
                   return false;
                 }
-                const etag = `${r.id}:${r.status}`;
+                const fresh = typeof window.pmfApi.getRefund === 'function'
+                  ? await window.pmfApi.getRefund(r.id).catch(() => null)
+                  : null;
+                const etag = fresh?.etag || `"${r.id}:${r.status}"`;
                 const key = makeIntentKey('refund-complete', r.id, { evidenceFileId: uploadedFileId, status: r.status });
                 await window.pmfApi.completeRefund(r.id, { evidenceFileId: uploadedFileId }, etag, key);
                 showToast('Đã xác nhận hoàn tất chi hoàn tiền.', 'success', 'Hoàn Tiền Thành Công');
@@ -1770,6 +1818,7 @@
         </tr>
       `;
       if (!state.isAuthenticated) return renderUnauthenticated(6);
+      if (state.tabErrors.procurement) return renderTabError(6, 'procurement');
 
       const q = (state.search.procurement || '').trim().toLowerCase();
       const rows = state.data.procurement.filter(r => {
@@ -1794,12 +1843,14 @@
         else if (st === 'rejected') badge = '<span class="pmf-badge badge-huy">Đã từ chối</span>';
 
         const itemCount = Array.isArray(r.items) ? r.items.length : (r.totalQuantity ?? r.itemCount ?? '-');
+        const previewBtnHtml = `<a href="/print/ford-order/${encodeURIComponent(r.id)}" target="_blank" class="btn btn-outline" style="min-height: 44px; font-size: 0.8rem; text-decoration: none;">Xem phiếu</a>`;
         const actionsHtml = (st === 'submitted' && isManager)
           ? `
+            ${previewBtnHtml}
             <button type="button" class="btn btn-primary btn-ford-approve" data-id="${esc(r.id)}" style="min-height: 44px; font-size: 0.8rem;">Duyệt đặt Ford</button>
             <button type="button" class="btn btn-outline btn-ford-reject" data-id="${esc(r.id)}" style="min-height: 44px; font-size: 0.8rem; color: var(--pmf-error); border-color: var(--pmf-error-border);">Từ chối</button>
           `
-          : `<a href="/print/ford-export/${encodeURIComponent(r.id)}" target="_blank" class="btn btn-outline" style="min-height: 44px; font-size: 0.8rem; text-decoration: none;">Xem phiếu</a>`;
+          : previewBtnHtml;
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -1888,6 +1939,7 @@
         </tr>
       `;
       if (!state.isAuthenticated) return renderUnauthenticated(5);
+      if (state.tabErrors.other) return renderTabError(5, 'other');
 
       const q = (state.search.other || '').trim().toLowerCase();
       const rows = state.data.other.filter(r => {
@@ -1986,6 +2038,10 @@
       syncTabButtons();
       if (allowed.length) await refreshAllCounts();
       else {
+        const controlsBar = document.getElementById('hub-controls-bar');
+        const noticeEl = document.getElementById('hub-context-notice');
+        if (controlsBar) controlsBar.style.display = 'none';
+        if (noticeEl) noticeEl.style.display = 'none';
         showBanner(state.isAuthenticated ? 'Tài khoản chưa được cấp quyền xem hàng chờ phê duyệt.' : 'Vui lòng đăng nhập để xem hàng chờ phê duyệt.');
         const tbody = document.getElementById('hub-table-body');
         if (tbody) tbody.innerHTML = '';

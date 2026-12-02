@@ -19,15 +19,19 @@ test('Subagent 3: Orders & Printable Documents Frontend Views (7 Screens)', asyn
   const adminToken = 'q'.repeat(43);
   const adminTokenHash = createHash('sha256').update(adminToken).digest('hex');
   const adminUserId = '00000000-0000-4000-8000-000000000002';
+  const managerToken = 'm'.repeat(43);
+  const managerTokenHash = createHash('sha256').update(managerToken).digest('hex');
+  const managerUserId = '00000000-0000-4000-8000-000000000003';
   const store = {
     ...rawStore,
     async getSession(hash) {
-      if (hash === testTokenHash || hash === adminTokenHash) {
+      if (hash === testTokenHash || hash === adminTokenHash || hash === managerTokenHash) {
         const isAdmin = hash === adminTokenHash;
+        const isManager = hash === managerTokenHash;
         return {
-          id: isAdmin ? adminUserId : testUserId,
-          username: isAdmin ? 'admin_test' : 'sale_test',
-          full_name: isAdmin ? 'Quản Trị Test' : 'Nhân Viên Sale Test',
+          id: isAdmin ? adminUserId : (isManager ? managerUserId : testUserId),
+          username: isAdmin ? 'admin_test' : (isManager ? 'manager_test' : 'sale_test'),
+          full_name: isAdmin ? 'Quản Trị Test' : (isManager ? 'Quản Lý Test' : 'Nhân Viên Sale Test'),
           is_active: true,
           must_change_password: false,
           expires_at: new Date(Date.now() + 3600_000).toISOString(),
@@ -45,6 +49,9 @@ test('Subagent 3: Orders & Printable Documents Frontend Views (7 Screens)', asyn
       if (userId === adminUserId) {
         return { roles: ['admin'], permissions: [] };
       }
+      if (userId === managerUserId) {
+        return { roles: ['manager'], permissions: [] };
+      }
       return rawStore.getRolesAndPermissions(userId);
     },
   };
@@ -57,6 +64,7 @@ test('Subagent 3: Orders & Printable Documents Frontend Views (7 Screens)', asyn
   const baseUrl = `http://127.0.0.1:${port}`;
   const authHeaders = { Cookie: `pmf_session=${testToken}` };
   const adminAuthHeaders = { Cookie: `pmf_session=${adminToken}` };
+  const managerAuthHeaders = { Cookie: `pmf_session=${managerToken}` };
 
   try {
     // 1. Kiểm tra Trang 9: Danh sách đơn hàng (/orders)
@@ -194,6 +202,12 @@ test('Subagent 3: Orders & Printable Documents Frontend Views (7 Screens)', asyn
     assert.match(htmlFordOrder, /ORDERING SPECIALIST/);
     assert.match(htmlFordOrder, /CHIEF ACCOUNTANT/);
     assert.match(htmlFordOrder, /DEALER PRINCIPAL/);
+    assert.match(htmlFordOrder, /id="btn-export-dpr-excel"/, 'Admin must see XLSX export button on /print/ford-order');
+
+    const rFordOrderManager = await fetch(`${baseUrl}/print/ford-order/DPR-2026-0045`, { headers: managerAuthHeaders });
+    assert.equal(rFordOrderManager.status, 200, 'Manager can preview /print/ford-order');
+    const htmlFordOrderManager = await rFordOrderManager.text();
+    assert.equal(htmlFordOrderManager.includes('id="btn-export-dpr-excel"'), false, 'Manager must not see Admin XLSX export button on /print/ford-order');
 
   } finally {
     server.close();

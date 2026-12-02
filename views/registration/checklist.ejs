@@ -82,7 +82,6 @@
             <select id="filter-case-status" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">
               <option value="">Tất cả trạng thái</option>
               <option value="pending">Chờ phân công (pending)</option>
-              <option value="assigned">Đã phân công (assigned)</option>
               <option value="accepted">Đã tiếp nhận (accepted)</option>
               <option value="completed">Đã hoàn tất (completed)</option>
             </select>
@@ -276,6 +275,7 @@
   (function () {
     let currentSession = null;
     let isAuthenticatedMode = false;
+    let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
     let apiCases = [];
     let casesMeta = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
     let currentStatusFilter = '';
@@ -559,7 +559,7 @@
       }
 
       if (acceptBtn) {
-        const canAccept = !isCompleted && ['pending', 'assigned'].includes(caseStatus) && canUpdateActiveCase();
+        const canAccept = !isCompleted && caseStatus === 'pending' && canUpdateActiveCase();
         acceptBtn.style.display = canAccept ? 'inline-flex' : 'none';
       }
 
@@ -805,7 +805,7 @@
     }
 
     async function loadStaffUsers() {
-      if (!hasRole('admin') && !hasRole('manager')) return;
+      if ((!hasRole('admin') && !hasRole('manager')) || !window.pmfApi?.hasPermission('user.manage')) return;
       try {
         const res = await window.pmfApi.getUsers({ pageSize: 100 });
         const list = Array.isArray(res?.data) ? res.data : [];
@@ -952,6 +952,13 @@
       }
 
       isAuthenticatedMode = true;
+      caps = window.pmfApi.getCapabilities(currentSession);
+      if (!caps.canReadRegistration) {
+        if (unauthEl) unauthEl.style.display = 'none';
+        if (workspaceEl) workspaceEl.style.display = 'none';
+        showBanner('Tài khoản hiện tại không có quyền xem hồ sơ đăng ký xe.');
+        return;
+      }
       if (unauthEl) unauthEl.style.display = 'none';
       if (workspaceEl) workspaceEl.style.display = 'block';
 
@@ -1017,6 +1024,7 @@
       const createBtn = document.getElementById('btn-create-case-from-checklist');
       if (createBtn) {
         createBtn.addEventListener('click', function () {
+          if (!isAuthenticatedMode || !caps.canCreateRegistration) return;
           if (!window.pmfModal) return;
           const params = new URLSearchParams(window.location.search);
           const prefillOrderId = params.get('orderId') || '';
@@ -1064,7 +1072,7 @@
       const assignBtn = document.getElementById('btn-assign-case');
       if (assignBtn) {
         assignBtn.addEventListener('click', async function () {
-          if (!activeCaseId) return;
+          if (!activeCaseId || !(activeCaseData?.actionCapabilities?.assign ?? caps.canAssignRegistration)) return;
           const selectVal = (document.getElementById('api-assign-user-select')?.value || '').trim();
           const manualVal = (document.getElementById('api-assign-user-manual')?.value || '').trim();
           const assignedTo = manualVal || selectVal;
@@ -1092,7 +1100,7 @@
       const acceptBtn = document.getElementById('btn-accept-case');
       if (acceptBtn) {
         acceptBtn.addEventListener('click', async function () {
-          if (!activeCaseId) return;
+          if (!activeCaseId || !canUpdateActiveCase()) return;
           acceptBtn.disabled = true;
           try {
             const fresh = await window.pmfApi.getRegistrationCase(activeCaseId);
@@ -1113,7 +1121,7 @@
       const uploadResultBtn = document.getElementById('btn-upload-result-file');
       if (uploadResultBtn) {
         uploadResultBtn.addEventListener('click', async function () {
-          if (!activeCaseId) return;
+          if (!activeCaseId || !canUpdateRegistrationResult()) return;
           const fileInput = document.getElementById('api-case-result-file');
           const file = fileInput && fileInput.files ? fileInput.files[0] : null;
           if (!file) {
@@ -1146,7 +1154,7 @@
       const saveBtn = document.getElementById('btn-save-checklist');
       if (saveBtn) {
         saveBtn.addEventListener('click', async function () {
-          if (!isAuthenticatedMode || !activeCaseId) return;
+          if (!isAuthenticatedMode || !activeCaseId || !canUpdateActiveCase()) return;
           const plateVal = (document.getElementById('api-case-plate')?.value || '').trim().toUpperCase();
           const estDateVal = (document.getElementById('api-case-est-date')?.value || '').trim();
           const noteVal = (document.getElementById('api-case-note')?.value || '').trim();
@@ -1183,7 +1191,7 @@
       const completeBtn = document.getElementById('btn-complete-case');
       if (completeBtn) {
         completeBtn.addEventListener('click', async function () {
-          if (!activeCaseId || !activeCaseData) return;
+          if (!activeCaseId || !activeCaseData || !canUpdateRegistrationResult()) return;
           if (String(activeCaseData.status || '').toLowerCase() !== 'accepted') {
             notifyError({ message: 'Hồ sơ phải ở trạng thái "Đã tiếp nhận (accepted)" mới có thể hoàn tất đăng ký.' }, 'Chưa thể hoàn tất');
             return;
@@ -1229,7 +1237,7 @@
       const addItemBtn = document.getElementById('btn-add-cl-item');
       if (addItemBtn) {
         addItemBtn.addEventListener('click', async function () {
-          if (!activeCaseId) return;
+          if (!activeCaseId || !(activeCaseData?.actionCapabilities?.createItem ?? (hasRole('admin') || isAssignedRegistration()))) return;
           const docInput = document.getElementById('new-cl-doc-type');
           const noteInput = document.getElementById('new-cl-note');
           const documentType = (docInput?.value || '').trim();
