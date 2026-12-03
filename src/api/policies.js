@@ -2,6 +2,7 @@ const { ApiError, invalid } = require('../shared/errors');
 const { checkHandoverConditions } = require('../modules/handovers/readiness');
 const { createRegistrationWorkflowPolicy } = require('../modules/registration/workflow-policy');
 const financeWorkflow = require('../modules/finance/workflow-policy');
+const { STOCK_SOURCE, saleAvailableSql } = require('../modules/vehicles/stock-rules');
 
 const ROLE_ALIASES = {
   admin: 'admin',
@@ -156,7 +157,21 @@ function createPolicies({ db, authStore, overrides = {} }) {
     vehicles: {
       canRead: async (actor, resource, row) => {
         const ctx = await ctxLoader.forActor(actor);
-        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant']) || (resource === 'vehicles' && ctx.roleSet.has('sale'))) return true;
+        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant'])) return true;
+        if (resource === 'vehicles' && row?.id && ctx.roleSet.has('sale')) {
+          const { rowCount } = await db.query(
+            `SELECT 1 FROM public.vehicles v WHERE v.id = $1 AND (
+              ${saleAvailableSql('v', '$3')}
+              OR EXISTS (SELECT 1 FROM public.vehicle_holds h WHERE h.vehicle_id = v.id
+                AND h.ended_at IS NULL AND h.expires_at > clock_timestamp()
+                AND (h.sale_id = $2 OR EXISTS (SELECT 1 FROM public.sales_orders o WHERE o.id = h.order_id AND o.sale_id = $2)))
+              OR EXISTS (SELECT 1 FROM public.vehicle_allocations a JOIN public.sales_orders o ON o.id = a.order_id
+                WHERE a.vehicle_id = v.id AND o.sale_id = $2)
+            ) LIMIT 1`,
+            [row.id, ctx.userId, STOCK_SOURCE.AVAILABLE]
+          );
+          if (rowCount > 0) return true;
+        }
         if (resource === 'vehicles' && row?.id && ctx.roleSet.has('registration')) {
           const { rowCount } = await db.query(
             `SELECT 1 FROM public.vehicle_allocations va
@@ -175,7 +190,9 @@ function createPolicies({ db, authStore, overrides = {} }) {
       },
       listScope: async (actor, resource) => {
         const ctx = await ctxLoader.forActor(actor);
-        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant']) || (resource === 'vehicles' && ctx.roleSet.has('sale'))) return { kind: 'all' };
+        if (hasAnyRole(ctx, ['admin', 'manager', 'accountant'])) return { kind: 'all' };
+        if (resource === 'vehicles' && ctx.roleSet.has('sale') && ctx.roleSet.has('registration')) return { kind: 'saleAvailableOrAssignedRegistration', userId: ctx.userId };
+        if (resource === 'vehicles' && ctx.roleSet.has('sale')) return { kind: 'saleAvailable' };
         if (resource === 'vehicles' && ctx.roleSet.has('registration')) {
           return { kind: 'assignedRegistration', userId: ctx.userId };
         }
@@ -198,6 +215,10 @@ function createPolicies({ db, authStore, overrides = {} }) {
       canViewStock: async (actor, _query) => {
         const ctx = await ctxLoader.forActor(actor);
         return hasAnyRole(ctx, ['admin', 'sale', 'manager', 'accountant', 'registration']);
+      },
+      canViewSalesVehicles: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'sale', 'manager']);
       },
       canExportStock: async (actor, _query) => {
         const ctx = await ctxLoader.forActor(actor);

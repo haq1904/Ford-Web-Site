@@ -6,6 +6,26 @@
 
   <main class="pmf-main-content">
     <style>
+      #sales-overview[hidden], #sales-detail[hidden] { display: none !important; }
+      .sales-model-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(235px,1fr)); gap:1rem; }
+      .sales-model-tile { padding:0; overflow:hidden; border:1px solid var(--pmf-gray-200); border-radius:14px; background:var(--pmf-surface); color:var(--pmf-gray-900); text-align:left; cursor:pointer; }
+      .sales-model-tile:focus-visible { outline:3px solid var(--pmf-ford-blue); outline-offset:3px; }
+      .sales-model-img { display:flex; align-items:center; justify-content:center; height:180px; background:#f0f3f5; overflow:hidden; }
+      .sales-model-img img { width:100%; height:100%; object-fit:cover; }
+      .sales-model-img .pmf-vehicle-placeholder { width:100%; height:100%; }
+      .sales-model-body { padding:1.1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+      .sales-model-body strong { display:block; font-size:1.1rem; line-height:1.35; }
+      .sales-model-body small { display:block; margin-top:.3rem; color:var(--pmf-gray-600); }
+      .sales-model-arrow { display:grid; place-items:center; flex:0 0 40px; height:40px; border-radius:50%; background:var(--pmf-ford-blue-subtle); color:var(--pmf-ford-blue); }
+      .sales-detail-filters { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+      .sales-detail-filters input, .sales-detail-filters select { flex:1 1 190px; width:auto; min-width:0; min-height:44px; max-width:100%; font-size:16px; }
+      .sales-detail-filters input { padding:0 .85rem; box-sizing:border-box; }
+      #sales-stock-extra[hidden] { display:none !important; }
+      .sales-vehicle-image { width:110px; height:72px; overflow:hidden; border-radius:8px; background:var(--pmf-gray-50); }
+      .sales-vehicle-image img { width:100%; height:100%; object-fit:cover; }
+      .sales-held-badge { display:inline-flex; padding:.25rem .6rem; border-radius:999px; background:#fff1d6; color:#704000; font-weight:700; font-size:.8rem; }
+      @media (hover:hover) and (pointer:fine) { .sales-model-tile:hover { border-color:var(--pmf-ford-blue); box-shadow:0 6px 18px rgba(0,42,75,.1); } }
+      @media (max-width:600px) { .sales-model-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; } .sales-model-img { height:130px; } .sales-model-body { padding:.8rem; gap:.4rem; } .sales-model-body strong { font-size:1rem; } .sales-model-arrow { flex-basis:36px; height:36px; } }
       .pmf-model-card {
         cursor: pointer;
         padding: 1.1rem;
@@ -113,6 +133,37 @@
       </div>
     </div>
 
+    <section id="sales-active-holds" class="pmf-card" style="display:none;padding:1rem 1.2rem;margin-bottom:1.25rem;" aria-labelledby="sales-holds-heading">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;">
+        <h2 id="sales-holds-heading" style="font-size:1.05rem;margin:0;">Xe bạn đang giữ</h2>
+        <button type="button" class="btn btn-outline" id="sales-refresh-holds" style="min-height:44px;">Làm mới</button>
+      </div>
+      <div id="sales-active-holds-list" aria-live="polite" style="margin-top:.75rem;"></div>
+    </section>
+    <section id="sales-overview" aria-labelledby="sales-overview-title">
+      <h2 id="sales-overview-title" tabindex="-1" style="font-size:1.35rem;margin:0 0 .35rem;">Chọn dòng xe</h2>
+      <p style="color:var(--pmf-gray-600);margin:0 0 1.25rem;">Chọn một dòng xe để xem các xe trong tồn kho bán hàng.</p>
+      <div id="sales-model-grid" class="sales-model-grid" aria-live="polite">Đang tải dòng xe...</div>
+    </section>
+    <section id="sales-detail" hidden aria-labelledby="sales-detail-title">
+      <button type="button" class="btn btn-outline" id="sales-back" style="margin-bottom:1rem;min-height:44px;">&larr; Tất cả dòng xe</button>
+      <h2 id="sales-detail-title" style="font-size:1.35rem;margin:0 0 .35rem;"></h2>
+      <p style="color:var(--pmf-gray-600);margin:0 0 1rem;">Danh sách xe trong tồn kho bán hàng.</p>
+      <p id="sales-held-summary" aria-live="polite" style="margin:0 0 1rem;color:var(--pmf-gray-600);"></p>
+      <div class="pmf-card" style="padding:1.2rem;margin-bottom:1.5rem;">
+        <h3 style="margin:0;font-size:1.05rem;">Danh sách xe theo dòng</h3>
+        <div class="sales-detail-filters">
+          <select id="sales-variant-filter" class="pmf-filter-select" aria-label="Lọc phiên bản"><option value="">Tất cả phiên bản</option></select>
+          <select id="sales-color-filter" class="pmf-filter-select" aria-label="Lọc màu sắc"><option value="">Tất cả màu sắc</option></select>
+          <input id="sales-vin-filter" class="pmf-search-input" placeholder="Số VIN chính xác" aria-label="Tìm số VIN chính xác">
+          <input id="sales-code-filter" class="pmf-search-input" placeholder="Mã nội bộ chính xác" aria-label="Tìm mã nội bộ chính xác">
+          <button class="btn btn-outline" type="button" id="sales-filter-apply">Tìm xe</button>
+          <button class="btn btn-outline" type="button" id="sales-filter-reset">Làm mới</button>
+        </div>
+        <div class="pmf-table-container"><table class="pmf-table-card"><thead><tr><th>Hình ảnh</th><th>Mã nội bộ</th><th>Số VIN</th><th>Phiên bản</th><th>Màu sắc</th><th>Số máy / Năm</th><th>Giá bán đã duyệt</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="sales-vehicle-body"><tr><td colspan="9">Đang tải xe...</td></tr></tbody></table></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:1rem;"><span id="sales-vehicle-count" aria-live="polite"></span><div style="display:flex;gap:.5rem;align-items:center;"><button type="button" class="btn btn-outline" id="sales-prev">&laquo; Trang trước</button><span id="sales-page"></span><button type="button" class="btn btn-outline" id="sales-next">Trang sau &raquo;</button></div></div>
+      </div>
+      <details id="sales-stock-extra" hidden style="margin-bottom:1rem;"><summary style="cursor:pointer;min-height:44px;font-weight:700;color:var(--pmf-ford-blue);">Xem tồn kho theo phiên bản, màu sắc và tạo đơn chờ</summary>
     <!-- 1. KPI TỒN KHO TỔNG HỢP (4 Cards) -->
     <div class="pmf-kpi-grid" style="margin-bottom: 1.5rem;">
       <div class="pmf-kpi-card">
@@ -278,6 +329,8 @@
         <!-- Render động danh sách VIN sẵn sàng -->
       </div>
     </div>
+      </details>
+    </section>
   </main>
 </div>
 
@@ -331,12 +384,19 @@
     let models = [];
     let apiModels = [];
     let apiVariants = [];
+    let apiVariantColors = [];
     let apiColors = [];
     let stockItems = [];
     let vehicles = [];
     let selectedModelId = 'ranger-wildtrak';
     let selectedColorFilter = '';
     let stockError = null;
+    let selectedLineId = null;
+    let saleVehiclePage = 1;
+    let saleVehiclePages = 1;
+    let saleRequestSequence = 0;
+    let readyRequestSequence = 0;
+    let saleCatalogError = null;
 
     const STATIC_IMAGE_BY_CODE = [
       { re: /ranger/i, url: '/images/vehicles/ranger.jpg' },
@@ -350,7 +410,7 @@
       if (!item) return null;
       if (item.imageUrl) return item.imageUrl;
       if (item.imageFileId) return `/api/v1/files/${encodeURIComponent(item.imageFileId)}/preview`;
-      if (!isAuthenticated) {
+      {
         const probe = `${item.code || ''} ${item.id || ''} ${item.name || ''}`;
         const hit = STATIC_IMAGE_BY_CODE.find(x => x.re.test(probe));
         if (hit) return hit.url;
@@ -414,7 +474,7 @@
             code: vr.modelCode || (parentModel ? parentModel.code : ''),
             name: parentModel ? `${parentModel.name} — ${vr.name}` : vr.name,
             category: parentModel ? parentModel.name : 'Ford VN',
-            listPrice: vr.wsPrice !== undefined ? vr.wsPrice : null,
+            listPrice: null,
             imageUrl: vr.imageUrl || (parentModel ? parentModel.imageUrl : null) || null,
             imageFileId: vr.imageFileId || (parentModel ? parentModel.imageFileId : null) || null,
             isVariant: true,
@@ -583,6 +643,17 @@
       }
     }
 
+    async function loadCatalogPages(fetchPage) {
+      const first = await fetchPage({page: 1, pageSize: 100});
+      const data = [...(first?.data || [])];
+      const pages = Math.max(1, Number(first?.meta?.totalPages) || 1);
+      for (let page = 2; page <= pages; page++) {
+        const result = await fetchPage({page, pageSize: 100});
+        data.push(...(result?.data || []));
+      }
+      return { data };
+    }
+
     // 1. Khởi tạo
     async function init() {
       let session = null;
@@ -598,6 +669,8 @@
           canHoldVehicle = false;
           if (createOrderHeaderBtn) createOrderHeaderBtn.style.display = 'none';
           stockError = err;
+          saleCatalogError = err;
+          renderSalesLines();
           renderEmptyState();
           showToast(window.pmfApi.formatApiError(err), 'error');
           return;
@@ -609,21 +682,29 @@
         currentCaps = window.pmfApi.getCapabilities(session);
         isAdmin = Boolean(currentCaps.canManageVehicles);
         isSale = Boolean(currentCaps.canCreateOrder);
+        document.getElementById('sales-stock-extra').hidden = isSale;
         canHoldVehicle = Boolean(currentCaps.canHoldVehicle);
+        if (canHoldVehicle) {
+          document.getElementById('sales-active-holds').style.display = 'block';
+          loadActiveSalesHolds();
+        }
         if (createOrderHeaderBtn) {
           createOrderHeaderBtn.style.display = isSale ? 'inline-flex' : 'none';
         }
         stockError = null;
-        const [modelsRes, variantsRes, colorsRes, stockRes] = await Promise.allSettled([
-          window.pmfApi.getVehicleModels({ pageSize: 100 }),
-          window.pmfApi.getVehicleVariants({ pageSize: 100 }),
-          window.pmfApi.getColors({ pageSize: 100 }),
-          window.pmfApi.getStock()
+        const [modelsRes, variantsRes, colorsRes, stockRes, pairsRes] = await Promise.allSettled([
+          loadCatalogPages(window.pmfApi.getVehicleModels),
+          loadCatalogPages(window.pmfApi.getVehicleVariants),
+          loadCatalogPages(window.pmfApi.getColors),
+          window.pmfApi.getStock(),
+          loadCatalogPages(window.pmfApi.getVariantColors)
         ]);
 
+        saleCatalogError = modelsRes.status === 'rejected' ? modelsRes.reason : (variantsRes.status === 'rejected' ? variantsRes.reason : (colorsRes.status === 'rejected' ? colorsRes.reason : null));
         if (modelsRes.status === 'fulfilled') apiModels = modelsRes.value?.data || [];
         if (variantsRes.status === 'fulfilled') apiVariants = variantsRes.value?.data || [];
         if (colorsRes.status === 'fulfilled') apiColors = colorsRes.value?.data || [];
+        if (pairsRes.status === 'fulfilled') apiVariantColors = pairsRes.value?.data || [];
 
         if (stockRes.status === 'fulfilled') {
           stockItems = stockRes.value?.data?.items || [];
@@ -638,6 +719,7 @@
         updateApiKpis();
         renderStockChart();
         renderModelSelector();
+        renderSalesLines();
         if (selectedModelId) {
           await selectModel(selectedModelId);
         } else {
@@ -670,6 +752,7 @@
 
       renderStockChart();
       renderModelSelector();
+      renderSalesLines();
       selectModel(selectedModelId);
     }
 
@@ -705,6 +788,7 @@
     function renderModelSelector() {
       const container = document.getElementById('model-selector-grid');
       if (!container) return;
+      const lineModels = selectedLineId ? models.filter(m => isAuthenticated ? m.modelId === selectedLineId : m.id === selectedLineId) : models;
 
       if (models.length === 0) {
         container.innerHTML = `
@@ -715,7 +799,7 @@
         return;
       }
 
-      container.innerHTML = models.map(m => {
+      container.innerHTML = lineModels.map(m => {
         const isSelected = m.id === selectedModelId;
 
         let badgeHtml = '';
@@ -821,7 +905,7 @@
       } else {
         priceText = window.pmfMock ? window.pmfMock.formatCurrency(model.listPrice) : `${model.listPrice} đ`;
       }
-      document.getElementById('selected-model-category').textContent = `Phân khúc: ${model.category} | Mã đặt xe: ${model.code} | Giá niêm yết: ${priceText}`;
+      document.getElementById('selected-model-category').textContent = `Phân khúc: ${model.category} | Mã đặt xe: ${model.code} | Giá bán đã duyệt: ${priceText}`;
 
       // Update color filter dropdown
       const colorSelect = document.getElementById('stock-color-filter');
@@ -1001,6 +1085,7 @@
 
     // 5. Render danh sách VIN sẵn sàng giao cho Model được chọn
     async function renderReadyVins(model) {
+      const sequence = ++readyRequestSequence;
       const container = document.getElementById('ready-vin-list');
       const badgeCount = document.getElementById('badge-ready-count');
       if (!container) return;
@@ -1018,6 +1103,7 @@
 
         try {
           const res = await window.pmfApi.getVehicles({ variantId: model.variantId, pageSize: 50 });
+          if (sequence !== readyRequestSequence) return;
           const allVariantVehicles = res?.data || [];
           let readyList = allVariantVehicles.filter(v => ['available', 'OK', 'OK_XE', 'ready'].includes(v.availabilityStatus));
           if (selectedColorFilter) {
@@ -1154,6 +1240,7 @@
             });
           });
         } catch (err) {
+          if (sequence !== readyRequestSequence) return;
           if (badgeCount) badgeCount.textContent = err && err.status === 403 ? 'Giới hạn quyền' : 'Lỗi tải VIN';
           container.innerHTML = `
             <div style="background: var(--pmf-gray-50); border: 1px dashed var(--pmf-gray-300); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--pmf-gray-600); font-size: 0.875rem;">
@@ -1351,6 +1438,239 @@
         });
       }
     }
+
+
+    let activeHoldsLoadSequence = 0;
+    const pendingHoldCancellations = new Set();
+    async function loadActiveSalesHolds() {
+      if (!canHoldVehicle) return;
+      const seq = ++activeHoldsLoadSequence;
+      const list = document.getElementById('sales-active-holds-list');
+      list.textContent = 'Đang tải lượt giữ xe...';
+      try {
+        const response = await window.pmfApi.getActiveVehicleHolds();
+        if (seq !== activeHoldsLoadSequence) return;
+        const holds = Array.isArray(response?.data) ? response.data : [];
+        if (!holds.length) { document.getElementById('sales-active-holds').style.display = 'none'; return; }
+        document.getElementById('sales-active-holds').style.display = 'block';
+        list.innerHTML = holds.map(hold => `<div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.65rem 0;border-top:1px solid var(--pmf-gray-200);"><div><span class="sales-held-badge">Bạn đang giữ xe</span> <strong>${escapeHtml(hold.vehicleInternalCode || 'Xe đang giữ')}</strong><div style="color:var(--pmf-gray-600);font-size:.85rem;">Hết hạn: ${escapeHtml(hold.expiresAt ? new Date(hold.expiresAt).toLocaleString('vi-VN') : 'Chưa có thông tin')}</div></div>${hold.orderId ? `<a class="btn btn-outline" href="/orders/${encodeURIComponent(hold.orderId)}">Xem đơn đã gắn</a>` : `<div style="display:flex;gap:.5rem;flex-wrap:wrap;"><a class="btn btn-outline" href="/orders/create?holdId=${encodeURIComponent(hold.id)}">Tiếp tục tạo đơn</a><button type="button" class="btn btn-outline sales-cancel-hold" data-hold-index="${holds.indexOf(hold)}">Hủy giữ xe</button></div>`}</div>`).join('');
+        list.querySelectorAll('.sales-cancel-hold').forEach(button => button.addEventListener('click', () => {
+          const hold = holds[Number(button.dataset.holdIndex)];
+          if (!hold || hold.orderId) return;
+          window.pmfModal({
+            title: 'Hủy giữ xe',
+            message: `Xác nhận hủy lượt giữ xe ${escapeHtml(hold.vehicleInternalCode || '')}? Xe sẽ không còn được giữ cho bạn.`,
+            confirmText: 'Hủy giữ xe', cancelText: 'Quay lại', variant: 'danger',
+            onConfirm: async () => {
+              if (pendingHoldCancellations.has(hold.id)) return false;
+              pendingHoldCancellations.add(hold.id);
+              const scope = `cancel-hold:${hold.id}`;
+              try {
+                const key = window.pmfApi.createIntentKey(scope, {});
+                let result;
+                try { result = await window.pmfApi.cancelVehicleHold(hold.id, key); }
+                catch (err) {
+                  if (['HOLD_EXPIRED', 'HOLD_ENDED', 'HOLD_ALREADY_ATTACHED'].includes(err?.code)) await loadActiveSalesHolds();
+                  throw err;
+                }
+                if (!result?.data?.endedAt || result.data.endReason !== 'cancelled') throw new Error('Chưa xác nhận được kết quả hủy giữ xe. Vui lòng thử lại.');
+                window.pmfApi.clearIntentKey(scope);
+                window.pmfApi.clearIntentKey(`stock-hold-${hold.vehicleId}`);
+                window.pmfApi.clearIntentKey(`hold-${hold.vehicleId}`);
+                window.pmfApi.clearIntentKey('start-hold');
+                showToast('Đã hủy giữ xe.', 'success');
+                try {
+                  await loadActiveSalesHolds();
+                  await reloadStockAndVehicles();
+                  updateSalesHeldSummary();
+                  if (selectedLineId) await renderSalesVehicles();
+                } catch (_err) { showToast('Đã hủy giữ xe, nhưng chưa thể làm mới dữ liệu. Vui lòng tải lại trang.', 'error'); }
+              } finally { pendingHoldCancellations.delete(hold.id); }
+            }
+          });
+        }));
+      } catch (err) {
+        if (seq !== activeHoldsLoadSequence) return;
+        document.getElementById('sales-active-holds').style.display = 'block';
+        list.textContent = `Không thể tải lượt giữ xe: ${window.pmfApi.formatApiError(err)}. Bấm Làm mới để thử lại.`;
+      }
+    }
+    document.getElementById('sales-refresh-holds')?.addEventListener('click', loadActiveSalesHolds);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && canHoldVehicle) loadActiveSalesHolds(); });
+
+    function saleLines() {
+      return isAuthenticated ? apiModels : models;
+    }
+
+    function renderSalesLines() {
+      const grid = document.getElementById('sales-model-grid');
+      if (!grid) return;
+      const lines = saleLines();
+      if (saleCatalogError) {
+        grid.innerHTML = `<div>Không thể tải danh mục dòng xe. ${escapeHtml(window.pmfApi.formatApiError(saleCatalogError))} <button type="button" id="sales-retry" class="btn btn-outline">Thử lại</button></div>`;
+        document.getElementById('sales-retry')?.addEventListener('click', init);
+        return;
+      }
+      if (!lines.length) { grid.innerHTML = '<p>Chưa có dòng xe để hiển thị.</p>'; return; }
+      grid.innerHTML = lines.map(line => {
+        const variant = apiVariants.find(v => v.modelId === line.id && (v.imageUrl || v.imageFileId));
+        const image = resolveVehicleImageUrl(line) || resolveVehicleImageUrl(variant);
+        return `<button type="button" class="sales-model-tile" data-line-id="${escapeHtml(line.id)}"><span class="sales-model-img">${renderVehicleThumbInner(image, line.name)}</span><span class="sales-model-body"><span><strong>${escapeHtml(line.name)}</strong><small>Xem xe trong kho</small></span><span class="sales-model-arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span></button>`;
+      }).join('');
+    }
+
+    function updateSalesHeldSummary() {
+      const summary = document.getElementById('sales-held-summary');
+      if (!summary || !selectedLineId) return;
+      if (stockError) { summary.textContent = 'Chưa tải được số lượng xe đang giữ hoặc phân bổ.'; return; }
+      const rows = stockItems.filter(item => item.modelId === selectedLineId);
+      if (!isAuthenticated || !rows.length) { summary.textContent = ''; return; }
+      const held = rows.reduce((sum, item) => sum + (Number(item.held) || 0), 0);
+      summary.textContent = `${held} xe đang được giữ hoặc phân bổ trong dòng này.`;
+    }
+
+    function fillSalesFilters(lineId) {
+      const variants = document.getElementById('sales-variant-filter');
+      const colors = document.getElementById('sales-color-filter');
+      variants.innerHTML = '<option value="">Tất cả phiên bản</option>' + apiVariants.filter(v => v.modelId === lineId).map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name)}</option>`).join('');
+      colors.innerHTML = '<option value="">Tất cả màu sắc</option>' + apiColors.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+      document.getElementById('sales-vin-filter').value = '';
+      document.getElementById('sales-code-filter').value = '';
+    }
+
+    async function renderSalesVehicles() {
+      if (!selectedLineId) return;
+      const seq = ++saleRequestSequence;
+      const body = document.getElementById('sales-vehicle-body');
+      const count = document.getElementById('sales-vehicle-count');
+      const prev = document.getElementById('sales-prev');
+      const next = document.getElementById('sales-next');
+      body.innerHTML = '<tr><td colspan="9">Đang tải danh sách xe...</td></tr>';
+      prev.disabled = next.disabled = true;
+      try {
+        const variantId = document.getElementById('sales-variant-filter').value;
+        const colorId = document.getElementById('sales-color-filter').value;
+        const vin = document.getElementById('sales-vin-filter').value.trim();
+        const internalCode = document.getElementById('sales-code-filter').value.trim();
+        let rows, total;
+        if (isAuthenticated) {
+          const query = { modelId:selectedLineId, variantId, colorId, vin, internalCode, page:saleVehiclePage, pageSize:20 };
+          const result = isSale || isAdmin || currentCaps?.isManager
+            ? await window.pmfApi.getSalesStockVehicles(query)
+            : await window.pmfApi.getVehicles(query);
+          if (seq !== saleRequestSequence) return;
+          rows = result?.data || [];
+          total = Number(result?.meta?.total ?? rows.length);
+          saleVehiclePages = Math.max(1, Number(result?.meta?.totalPages) || 1);
+        } else {
+          rows = vehicles.filter(v => v.modelId === selectedLineId && (!vin || v.vin === vin) && (!internalCode || v.internalCode === internalCode));
+          total = rows.length; saleVehiclePages = 1;
+        }
+        count.textContent = `${rows.length} xe trên trang / ${total} xe theo bộ lọc`;
+        document.getElementById('sales-page').textContent = `Trang ${saleVehiclePage} / ${saleVehiclePages}`;
+        prev.disabled = saleVehiclePage <= 1; next.disabled = saleVehiclePage >= saleVehiclePages;
+        if (!rows.length) { body.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2rem;">Không có xe phù hợp.</td></tr>'; return; }
+        body.innerHTML = rows.map((v, index) => {
+          const variant = apiVariants.find(x => x.id === v.variantId);
+          const color = apiColors.find(x => x.id === v.colorId);
+          const line = saleLines().find(x => x.id === selectedLineId);
+          const image = resolveVehicleImageUrl(variant) || resolveVehicleImageUrl(line);
+          const pair = apiVariantColors.find(p => p.variantId === v.variantId && p.colorId === v.colorId);
+          const listPrice = pair?.approvedRetailPrice ?? (!isAuthenticated ? v.listPrice : null);
+          const priceText = listPrice == null ? 'Chưa cập nhật' : window.pmfApi.formatMoney(String(listPrice));
+          const isHeld = v.salesStatus ? v.salesStatus === 'held' : Boolean(v.hasActiveClaim) || ['held', 'allocated', 'DANG_GIU'].includes(v.availabilityStatus || v.status);
+          const canHold = isAuthenticated && canHoldVehicle && v.salesStatus === 'available' && v.availabilityStatus === 'available' && v.sourceStatus === 'Sẵn' && Boolean((v.internalCode || '').trim());
+          const action = `<div style="display:flex;gap:.5rem;flex-wrap:wrap;"><button type="button" class="btn btn-outline sales-view" data-index="${index}">Xem chi tiết</button>${canHold ? `<button type="button" class="btn btn-primary sales-hold" data-id="${escapeHtml(v.id)}">Tạo đơn (Giữ xe 30p)</button>` : ''}</div>`;
+          return `<tr><td data-label="Hình ảnh"><div class="sales-vehicle-image">${renderVehicleThumbInner(image, variant?.name || line?.name)}</div></td><td data-label="Mã nội bộ">${escapeHtml(v.internalCode || 'Chưa có')}</td><td data-label="Số VIN">${escapeHtml(v.vin || 'Chưa có')}</td><td data-label="Phiên bản">${escapeHtml(variant?.name || v.modelName || 'Chưa có thông tin')}</td><td data-label="Màu sắc">${escapeHtml(color?.name || v.color || 'Chưa có thông tin')}</td><td data-label="Số máy / Năm">${escapeHtml(v.engineNumber || v.engineNo || '—')} / ${escapeHtml(v.modelYear || '—')}</td><td data-label="Giá bán đã duyệt">${escapeHtml(priceText)}</td><td data-label="Trạng thái">${isHeld ? '<span class="sales-held-badge">Đang được giữ</span>' : escapeHtml(window.pmfApi?.translateStatus?.(v.availabilityStatus || v.status) || v.availabilityStatus || v.status || '—')}</td><td data-label="Thao tác">${action}</td></tr>`;
+        }).join('');
+        body.querySelectorAll('.sales-view').forEach(button => button.addEventListener('click', async () => {
+          if (button.disabled) return;
+          const originalLine = selectedLineId;
+          const selected = rows[Number(button.dataset.index)];
+          if (!selected) return;
+          button.disabled = true;
+          button.textContent = 'Đang tải...';
+          try {
+            const vehicle = isAuthenticated && selected.salesStatus !== 'held' ? (await window.pmfApi.getVehicle(selected.id))?.data : selected;
+            if (originalLine !== selectedLineId) return;
+            if (!vehicle) throw new Error('Không tìm thấy thông tin xe.');
+            const variant = apiVariants.find(item => item.id === vehicle.variantId);
+            const color = apiColors.find(item => item.id === vehicle.colorId);
+            const label = selected.salesStatus === 'held' || (!selected.salesStatus && (selected.hasActiveClaim || ['held', 'allocated', 'DANG_GIU'].includes(selected.availabilityStatus || selected.status))) ? 'Đang được giữ' : (window.pmfApi?.translateStatus?.(vehicle.availabilityStatus || vehicle.status) || vehicle.availabilityStatus || vehicle.status);
+            const fields = [
+              ['Dòng xe', saleLines().find(item => item.id === originalLine)?.name],
+              ['Phiên bản', variant?.name || vehicle.modelName],
+              ['Mã nội bộ', vehicle.internalCode],
+              ['Số VIN', vehicle.vin],
+              ['Màu sắc', color?.name || vehicle.color],
+              ['Số máy', vehicle.engineNumber || vehicle.engineNo],
+              ['Năm xe', vehicle.modelYear],
+              ['Giá bán đã duyệt', (() => { const p=apiVariantColors.find(x=>x.variantId===vehicle.variantId&&x.colorId===vehicle.colorId); return p?.approvedRetailPrice != null ? window.pmfApi.formatMoney(String(p.approvedRetailPrice)) : (!isAuthenticated && vehicle.listPrice != null ? window.pmfApi.formatMoney(String(vehicle.listPrice)) : null); })()],
+              ['Trạng thái', label],
+              ['Nguồn xe', vehicle.sourceStatus],
+              ['Vị trí', vehicle.location],
+            ];
+            window.pmfModal({
+              title: 'Chi tiết xe', hideConfirm: true, cancelText: 'Đóng',
+              bodyHtml: `<div class="sales-vehicle-image" style="width:100%;height:180px;margin-bottom:1rem;">${renderVehicleThumbInner(resolveVehicleImageUrl(variant) || resolveVehicleImageUrl(saleLines().find(item => item.id === originalLine)), variant?.name)}</div><dl style="display:grid;grid-template-columns:minmax(110px, 1fr) minmax(0, 2fr);gap:.7rem 1rem;margin:0;overflow-wrap:anywhere;">${fields.map(([name, value]) => `<dt style="color:var(--pmf-gray-600);">${escapeHtml(name)}</dt><dd style="margin:0;font-weight:600;">${escapeHtml(value === null || value === undefined || value === '' ? 'Chưa cập nhật' : value)}</dd>`).join('')}</dl>`
+            });
+          } catch (err) {
+            if (originalLine === selectedLineId) showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể tải chi tiết xe');
+          } finally {
+            button.disabled = false;
+            button.textContent = 'Xem chi tiết';
+          }
+        }));
+        body.querySelectorAll('.sales-hold').forEach(button => button.addEventListener('click', async () => {
+          if (button.disabled) return;
+          button.disabled = true; button.textContent = 'Đang giữ xe...';
+          const id = button.dataset.id;
+          const key = window.pmfApi.createIntentKey('stock-hold-' + id, {});
+          try {
+            const result = await window.pmfApi.startVehicleHold(id, key);
+            if (!result?.data?.id) throw new Error('Không nhận được mã giữ xe từ máy chủ.');
+            window.location.href = `/orders/create?holdId=${encodeURIComponent(result.data.id)}`;
+          } catch (err) {
+            showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể giữ xe');
+            if (err?.status === 409) { window.pmfApi.clearIntentKey('stock-hold-' + id); await reloadStockAndVehicles(); await renderSalesVehicles(); }
+            else { button.disabled = false; button.textContent = 'Tạo đơn (Giữ xe 30p)'; }
+          }
+        }));
+      } catch (err) {
+        if (seq !== saleRequestSequence) return;
+        count.textContent = ''; document.getElementById('sales-page').textContent = '';
+        body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:2rem;">Không thể tải danh sách xe. ${escapeHtml(window.pmfApi.formatApiError(err))}</td></tr>`;
+      }
+    }
+
+    document.getElementById('sales-model-grid')?.addEventListener('click', async event => {
+      const tile = event.target.closest('[data-line-id]');
+      if (!tile) return;
+      const line = saleLines().find(item => item.id === tile.dataset.lineId);
+      if (!line) return;
+      selectedLineId = line.id; saleVehiclePage = 1;
+      fillSalesFilters(line.id);
+      document.getElementById('sales-detail-title').textContent = line.name;
+      updateSalesHeldSummary();
+      document.getElementById('sales-overview').hidden = true;
+      document.getElementById('sales-detail').hidden = false;
+      renderModelSelector();
+      const firstVariant = models.find(m => isAuthenticated ? m.modelId === line.id : m.id === line.id);
+      renderSalesVehicles();
+      if (firstVariant) selectModel(firstVariant.id); else renderEmptyState();
+    });
+    document.getElementById('sales-back')?.addEventListener('click', () => {
+      selectedLineId = null; saleRequestSequence++; readyRequestSequence++;
+      document.getElementById('sales-detail').hidden = true;
+      document.getElementById('sales-overview').hidden = false;
+      document.getElementById('sales-overview-title').focus();
+    });
+    document.getElementById('sales-filter-apply')?.addEventListener('click', () => { saleVehiclePage=1; renderSalesVehicles(); });
+    for (const id of ['sales-variant-filter','sales-color-filter']) document.getElementById(id)?.addEventListener('change', () => { saleVehiclePage=1; renderSalesVehicles(); });
+    for (const id of ['sales-vin-filter','sales-code-filter']) document.getElementById(id)?.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); saleVehiclePage=1; renderSalesVehicles(); } });
+    document.getElementById('sales-filter-reset')?.addEventListener('click', () => { fillSalesFilters(selectedLineId); saleVehiclePage=1; renderSalesVehicles(); });
+    document.getElementById('sales-prev')?.addEventListener('click', () => { if (saleVehiclePage>1) { saleVehiclePage--; renderSalesVehicles(); } });
+    document.getElementById('sales-next')?.addEventListener('click', () => { if (saleVehiclePage<saleVehiclePages) { saleVehiclePage++; renderSalesVehicles(); } });
 
     bindImageUploadModal();
     init();

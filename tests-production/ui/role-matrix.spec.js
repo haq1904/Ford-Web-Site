@@ -5,13 +5,13 @@ const { baseUrl, credentials, login } = require('./helpers');
 // Read-only checks against the deployed site, with real authenticated sessions.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 test.setTimeout(90000);
-for (const [role, aliases, managesVehicles] of [
-  ['SALE', ['sale'], false], ['ACCOUNTANT', ['accountant', 'ketoan'], false],
-  ['ADMIN', ['admin'], true], ['MANAGER', ['manager', 'quanly'], false],
-  ['REGISTRATION', ['registration', 'dangky'], false],
+for (const [role, aliases, viewsInventory, managesVehicles] of [
+  ['SALE', ['sale'], false, false], ['ACCOUNTANT', ['accountant', 'ketoan'], false, false],
+  ['ADMIN', ['admin'], true, true], ['MANAGER', ['manager', 'quanly'], true, false],
+  ['REGISTRATION', ['registration', 'dangky'], false, false],
 ]) {
   for (const [form, viewport] of [['desktop', {width: 1366, height: 900}], ['mobile', {width: 375, height: 812}]]) {
-    test(`RB-INVENTORY-${role}-${form}: chỉ Admin thấy tạo và nhập xe`, async ({browser}, testInfo) => {
+    test(`RB-INVENTORY-${role}-${form}: quyền kho nội bộ và tồn kho bán hàng`, async ({browser}, testInfo) => {
       test.skip(!process.env.PMF_BASE_URL || !credentials(role), `BLOCKED: ${role} credentials required`);
       const { context, page } = await login(browser, role, testInfo);
       try {
@@ -21,17 +21,31 @@ for (const [role, aliases, managesVehicles] of [
         expect(roles.length, 'Use a dedicated single-role test account').toBe(1);
         expect(aliases).toContain(roles[0]);
         await page.setViewportSize(viewport);
-        await page.goto(`${baseUrl()}/vehicles`, {waitUntil: 'domcontentloaded'});
-        await expect(page.locator('#vin-filter-internal-code')).toBeVisible();
-        for (const selector of ['#btn-open-create-vehicle', '#btn-import-excel']) {
-          if (managesVehicles) await expect(page.locator(selector)).toBeVisible();
-          else await expect(page.locator(selector)).toBeHidden();
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const inventoryResponse = attempt === 0
+            ? await page.goto(`${baseUrl()}/vehicles`, {waitUntil: 'domcontentloaded'})
+            : await page.reload({waitUntil: 'domcontentloaded'});
+          expect(inventoryResponse.status()).toBe(viewsInventory ? 200 : 403);
+          if (!viewsInventory) {
+            await expect(page.getByRole('heading', {name: 'Không có quyền truy cập'})).toBeVisible();
+            continue;
+          }
+          await expect(page.locator('#inventory-models')).toBeVisible();
+          await expect(page.locator('#inventory-model-detail')).toBeHidden();
+          for (const selector of ['#btn-open-create-vehicle', '#btn-import-excel']) {
+            if (managesVehicles) await expect(page.locator(selector)).toBeVisible();
+            else await expect(page.locator(selector)).toBeHidden();
+          }
         }
-        await page.reload({waitUntil: 'domcontentloaded'});
-        await expect(page.locator('#vin-filter-internal-code')).toBeVisible();
-        for (const selector of ['#btn-open-create-vehicle', '#btn-import-excel']) {
-          if (managesVehicles) await expect(page.locator(selector)).toBeVisible();
-          else await expect(page.locator(selector)).toBeHidden();
+        if (role === 'SALE') {
+          const stockResponse = await page.goto(`${baseUrl()}/stock`, {waitUntil: 'domcontentloaded'});
+          expect(stockResponse.status()).toBe(200);
+          await expect(page.getByRole('heading', {name: /Tồn Kho Bán Hàng/i})).toBeVisible();
+          await expect(page.locator('#sales-model-grid')).toBeVisible();
+          await expect(page.locator('#sales-detail')).toBeHidden();
+          const saleMenu = page.locator('.pmf-role-section[data-role="sale"]');
+          await expect(saleMenu.locator('a[href="/stock"]')).toHaveCount(1);
+          await expect(saleMenu.locator('a[href="/vehicles"]')).toHaveCount(0);
         }
       } finally { await context.close(); }
     });
@@ -64,7 +78,8 @@ for (const role of Object.keys(access)) {
       }
       for(const path of ['/','/vehicles','/stock','/customers','/orders','/approvals','/admin/profile']){
         const response=await page.goto(`${baseUrl()}${path}`,{waitUntil:'domcontentloaded'});
-        expect(response.status(),`${role} ${path} shared page`).toBe(200);
+        const expected = path === '/vehicles' && !['ADMIN','MANAGER'].includes(role) ? 403 : 200;
+        expect(response.status(),`${role} ${path} shared page`).toBe(expected);
       }
     } finally { await context.close(); }
   });

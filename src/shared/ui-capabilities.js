@@ -66,6 +66,7 @@ function computeCapabilities(roles = [], permissions = [], opts = {}) {
     canCreateOrder: isSale,
     canHoldVehicle: isSale,
     canManageVehicles: isAdmin,
+    canViewInternalInventory: isAdmin || isManager,
     canExportStock: isAdmin || isSale || isManager,
     canViewFordOrders: isAdmin || isManager,
     canManageFordOrders: isAdmin,

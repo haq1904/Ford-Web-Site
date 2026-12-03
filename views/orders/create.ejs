@@ -251,7 +251,7 @@
             <!-- Thẻ tóm tắt giá niêm yết -->
             <div style="grid-column: span 2; background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
               <div>
-                <span style="font-size: 0.8rem; color: var(--pmf-gray-500); text-transform: uppercase;">Giá tham khảo phiên bản:</span>
+                <span style="font-size: 0.8rem; color: var(--pmf-gray-500); text-transform: uppercase;">Giá bán đã được Admin duyệt:</span>
                 <div style="font-size: 1.4rem; font-weight: 800; color: var(--pmf-ford-blue);" id="display-list-price">0 ₫</div>
               </div>
               <div style="text-align: right;">
@@ -275,6 +275,7 @@
             <div class="form-group">
               <label class="form-label" for="order-sale-price">Giá bán xe thỏa thuận (VNĐ) <span style="color: var(--pmf-error);">*</span></label>
               <input type="text" inputmode="decimal" id="order-sale-price" class="form-control" placeholder="VD: 979000000" oninput="calculateFinancials()" required />
+              <div style="font-size: 0.78rem; color: var(--pmf-gray-600); margin-top: 0.25rem;">Sale được điều chỉnh giá bán một lần cho mỗi đơn, trước khi đơn được duyệt.</div>
               <div style="font-size: 0.78rem; color: var(--pmf-gray-500); margin-top: 0.25rem;" id="sale-price-text">0 ₫</div>
               <div class="pmf-field-error" id="err-salePrice"></div>
             </div>
@@ -679,6 +680,7 @@
   let apiVariants = [];
   let apiColors = [];
   let apiVariantColors = [];
+  let lastPricedPair = '';
   let apiStockItems = [];
   let availableVehiclesForPair = [];
   let selectedCustomerId = null;
@@ -692,6 +694,8 @@
   let serverOffsetMs = 0;
   let countdownTimer = null;
   let refreshingHold = false;
+  let cancellingHold = false;
+  let creatingOrder = false;
   let vehicleLookupReqId = 0;
 
   const CONTRACT_TEMPLATES = {
@@ -1003,17 +1007,6 @@
       return;
     }
 
-    if (variant.wsPrice) {
-      listPriceEl.textContent = formatMoney(variant.wsPrice);
-      const currentNorm = normalizePositiveDecimal(salePriceInput.value, '0.00') || '0.00';
-      if (!salePriceInput.value || window.pmfApi.compareMoney(currentNorm, '0.00') <= 0) {
-        salePriceInput.value = formatDecimalForInput(variant.wsPrice);
-      }
-    } else {
-      listPriceEl.textContent = 'Nhập giá bán thỏa thuận';
-    }
-    calculateFinancials();
-
     const lockColor = creationBranch === 'HOLD' && heldVehicle ? heldVehicle.colorId : preferredColorId;
     populateColorsForVariant(variant.id, lockColor);
     onColorSelected();
@@ -1100,6 +1093,18 @@
   }
 
   async function onColorSelected() {
+    const selectedVariantId = document.getElementById('vehicle-model-select')?.value || '';
+    const selectedColorId = document.getElementById('vehicle-color-select')?.value || '';
+    const pairKey = `${selectedVariantId}:${selectedColorId}`;
+    if (pairKey !== lastPricedPair) {
+      lastPricedPair = pairKey;
+      const pair = apiVariantColors.find(p => p.variantId === selectedVariantId && p.colorId === selectedColorId && p.isActive !== false);
+      const display = document.getElementById('display-list-price');
+      const input = document.getElementById('order-sale-price');
+      if (display) display.textContent = pair?.approvedRetailPrice ? formatMoney(pair.approvedRetailPrice) : 'Chưa được Admin duyệt';
+      if (input) input.value = pair?.approvedRetailPrice ? formatDecimalForInput(pair.approvedRetailPrice) : '';
+      calculateFinancials();
+    }
     const vinSelect = document.getElementById('vehicle-vin-select');
     const stockBadge = document.getElementById('badge-stock-status');
     const box = document.getElementById('vin-info-box');
@@ -1449,6 +1454,7 @@
   }
 
   async function executeRealOrderCreation() {
+    if (cancellingHold || creatingOrder) return;
     if (!isAuthenticated || !window.pmfApi) {
       showToast('Vui lòng đăng nhập để tạo đơn hàng.', 'error');
       return;
@@ -1464,6 +1470,7 @@
 
     clearFieldErrors();
     const submitBtn = document.getElementById('wizard-btn-submit');
+    creatingOrder = true;
     if (submitBtn) submitBtn.disabled = true;
 
     try {
@@ -1569,6 +1576,7 @@
       if (err && err.details && err.details.length > 0) {
         mapServerErrors(err.details);
       }
+      creatingOrder = false;
       if (submitBtn) submitBtn.disabled = false;
       const msg = err && err.code ? window.pmfApi.formatApiError(err) : (err.message || 'Không thể tạo đơn hàng.');
       showToast(msg, 'error', 'Không thể tạo đơn hàng');
@@ -1629,14 +1637,18 @@
       const vehicleTitle = `${modelObj ? modelObj.name + ' - ' : ''}${variantObj ? variantObj.name : ''} (${colorObj ? colorObj.name : ''})`;
       const internalCode = activeHold.vehicleInternalCode || heldVehicle.internalCode || '—';
 
-      if (holdExpired) {
+      if (activeHold.orderId) {
+        banner.style.background = '#fffbeb';
+        banner.style.border = '1px solid #fde68a';
+        banner.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;"><div>Lượt giữ xe đã gắn với đơn hàng; không thể hủy tại đây.</div><a class="btn btn-outline" href="/orders/${encodeURIComponent(activeHold.orderId)}">Xem đơn đã gắn</a></div>`;
+      } else if (holdExpired) {
         banner.style.background = '#fef2f2';
         banner.style.border = '1px solid #fecaca';
         banner.innerHTML = `
           <div class="pmf-hold-banner" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
             <div>
-              <span class="pmf-badge badge-huy" style="margin-bottom:0.35rem;">Lượt giữ xe 30 phút đã hết hạn</span>
-              <div style="font-weight:700;color:#991b1b;">Xe ${esc(internalCode)} (${esc(heldVehicle.vin || '—')}) đã hết thời gian giữ tạm theo máy chủ.</div>
+              <span class="pmf-badge badge-huy" style="margin-bottom:0.35rem;">Lượt giữ xe đã kết thúc</span>
+              <div style="font-weight:700;color:#991b1b;">Xe ${esc(internalCode)} (${esc(heldVehicle.vin || '—')}) không còn được giữ theo máy chủ.</div>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
               <a href="/stock" class="btn btn-outline" style="min-height:44px;">Quay lại Kho xe</a>
@@ -1661,6 +1673,7 @@
                 <div style="font-size:0.7rem;opacity:0.85;text-transform:uppercase;">Còn lại</div>
                 <div id="hold-countdown-clock" style="font-family:monospace;font-size:1.25rem;font-weight:800;">--:--</div>
               </div>
+              ${!activeHold.orderId ? '<button type="button" id="btn-cancel-vehicle-hold" class="btn btn-outline" style="min-height:44px;font-size:0.85rem;">Hủy giữ xe</button>' : ''}
               <a href="/orders/create?mode=waiting" class="btn btn-outline" style="min-height:44px;font-size:0.85rem;">Chuyển sang Đơn chờ xe</a>
             </div>
           </div>
@@ -1700,6 +1713,53 @@
     }
   }
 
+  document.getElementById('creation-branch-banner')?.addEventListener('click', function (event) {
+    if (!event.target.closest('#btn-cancel-vehicle-hold') || !activeHold || activeHold.orderId || holdExpired || cancellingHold || creatingOrder) return;
+    const holdId = activeHold.id;
+    const vehicleId = activeHold.vehicleId;
+    window.pmfModal({
+      title: 'Hủy giữ xe',
+      message: 'Xe sẽ không còn được giữ cho bạn. Thông tin đã nhập trong đơn vẫn được giữ lại.',
+      confirmText: 'Hủy giữ xe', cancelText: 'Quay lại', variant: 'danger',
+      onConfirm: async function () {
+        if (cancellingHold || creatingOrder || !activeHold || activeHold.id !== holdId) return false;
+        cancellingHold = true;
+        const submit = document.getElementById('wizard-btn-submit');
+        const wasDisabled = submit?.disabled;
+        if (submit) submit.disabled = true;
+        try {
+          const key = window.pmfApi.createIntentKey(`cancel-hold:${holdId}`, {});
+          const result = await window.pmfApi.cancelVehicleHold(holdId, key);
+          if (!result?.data?.endedAt || result.data.endReason !== 'cancelled') throw new Error('Chưa xác nhận được kết quả hủy giữ xe. Vui lòng thử lại.');
+          window.pmfApi.clearIntentKey(`cancel-hold:${holdId}`);
+          window.pmfApi.clearIntentKey('start-hold');
+          window.pmfApi.clearIntentKey(`stock-hold-${vehicleId}`);
+          window.pmfApi.clearIntentKey(`hold-${vehicleId}`);
+          if (countdownTimer) clearInterval(countdownTimer);
+          countdownTimer = null;
+          creationBranch = 'WAITING'; activeHold = null; heldVehicle = null; holdExpired = false;
+          const model = document.getElementById('vehicle-model-select');
+          const color = document.getElementById('vehicle-color-select');
+          if (model) model.disabled = false;
+          if (color) color.disabled = false;
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.delete('holdId'); nextUrl.searchParams.set('mode', 'waiting');
+          window.history.replaceState({}, '', nextUrl.toString());
+          renderBranchBanner();
+          showToast('Đã hủy giữ xe. Thông tin đơn đang nhập vẫn được giữ lại.', 'success');
+          try { await onColorSelected(); }
+          catch (_err) { showToast('Đã hủy giữ xe, nhưng chưa thể làm mới danh sách xe.', 'error'); }
+        } catch (err) {
+          if (['HOLD_EXPIRED', 'HOLD_ENDED', 'HOLD_ALREADY_ATTACHED'].includes(err?.code)) await refreshHoldFromServer();
+          throw err;
+        } finally {
+          cancellingHold = false;
+          if (submit && !holdExpired) submit.disabled = Boolean(wasDisabled);
+        }
+      }
+    });
+  });
+
   async function refreshHoldFromServer() {
     if (creationBranch !== 'HOLD' || !activeHold || !window.pmfApi || refreshingHold) return;
     refreshingHold = true;
@@ -1712,7 +1772,7 @@
         serverOffsetMs = Date.now() - Date.parse(updatedHold.serverTime);
       }
       const serverNow = Date.now() - serverOffsetMs;
-      const isExpiredNow = updatedHold.endReason === 'expired' || updatedHold.endedAt !== null || Date.parse(updatedHold.expiresAt) <= serverNow;
+      const isExpiredNow = Boolean(updatedHold.orderId) || updatedHold.endReason === 'expired' || updatedHold.endedAt !== null || Date.parse(updatedHold.expiresAt) <= serverNow;
       if (isExpiredNow) {
         holdExpired = true;
         if (countdownTimer) {
@@ -1890,9 +1950,7 @@
         const opt = document.createElement('option');
         opt.value = v.id;
         const mName = modelNameById.get(v.modelId);
-        const priceLabel = v.wsPrice ? ` (${formatMoney(v.wsPrice)})` : '';
-        opt.textContent = (mName ? `${mName} - ` : '') + `${v.name}${priceLabel}`;
-        if (v.wsPrice) opt.setAttribute('data-price', v.wsPrice);
+        opt.textContent = (mName ? `${mName} - ` : '') + v.name;
         modelSelect.appendChild(opt);
       });
 

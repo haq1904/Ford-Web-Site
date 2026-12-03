@@ -570,7 +570,7 @@ function parseWorksheetRows(xml, sharedStrings) {
         }
       }
 
-      cells.set(colIndex, { value: value.normalize('NFC'), isNumeric, numValue });
+      cells.set(colIndex, { value: value.normalize('NFC'), isNumeric, numValue, hasFormula: /<f(?:\s|>|\/)/.test(body), hasError: cellType === 'e' });
     }
 
     rows.push({ rowNumber, cells });
@@ -672,4 +672,8 @@ module.exports = {
   buildXlsxFromRows,
   parseVehicleXlsx,
   excelSerialToIsoDate,
+  readZip,
+  resolveFirstWorksheet,
+  parseSharedStrings,
+  parseWorksheetRows,
 };

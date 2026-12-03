@@ -40,6 +40,9 @@ function createHoldStore(db) {
     async endExpired(client, holdId) {
       return (await client.query("UPDATE public.vehicle_holds SET ended_at=clock_timestamp(),end_reason='expired' WHERE id=$1 AND ended_at IS NULL AND expires_at<=clock_timestamp() RETURNING *", [holdId])).rows[0] || null;
     },
+    async endCancelled(client, holdId, saleId) {
+      return (await client.query("UPDATE public.vehicle_holds SET ended_at=clock_timestamp(),end_reason='cancelled' WHERE id=$1 AND sale_id=$2 AND order_id IS NULL AND ended_at IS NULL AND expires_at>clock_timestamp() RETURNING *", [holdId,saleId])).rows[0] || null;
+    },
     async cancelExpiredOrder(client, orderId) {
       return (await client.query("UPDATE public.sales_orders SET status='cancelled',cancelled_at=clock_timestamp(),cancel_reason='Het thoi han giu xe' WHERE id=$1 AND cancelled_at IS NULL AND deleted_at IS NULL AND locked_at IS NULL AND completed_at IS NULL AND status NOT IN ('cancelled','closed','completed','delivered') RETURNING *", [orderId])).rows[0] || null;
     },

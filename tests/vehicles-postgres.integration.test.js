@@ -20,11 +20,31 @@ test('PostgreSQL guards VIN, revisions and status history', {skip:process.env.RU
     await client.query('INSERT INTO public.variant_colors(variant_id,color_id,is_active) VALUES($1,$2,true)',[variant.id,color.id]);
     const input={variantId:variant.id,colorId:color.id,vin:code,availabilityStatus:'test'};
     const vehicle=await store.create('vehicles',input,user);
+    const variant2=(await client.query('INSERT INTO public.vehicle_variants(model_id,model_code,name,is_active) VALUES($1,$2,$3,true) RETURNING id',[model.id,randomUUID(),'Second variant'])).rows[0];
+    await client.query('INSERT INTO public.variant_colors(variant_id,color_id,is_active) VALUES($1,$2,true)',[variant2.id,color.id]);
+    const vehicle2=await store.create('vehicles',{...input,variantId:variant2.id,vin:randomUUID()},user);
+    const listParams={modelId:model.id,sort:'createdAt',pageSize:1,offset:0};
+    const firstPage=await store.list('vehicles',listParams);
+    const secondPage=await store.list('vehicles',{...listParams,offset:1});
+    assert.equal(firstPage.total,2);
+    assert.equal(secondPage.total,2);
+    assert.deepEqual(new Set([...firstPage.rows,...secondPage.rows].map(row=>row.id)),new Set([vehicle.id,vehicle2.id]));
+    const noModels=await store.list('vehicles',{...listParams,modelId:randomUUID()});
+    assert.equal(noModels.total,0);
     await assert.rejects(store.create('vehicles',input,user),e=>e.code==='DUPLICATE_VIN');
     const updated=await store.update('vehicles',vehicle.id,String(vehicle.version),{availabilityStatus:'another'},user,async()=>{});
     assert.notEqual(String(vehicle.version),String(updated.version));
     await assert.rejects(store.update('vehicles',vehicle.id,String(vehicle.version),{note:'stale'},user,async()=>{}),e=>e.code==='VERSION_CONFLICT');
     const history=await store.history(vehicle.id,{pageSize:20,offset:0,sort:'-createdAt'});
     assert.equal(history.total,2);
+    // Sales availability uses the same Sẵn / active-configuration / claim rules as stock.
+    await client.query("UPDATE public.vehicles SET availability_status='available', source_status='Sẵn' WHERE id=ANY($1::uuid[])", [[vehicle.id, vehicle2.id]]);
+    const salesParams={modelId:model.id,sort:'createdAt',pageSize:20,offset:0};
+    const salesList=()=>store.list('vehicles',salesParams,{kind:'saleAvailable'});
+    assert.deepEqual(new Set((await salesList()).rows.map(row=>row.id)),new Set([vehicle.id,vehicle2.id]));
+    await client.query('INSERT INTO public.vehicle_holds(vehicle_id,sale_id,started_at,expires_at) VALUES($1,$2,now(),now()+interval \'30 minutes\')',[vehicle.id,user.id]);
+    assert.deepEqual((await salesList()).rows.map(row=>row.id),[vehicle2.id]);
+    await client.query("UPDATE public.vehicles SET availability_status='sold' WHERE id=$1",[vehicle2.id]);
+    assert.equal((await salesList()).total,0);
   } finally { await client.query('ROLLBACK'); await client.end(); }
 });

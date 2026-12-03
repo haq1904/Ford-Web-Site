@@ -2523,7 +2523,8 @@
           </div>
           <div>
             <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Giá bán thỏa thuận (VNĐ):</label>
-            <input type="text" id="edit-order-price" class="form-input" value="${esc(order.salePrice || '')}" style="width:100%;min-height:44px;font-size:16px;" />
+            <input type="text" id="edit-order-price" class="form-input" value="${esc(order.salePrice || '')}" ${order.salePriceAdjustedAt ? 'readonly' : ''} style="width:100%;min-height:44px;font-size:16px;" />
+            <small>${order.salePriceAdjustedAt ? 'Đơn đã sử dụng lần điều chỉnh giá.' : 'Có thể điều chỉnh giá một lần cho đơn này.'}</small>
           </div>
           <div>
             <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Ngày giao xe dự kiến:</label>

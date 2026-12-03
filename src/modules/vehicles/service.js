@@ -34,12 +34,17 @@ function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx
   const configured = () => new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Quy tac chua duoc duyet.');
   return {
     async list(actor,resource,query) {
-      const params=v.list(query,resource==='vehicles'?['variantId','colorId','internalCode','vin','availabilityStatus','sourceStatus','from','to']:['variantId','colorId','sourceStatus']);
+      const params=v.list(query,resource==='vehicles'?['modelId','variantId','colorId','internalCode','vin','availabilityStatus','sourceStatus','from','to']:['variantId','colorId','sourceStatus']);
       let scope = null;
       if (typeof policy.listScope === 'function') {
         const resolved = await policy.listScope(actor, resource);
         if (resolved?.kind === 'all') {
           scope = { kind: 'all' };
+        } else if (resolved?.kind === 'saleAvailable' && resource === 'vehicles') {
+          scope = { kind: 'saleAvailable' };
+        } else if (resolved?.kind === 'saleAvailableOrAssignedRegistration' && resource === 'vehicles' && typeof resolved.userId === 'string') {
+          v.id(resolved.userId, 'userId');
+          scope = { kind: resolved.kind, userId: resolved.userId };
         } else if (resolved?.kind === 'assignedRegistration' && resource === 'vehicles' && typeof resolved.userId === 'string') {
           v.id(resolved.userId, 'userId');
           scope = { kind: 'assignedRegistration', userId: resolved.userId };
@@ -96,6 +101,20 @@ function createVehicleService({store,policy,exportImportTemplate,exportStockXlsx
       const row=await read(actor,'vehicles',id); if(await policy.canReadHistory(actor,row)!==true) throw denied();
       const params=v.list(query,[]), {rows,total}=await store.history(id,params);
       return { data:rows.map(r=>({id:r.id,createdAt:isoTimestamp(r.created_at),vehicleId:r.vehicle_id,oldStatus:r.old_status,newStatus:r.new_status,changedBy:r.changed_by,reason:r.reason,changedAt:isoTimestamp(r.changed_at)})), meta:{page:params.page,pageSize:params.pageSize,total,totalPages:Math.ceil(total/params.pageSize)} };
+    },
+    async salesVehicles(actor,query) {
+      if (typeof policy.canViewSalesVehicles !== 'function' || await policy.canViewSalesVehicles(actor)!==true) throw denied();
+      const params=v.list(query,['modelId','variantId','colorId','internalCode','vin']);
+      if (params.vin !== undefined && (!params.vin.trim() || params.vin.includes('\0') || params.vin.length > 100)) throw invalid('vin','So VIN khong hop le.');
+      const {rows,total}=await store.salesVehicles(params);
+      return {data:rows.map(row=>({
+        id:row.id, variantId:row.variant_id, colorId:row.color_id,
+        internalCode:row.internal_code ?? null, vin:row.vin,
+        engineNumber:row.engine_number ?? null, modelYear:row.model_year ?? null,
+        sourceStatus:row.source_status, availabilityStatus:row.availability_status,
+        hasActiveClaim:Boolean(row.has_active_claim),
+        salesStatus:row.has_active_claim ? 'held' : 'available',
+      })),meta:{page:params.page,pageSize:params.pageSize,total,totalPages:Math.ceil(total/params.pageSize)}};
     },
     async stock(actor,query) {
       const allowed=['modelId','variantId','colorId'];

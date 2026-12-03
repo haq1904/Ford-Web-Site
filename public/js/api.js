@@ -207,6 +207,7 @@
       canCreateOrder: isSale,
       canHoldVehicle: isSale,
       canManageVehicles: isAdmin,
+      canViewInternalInventory: isAdmin || isManager,
       canExportStock: isAdmin || isSale || isManager,
       canViewFordOrders: isAdmin || isManager,
       canManageFordOrders: isAdmin,
@@ -784,9 +785,18 @@
     getVehicleVariant: id => authClient.requestRaw(`/api/v1/vehicle-variants/${encodeURIComponent(id)}`),
     updateVehicleVariant: (id, body, ifMatch) =>
       authClient.requestRaw(`/api/v1/vehicle-variants/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
+    approveVehicleRetailPrice: (id, approvedPrice, ifMatch) =>
+      authClient.requestRaw(`/api/v1/variant-colors/${encodeURIComponent(id)}/retail-price/approve`, { method: 'POST', body: { approvedPrice }, ifMatch }),
+    updateVehicleWholesalePrice: (id, wsPrice, ifMatch) =>
+      authClient.requestRaw(`/api/v1/variant-colors/${encodeURIComponent(id)}/wholesale-price`, { method: 'PUT', body: { wsPrice }, ifMatch }),
     getColors: q => authClient.requestRaw(`/api/v1/colors${buildQuery(q)}`),
     getVariantColors: q => authClient.requestRaw(`/api/v1/variant-colors${buildQuery(q)}`),
+    getVariantColor: id => authClient.requestRaw(`/api/v1/variant-colors/${encodeURIComponent(id)}`),
+    previewDealerVehicleImport: body => authClient.requestRaw('/api/v1/dealer-vehicle-imports/preview',{method:'POST',body}),
+    updateDealerVehicleImport: (id,rows,ifMatch) => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}/rows`,{method:'PUT',body:{rows},ifMatch}),
+    commitDealerVehicleImport: (id,ifMatch,idempotencyKey) => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}/commit`,{method:'POST',body:{},ifMatch,idempotencyKey}),
     getVehicles: q => authClient.requestRaw(`/api/v1/vehicles${buildQuery(q)}`),
+    getSalesStockVehicles: q => authClient.requestRaw(`/api/v1/sales-stock/vehicles${buildQuery(q)}`),
     getVehicle: id => authClient.requestRaw(`/api/v1/vehicles/${encodeURIComponent(id)}`),
     createVehicle: body => authClient.requestRaw('/api/v1/vehicles', { method: 'POST', body }),
     updateVehicle: (id, body, ifMatch) =>
@@ -804,6 +814,7 @@
       }),
     getVehicleHold: holdId => authClient.requestRaw(`/api/v1/vehicle-holds/${encodeURIComponent(holdId)}`),
     getActiveVehicleHolds: () => authClient.requestRaw('/api/v1/vehicle-holds/active'),
+    cancelVehicleHold: (holdId, idempotencyKey) => authClient.requestRaw(`/api/v1/vehicle-holds/${encodeURIComponent(holdId)}/cancel`, { method: 'POST', body: {}, idempotent: true, idempotencyKey }),
     downloadVehicleImportTemplate: () =>
       authClient.requestRaw('/api/v1/vehicles/import-template', { responseType: 'blob' }),
     previewVehicleImport: payload =>

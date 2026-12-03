@@ -108,7 +108,7 @@ function createWorkflowState(passwordHash) {
     auth_login_limits: new Map(),
     api_idempotency: new Map(),
     vehicle_models: [{ id: IDS.modelId, code: 'TERR', name: 'Ford Territory', is_active: true }],
-    vehicle_variants: [{ id: IDS.variantId, model_id: IDS.modelId, model_code: 'TERR-TIT-26', name: 'Territory Titanium', description: 'Territory Titanium 1.5L', ws_price: '820000000.00', is_active: true }],
+    vehicle_variants: [{ id: IDS.variantId, model_id: IDS.modelId, model_code: 'TERR-TIT-26', name: 'Territory Titanium', description: 'Territory Titanium 1.5L', ws_price: '820000000.00', approved_retail_price:'850000000.00',retail_price_approved_by:IDS.admin,retail_price_approved_at:'2026-12-01T00:00:00Z', is_active: true }],
     colors: [{ id: IDS.colorId, code: 'WHT', name: 'Trang Kim Cuong', is_active: true }],
     variant_colors: [{ variant_id: IDS.variantId, color_id: IDS.colorId, is_active: true }],
     vehicles: [
@@ -564,6 +564,12 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 6. sales_orders, order_items, order_approval_steps
+    if (/^SELECT id,approved_retail_price,retail_price_approved_by,retail_price_approved_at FROM public\.variant_colors WHERE variant_id=\$1 AND color_id=\$2 AND is_active FOR SHARE/i.test(sql)) {
+      const pair=state.variant_colors.find(v=>v.variant_id===params[0] && v.color_id===params[1] && v.is_active);
+      const variant=state.vehicle_variants.find(v=>v.id===params[0]);
+      const row=pair && variant ? {...variant,...pair} : null;
+      return {rows:row?[structuredClone(row)]:[],rowCount:row?1:0};
+    }
     if (/^INSERT INTO public\.sales_orders/i.test(sql)) {
       const ts = nextIso();
       const row = {
@@ -571,6 +577,7 @@ function createInMemoryDbAndAuthStore(passwordHash) {
         order_code: params[0], customer_id: params[1], deal_id: params[2], sale_id: params[3],
         purchase_type: params[4], variant_id: params[5], color_id: params[6],
         sale_price: moneyFromCents(centsFromMoney(params[7])), status: 'new',
+        approved_retail_price_snapshot: params[10],retail_price_approved_by_snapshot:params[11],retail_price_approved_at_snapshot:params[12],sale_price_adjusted_at:params[13]?ts:null,sale_price_adjusted_by:params[13]?params[3]:null,
         estimated_delivery_date: params[8], note: params[9],
         submitted_at: null, cancelled_at: null, cancel_reason: null,
         deleted_at: null, deleted_by: null, completed_at: null, locked_at: null, version: 1,

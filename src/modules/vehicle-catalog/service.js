@@ -45,7 +45,7 @@ function listOptions(def, query) {
   for (const key of def.filter || []) if (query[key] !== undefined) checkUuid(query[key], key);
   return { page, pageSize, sortColumn: sorts[field], direction: desc ? 'DESC' : 'ASC', query };
 }
-const visibilityTag = (def, showPrice) => def.table === 'vehicle_variants' && showPrice ? 'wholesale' : 'standard';
+const visibilityTag = (def, showPrice) => ['vehicle_variants','variant_colors'].includes(def.table) && showPrice ? 'wholesale' : 'standard';
 const tag = (def, id, version, showPrice) => `"${id}:${version}:${visibilityTag(def, showPrice)}"`;
 function parseTag(def, id, header, showPrice) {
   if (!header) throw new ApiError(428, 'PRECONDITION_REQUIRED', 'Can If-Match.');
@@ -56,6 +56,18 @@ function parseTag(def, id, header, showPrice) {
 function dto(def, row, showPrice) {
   const result = { id: row.id, createdAt: row.created_at, updatedAt: row.updated_at };
   for (const [key, [column]] of Object.entries(def.fields)) if (key !== 'wsPrice' || showPrice) result[key] = row[column];
+  if (def.table === 'variant_colors') {
+    result.approvedRetailPrice = row.approved_retail_price ?? null;
+    if (showPrice) {
+      result.wsPrice = row.ws_price ?? null;
+      result.suggestedRetailPrice = row.suggested_retail_price ?? null;
+      result.retailMarkupPercent = row.retail_markup_percent ?? null;
+      result.marketReferencePrice = row.market_reference_price ?? null;
+      result.marketReferenceSource = row.market_reference_source ?? null;
+      result.marketReferenceObservedOn = row.market_reference_observed_on ?? null;
+      result.retailPriceApprovedAt = row.retail_price_approved_at ?? null;
+    }
+  }
   return result;
 }
 function createCatalogService({ store }) {

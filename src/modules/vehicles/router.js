@@ -49,6 +49,7 @@ function createVehiclesRouter({service,authenticate,verifyCsrf}) {
   });
   router.post('/vehicle-imports/:id/commit',verifyCsrf,async(req,res)=>res.json({data:await service.commitImport(req.auth.user,req.params.id,req.get('Idempotency-Key'),req.body)}));
   router.get('/stock',async(req,res)=>res.json({data:await service.stock(req.auth.user,req.query)}));
+  router.get('/sales-stock/vehicles',async(req,res)=>res.json(await service.salesVehicles(req.auth.user,req.query)));
   router.get('/stock/export',async(req,res)=>{
     const out=await service.exportStock(req.auth.user,req.query);
     const safeFilename=String(out.filename||'stock.xlsx').replace(/[\r\n"\\/]/g,'_');

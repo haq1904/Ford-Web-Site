@@ -84,7 +84,7 @@ function createInMemoryState(passwordHash) {
       { id: IDS.modelId, code: 'TERR', name: 'Ford Territory', is_active: true },
     ],
     vehicle_variants: [
-      { id: IDS.variantId, model_id: IDS.modelId, model_code: 'TERR-TIT-26', name: 'Territory Titanium', description: 'Territory Titanium 1.5L EcoBoost', is_active: true },
+      { id: IDS.variantId, model_id: IDS.modelId, model_code: 'TERR-TIT-26', name: 'Territory Titanium', description: 'Territory Titanium 1.5L EcoBoost', approved_retail_price:'1099000000.00',retail_price_approved_by:IDS.adminManage,retail_price_approved_at:'2026-12-01T00:00:00Z',is_active: true },
     ],
     colors: [
       { id: IDS.colorId, code: 'WHT', name: 'Trang Kim Cuong', is_active: true },
@@ -288,6 +288,12 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 4. sales_orders & order_items
+    if (/^SELECT id,approved_retail_price,retail_price_approved_by,retail_price_approved_at FROM public\.variant_colors WHERE variant_id=\$1 AND color_id=\$2 AND is_active FOR SHARE/i.test(sql)) {
+      const pair=state.variant_colors.find(v=>v.variant_id===params[0] && v.color_id===params[1] && v.is_active);
+      const variant=state.vehicle_variants.find(v=>v.id===params[0]);
+      const row=pair && variant ? {...variant,...pair} : null;
+      return {rows:row?[structuredClone(row)]:[],rowCount:row?1:0};
+    }
     if (/^INSERT INTO public\.sales_orders/i.test(sql)) {
       const ts = nowIso();
       const row = {
@@ -302,6 +308,7 @@ function createInMemoryDbAndAuthStore(passwordHash) {
         variant_id: params[5],
         color_id: params[6],
         sale_price: moneyFromCents(centsFromMoney(params[7])),
+        approved_retail_price_snapshot:params[10],retail_price_approved_by_snapshot:params[11],retail_price_approved_at_snapshot:params[12],sale_price_adjusted_at:params[13]?ts:null,sale_price_adjusted_by:params[13]?params[3]:null,
         status: 'new',
         estimated_delivery_date: params[8],
         note: params[9],

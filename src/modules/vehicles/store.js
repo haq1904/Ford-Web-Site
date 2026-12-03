@@ -1,5 +1,5 @@
 const { ApiError, invalid } = require('../../shared/errors');
-const { STOCK_SOURCE, NON_SELLABLE_AVAILABILITY_STATUSES, NON_HELD_AVAILABILITY_STATUSES } = require('./stock-rules');
+const { STOCK_SOURCE, NON_SELLABLE_AVAILABILITY_STATUSES, NON_HELD_AVAILABILITY_STATUSES, saleAvailableSql } = require('./stock-rules');
 const columns = {
   vehicles: { variantId:'variant_id', colorId:'color_id', internalCode:'internal_code', vin:'vin', engineNumber:'engine_number', modelYear:'model_year', sourceStatus:'source_status', availabilityStatus:'availability_status', estimatedArrivalDate:'estimated_arrival_date', actualArrivalDate:'actual_arrival_date', location:'location', note:'note' },
   batches: { variantId:'variant_id', colorId:'color_id', quantityRemaining:'quantity_remaining', sourceStatus:'source_status', estimatedArrivalDate:'estimated_arrival_date', note:'note' },
@@ -18,12 +18,35 @@ function createVehicleStore(db, audit) {
   }
   return {
     async get(resource,id) { return (await db.query(`SELECT * FROM public.${table(resource)} WHERE id=$1`,[id])).rows[0] || null; },
+    async salesVehicles(params) {
+      const values=[STOCK_SOURCE.AVAILABLE];
+      const claim=`(v.availability_status IN ('held','allocated') OR EXISTS (SELECT 1 FROM public.vehicle_holds h WHERE h.vehicle_id=v.id AND h.ended_at IS NULL) OR EXISTS (SELECT 1 FROM public.vehicle_allocations a WHERE a.vehicle_id=v.id AND a.released_at IS NULL) OR EXISTS (SELECT 1 FROM public.vehicle_proposals p WHERE p.vehicle_id=v.id AND p.status IN ('pending','exception_pending')))`;
+      const where=[`((v.source_status=$1 AND v.availability_status='available') OR ${claim})`, `v.availability_status NOT IN ('sold','delivered','locked','unavailable')`, `v.vin IS NOT NULL AND btrim(v.vin) <> ''`, `EXISTS (SELECT 1 FROM public.variant_colors vc JOIN public.vehicle_variants vv ON vv.id=vc.variant_id JOIN public.vehicle_models vm ON vm.id=vv.model_id JOIN public.colors c ON c.id=vc.color_id WHERE vc.variant_id=v.variant_id AND vc.color_id=v.color_id AND vc.is_active AND vv.is_active AND vm.is_active AND c.is_active)`];
+      for (const [key,col] of [['variantId','v.variant_id'],['colorId','v.color_id'],['internalCode','v.internal_code'],['vin','v.vin']]) if (params[key] !== undefined) { values.push(params[key]); where.push(`${col}=$${values.length}`); }
+      if (params.modelId !== undefined) { values.push(params.modelId); where.push(`EXISTS (SELECT 1 FROM public.vehicle_variants vm_filter WHERE vm_filter.id=v.variant_id AND vm_filter.model_id=$${values.length})`); }
+      const filter=where.join(' AND ');
+      const count=await db.query(`SELECT count(*)::integer AS total FROM public.vehicles v WHERE ${filter}`,values);
+      const data=await db.query(`SELECT v.id,v.variant_id,v.color_id,v.internal_code,v.vin,v.engine_number,v.model_year,v.source_status,v.availability_status,${claim} AS has_active_claim FROM public.vehicles v WHERE ${filter} ORDER BY v.created_at ${params.sort.startsWith('-')?'DESC':'ASC'},v.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,params.pageSize,params.offset]);
+      return {rows:data.rows,total:count.rows[0].total};
+    },
     async list(resource, params, scope = { kind: 'all' }) {
       const t=table(resource); const values=[]; const where=[]; const mapping={ variantId:'variant_id', colorId:'color_id', internalCode:'internal_code', vin:'vin', availabilityStatus:'availability_status', sourceStatus:'source_status' };
       for (const [key,column] of Object.entries(mapping)) if (params[key] !== undefined) { values.push(params[key]); where.push(`v.${column}=$${values.length}`); }
+      if (resource === 'vehicles' && params.modelId !== undefined) {
+        values.push(params.modelId);
+        where.push(`EXISTS (SELECT 1 FROM public.vehicle_variants model_variant WHERE model_variant.id = v.variant_id AND model_variant.model_id = $${values.length})`);
+      }
       for (const [key,op] of [['from','>='],['to','<=']]) if (params[key] !== undefined) { values.push(params[key]); where.push(`v.created_at ${op} $${values.length}::date${key === 'to' ? " + interval '1 day' - interval '1 microsecond'" : ''}`); }
       const scopeKind = typeof scope === 'string' ? scope : scope?.kind;
-      if (scopeKind === 'assignedRegistration') {
+      if (scopeKind === 'saleAvailable' && resource === 'vehicles') {
+        values.push(STOCK_SOURCE.AVAILABLE);
+        where.push(saleAvailableSql('v', `$${values.length}`));
+      } else if (scopeKind === 'saleAvailableOrAssignedRegistration' && resource === 'vehicles' && scope?.userId) {
+        values.push(STOCK_SOURCE.AVAILABLE);
+        const available = saleAvailableSql('v', `$${values.length}`);
+        values.push(scope.userId);
+        where.push(`(${available} OR EXISTS (SELECT 1 FROM public.vehicle_allocations va JOIN public.registration_cases rc ON rc.order_id = va.order_id WHERE va.vehicle_id = v.id AND va.released_at IS NULL AND rc.assigned_to = $${values.length}))`);
+      } else if (scopeKind === 'assignedRegistration') {
         if (resource !== 'vehicles' || typeof scope?.userId !== 'string' || !scope.userId) {
           throw new TypeError('assignedRegistration scope requires vehicles resource and userId');
         }

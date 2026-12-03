@@ -16,6 +16,7 @@ const { createProfileRouter } = require('../modules/profile/router');
 const { createCatalogStore } = require('../modules/vehicle-catalog/store');
 const { createCatalogService } = require('../modules/vehicle-catalog/service');
 const { createCatalogRouter } = require('../modules/vehicle-catalog/router');
+const { createRetailPricingService, createRetailPricingRouter } = require('../modules/vehicle-catalog/retail-pricing');
 
 const { createVehicleStore } = require('../modules/vehicles/store');
 const { createVehicleService } = require('../modules/vehicles/service');
@@ -23,6 +24,9 @@ const { createVehiclesRouter } = require('../modules/vehicles/router');
 const { createVehicleImportStore } = require('../modules/vehicles/import-store');
 const { createVehicleImportService } = require('../modules/vehicles/import-service');
 const { buildImportTemplateXlsx } = require('../modules/vehicles/import-xlsx');
+const { createDealerOrderStore } = require('../modules/vehicles/dealer-order-store');
+const { createDealerOrderService } = require('../modules/vehicles/dealer-order-service');
+const { createDealerOrderRouter } = require('../modules/vehicles/dealer-order-router');
 
 const { createCustomerStore } = require('../modules/customers/store');
 const { createCustomerService } = require('../modules/customers/service');
@@ -241,6 +245,12 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
 
   // 2. Vehicle Catalog
+  const retailPricingRouter = createRetailPricingRouter({
+    service: createRetailPricingService({ db, recordAudit: adapters.recordAudit }),
+    authenticate,
+    authorizeAdmin: policies.catalog.authorizeWrite,
+    verifyCsrf,
+  });
   const catalogRouter = createCatalogRouter({
     service: createCatalogService({ store: createCatalogStore(db) }),
     authenticate,
@@ -257,6 +267,10 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       vehicleId: vehicle.id,
       actor: actor?.id ?? actor ?? null,
     });
+  const dealerOrderRouter=createDealerOrderRouter({
+    service:createDealerOrderService({db,store:createDealerOrderStore(db),executeIdempotent:adapters.executeIdempotent,recordAudit:adapters.recordAudit,onVehicleCreated:autoProposeVehicle}),
+    authenticate,authorizeAdmin:policies.catalog.authorizeWrite,verifyCsrf,
+  });
   const vehicleImportService = overrides.vehicleImportService || createVehicleImportService({
     db,
     store: createVehicleImportStore(db),
@@ -311,6 +325,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       executeIdempotent: adapters.executeIdempotent,
       calculateAdjustments: overrides.calculateAdjustments,
       attachHold: holdService.attachToLockedOrder,
+      recordAudit: adapters.recordAudit,
     }),
     authenticate,
     verifyCsrf,
@@ -499,6 +514,8 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   // Path-guard routers that attach route-wide authorization/policy middleware
   api.use((req, res, next) => (/^\/(users|roles|permissions)(\/|$)/.test(req.path) ? accountRouter(req, res, next) : next()));
   api.use(profileRouter);
+  api.use(retailPricingRouter);
+  api.use(dealerOrderRouter);
   api.use((req, res, next) => (/^\/(vehicle-models|vehicle-variants|colors|variant-colors)(\/|$)/.test(req.path) ? catalogRouter(req, res, next) : next()));
 
   api.use(reportingRouter);

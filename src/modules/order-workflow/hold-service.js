@@ -71,6 +71,30 @@ function createHoldService({ db, store, authorize, executeIdempotent, recordEven
       }
       return {data:{...holdDto(hold),serverTime:iso(hold.checked_at)}};
     },
+    async cancel(actor,key,holdId) {
+      await auth(actor,'cancel'); requireId(key,'Idempotency-Key'); requireId(holdId);
+      // Replay must not bypass ownership or the actor's current role.
+      if (!await store.readOwned(db,holdId,actor)) throw new ApiError(404,'NOT_FOUND','Khong tim thay luot giu xe.');
+      const result=await executeIdempotent({actor,key,operation:`vehicle-holds.${holdId}.cancel`,payload:{holdId},run:async client=>{
+        const ref=await store.reference(client,holdId);
+        if(!ref) throw new ApiError(404,'NOT_FOUND','Khong tim thay luot giu xe.');
+        // No order is modified. Lock vehicle then hold; never acquire an order
+        // lock after the vehicle lock, even if another transaction attached it.
+        const vehicle=await store.lockVehicle(client,ref.vehicle_id);
+        const hold=await store.lockHold(client,holdId);
+        if(!vehicle || !hold || hold.sale_id!==actor || hold.vehicle_id!==ref.vehicle_id) throw new ApiError(404,'NOT_FOUND','Khong tim thay luot giu xe.');
+        if(hold.order_id) throw new ApiError(409,'HOLD_ALREADY_ATTACHED','Luot giu da gan don, khong the huy tai day.');
+        if(hold.ended_at) throw new ApiError(409,'HOLD_ENDED','Luot giu xe da ket thuc.');
+        if(hold.expired) throw new ApiError(409,'HOLD_EXPIRED','Luot giu xe da het han.');
+        const ended=await store.endCancelled(client,holdId,actor);
+        if(!ended) throw new ApiError(409,'HOLD_EXPIRED','Luot giu xe da het han hoac da thay doi.');
+        await recordEvent(client,{type:'vehicle_hold.cancelled',actor,entityType:'vehicle_hold',entityId:ended.id,hold:ended,saleId:actor});
+        return {data:holdDto(ended)};
+      }});
+      await auth(actor,'cancel');
+      if (!await store.readOwned(db,holdId,actor)) throw new ApiError(404,'NOT_FOUND','Khong tim thay luot giu xe.');
+      return result;
+    },
     async active(actor) {
       await auth(actor,'start');
       if (typeof store.overdueOwned === 'function') {

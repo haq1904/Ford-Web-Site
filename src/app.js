@@ -264,6 +264,7 @@ function createApp({ config, store, db, apiRouter }) {
     next();
   });
 
+  app.use('/api/v1/dealer-vehicle-imports', express.json({ limit: '256kb' }));
   app.use(express.json({ limit: '32kb' }));
 
   app.use(async (req, res, next) => {
@@ -363,7 +364,7 @@ function createApp({ config, store, db, apiRouter }) {
   app.get('/change-password', (_req, res) => res.render('change-password', { title: 'Đổi Mật Khẩu - Phú Mỹ Ford' }));
 
   // Phân hệ 1: Xe & Kho
-  app.get('/vehicles', requirePasswordChanged, (_req, res) => res.render('vehicles/inventory', { title: 'Kho Xe & Quản Lý VIN - Phú Mỹ Ford' }));
+  app.get('/vehicles', requireUiCapability('canViewInternalInventory'), (_req, res) => res.render('vehicles/inventory', { title: 'Kho Xe & Quản Lý VIN - Phú Mỹ Ford' }));
   app.get('/stock', requirePasswordChanged, (_req, res) => res.render('vehicles/stock', { title: 'Tồn Kho Bán Hàng - Phú Mỹ Ford' }));
   app.get('/ford-orders', requireUiCapability('canViewFordOrders'), (_req, res) => res.render('vehicles/ford-orders', { title: 'Đề Nghị Đặt Xe Ford - Phú Mỹ Ford' }));
 

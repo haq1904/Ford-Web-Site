@@ -25,12 +25,20 @@ test('authenticated page access follows role and separate user.manage permission
     for (const [role, path, expected] of [
       ['sale', '/orders/create', 200], ['accountant', '/orders/create', 403],
       ['sale', '/ford-orders', 403], ['admin', '/ford-orders', 200],
+      ['sale', '/vehicles', 403], ['admin', '/vehicles', 200], ['manager', '/vehicles', 200],
+      ['sale', '/stock', 200],
       ['admin', '/admin/users', 403], ['delegated', '/admin/users', 200],
       ['manager', '/finance/receipts', 200], ['admin', '/finance/receipts', 403],
     ]) {
       const response = await fetch(base + path, { headers: { Cookie: `pmf_session=${tokens[role]}` }, redirect: 'manual' });
       assert.equal(response.status, expected, `${role} ${path}`);
     }
+    const stockResponse = await fetch(`${base}/stock`, { headers: { Cookie: `pmf_session=${tokens.sale}` } });
+    const html = await stockResponse.text();
+    const saleMenu = html.match(/<div class="pmf-nav-group pmf-role-section[^>]*data-role="sale">([\s\S]*?)<\/ul>/)?.[1];
+    assert.ok(saleMenu, 'sale sidebar is rendered');
+    assert.match(saleMenu, /href="\/stock"/);
+    assert.doesNotMatch(saleMenu, /href="\/vehicles"/);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
