@@ -37,17 +37,29 @@
 
     let currentOnConfirm = null;
     let currentOnCancel = null;
+    let session = 0;
+    let pending = false;
+    let previousFocus = null;
+
+    function setPending(value) {
+      pending = value;
+      confirmBtn.disabled = value;
+      closeBtn.disabled = value;
+      cancelBtn.disabled = value;
+      root.setAttribute('aria-busy', String(value));
+    }
 
     function closeModal() {
-      if (!root) return;
+      if (!root || pending || !root.classList.contains('is-open')) return;
+      const onCancel = currentOnCancel;
+      session++;
       root.classList.remove('is-open');
       root.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
-      if (typeof currentOnCancel === 'function') {
-        currentOnCancel();
-      }
       currentOnConfirm = null;
       currentOnCancel = null;
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+      if (typeof onCancel === 'function') onCancel();
     }
 
     /**
@@ -63,13 +75,15 @@
      */
     window.pmfModal = function (options = {}) {
       if (!root) return;
+      if (!root.classList.contains('is-open')) previousFocus = document.activeElement;
+      session++;
+      setPending(false);
 
       titleEl.textContent = options.title || 'Thông Báo Xác Nhận';
       bodyEl.innerHTML = options.bodyHtml || options.message || 'Bạn có chắc chắn muốn thực hiện hành động này?';
 
       confirmBtn.textContent = options.confirmText || 'Xác nhận';
       cancelBtn.textContent = options.cancelText || 'Hủy bỏ';
-      confirmBtn.disabled = false;
       confirmBtn.style.display = options.hideConfirm ? 'none' : '';
 
       // Style variant
@@ -90,6 +104,7 @@
       root.classList.add('is-open');
       root.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
+      (options.hideConfirm ? cancelBtn : confirmBtn).focus();
     };
 
     // Event listeners
@@ -98,34 +113,40 @@
 
     if (confirmBtn) {
       confirmBtn.addEventListener('click', async function () {
-        if (confirmBtn.disabled) return;
+        if (pending || confirmBtn.disabled || !root.classList.contains('is-open')) return;
+        const activeSession = session;
+        const onConfirm = currentOnConfirm;
         const originalText = confirmBtn.textContent;
         let shouldClose = true;
-        if (typeof currentOnConfirm === 'function') {
-          confirmBtn.disabled = true;
+        if (typeof onConfirm === 'function') {
+          setPending(true);
           confirmBtn.textContent = 'Đang xử lý...';
           try {
-            const result = await currentOnConfirm();
+            const result = await onConfirm();
             if (result === false) {
               shouldClose = false;
             }
           } catch (err) {
             shouldClose = false;
-            if (typeof window.pmfToast === 'function') {
+            if (session === activeSession && typeof window.pmfToast === 'function') {
               const msg = window.pmfApi ? window.pmfApi.formatApiError(err) : (err?.message || 'Thao tác thất bại.');
               window.pmfToast(msg, 'error');
             }
           } finally {
-            confirmBtn.disabled = false;
-            confirmBtn.textContent = originalText;
+            if (session === activeSession) {
+              setPending(false);
+              confirmBtn.textContent = originalText;
+            }
           }
         }
-        if (shouldClose) {
+        if (shouldClose && session === activeSession) {
+          session++;
           root.classList.remove('is-open');
           root.setAttribute('aria-hidden', 'true');
           document.body.style.overflow = '';
           currentOnConfirm = null;
           currentOnCancel = null;
+          if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
         }
       });
     }

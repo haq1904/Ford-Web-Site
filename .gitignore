@@ -3,4 +3,10 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.production-test.example
 npm-debug.log*
+playwright-report/
+test-results/
+playwright/.auth/
+tests-production/results/
+tests-production/fixtures.local.json

@@ -1112,6 +1112,7 @@
         idempotencyKey,
       }),
     getRegistrationCases: q => authClient.requestRaw(`/api/v1/registration-cases${buildQuery(q)}`),
+    getRegistrationAssignees: () => authClient.requestRaw('/api/v1/registration-cases/assignees'),
     getRegistrationCase: id => authClient.requestRaw(`/api/v1/registration-cases/${encodeURIComponent(id)}`),
     createRegistrationCase: (orderId, body = {}, idempotencyKey) =>
       authClient.requestRaw(`/api/v1/orders/${encodeURIComponent(orderId)}/registration-case`, {

@@ -285,6 +285,7 @@
     let activeCaseEtag = null;
     let apiChecklistItems = [];
     let pendingResultFileId = null;
+    const pendingChecklistReviews = new Set();
     let staffUsers = [];
 
     const ALLOWED_FILE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg']);
@@ -725,6 +726,7 @@
       // Bind Registration staff mark valid / invalid
       const handleReviewClick = async (btn, targetStatus) => {
         const itemId = btn.getAttribute('data-item-id');
+        if (pendingChecklistReviews.has(itemId)) return;
         const rowEl = btn.closest('.pmf-checklist-row');
         const noteInput = rowEl ? rowEl.querySelector('.cl-item-review-note') : null;
         const reviewNote = (noteInput?.value || '').trim();
@@ -734,7 +736,10 @@
           return;
         }
 
-        btn.disabled = true;
+        pendingChecklistReviews.add(itemId);
+        const reviewButtons = rowEl ? Array.from(rowEl.querySelectorAll('.btn-mark-cl-valid, .btn-mark-cl-invalid')) : [btn];
+        const previousDisabled = reviewButtons.map(button => button.disabled);
+        reviewButtons.forEach(button => { button.disabled = true; });
         try {
           const itemRes = await window.pmfApi.getRegistrationChecklistItem(itemId);
           const itemEtag = itemRes?.etag;
@@ -742,6 +747,7 @@
           if (reviewNote) body.note = reviewNote;
           const key = window.pmfApi.createIntentKey(`reg-cl-review:${itemId}`, body);
           await window.pmfApi.updateRegistrationChecklistItem(itemId, body, itemEtag, key);
+          window.pmfApi.clearIntentKey(`reg-cl-review:${itemId}`);
 
           showBanner('');
           notifySuccess(`Đã cập nhật trạng thái hạng mục sang "${trStatus(targetStatus)}".`, 'Cập Nhật Thành Công');
@@ -749,14 +755,29 @@
         } catch (err) {
           notifyError(err, 'Không thể cập nhật hạng mục hồ sơ');
         } finally {
-          btn.disabled = false;
+          pendingChecklistReviews.delete(itemId);
+          reviewButtons.forEach((button, index) => { button.disabled = previousDisabled[index]; });
+          container.querySelectorAll('[data-pending-review="true"]').forEach(button => {
+            if (button.getAttribute('data-item-id') === itemId) {
+              button.disabled = false;
+              delete button.dataset.pendingReview;
+            }
+          });
         }
       };
 
       container.querySelectorAll('.btn-mark-cl-valid').forEach(btn => {
+        if (pendingChecklistReviews.has(btn.getAttribute('data-item-id'))) {
+          btn.disabled = true;
+          btn.dataset.pendingReview = 'true';
+        }
         btn.addEventListener('click', () => handleReviewClick(btn, 'valid'));
       });
       container.querySelectorAll('.btn-mark-cl-invalid').forEach(btn => {
+        if (pendingChecklistReviews.has(btn.getAttribute('data-item-id'))) {
+          btn.disabled = true;
+          btn.dataset.pendingReview = 'true';
+        }
         btn.addEventListener('click', () => handleReviewClick(btn, 'invalid'));
       });
 
@@ -805,22 +826,16 @@
     }
 
     async function loadStaffUsers() {
-      if ((!hasRole('admin') && !hasRole('manager')) || !window.pmfApi?.hasPermission('user.manage')) return;
+      if (!hasRole('admin') && !hasRole('manager')) return;
       try {
-        const res = await window.pmfApi.getUsers({ pageSize: 100 });
+        const res = await window.pmfApi.getRegistrationAssignees();
         const list = Array.isArray(res?.data) ? res.data : [];
         staffUsers = list;
-
-        const regUsers = list.filter(u => {
-          const roles = Array.isArray(u.roles) ? u.roles : (u.role ? [u.role] : []);
-          return roles.some(r => window.pmfApi.normalizeRole(r) === 'dangky');
-        });
-        const displayUsers = regUsers.length > 0 ? regUsers : list;
 
         const sel = document.getElementById('api-assign-user-select');
         if (!sel) return;
         sel.innerHTML = '<option value="">-- Chọn nhân viên đăng ký --</option>';
-        displayUsers.forEach(u => {
+        list.forEach(u => {
           const opt = document.createElement('option');
           opt.value = u.id;
           const name = u.fullName || u.full_name || u.username || u.id;
@@ -828,8 +843,13 @@
           opt.textContent = `${name}${username}`;
           sel.appendChild(opt);
         });
+        const assignedTo = activeCaseData?.assignedTo || activeCaseData?.assigned_to || '';
+        if (assignedTo) {
+          sel.value = assignedTo;
+          renderCaseControls();
+        }
       } catch (_err) {
-        // Non-fatal if current role cannot list all users; manual ID input remains available
+        // Non-fatal; manual ID input remains available
       }
     }
 

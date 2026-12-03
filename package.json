@@ -7,7 +7,11 @@
     "test": "node --test tests/*.test.js",
     "cleanup:profile-avatars": "node scripts/cleanup-profile-avatars.js",
     "expire:vehicle-holds": "node scripts/expire-vehicle-holds.js",
-    "worker:vehicle-holds": "node scripts/expire-vehicle-holds.js --watch"
+    "worker:vehicle-holds": "node scripts/expire-vehicle-holds.js --watch",
+    "test:production:api": "node --test tests-production/api/*.test.js",
+    "test:production:ui": "playwright test --config=playwright.production.config.cjs",
+    "test:production:ui:list": "playwright test --config=playwright.production.config.cjs --list",
+    "test:production:report": "playwright show-report"
   },
   "engines": {
     "node": ">=24 <27"
@@ -18,5 +22,8 @@
     "ejs": "^7.0.2",
     "express": "^5.3.0",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }

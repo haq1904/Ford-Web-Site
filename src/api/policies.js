@@ -1,4 +1,4 @@
-const { ApiError } = require('../shared/errors');
+const { ApiError, invalid } = require('../shared/errors');
 const { checkHandoverConditions } = require('../modules/handovers/readiness');
 const { createRegistrationWorkflowPolicy } = require('../modules/registration/workflow-policy');
 const financeWorkflow = require('../modules/finance/workflow-policy');
@@ -532,9 +532,28 @@ function createPolicies({ db, authStore, overrides = {} }) {
         const ctx = await ctxLoader.forActor(actor);
         return hasAnyRole(ctx, ['admin']) || (ctx.roleSet.has('sale') && order.sale_id === ctx.userId);
       },
-      canAssign: async (actor, row) => {
+      canListAssignees: async actor => {
         const ctx = await ctxLoader.forActor(actor);
-        return registrationWorkflow.canEditCase(row) && hasAnyRole(ctx, ['admin', 'manager']);
+        return hasAnyRole(ctx, ['admin', 'manager']);
+      },
+      canAssign: async (actor, row, assignedTo, client) => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (!registrationWorkflow.canEditCase(row) || !hasAnyRole(ctx, ['admin', 'manager'])) return false;
+        if (assignedTo === undefined) return true;
+        const q = client && typeof client.query === 'function' ? client : db;
+        const { rows } = await q.query(
+          `SELECT u.is_active, LOWER(r.code) AS role_code
+           FROM public.users u
+           LEFT JOIN public.user_roles ur ON ur.user_id = u.id
+           LEFT JOIN public.roles r ON r.id = ur.role_id
+           WHERE u.id = $1`,
+          [assignedTo]
+        );
+        const isValidAssignee = rows.length > 0 && rows[0].is_active === true && rows.some(r => ROLE_ALIASES[r.role_code] === 'registration');
+        if (!isValidAssignee) {
+          throw invalid('assignedTo', 'Người được phân công phải là nhân viên hoạt động thuộc vai trò Đăng ký.');
+        }
+        return true;
       },
       canUpdateResult: async (actor, row) => {
         const ctx = await ctxLoader.forActor(actor);

@@ -17,6 +17,16 @@ function createRegistrationStore(db){
    const rows=(await db.query(`SELECT rc.* ${from} ORDER BY rc.created_at ${query.sort.startsWith('-')?'DESC':'ASC'},rc.id LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,query.pageSize,query.offset])).rows;
    return {total,rows};
   },
+  async listAssignees(){
+   return (await db.query(
+    `SELECT DISTINCT u.id, u.username, u.full_name
+     FROM public.users u
+     JOIN public.user_roles ur ON ur.user_id = u.id
+     JOIN public.roles r ON r.id = ur.role_id
+     WHERE u.is_active = true AND LOWER(r.code) IN ('dangky', 'registration')
+     ORDER BY u.full_name ASC, u.username ASC`
+   )).rows;
+  },
   async create(client,orderId,note){try{return (await client.query('INSERT INTO public.registration_cases(order_id,status,note) VALUES ($1,$2,$3) RETURNING *',[orderId,'pending',note])).rows[0];}catch(e){if(e.code==='23505'&&e.constraint==='registration_cases_order_id_key')throw new ApiError(409,'CONFLICT','Don da co ho so dang ky.');throw e;}},
   async update(client,id,fields){const mapping={assignedTo:'assigned_to',status:'status',estimatedCompletionDate:'estimated_completion_date',licensePlate:'license_plate',resultFileId:'result_file_id',note:'note'};const keys=Object.keys(fields);return (await client.query(`UPDATE public.registration_cases SET ${keys.map((k,i)=>`${mapping[k]}=$${i+2}`).join(', ')} WHERE id=$1 RETURNING *`,[id,...keys.map(k=>fields[k])])).rows[0];},
   async getItem(client,id,lock=false){return (await client.query(`SELECT * FROM public.registration_checklist_items WHERE id=$1${lock?' FOR UPDATE':''}`,[id])).rows[0]||null;},

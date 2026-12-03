@@ -298,7 +298,7 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
       eventType: String(event?.eventType || 'system.event').slice(0, 100),
       eventKey: String(event?.eventKey || randomUUID()).slice(0, 150),
       recipients: Array.isArray(event?.recipients) ? event.recipients : [],
-      title: sanitizeNotificationText(event?.title || 'Thong bao he thong', 255) || 'Thong bao he thong',
+      title: sanitizeNotificationText(event?.title || 'Thông báo hệ thống', 255) || 'Thông báo hệ thống',
       body: event?.body !== undefined && event?.body !== null ? sanitizeNotificationText(event.body, 1000) : null,
       targetType: event?.targetType ?? null,
       targetId: event?.targetId ?? null,
@@ -350,22 +350,22 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
 
     if (kind === 'vehicle_hold.expired' && UUID_RE.test(event.saleId || '')) {
       return { eventType: kind, eventKey: `vehicle_hold.expired:${event.hold.id}`, recipients: [event.saleId],
-        title: 'Het thoi han giu xe', body: 'Thoi gian giu xe da het. Neu khach da dua tien, hay yeu cau kiem tra va hoan tien.',
+        title: 'Hết thời hạn giữ xe', body: 'Thời gian giữ xe đã hết. Nếu khách đã đưa tiền, hãy yêu cầu kiểm tra và hoàn tiền.',
         targetType: event.orderId ? 'order' : null, targetId: event.orderId || null };
     }
 
     if (kind === 'loan.rejected') {
       const order = await loadOrder(event.orderId);
       if (!order) return null;
-      return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients:[order.sale_id],title:'Ho so vay bi tu choi',
-        body:'Don da huy. Neu co tien da nop, hay yeu cau kiem tra va hoan tien.',targetType:'order',targetId:order.id};
+      return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients:[order.sale_id],title:'Hồ sơ vay bị từ chối',
+        body:'Đơn đã hủy. Nếu có tiền đã nộp, hãy yêu cầu kiểm tra và hoàn tiền.',targetType:'order',targetId:order.id};
     }
 
     if (['ford_procurement.submitted','ford_procurement.approved','ford_procurement.rejected'].includes(kind)) {
       const recipients=kind==='ford_procurement.submitted'?await activeUsersByRoles(client,['manager','quanly']):[event.requestedBy].filter(x=>UUID_RE.test(x||''));
       if(!recipients.length)return null;
-      return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients,title:kind==='ford_procurement.submitted'?'Phieu dat xe cho duyet':kind==='ford_procurement.approved'?'Phieu dat xe da duyet':'Phieu dat xe bi tu choi',
-        body:kind==='ford_procurement.rejected'?sanitizeNotificationText(event.reason,400):'Vui long xem chi tiet phieu dat xe.',targetType:'ford_order',targetId:event.requestId};
+      return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients,title:kind==='ford_procurement.submitted'?'Phiếu đặt xe chờ duyệt':kind==='ford_procurement.approved'?'Phiếu đặt xe đã duyệt':'Phiếu đặt xe bị từ chối',
+        body:kind==='ford_procurement.rejected'?sanitizeNotificationText(event.reason,400):'Vui lòng xem chi tiết phiếu đặt xe.',targetType:'ford_order',targetId:event.requestId};
     }
 
     if (kind === 'order.submitted' || kind === 'order.approval.approve' || kind === 'order.approval.reject') {
@@ -376,18 +376,18 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         : event.stepNo === 1 ? await activeUsersByRoles(client, ['admin'])
         : event.stepNo === 2 ? await activeUsersByRoles(client, ['manager','quanly']) : [order.sale_id];
       if (!recipients.length) return null;
-      let body = kind === 'order.approval.reject' ? sanitizeNotificationText(event.reason, 400) : 'Vui long xem chi tiet don hang.';
+      let body = kind === 'order.approval.reject' ? sanitizeNotificationText(event.reason, 400) : 'Vui lòng xem chi tiết đơn hàng.';
       if (kind === 'order.approval.reject') {
         const payRes = await client.query(
           "SELECT 1 FROM public.payment_requests WHERE order_id = $1 AND status IN ('pending', 'confirmed') LIMIT 1",
           [order.id]
         );
         if (payRes.rowCount > 0) {
-          body = `${body} Don hang da co khoan tien; hay doi soat va tao yeu cau hoan tien.`.trim();
+          body = `${body} Đơn hàng đã có khoản tiền; hãy đối soát và tạo yêu cầu hoàn tiền.`.trim();
         }
       }
       return {eventType:kind,eventKey:`${kind}:${event.orderId}:${event.stepNo || 0}`,recipients,
-        title:kind==='order.submitted'?'Don hang cho duyet':kind==='order.approval.reject'?'Don hang bi tu choi':'Cap nhat duyet don',
+        title:kind==='order.submitted'?'Đơn hàng chờ duyệt':kind==='order.approval.reject'?'Đơn hàng bị từ chối':'Cập nhật duyệt đơn',
         body,targetType:'order',targetId:order.id};
     }
 
@@ -398,8 +398,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: kind,
         eventKey: `${kind}:${event.proposal?.id || event.orderId || randomUUID()}`,
         recipients,
-        title: 'De xuat phan bo xe moi',
-        body: 'Co de xuat phan bo xe theo thu tu cho duyet.',
+        title: 'Đề xuất phân bổ xe mới',
+        body: 'Có đề xuất phân bổ xe theo thứ tự chờ duyệt.',
         targetType: 'order',
         targetId: event.orderId || null,
       };
@@ -412,8 +412,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: kind,
         eventKey: `${kind}:${event.exception?.id || event.proposal?.id || randomUUID()}`,
         recipients,
-        title: 'Yeu cau duyet ngoai le phan bo xe',
-        body: sanitizeNotificationText(event.reason || event.exception?.reason || 'Admin gui yeu cau phan bo ngoai thu tu.', 400),
+        title: 'Yêu cầu duyệt ngoại lệ phân bổ xe',
+        body: sanitizeNotificationText(event.reason || event.exception?.reason || 'Admin gửi yêu cầu phân bổ ngoài thứ tự.', 400),
         targetType: 'order',
         targetId: event.orderId || null,
       };
@@ -428,10 +428,10 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: kind,
         eventKey: `${kind}:${event.exception?.id || event.proposal?.id || randomUUID()}`,
         recipients,
-        title: isApproved ? 'Da duyet ngoai le phan bo xe' : 'Tu choi ngoai le phan bo xe',
+        title: isApproved ? 'Đã duyệt ngoại lệ phân bổ xe' : 'Từ chối ngoại lệ phân bổ xe',
         body: isApproved
-          ? 'Giam doc da duyet ngoai le; Admin co the tien hanh phan bo xe.'
-          : (rejectReason ? sanitizeNotificationText(rejectReason, 400) : 'Giam doc da tu choi ngoai le phan bo xe.'),
+          ? 'Giám đốc đã duyệt ngoại lệ; Admin có thể tiến hành phân bổ xe.'
+          : (rejectReason ? sanitizeNotificationText(rejectReason, 400) : 'Giám đốc đã từ chối ngoại lệ phân bổ xe.'),
         targetType: 'order',
         targetId: event.orderId || null,
       };
@@ -444,8 +444,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: kind,
         eventKey: `${kind}:${event.proposal?.id || event.orderId || randomUUID()}`,
         recipients,
-        title: 'Don hang cho Giam doc duyet',
-        body: 'Admin da phan bo xe va duyet don; cho Giam doc duyet.',
+        title: 'Đơn hàng chờ Giám đốc duyệt',
+        body: 'Admin đã phân bổ xe và duyệt đơn; chờ Giám đốc duyệt.',
         targetType: 'order',
         targetId: event.orderId || null,
       };
@@ -457,8 +457,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
       const recipients = kind === 'order_deletion.requested' ? await activeUsersByRoles(client, ['manager','quanly']) : [order.sale_id];
       if (!recipients.length) return null;
       return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients,
-        title:kind==='order_deletion.requested'?'Yeu cau xoa don moi':kind==='order_deletion.approved'?'Yeu cau xoa don da duyet':'Yeu cau xoa don bi tu choi',
-        body:kind==='order_deletion.rejected'?sanitizeNotificationText(event.reason,400):'Vui long xem chi tiet don hang va doi soat tien neu co.',targetType:'order',targetId:order.id};
+        title:kind==='order_deletion.requested'?'Yêu cầu xóa đơn mới':kind==='order_deletion.approved'?'Yêu cầu xóa đơn đã duyệt':'Yêu cầu xóa đơn bị từ chối',
+        body:kind==='order_deletion.rejected'?sanitizeNotificationText(event.reason,400):'Vui lòng xem chi tiết đơn hàng và đối soát tiền nếu có.',targetType:'order',targetId:order.id};
     }
 
     if (['refund.requested','refund.approved','refund.rejected','refund.completed'].includes(kind)) {
@@ -467,8 +467,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
       const recipients = kind === 'refund.requested' ? await activeUsersByRoles(client, ['manager','quanly'])
         : kind === 'refund.approved' ? await activeUsersByRoles(client, ['accountant','ketoan']) : [order.sale_id];
       if (!recipients.length) return null;
-      const titles = { 'refund.requested':'Yeu cau hoan tien moi', 'refund.approved':'Yeu cau hoan tien da duyet', 'refund.rejected':'Yeu cau hoan tien bi tu choi', 'refund.completed':'Da xac nhan hoan tien' };
-      return { eventType:kind, eventKey:`${kind}:${event.entityId}`, recipients, title:titles[kind], body:kind==='refund.rejected' ? sanitizeNotificationText(event.reason, 400) : 'Vui long xem chi tiet trong don hang.', targetType:'order', targetId:order.id };
+      const titles = { 'refund.requested':'Yêu cầu hoàn tiền mới', 'refund.approved':'Yêu cầu hoàn tiền đã duyệt', 'refund.rejected':'Yêu cầu hoàn tiền bị từ chối', 'refund.completed':'Đã xác nhận hoàn tiền' };
+      return { eventType:kind, eventKey:`${kind}:${event.entityId}`, recipients, title:titles[kind], body:kind==='refund.rejected' ? sanitizeNotificationText(event.reason, 400) : 'Vui lòng xem chi tiết trong đơn hàng.', targetType:'order', targetId:order.id };
     }
 
     if (kind === 'payment.requested') {
@@ -479,8 +479,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: 'payment.requested',
         eventKey: `payment.requested:${event.paymentId || randomUUID()}`,
         recipients,
-        title: `Yeu cau thu tien moi (${order.order_code})`,
-        body: `Don ${order.order_code} co yeu cau thu tien cho Ke toan xac nhan.`,
+        title: `Yêu cầu thu tiền mới (${order.order_code})`,
+        body: `Đơn ${order.order_code} có yêu cầu thu tiền chờ Kế toán xác nhận.`,
         targetType: 'order',
         targetId: order.id,
       };
@@ -501,10 +501,10 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: kind,
         eventKey: `${kind}:${event.paymentId || randomUUID()}`,
         recipients: [order.sale_id],
-        title: kind === 'payment.confirm' ? `Da xac nhan thu tien (${order.order_code})` : `Tu choi yeu cau thu tien (${order.order_code})`,
+        title: kind === 'payment.confirm' ? `Đã xác nhận thu tiền (${order.order_code})` : `Từ chối yêu cầu thu tiền (${order.order_code})`,
         body: kind === 'payment.confirm'
-          ? `Don ${order.order_code}: Ke toan da xac nhan khoan thu.`
-          : `Don ${order.order_code}: Ke toan da tu choi${reasonText ? ` — Ly do: ${sanitizeNotificationText(reasonText, 400)}` : '.'}`,
+          ? `Đơn ${order.order_code}: Kế toán đã xác nhận khoản thu.`
+          : `Đơn ${order.order_code}: Kế toán đã từ chối${reasonText ? ` — Lý do: ${sanitizeNotificationText(reasonText, 400)}` : '.'}`,
         targetType: 'order',
         targetId: order.id,
       };
@@ -520,10 +520,10 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: kind,
         eventKey: `${kind}:${reqId}`,
         recipients,
-        title: kind === 'allocation_request.created' ? `Yeu cau giu xe moi (${order.order_code})` : `Huy yeu cau giu xe (${order.order_code})`,
+        title: kind === 'allocation_request.created' ? `Yêu cầu giữ xe mới (${order.order_code})` : `Hủy yêu cầu giữ xe (${order.order_code})`,
         body: kind === 'allocation_request.created'
-          ? `Don ${order.order_code} gui yeu cau giu xe / phan bo VIN.`
-          : `Don ${order.order_code} da huy yeu cau giu xe.`,
+          ? `Đơn ${order.order_code} gửi yêu cầu giữ xe / phân bổ VIN.`
+          : `Đơn ${order.order_code} đã hủy yêu cầu giữ xe.`,
         targetType: 'order',
         targetId: order.id,
       };
@@ -542,10 +542,10 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: kind,
         eventKey: `${kind}:${reqId}`,
         recipients,
-        title: kind === 'allocation_request.approved' ? `Da phan bo VIN (${order.order_code})` : `Tu choi giu xe (${order.order_code})`,
+        title: kind === 'allocation_request.approved' ? `Đã phân bổ VIN (${order.order_code})` : `Từ chối giữ xe (${order.order_code})`,
         body: kind === 'allocation_request.approved'
-          ? `Don ${order.order_code} da duoc phan bo xe${vin ? ` VIN ${vin}` : ''}.`
-          : `Don ${order.order_code} bi tu choi giu xe${reason ? ` — Ly do: ${sanitizeNotificationText(reason, 400)}` : '.'}`,
+          ? `Đơn ${order.order_code} đã được phân bổ xe${vin ? ` VIN ${vin}` : ''}.`
+          : `Đơn ${order.order_code} bị từ chối giữ xe${reason ? ` — Lý do: ${sanitizeNotificationText(reason, 400)}` : '.'}`,
         targetType: 'order',
         targetId: order.id,
       };
@@ -569,8 +569,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
           eventType: 'approval.requested',
           eventKey: `approval.requested:${appRow.id}`,
           recipients,
-          title: `Yeu cau phe duyet ngoai le (${appRow.request_type})`,
-          body: sanitizeNotificationText(appRow.reason || 'Co yeu cau ngoai le moi cho Quan ly xu ly.', 400),
+          title: `Yêu cầu phê duyệt ngoại lệ (${appRow.request_type})`,
+          body: sanitizeNotificationText(appRow.reason || 'Có yêu cầu ngoại lệ mới chờ Quản lý xử lý.', 400),
           targetType,
           targetId,
         };
@@ -581,10 +581,10 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: kind,
         eventKey: `${kind}:${appRow.id}`,
         recipients: [appRow.requested_by],
-        title: approved ? `Da duyet ngoai le (${appRow.request_type})` : `Tu choi ngoai le (${appRow.request_type})`,
+        title: approved ? `Đã duyệt ngoại lệ (${appRow.request_type})` : `Từ chối ngoại lệ (${appRow.request_type})`,
         body: appRow.decision_reason
           ? sanitizeNotificationText(appRow.decision_reason, 400)
-          : (approved ? 'Quan ly da phe duyet yeu cau ngoai le.' : 'Quan ly da tu choi yeu cau ngoai le.'),
+          : (approved ? 'Quản lý đã phê duyệt yêu cầu ngoại lệ.' : 'Quản lý đã từ chối yêu cầu ngoại lệ.'),
         targetType,
         targetId,
       };
@@ -600,8 +600,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
           eventType: 'invoice.requested',
           eventKey: `invoice.requested:${event.entityId || randomUUID()}`,
           recipients,
-          title: `De nghi xuat hoa don moi (${order.order_code})`,
-          body: `Don ${order.order_code} co de nghi ghi nhan hoa don GTGT.`,
+          title: `Đề nghị xuất hóa đơn mới (${order.order_code})`,
+          body: `Đơn ${order.order_code} có đề nghị ghi nhận hóa đơn GTGT.`,
           targetType: 'order',
           targetId: order.id,
         };
@@ -617,13 +617,13 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
           eventKey: `${kind}:${event.entityId || randomUUID()}`,
           recipients: [order.sale_id],
           title: kind === 'invoice.complete'
-            ? `Da ghi nhan hoa don GTGT (${order.order_code})`
+            ? `Đã ghi nhận hóa đơn GTGT (${order.order_code})`
             : kind === 'invoice.request-more'
-              ? `Hoa don can bo sung (${order.order_code})`
-              : `Tu choi de nghi hoa don (${order.order_code})`,
+              ? `Hóa đơn cần bổ sung (${order.order_code})`
+              : `Từ chối đề nghị hóa đơn (${order.order_code})`,
           body: noteReason
             ? sanitizeNotificationText(noteReason, 400)
-            : `Cap nhat de nghi hoa don cho don ${order.order_code}.`,
+            : `Cập nhật đề nghị hóa đơn cho đơn ${order.order_code}.`,
           targetType: 'order',
           targetId: order.id,
         };
@@ -639,8 +639,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         eventType: 'registration.assigned',
         eventKey: `registration.assigned:${event.entityId || order.id}`,
         recipients,
-        title: `Phan cong ho so dang ky (${order.order_code})`,
-        body: `Ho so dang ky xe cho don ${order.order_code} da duoc phan cong.`,
+        title: `Phân công hồ sơ đăng ký (${order.order_code})`,
+        body: `Hồ sơ đăng ký xe cho đơn ${order.order_code} đã được phân công.`,
         targetType: 'order',
         targetId: order.id,
       };

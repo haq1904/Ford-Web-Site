@@ -1555,8 +1555,8 @@
           const payKey = window.pmfApi.createIntentKey(`create-payment:${created.id}`, payPayload);
           await window.pmfApi.createPaymentRequest(created.id, payPayload, payKey);
         } catch (payErr) {
-          const warnMsg = `Đã lưu đơn nháp nhưng chưa tạo được phiếu thu ban đầu: ${window.pmfApi.formatApiError(payErr)}. Vui lòng tạo lại trong trang Chi tiết đơn.`;
-          showToast(warnMsg, 'warning', 'Đơn đã lưu — cần lập lại phiếu thu');
+          const warnMsg = `Đã lưu đơn nháp nhưng chưa xác định được kết quả tạo phiếu thu: ${window.pmfApi.formatApiError(payErr)}. Vui lòng kiểm tra phiếu thu trong trang Chi tiết đơn trước khi thử lại.`;
+          showToast(warnMsg, 'warning', 'Đơn đã lưu — cần kiểm tra phiếu thu');
           setTimeout(() => {
             window.location.href = `/orders/${encodeURIComponent(created.id)}`;
           }, 900);
@@ -1566,16 +1566,13 @@
 
       window.location.href = `/orders/${encodeURIComponent(created.id)}`;
     } catch (err) {
-      if (err && err.code === 'IDEMPOTENCY_CONFLICT') {
-        window.pmfApi.clearIntentKey('create-order');
-        window.pmfApi.clearIntentKey('create-customer');
-      }
       if (err && err.details && err.details.length > 0) {
         mapServerErrors(err.details);
       }
       if (submitBtn) submitBtn.disabled = false;
       const msg = err && err.code ? window.pmfApi.formatApiError(err) : (err.message || 'Không thể tạo đơn hàng.');
       showToast(msg, 'error', 'Không thể tạo đơn hàng');
+      return false;
     }
   }
 
@@ -1607,7 +1604,7 @@
         : 'Xác nhận khởi tạo đơn chờ xe (chưa gán xe cụ thể)?',
       confirmText: 'Lưu đơn hàng nháp',
       onConfirm: function () {
-        executeRealOrderCreation();
+        return executeRealOrderCreation();
       }
     });
   }

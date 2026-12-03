@@ -293,7 +293,7 @@
 
     function makeIntentKey(action, entityId, payload) {
       if (window.pmfApi && typeof window.pmfApi.createIntentKey === 'function') {
-        return window.pmfApi.createIntentKey(action, entityId, payload);
+        return window.pmfApi.createIntentKey(`${action}:${entityId}`, payload);
       }
       const raw = JSON.stringify({ action, entityId, payload: payload || null });
       let hash = 0;

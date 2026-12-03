@@ -35,6 +35,22 @@ function loadClient({ fetchImpl, eventSourceImpl } = {}) {
   return windowObj;
 }
 
+test('approval intent includes the entity, payload and ETag', () => {
+  const win = loadClient();
+  const source = fs.readFileSync(path.join(__dirname, '..', 'views', 'management', 'approvals.ejs'), 'utf8');
+  const start = source.indexOf('    function makeIntentKey(');
+  const end = source.indexOf('\n    function showBanner(', start);
+  assert.ok(start >= 0 && end > start);
+  const makeIntentKey = vm.runInNewContext(`${source.slice(start, end)}\nmakeIntentKey`, { window: win });
+  const first = makeIntentKey('approve', '1', { reason: 'a', etag: 'v1' });
+  assert.equal(first, makeIntentKey('approve', '1', { reason: 'a', etag: 'v1' }));
+  assert.notEqual(first, makeIntentKey('approve', '1', { reason: 'b', etag: 'v1' }));
+  assert.notEqual(first, makeIntentKey('approve', '1', { reason: 'a', etag: 'v2' }));
+  assert.notEqual(first, makeIntentKey('approve', '2', { reason: 'a', etag: 'v1' }));
+  win.pmfApi.clearIntentKey('approve:1');
+  assert.notEqual(first, makeIntentKey('approve', '1', { reason: 'a', etag: 'v1' }));
+});
+
 test('pmfApi attaches credentials, X-CSRF-Token, If-Match, and Idempotency-Key UUID v4', async () => {
   const calls = [];
   const win = loadClient({

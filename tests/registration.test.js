@@ -2,6 +2,7 @@ const test=require('node:test');const assert=require('node:assert/strict');
 const {createRegistrationService}=require('../src/modules/registration/service');
 const {createRegistrationRouter}=require('../src/modules/registration/router');
 const {createRegistrationWriter}=require('../src/modules/registration/writer');
+const {createPolicies}=require('../src/api/policies');
 const {Duplex}=require('node:stream');const http=require('node:http');const express=require('express');
 const id='6fc0fbdd-f57e-43ad-b3e5-d4249022030f', orderId='6fc0fbdd-f57e-43ad-b3e5-d4249022030d', fileId='6fc0fbdd-f57e-43ad-b3e5-d4249022030c';
 const actor={id:'6fc0fbdd-f57e-43ad-b3e5-d4249022030e'};
@@ -92,4 +93,64 @@ test('router requires authentication and CSRF before creating a registration cas
  assert.equal(state.audits,0);
  const result=await request(app,'POST',url,{}, {authorization:'yes','x-csrf-token':'ok','idempotency-key':id});
  assert.equal(result.status,201);assert.match(result.raw,/Location: \/api\/v1\/registration-cases\//i);assert.equal(state.audits,1);
+});
+test('registration assignees fails closed and routes before :id',async()=>{
+ const {policy,service}=setup();
+ await assert.rejects(service.assignees(actor),e=>e.status===403);
+ policy.canListAssignees=async()=>false;
+ await assert.rejects(service.assignees(actor),e=>e.status===403);
+ policy.canListAssignees=async()=>true;
+ const emptyRes=await service.assignees(actor);
+ assert.deepEqual(emptyRes,{data:[]});
+
+ const regUserId='6fc0fbdd-f57e-43ad-b3e5-d42490220311';
+ const app=express();app.use(express.json());
+ const authenticate=(req,_res,next)=>{req.auth={user:actor};next();};
+ const csrf=(_req,_res,next)=>next();
+ const store={client:{},get:async()=>null,order:async()=>null,list:async()=>({rows:[],total:0}),listAssignees:async()=>[{id:regUserId,username:'dangky',full_name:'Đăng ký thử nghiệm'}],create:async()=>null,update:async()=>null,getItem:async()=>null,listItems:async()=>({rows:[],total:0}),createItem:async()=>null,updateItem:async()=>null};
+ const svc=createRegistrationService({store,policy,files:{canLink:async()=>false},audit:async()=>{},write:async(_d,fn)=>fn({})});
+ app.use(createRegistrationRouter({service:svc,authenticate,verifyCsrf:csrf}));
+ app.use((err,_req,res,_next)=>res.status(err.status||500).json({code:err.code}));
+ const res=await request(app,'GET','/registration-cases/assignees');
+ assert.equal(res.status,200);
+ const jsonBody=res.raw.split('\r\n\r\n').slice(1).join('\r\n\r\n');
+ assert.deepEqual(JSON.parse(jsonBody),{data:[{id:regUserId,username:'dangky',fullName:'Đăng ký thử nghiệm'}]});
+});
+test('policies.registration.canAssign enforces active dangky role and canListAssignees restricts to admin/manager',async()=>{
+ const ADMIN_ID='11111111-1111-4111-8111-111111111111';
+ const MANAGER_ID='22222222-2222-4222-8222-222222222222';
+ const SALE_ID='33333333-3333-4333-8333-333333333333';
+ const KETOAN_ID='44444444-4444-4444-8444-444444444444';
+ const DANGKY_ID='55555555-5555-4555-8555-555555555555';
+ const INACTIVE_DANGKY_ID='66666666-6666-4666-8666-666666666666';
+ const users=new Map([
+  [ADMIN_ID,{isActive:true,roles:['admin']}],
+  [MANAGER_ID,{isActive:true,roles:['quanly']}],
+  [SALE_ID,{isActive:true,roles:['sale']}],
+  [KETOAN_ID,{isActive:true,roles:['ketoan']}],
+  [DANGKY_ID,{isActive:true,roles:['dangky']}],
+  [INACTIVE_DANGKY_ID,{isActive:false,roles:['dangky']}],
+ ]);
+ const db={
+  async query(_sql,params){
+   const u=users.get(params?.[0]);
+   if(!u)return {rows:[],rowCount:0};
+   return {rows:u.roles.map(r=>({is_active:u.isActive,role_code:r})),rowCount:u.roles.length};
+  },
+ };
+ const authStore={async getRolesAndPermissions(uid){return {roles:users.get(uid)?.roles||[],permissions:[]};}};
+ const policies=createPolicies({db,authStore});
+
+ assert.equal(await policies.registration.canListAssignees({id:ADMIN_ID}),true);
+ assert.equal(await policies.registration.canListAssignees({id:MANAGER_ID}),true);
+ assert.equal(await policies.registration.canListAssignees({id:SALE_ID}),false);
+ assert.equal(await policies.registration.canListAssignees({id:KETOAN_ID}),false);
+ assert.equal(await policies.registration.canListAssignees({id:DANGKY_ID}),false);
+
+ const openCase={id,status:'pending'};
+ assert.equal(await policies.registration.canAssign({id:ADMIN_ID},openCase),true);
+ assert.equal(await policies.registration.canAssign({id:ADMIN_ID},openCase,DANGKY_ID),true);
+ await assert.rejects(policies.registration.canAssign({id:ADMIN_ID},openCase,SALE_ID),e=>e.status===422&&e.code==='VALIDATION_ERROR');
+ await assert.rejects(policies.registration.canAssign({id:ADMIN_ID},openCase,INACTIVE_DANGKY_ID),e=>e.status===422&&e.code==='VALIDATION_ERROR');
+ await assert.rejects(policies.registration.canAssign({id:ADMIN_ID},openCase,'77777777-7777-4777-8777-777777777777'),e=>e.status===422&&e.code==='VALIDATION_ERROR');
 });

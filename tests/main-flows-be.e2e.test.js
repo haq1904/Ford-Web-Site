@@ -1679,7 +1679,7 @@ test('Main BE E2E: All 6 core workflows against real wired createApiRouter (no e
     // Verify order.approval.reject notification includes refund reminder
     const rejNotif = getState().notifications.find(n => n.recipient_id === IDS.sale && n.event_type === 'order.approval.reject' && n.target_id === o2b.body.data.id);
     assert.ok(rejNotif);
-    assert.match(rejNotif.body, /hoan tien/i);
+    assert.match(rejNotif.body, /hoàn tiền/i);
 
     // 2c. Manager rejection (step 3) also cancels & releases vehicle
     const h2c = await call('sale', 'POST', `/api/v1/vehicles/${IDS.v2}/holds`, {});

@@ -736,14 +736,14 @@ test('adapters.buildDomainNotification handles order.approval.reject payment war
   await adapters.recordEvents(client, { type: 'order.approval.reject', actor: MANAGER, orderId: ORDER_1, stepNo: 3, reason: 'Khong du dieu kien' });
   const rejectWithPay = inserted.at(-1);
   assert.equal(rejectWithPay.recipientId, SALE_1);
-  assert.equal(rejectWithPay.body, 'Khong du dieu kien Don hang da co khoan tien; hay doi soat va tao yeu cau hoan tien.');
+  assert.equal(rejectWithPay.body, 'Khong du dieu kien Đơn hàng đã có khoản tiền; hãy đối soát và tạo yêu cầu hoàn tiền.');
 
   // 3. vehicle_proposal.created -> admin
   await adapters.recordEvents(client, { type: 'vehicle_proposal.created', actor: ADMIN, proposal: { id: PROPOSAL_1 }, orderId: ORDER_1 });
   const vpCreated = inserted.at(-1);
   assert.equal(vpCreated.recipientId, ADMIN);
-  assert.equal(vpCreated.title, 'De xuat phan bo xe moi');
-  assert.equal(vpCreated.body, 'Co de xuat phan bo xe theo thu tu cho duyet.');
+  assert.equal(vpCreated.title, 'Đề xuất phân bổ xe mới');
+  assert.equal(vpCreated.body, 'Có đề xuất phân bổ xe theo thứ tự chờ duyệt.');
   assert.equal(vpCreated.targetType, 'order');
   assert.equal(vpCreated.targetId, ORDER_1);
 
@@ -751,7 +751,7 @@ test('adapters.buildDomainNotification handles order.approval.reject payment war
   await adapters.recordEvents(client, { type: 'vehicle_proposal.exception_requested', actor: ADMIN, proposal: { id: PROPOSAL_1 }, exception: { id: EXCEPTION_1 }, orderId: ORDER_1, reason: 'Uu tien giao gap' });
   const vpExReq = inserted.at(-1);
   assert.equal(vpExReq.recipientId, MANAGER);
-  assert.equal(vpExReq.title, 'Yeu cau duyet ngoai le phan bo xe');
+  assert.equal(vpExReq.title, 'Yêu cầu duyệt ngoại lệ phân bổ xe');
   assert.equal(vpExReq.body, 'Uu tien giao gap');
   assert.equal(vpExReq.targetType, 'order');
   assert.equal(vpExReq.targetId, ORDER_1);
@@ -760,7 +760,7 @@ test('adapters.buildDomainNotification handles order.approval.reject payment war
   await adapters.recordEvents(client, { type: 'vehicle_proposal.exception_approved', actor: MANAGER, proposal: { id: PROPOSAL_1 }, exception: { id: EXCEPTION_1 }, orderId: ORDER_1 });
   const vpExApp = inserted.at(-1);
   assert.equal(vpExApp.recipientId, ADMIN);
-  assert.equal(vpExApp.title, 'Da duyet ngoai le phan bo xe');
+  assert.equal(vpExApp.title, 'Đã duyệt ngoại lệ phân bổ xe');
   assert.equal(vpExApp.targetType, 'order');
   assert.equal(vpExApp.targetId, ORDER_1);
 
@@ -768,7 +768,7 @@ test('adapters.buildDomainNotification handles order.approval.reject payment war
   await adapters.recordEvents(client, { type: 'vehicle_proposal.exception_rejected', actor: MANAGER, proposal: { id: PROPOSAL_1 }, exception: { id: EXCEPTION_1 }, orderId: ORDER_1, reason: 'Khong hop ly' });
   const vpExRej = inserted.at(-1);
   assert.equal(vpExRej.recipientId, ADMIN);
-  assert.equal(vpExRej.title, 'Tu choi ngoai le phan bo xe');
+  assert.equal(vpExRej.title, 'Từ chối ngoại lệ phân bổ xe');
   assert.equal(vpExRej.body, 'Khong hop ly');
   assert.equal(vpExRej.targetType, 'order');
   assert.equal(vpExRej.targetId, ORDER_1);
@@ -777,8 +777,8 @@ test('adapters.buildDomainNotification handles order.approval.reject payment war
   await adapters.recordEvents(client, { type: 'vehicle_proposal.approved', actor: ADMIN, proposal: { id: PROPOSAL_1 }, orderId: ORDER_1 });
   const vpApp = inserted.at(-1);
   assert.equal(vpApp.recipientId, MANAGER);
-  assert.equal(vpApp.title, 'Don hang cho Giam doc duyet');
-  assert.equal(vpApp.body, 'Admin da phan bo xe va duyet don; cho Giam doc duyet.');
+  assert.equal(vpApp.title, 'Đơn hàng chờ Giám đốc duyệt');
+  assert.equal(vpApp.body, 'Admin đã phân bổ xe và duyệt đơn; chờ Giám đốc duyệt.');
   assert.equal(vpApp.targetType, 'order');
   assert.equal(vpApp.targetId, ORDER_1);
 });
