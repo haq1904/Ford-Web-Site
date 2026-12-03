@@ -83,24 +83,9 @@
           <span class="pmf-kpi-trend down">Cần xử lý độc lập</span>
         </div>
       </div>
-
-      <div class="pmf-kpi-card" style="display: none;">
-        <div>
-          <div class="pmf-kpi-header">
-            <span class="pmf-kpi-title">Đặt Xe Ford</span>
-            <div class="pmf-kpi-icon" style="background: var(--pmf-success-bg); color: var(--pmf-success);">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-            </div>
-          </div>
-          <div class="pmf-kpi-value" id="kpi-hub-procurement" style="color: var(--pmf-success);"><span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span></div>
-        </div>
-        <div class="pmf-kpi-footer">
-          <span class="pmf-kpi-trend up">Đề nghị đặt hàng Ford</span>
-        </div>
-      </div>
     </div>
 
-    <!-- 2. 6-TAB WORKFLOW HUB -->
+    <!-- 2. 4-TAB WORKFLOW HUB -->
     <div class="pmf-workflow-tabs" id="hub-tabs" role="tablist" aria-label="Hàng chờ phê duyệt nghiệp vụ">
       <button type="button" role="tab" aria-selected="true" class="pmf-workflow-tab active" data-tab="orders" id="tab-orders" hidden style="display: none;">
         <span>1. Duyệt đơn 3 bước</span>
@@ -117,14 +102,6 @@
       <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="refunds" id="tab-refunds" hidden style="display: none;">
         <span>4. Hoàn tiền</span>
         <span class="pmf-tab-badge" id="badge-refunds">0</span>
-      </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="procurement" id="tab-procurement" hidden style="display: none;">
-        <span>5. Tổng hợp đặt xe Ford</span>
-        <span class="pmf-tab-badge" id="badge-procurement">0</span>
-      </button>
-      <button type="button" role="tab" aria-selected="false" class="pmf-workflow-tab" data-tab="other" id="tab-other" hidden style="display: none;">
-        <span>6. Đề xuất khác (Chỉ đọc)</span>
-        <span class="pmf-tab-badge" id="badge-other">0</span>
       </button>
     </div>
 
@@ -221,17 +198,17 @@
 
 <script>
   (function () {
-    const TAB_KEYS = ['orders', 'proposals', 'deletions', 'refunds', 'procurement', 'other'];
+    const TAB_KEYS = ['orders', 'proposals', 'deletions', 'refunds'];
     const state = {
       session: null,
       isAuthenticated: false,
       activeTab: 'orders',
       orderStep: 1,
-      pages: { orders: 1, proposals: 1, deletions: 1, refunds: 1, procurement: 1, other: 1 },
-      totals: { orders: 0, proposals: 0, deletions: 0, refunds: 0, procurement: 0, other: 0 },
-      data: { orders: [], proposals: [], deletions: [], refunds: [], procurement: [], other: [] },
-      tabErrors: { orders: null, proposals: null, deletions: null, refunds: null, procurement: null, other: null },
-      search: { orders: '', proposals: '', deletions: '', refunds: '', procurement: '', other: '' },
+      pages: { orders: 1, proposals: 1, deletions: 1, refunds: 1 },
+      totals: { orders: 0, proposals: 0, deletions: 0, refunds: 0 },
+      data: { orders: [], proposals: [], deletions: [], refunds: [] },
+      tabErrors: { orders: null, proposals: null, deletions: null, refunds: null },
+      search: { orders: '', proposals: '', deletions: '', refunds: '' },
       refundStatusFilter: '',
       variants: [],
       colors: [],
@@ -348,7 +325,7 @@
     function allowedTabs() {
       if (!state.isAuthenticated || !window.pmfApi) return [];
       const c = window.pmfApi.getCapabilities(state.session);
-      return TAB_KEYS.filter(k => ({ orders: c.canReadApprovalsOrders, proposals: c.canReadProposals, deletions: c.canReadDeletions, refunds: c.canReadRefunds, procurement: c.canViewFordOrders, other: c.canReadApprovalsOther })[k]);
+      return TAB_KEYS.filter(k => ({ orders: c.canReadApprovalsOrders, proposals: c.canReadProposals, deletions: c.canReadDeletions, refunds: c.canReadRefunds })[k]);
     }
 
     function syncTabButtons() {
@@ -368,7 +345,6 @@
       const oSub = document.getElementById('kpi-hub-orders-sub');
       const pEl = document.getElementById('kpi-hub-proposals');
       const drEl = document.getElementById('kpi-hub-del-refund');
-      const prEl = document.getElementById('kpi-hub-procurement');
 
       const stepLabel = state.orderStep === 1 ? 'Bước 1 (Kế toán)' : (state.orderStep === 2 ? 'Bước 2 (Admin)' : 'Bước 3 (Giám đốc)');
       if (oEl) oEl.textContent = `${state.totals.orders || state.data.orders.length} Đơn`;
@@ -377,7 +353,6 @@
       const delCount = state.totals.deletions || state.data.deletions.length;
       const refCount = state.totals.refunds || state.data.refunds.length;
       if (drEl) drEl.textContent = allowedTabs().includes('deletions') ? `${delCount} Xóa / ${refCount} Hoàn` : `${refCount} Hoàn`;
-      if (prEl) prEl.textContent = `${state.totals.procurement || state.data.procurement.length} Phiếu`;
     }
 
     function setLoadingTable(colspan, label) {
@@ -452,20 +427,6 @@
         const rows = Array.isArray(res?.data) ? res.data : [];
         state.data.refunds = rows;
         state.totals.refunds = Number(res?.meta?.total ?? rows.length);
-      } else if (tabKey === 'procurement') {
-        const res = typeof api.getFordOrderRequests === 'function'
-          ? await api.getFordOrderRequests({ page, pageSize })
-          : await api.requestRaw(`/api/v1/ford-order-requests?page=${page}&pageSize=${pageSize}`);
-        const rows = Array.isArray(res?.data) ? res.data : [];
-        state.data.procurement = rows;
-        state.totals.procurement = Number(res?.meta?.total ?? rows.length);
-      } else if (tabKey === 'other') {
-        const res = typeof api.getApprovalRequests === 'function'
-          ? await api.getApprovalRequests({ page, pageSize })
-          : await api.requestRaw(`/api/v1/approval-requests?page=${page}&pageSize=${pageSize}`);
-        const rows = Array.isArray(res?.data) ? res.data : [];
-        state.data.other = rows;
-        state.totals.other = Number(res?.meta?.total ?? rows.length);
       }
     }
 
@@ -697,9 +658,8 @@
       if (state.activeTab === 'orders') renderOrdersTab();
       else if (state.activeTab === 'proposals') renderProposalsTab();
       else if (state.activeTab === 'deletions') renderDeletionsTab();
-      else if (state.activeTab === 'refunds') renderRefundsTab();
-      else if (state.activeTab === 'procurement') renderProcurementTab();
-      else renderOtherTab();
+      else if (state.activeTab === 'deletions') renderDeletionsTab();
+      else renderRefundsTab();
     }
 
     function canDecideOrderStep(step) {
@@ -1744,7 +1704,7 @@
               try {
                 if (uploadingPromise) await uploadingPromise;
                 if (!uploadedFileId && selectedFile) {
-                  const upRes = await window.pmfApi.uploadFile(selectedFile, 'refund-evidence');
+                  const upRes = await window.pmfApi.uploadFileWithIntent(`approvals-refund:${r.id}`, selectedFile, 'refund-evidence', r.id);
                   uploadedFileId = upRes?.data?.id || null;
                 }
                 if (uploadError) {
@@ -1761,6 +1721,7 @@
                 const etag = fresh?.etag || `"${r.id}:${r.status}"`;
                 const key = makeIntentKey('refund-complete', r.id, { evidenceFileId: uploadedFileId, status: r.status });
                 await window.pmfApi.completeRefund(r.id, { evidenceFileId: uploadedFileId }, etag, key);
+                window.pmfApi.clearUploadIntent(`approvals-refund:${r.id}`);
                 showToast('Đã xác nhận hoàn tất chi hoàn tiền.', 'success', 'Hoàn Tiền Thành Công');
                 await loadActiveTab(true);
               } catch (err) {
@@ -1780,7 +1741,7 @@
               uploadError = null;
               if (!selectedFile) return;
               if (statusEl) statusEl.innerHTML = `<span class="pmf-spinner pmf-spinner-sm"></span> Đang tải lên ${esc(selectedFile.name)}...`;
-              uploadingPromise = window.pmfApi.uploadFile(selectedFile, 'refund-evidence')
+              uploadingPromise = window.pmfApi.uploadFileWithIntent(`approvals-refund:${r.id}`, selectedFile, 'refund-evidence', r.id)
                 .then(res => {
                   uploadedFileId = res?.data?.id || null;
                   if (statusEl) {
@@ -2000,7 +1961,6 @@
         ['kpi-hub-orders', allowed.includes('orders')],
         ['kpi-hub-proposals', allowed.includes('proposals')],
         ['kpi-hub-del-refund', allowed.includes('deletions') || allowed.includes('refunds')],
-        ['kpi-hub-procurement', allowed.includes('procurement')],
       ]) {
         const card = document.getElementById(id)?.closest('.pmf-kpi-card');
         if (card) card.style.display = show ? '' : 'none';

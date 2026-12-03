@@ -368,7 +368,9 @@
     const STATUS_MAP = {
       'draft': { label: 'Bản nháp', class: 'badge-dang-giu' },
       'submitted': { label: 'Chờ Giám Đốc Duyệt', class: 'badge-cho-duyet' },
-      'approved': { label: 'Giám Đốc Đã Duyệt', class: 'badge-ok' },
+      'submitted_accounting': { label: 'Chờ Kế toán duyệt', class: 'badge-cho-duyet' },
+      'legacy_review': { label: 'Cần duyệt lại theo quy trình mới', class: 'badge-cho-duyet' },
+      'approved': { label: 'Đã duyệt đủ', class: 'badge-ok' },
       'rejected': { label: 'Từ chối', class: 'badge-huy' },
       'exported': { label: 'Đã xuất biểu mẫu', class: 'badge-da-giao' },
       'APPROVED_FORD': { label: 'Ford VN Đã Xác Nhận', class: 'badge-ok' },
@@ -399,6 +401,7 @@
     let isAuthenticated = false;
     let isAdmin = false;
     let isManager = false;
+    let isAccountant = false;
     let batches = [];
     let catalogVariants = [];
     let catalogColors = [];
@@ -591,7 +594,7 @@
       if (!modalTbody || !isAuthenticated) return;
 
       const activePairs = variantColors.filter(vc => vc.isActive !== false);
-      const pairList = activePairs.map(vc => ({ variantId: vc.variantId, colorId: vc.colorId }));
+      const pairList = activePairs.map(vc => ({ variantId: vc.variantId, colorId: vc.colorId, wsPrice: vc.wsPrice }));
 
       if (Array.isArray(editingItems)) {
         for (const it of editingItems) {
@@ -632,7 +635,7 @@
         const qtyVal = existing ? (parseInt(existing.quantity, 10) || 0) : (idx === 0 && !editingBatchId ? 1 : 0);
         const defaultPrice = existing && existing.wsPrice !== undefined && existing.wsPrice !== null
           ? String(existing.wsPrice)
-          : (variant && variant.wsPrice !== undefined && variant.wsPrice !== null ? String(variant.wsPrice) : '');
+          : (vc.wsPrice !== undefined && vc.wsPrice !== null ? String(vc.wsPrice) : '');
 
         return `
           <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
@@ -737,7 +740,7 @@
       }
 
       if (statusFilter && isAuthenticated) {
-        const dynamicStatuses = [...new Set(['draft', 'submitted', 'approved', 'rejected', 'exported', ...batches.map(b => b.status).filter(Boolean)])];
+        const dynamicStatuses = [...new Set(['draft', 'submitted', 'submitted_accounting', 'legacy_review', 'approved', 'rejected', 'exported', ...batches.map(b => b.status).filter(Boolean)])];
         const prev = statusFilter.value;
         statusFilter.innerHTML = '<option value="">Tất cả trạng thái duyệt</option>' +
           dynamicStatuses.map(st => `<option value="${escapeHtml(st)}">${escapeHtml((STATUS_MAP[st] || { label: translateStatus(st) }).label)}</option>`).join('');
@@ -838,10 +841,10 @@
           ? `<div style="font-weight: 700; color: var(--pmf-ford-midnight); font-size: 0.95rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(b.qty)} Xe</div>`
           : '';
 
-        const canAdminEditOrSubmit = isAuthenticated && isAdmin && (b.status === 'draft' || b.status === 'rejected');
-        const canManagerDecide = isAuthenticated && isManager && b.status === 'submitted';
+        const canAdminEditOrSubmit = isAuthenticated && isAdmin && (['draft','rejected','legacy_review'].includes(b.status));
+        const canManagerDecide = isAuthenticated && ((isManager && b.status === 'submitted') || (isAccountant && b.status === 'submitted_accounting'));
         const canAdminExport = isAuthenticated && isAdmin && b.status === 'approved';
-        const canPrintPreview = isAuthenticated && (isAdmin || isManager) && b.id;
+        const canPrintPreview = isAuthenticated && isAdmin && b.status === 'approved' && b.id;
 
         return `
           <tr data-row-id="${escapeHtml(b.id || '')}"${isSelected ? ' style="background: var(--pmf-ford-blue-50);"' : ''}>
@@ -1043,7 +1046,7 @@
     }
 
     async function handleApproveBatch(id, code) {
-      if (!isAuthenticated || !isManager || !id) return;
+      if (!isAuthenticated || (!isManager && !isAccountant) || !id) return;
       try {
         const res = await fetchDetailAndCache(id);
         const d = res?.data;
@@ -1091,7 +1094,7 @@
     }
 
     async function handleOpenRejectModal(id, code) {
-      if (!isAuthenticated || !isManager || !id) return;
+      if (!isAuthenticated || (!isManager && !isAccountant) || !id) return;
       try {
         const res = await fetchDetailAndCache(id);
         const d = res?.data;
@@ -1229,7 +1232,7 @@
           showToast('Không tải được chi tiết phiếu để chỉnh sửa.', 'error');
           return;
         }
-        if (!['draft', 'rejected'].includes(d.status)) {
+        if (!['draft', 'rejected', 'legacy_review'].includes(d.status)) {
           showToast('Chỉ có thể chỉnh sửa phiếu ở trạng thái Bản nháp hoặc Từ chối.', 'warning');
           return;
         }
@@ -1510,6 +1513,7 @@
           isAuthenticated = true;
           isAdmin = false;
           isManager = false;
+          isAccountant = false;
           listError = err;
           if (createBtn) createBtn.style.display = 'none';
           if (exportBtn) exportBtn.style.display = 'none';
@@ -1526,6 +1530,7 @@
         const caps = window.pmfApi.getCapabilities(session);
         isAdmin = Boolean(caps.canManageFordOrders);
         isManager = Boolean(caps.canDecideFordOrders);
+        isAccountant = Boolean(caps.isAccountant);
         const canView = Boolean(caps.canViewFordOrders);
 
         if (procurementNoteEl) {
@@ -1535,11 +1540,11 @@
           createBtn.style.display = isAdmin ? 'inline-flex' : 'none';
         }
         if (exportBtn) {
-          exportBtn.style.display = canView ? 'inline-flex' : 'none';
+          exportBtn.style.display = (isAdmin || isManager) ? 'inline-flex' : 'none';
         }
 
         if (!canView) {
-          listError = { status: 403, code: 'FORBIDDEN', message: 'Chỉ Admin hoặc Giám đốc mới có quyền xem và xử lý Đề nghị đặt xe Ford.' };
+          listError = { status: 403, code: 'FORBIDDEN', message: 'Chỉ Admin, Giám đốc hoặc Kế toán mới có quyền xem đề nghị đặt xe Ford.' };
           updateKpis();
           renderPagination();
           renderTable();
@@ -1553,6 +1558,7 @@
       isAuthenticated = false;
       isAdmin = false;
       isManager = false;
+      isAccountant = false;
       if (createBtn) createBtn.style.display = 'none';
       if (exportBtn) exportBtn.style.display = 'none';
       if (procurementNoteEl) procurementNoteEl.style.display = 'none';

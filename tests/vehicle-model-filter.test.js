@@ -23,10 +23,10 @@ test('vehicle model filter is validated and applies to both count and paginated 
   assert.equal(seen.length, 2);
   for (const query of seen) {
     assert.match(query.sql, /model_variant\.id = v\.variant_id AND model_variant\.model_id = \$1/);
-    assert.match(query.sql, /rc\.assigned_to = \$2/);
-    assert.deepEqual(query.params.slice(0, 2), [modelId, userId]);
+    assert.match(query.sql, /JOIN public\.registration_cases rc ON rc\.order_id = va\.order_id WHERE va\.vehicle_id = v\.id AND va\.released_at IS NULL\)/);
+    assert.equal(query.params[0], modelId);
   }
-  assert.deepEqual(seen[1].params.slice(2), [20, 20]);
+  assert.deepEqual(seen[1].params.slice(1), [20, 20]);
   await assert.rejects(service.list({ id: userId }, 'vehicles', { modelId: 'invalid' }), e => e.status === 422);
   await assert.rejects(service.list({ id: userId }, 'batches', { modelId }), e => e.status === 422);
 });

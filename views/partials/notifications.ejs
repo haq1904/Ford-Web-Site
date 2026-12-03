@@ -211,7 +211,9 @@
       if (url.startsWith('/approvals#proposals')) return caps.canReadProposals ? url : (caps.canReadOrders ? '/orders' : '/');
       if (url.startsWith('/approvals#refunds')) return caps.canReadRefunds ? url : (caps.canReadOrders ? '/orders' : '/');
       if (url.startsWith('/approvals#orders')) return caps.canReadApprovalsOrders ? url : (caps.canReadOrders ? '/orders' : '/');
-      if (url.startsWith('/approvals')) return (caps.canReadApprovalsOrders || caps.canReadProposals || caps.canReadDeletions || caps.canReadRefunds || caps.canViewFordOrders || caps.canReadApprovalsOther) ? url : '/';
+      if (url.startsWith('/approvals#procurement')) return caps.canViewFordOrders ? '/ford-orders' : '/';
+      if (url.startsWith('/approvals#other')) return (caps.canReadApprovalsOrders || caps.canReadProposals || caps.canReadDeletions || caps.canReadRefunds) ? '/approvals' : '/';
+      if (url.startsWith('/approvals')) return (caps.canReadApprovalsOrders || caps.canReadProposals || caps.canReadDeletions || caps.canReadRefunds) ? url : '/';
       if (url.startsWith('/handover')) return caps.canReadHandover ? url : (caps.canReadRegistration ? '/registration' : '/');
       if (url.startsWith('/registration')) return caps.canReadRegistration ? url : '/';
       if (url.startsWith('/vehicles')) return (caps.isSale || caps.isAdmin || caps.isManager || caps.isAccountant || caps.isRegistration) ? url : '/';
@@ -363,17 +365,22 @@
       'ford_procurement.submitted': {
         badge: 'Đặt xe Ford chờ duyệt',
         desc: 'Phiếu đề nghị đặt xe nhà máy Ford mới chờ Giám đốc phê duyệt.',
-        getUrl: (_noti, role) => ['admin', 'quanly'].includes(role) ? '/ford-orders' : '/'
+        getUrl: (_noti, role) => ['admin', 'quanly', 'ketoan'].includes(role) ? '/ford-orders' : '/'
+      },
+      'ford_procurement.accounting_pending': {
+        badge: 'Đặt xe Ford chờ Kế toán',
+        desc: 'Giám đốc đã duyệt phiếu đặt xe nhà máy Ford, chuyển Kế toán phê duyệt.',
+        getUrl: (_noti, role) => ['admin', 'quanly', 'ketoan'].includes(role) ? '/ford-orders' : '/'
       },
       'ford_procurement.approved': {
         badge: 'Đã duyệt đặt xe Ford',
-        desc: 'Giám đốc đã phê duyệt phiếu đặt xe nhà máy Ford.',
-        getUrl: (_noti, role) => ['admin', 'quanly'].includes(role) ? '/ford-orders' : '/'
+        desc: 'Giám đốc và Kế toán đã phê duyệt phiếu đặt xe nhà máy Ford.',
+        getUrl: (_noti, role) => ['admin', 'quanly', 'ketoan'].includes(role) ? '/ford-orders' : '/'
       },
       'ford_procurement.rejected': {
         badge: 'Từ chối đặt xe Ford',
-        desc: 'Giám đốc đã từ chối phiếu đặt xe nhà máy Ford.',
-        getUrl: (_noti, role) => ['admin', 'quanly'].includes(role) ? '/ford-orders' : '/'
+        desc: 'Phiếu đặt xe nhà máy Ford đã bị từ chối và trả lại Admin.',
+        getUrl: (_noti, role) => ['admin', 'quanly', 'ketoan'].includes(role) ? '/ford-orders' : '/'
       },
       'payment.requested': {
         badge: 'Yêu cầu thu tiền',

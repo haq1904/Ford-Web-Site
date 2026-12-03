@@ -272,15 +272,15 @@ test('CSRF protection and unconfigured business rules fail closed across mounted
   assert.match(sseChunk, /text\/event-stream/i);
   assert.match(sseChunk, /: connected/);
 
-  // Unconfigured Ford export template -> 422 BUSINESS_RULE_UNCONFIGURED
+  // Template is available; exporting a draft still requires completed approvals.
   const fordExport = await request(app, 'POST', `/api/v1/ford-order-requests/${UUID_2}/export`, {}, {
     origin: 'http://localhost:3000',
     cookie: adminSession.cookie,
     'x-csrf-token': adminSession.csrf,
     'idempotency-key': UUID_1,
   });
-  assert.equal(fordExport.status, 422);
-  assert.equal(fordExport.body.error.code, 'BUSINESS_RULE_UNCONFIGURED');
+  assert.equal(fordExport.status, 409);
+  assert.equal(fordExport.body.error.code, 'INVALID_TRANSITION');
 
   // Unconfigured sales report XLSX export -> 422 BUSINESS_RULE_UNCONFIGURED
   const reportExport = await request(app, 'GET', '/api/v1/reports/sales/export', undefined, { cookie: saleSession.cookie });

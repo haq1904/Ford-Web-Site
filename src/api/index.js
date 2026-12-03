@@ -66,7 +66,7 @@ const { createProposalRouter } = require('../modules/vehicle-proposals/router');
 const { ApiError } = require('../shared/errors');
 
 const { createFinanceStore } = require('../modules/finance/store');
-const { createFinanceService } = require('../modules/finance/service');
+const { createFinanceService, createInitialLoanWriter } = require('../modules/finance/service');
 const { createFinanceRouter } = require('../modules/finance/router');
 const { beforeLoanRejected } = require('../modules/finance/workflow-policy');
 
@@ -190,7 +190,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
   const deletionRouter = createOrderDeletionRouter({ service: deletionService, authenticate, verifyCsrf });
   const procurementService = createFordProcurementService({store:createFordProcurementStore(db), executeIdempotent:adapters.executeIdempotent, recordEvents:adapters.recordEvents,
-    authorize:async (actor,action) => { const roles=(await policies.ctxLoader.forActor(actor)).roleSet; return action==='submit'?roles.has('admin'):action==='decide'?roles.has('manager'):roles.has('admin')||roles.has('manager'); }});
+    authorize:async (actor,action,row) => { const roles=(await policies.ctxLoader.forActor(actor)).roleSet; return action==='submit'?roles.has('admin'):action==='decide'?(roles.has('manager')||roles.has('accountant')):action==='decide_manager'?roles.has('manager'):action==='decide_accountant'?roles.has('accountant'):roles.has('admin')||roles.has('manager')||roles.has('accountant'); }});
   const procurementRouter = createFordProcurementRouter({service:procurementService,authenticate,verifyCsrf});
   const refundService = createRefundService({
     store: createRefundStore(db), executeIdempotent: adapters.executeIdempotent, recordEvents: adapters.recordEvents,
@@ -283,7 +283,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       store: createVehicleStore(db, adapters.recordAudit),
       policy: policies.vehicles,
       exportImportTemplate: overrides.vehicleImportTemplate || buildImportTemplateXlsx,
-      exportStockXlsx: overrides.stockExportXlsx,
+      exportStockXlsx: overrides.stockExportXlsx || require('../modules/vehicles/stock-xlsx').buildStockXlsx,
       importService: vehicleImportService,
       onVehicleCreated: autoProposeVehicle,
     }),
@@ -326,6 +326,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       calculateAdjustments: overrides.calculateAdjustments,
       attachHold: holdService.attachToLockedOrder,
       recordAudit: adapters.recordAudit,
+      createInitialLoan: createInitialLoanWriter({store:createFinanceStore(db)}),
     }),
     authenticate,
     verifyCsrf,
@@ -490,7 +491,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       policy: policies.fordOrders,
       executeIdempotent: adapters.executeIdempotent,
       recordAudit: adapters.recordAudit,
-      exportWorkbook: overrides.fordOrderExportWorkbook,
+      exportWorkbook: overrides.fordOrderExportWorkbook || require('../modules/ford-orders/export-xlsx').buildFordOrderXlsx,
     }),
     authenticate,
     verifyCsrf,

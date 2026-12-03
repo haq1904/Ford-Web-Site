@@ -20,7 +20,7 @@
           Hồ Sơ Đăng Ký Xe
         </h1>
         <p class="pmf-page-subtitle">
-          Quản lý hồ sơ đăng ký xe, phân công nhân viên đăng ký, nộp &amp; duyệt chứng từ và hoàn tất cấp biển số.
+          Quản lý hồ sơ đăng ký xe, nộp &amp; duyệt chứng từ và hoàn tất cấp biển số.
         </p>
       </div>
       <div class="pmf-page-actions">
@@ -81,7 +81,7 @@
             </label>
             <select id="filter-case-status" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">
               <option value="">Tất cả trạng thái</option>
-              <option value="pending">Chờ phân công (pending)</option>
+              <option value="pending">Chờ tiếp nhận (pending)</option>
               <option value="accepted">Đã tiếp nhận (accepted)</option>
               <option value="completed">Đã hoàn tất (completed)</option>
             </select>
@@ -144,21 +144,7 @@
             Đã hoàn tất đăng ký xe. Hồ sơ này đã chuyển sang chế độ chỉ đọc (read-only), không thể chỉnh sửa hoặc thay đổi chứng từ.
           </div>
 
-          <!-- Khối phân công nhân viên đăng ký (Chỉ Admin / Manager khi hồ sơ chưa completed) -->
-          <div id="api-assign-box" style="display: none; margin-bottom: 1rem; padding: 0.9rem; border-radius: var(--radius-md); background: var(--pmf-ford-blue-50); border: 1px solid var(--pmf-ford-blue-100);">
-            <div style="font-size: 0.825rem; font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">
-              Phân Công Nhân Viên Đăng Ký (Quản Lý / Admin)
-            </div>
-            <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;">
-              <select id="api-assign-user-select" class="pmf-filter-select" style="flex: 1; min-width: min(100%, 240px); min-height: 44px; font-size: 16px; background: #fff;">
-                <option value="">-- Chọn nhân viên đăng ký --</option>
-              </select>
-              <input type="text" id="api-assign-user-manual" class="form-input" placeholder="Hoặc nhập ID nhân viên nếu cần..." style="flex: 1; min-width: min(100%, 200px); min-height: 44px; font-size: 16px; background: #fff;">
-              <button type="button" class="btn btn-primary" id="btn-assign-case" style="min-height: 44px;">
-                Phân Công Hồ Sơ
-              </button>
-            </div>
-          </div>
+          <!-- Hồ sơ đăng ký dùng chung cho bộ phận Đăng ký (không phân công Admin/Quản lý) -->
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
             <div>
@@ -310,7 +296,7 @@
     function trStatus(status) {
       const key = String(status || '').trim().toLowerCase();
       const map = {
-        pending: 'Chờ phân công',
+        pending: 'Chờ tiếp nhận',
         assigned: 'Đã phân công',
         accepted: 'Đã tiếp nhận',
         completed: 'Đã hoàn tất đăng ký',
@@ -414,8 +400,7 @@
     }
 
     function isAssignedRegistration() {
-      const assigned = activeCaseData?.assignedTo || activeCaseData?.assigned_to;
-      return hasRole('registration') && Boolean(assigned && currentSession?.user?.id === assigned);
+      return hasRole('registration');
     }
 
     function isSaleOwner() {
@@ -424,7 +409,7 @@
 
     function canUpdateActiveCase() {
       const capability = activeCaseData?.actionCapabilities?.update;
-      return typeof capability === 'boolean' ? capability : (isAssignedRegistration() || hasRole('admin'));
+      return typeof capability === 'boolean' ? capability : isAssignedRegistration();
     }
 
     function canUpdateRegistrationResult() {
@@ -484,20 +469,17 @@
       const estDateInput = document.getElementById('api-case-est-date');
       const noteInput = document.getElementById('api-case-note');
       const readonlyBanner = document.getElementById('api-case-readonly-banner');
-      const assignBox = document.getElementById('api-assign-box');
       const addItemBox = document.getElementById('api-add-item-box');
       const acceptBtn = document.getElementById('btn-accept-case');
       const completeBtn = document.getElementById('btn-complete-case');
       const saveBtn = document.getElementById('btn-save-checklist');
       const createBtn = document.getElementById('btn-create-case-from-checklist');
 
-      const isAdmin = hasRole('admin');
-      const isManager = hasRole('manager');
       const isRegistration = hasRole('registration');
       const isSale = hasRole('sale');
 
       if (createBtn) {
-        createBtn.style.display = (isAdmin || isSale) ? 'inline-flex' : 'none';
+        createBtn.style.display = isSale ? 'inline-flex' : 'none';
       }
 
       if (!activeCaseData) {
@@ -506,7 +488,6 @@
         if (estDateInput) { estDateInput.value = ''; estDateInput.disabled = true; }
         if (noteInput) { noteInput.value = ''; noteInput.disabled = true; }
         if (readonlyBanner) readonlyBanner.style.display = 'none';
-        if (assignBox) assignBox.style.display = 'none';
         if (addItemBox) addItemBox.style.display = 'none';
         if (acceptBtn) acceptBtn.style.display = 'none';
         if (completeBtn) completeBtn.style.display = 'none';
@@ -523,7 +504,7 @@
       const assignedUser = staffUsers.find(u => u.id === assignedTo);
       const assignedLabel = assignedUser
         ? (assignedUser.fullName || assignedUser.full_name || assignedUser.username)
-        : (assignedTo || 'Chưa phân công');
+        : (assignedTo || 'Bộ phận đăng ký');
 
       if (metaEl) {
         metaEl.innerHTML = `
@@ -551,14 +532,6 @@
 
       if (readonlyBanner) readonlyBanner.style.display = isCompleted ? 'block' : 'none';
 
-      if (assignBox) {
-        assignBox.style.display = (!isCompleted && (activeCaseData.actionCapabilities?.assign ?? (isAdmin || isManager))) ? 'block' : 'none';
-        const assignSelect = document.getElementById('api-assign-user-select');
-        const assignManual = document.getElementById('api-assign-user-manual');
-        if (assignSelect && assignedTo) assignSelect.value = assignedTo;
-        if (assignManual) assignManual.value = '';
-      }
-
       if (acceptBtn) {
         const canAccept = !isCompleted && caseStatus === 'pending' && canUpdateActiveCase();
         acceptBtn.style.display = canAccept ? 'inline-flex' : 'none';
@@ -574,7 +547,7 @@
       }
 
       if (addItemBox) {
-        addItemBox.style.display = (!isCompleted && (activeCaseData.actionCapabilities?.createItem ?? (isAdmin || isAssignedRegistration()))) ? 'block' : 'none';
+        addItemBox.style.display = (!isCompleted && (activeCaseData.actionCapabilities?.createItem ?? isAssignedRegistration())) ? 'block' : 'none';
       }
 
       renderResultFileStatus();
@@ -701,25 +674,26 @@
             return;
           }
 
-          this.disabled = true;
-          try {
-            const upRes = await window.pmfApi.uploadFile(file, 'registration-checklist');
-            const fileId = upRes?.data?.id;
-            if (!fileId) throw new Error('Không nhận được mã tệp sau khi tải lên.');
+          await window.pmfApi.runActionLocked(`reg-cl-submit:${itemId}`, this, async () => {
+            try {
+              const upRes = await window.pmfApi.uploadFileWithIntent(`reg-cl:${itemId}`, file, 'registration-checklist', activeCaseId);
+              const fileId = upRes?.data?.id;
+              if (!fileId) throw new Error('Không nhận được mã tệp sau khi tải lên.');
 
-            const itemRes = await window.pmfApi.getRegistrationChecklistItem(itemId);
-            const itemEtag = itemRes?.etag;
-            const key = window.pmfApi.createIntentKey(`reg-cl-submit:${itemId}`, { fileId, note: submitNote });
-            await window.pmfApi.submitRegistrationChecklistDocument(itemId, fileId, submitNote || undefined, itemEtag, key);
+              const itemRes = await window.pmfApi.getRegistrationChecklistItem(itemId);
+              const itemEtag = itemRes?.etag;
+              const key = window.pmfApi.createIntentKey(`reg-cl-submit:${itemId}`, { fileId, note: submitNote });
+              await window.pmfApi.submitRegistrationChecklistDocument(itemId, fileId, submitNote || undefined, itemEtag, key);
+              window.pmfApi.clearIntentKey(`reg-cl-submit:${itemId}`);
+              window.pmfApi.clearUploadIntent(`reg-cl:${itemId}`);
 
-            showBanner('');
-            notifySuccess('Đã tải lên và nộp chứng từ cho hạng mục hồ sơ.', 'Nộp Chứng Từ Thành Công');
-            await loadSelectedCase(activeCaseId);
-          } catch (err) {
-            notifyError(err, 'Không thể nộp chứng từ');
-          } finally {
-            this.disabled = false;
-          }
+              showBanner('');
+              notifySuccess('Đã tải lên và nộp chứng từ cho hạng mục hồ sơ.', 'Nộp Chứng Từ Thành Công');
+              await loadSelectedCase(activeCaseId);
+            } catch (err) {
+              notifyError(err, 'Không thể nộp chứng từ');
+            }
+          });
         });
       });
 
@@ -826,31 +800,7 @@
     }
 
     async function loadStaffUsers() {
-      if (!hasRole('admin') && !hasRole('manager')) return;
-      try {
-        const res = await window.pmfApi.getRegistrationAssignees();
-        const list = Array.isArray(res?.data) ? res.data : [];
-        staffUsers = list;
-
-        const sel = document.getElementById('api-assign-user-select');
-        if (!sel) return;
-        sel.innerHTML = '<option value="">-- Chọn nhân viên đăng ký --</option>';
-        list.forEach(u => {
-          const opt = document.createElement('option');
-          opt.value = u.id;
-          const name = u.fullName || u.full_name || u.username || u.id;
-          const username = u.username ? ` (${u.username})` : '';
-          opt.textContent = `${name}${username}`;
-          sel.appendChild(opt);
-        });
-        const assignedTo = activeCaseData?.assignedTo || activeCaseData?.assigned_to || '';
-        if (assignedTo) {
-          sel.value = assignedTo;
-          renderCaseControls();
-        }
-      } catch (_err) {
-        // Non-fatal; manual ID input remains available
-      }
+      return;
     }
 
     async function loadSelectedCase(caseId) {
@@ -1088,35 +1038,7 @@
         });
       }
 
-      // Admin / Manager phân công nhân viên đăng ký
-      const assignBtn = document.getElementById('btn-assign-case');
-      if (assignBtn) {
-        assignBtn.addEventListener('click', async function () {
-          if (!activeCaseId || !(activeCaseData?.actionCapabilities?.assign ?? caps.canAssignRegistration)) return;
-          const selectVal = (document.getElementById('api-assign-user-select')?.value || '').trim();
-          const manualVal = (document.getElementById('api-assign-user-manual')?.value || '').trim();
-          const assignedTo = manualVal || selectVal;
-          if (!assignedTo) {
-            notifyError({ message: 'Vui lòng chọn nhân viên đăng ký để phân công.' }, 'Chưa chọn nhân viên');
-            return;
-          }
-          assignBtn.disabled = true;
-          try {
-            const fresh = await window.pmfApi.getRegistrationCase(activeCaseId);
-            const key = window.pmfApi.createIntentKey(`assign-reg:${activeCaseId}`, { assignedTo });
-            await window.pmfApi.assignRegistrationCase(activeCaseId, assignedTo, fresh?.etag || activeCaseEtag, key);
-            showBanner('');
-            notifySuccess('Đã phân công nhân viên phụ trách hồ sơ đăng ký.', 'Phân Công Thành Công');
-            await loadCasesPage(casesMeta.page, activeCaseId);
-          } catch (err) {
-            notifyError(err, 'Không thể phân công hồ sơ đăng ký');
-          } finally {
-            assignBtn.disabled = false;
-          }
-        });
-      }
-
-      // Registration / Admin tiếp nhận hồ sơ (POST /accept với {})
+      // Tổ Đăng ký tiếp nhận hồ sơ (POST /accept với {})
       const acceptBtn = document.getElementById('btn-accept-case');
       if (acceptBtn) {
         acceptBtn.addEventListener('click', async function () {
@@ -1153,20 +1075,19 @@
             return;
           }
 
-          uploadResultBtn.disabled = true;
-          try {
-            const upRes = await window.pmfApi.uploadFile(file, 'registration-result');
-            const fileId = upRes?.data?.id;
-            if (!fileId) throw new Error('Không nhận được mã tệp sau khi tải lên.');
-            pendingResultFileId = fileId;
-            renderResultFileStatus();
-            showBanner('');
-            notifySuccess('Đã tải file giấy hẹn/kết quả. Hãy nhập biển số và bấm "Hoàn Tất Đăng Ký" để chốt hồ sơ.', 'Đã Tải File Giấy Hẹn/Kết Quả');
-          } catch (err) {
-            notifyError(err, 'Lỗi tải file giấy hẹn/kết quả');
-          } finally {
-            uploadResultBtn.disabled = false;
-          }
+          await window.pmfApi.runActionLocked(`reg-result-up:${activeCaseId}`, uploadResultBtn, async () => {
+            try {
+              const upRes = await window.pmfApi.uploadFileWithIntent(`reg-result:${activeCaseId}`, file, 'registration-result', activeCaseId);
+              const fileId = upRes?.data?.id;
+              if (!fileId) throw new Error('Không nhận được mã tệp sau khi tải lên.');
+              pendingResultFileId = fileId;
+              renderResultFileStatus();
+              showBanner('');
+              notifySuccess('Đã tải file giấy hẹn/kết quả. Hãy nhập biển số và bấm "Hoàn Tất Đăng Ký" để chốt hồ sơ.', 'Đã Tải File Giấy Hẹn/Kết Quả');
+            } catch (err) {
+              notifyError(err, 'Lỗi tải file giấy hẹn/kết quả');
+            }
+          });
         });
       }
 
@@ -1253,11 +1174,11 @@
         });
       }
 
-      // Admin / Đăng ký thêm hạng mục checklist
+      // Tổ Đăng ký thêm hạng mục checklist
       const addItemBtn = document.getElementById('btn-add-cl-item');
       if (addItemBtn) {
         addItemBtn.addEventListener('click', async function () {
-          if (!activeCaseId || !(activeCaseData?.actionCapabilities?.createItem ?? (hasRole('admin') || isAssignedRegistration()))) return;
+          if (!activeCaseId || !(activeCaseData?.actionCapabilities?.createItem ?? isAssignedRegistration())) return;
           const docInput = document.getElementById('new-cl-doc-type');
           const noteInput = document.getElementById('new-cl-note');
           const documentType = (docInput?.value || '').trim();

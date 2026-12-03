@@ -123,6 +123,11 @@
         const _stockCanCreateOrder = _stockSsrAuth.authenticated && Boolean(_stockCaps.canCreateOrder);
       %>
       <div class="pmf-page-actions">
+        <% if (_stockSsrAuth.authenticated && _stockCaps.isAdmin) { %>
+        <button type="button" id="btn-open-create-vehicle" class="btn btn-outline">Thêm Xe Mới</button>
+        <button type="button" id="btn-open-dealer-import" class="btn btn-outline">Nhập file đại lý</button>
+        <a href="/api/v1/stock/export" id="btn-export-stock" class="btn btn-outline">Xuất Excel tồn kho</a>
+        <% } %>
         <a href="/orders/create" id="btn-stock-create-order" class="btn btn-primary" style="<%= _stockCanCreateOrder ? '' : 'display: none;' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -150,6 +155,16 @@
       <h2 id="sales-detail-title" style="font-size:1.35rem;margin:0 0 .35rem;"></h2>
       <p style="color:var(--pmf-gray-600);margin:0 0 1rem;">Danh sách xe trong tồn kho bán hàng.</p>
       <p id="sales-held-summary" aria-live="polite" style="margin:0 0 1rem;color:var(--pmf-gray-600);"></p>
+      <% if (_stockSsrAuth.authenticated && _stockCaps.isAdmin) { %>
+      <details class="pmf-card" id="stock-retail-pricing-card" style="padding:1rem;margin-bottom:1.25rem;">
+        <summary style="font-weight:700;cursor:pointer;min-height:44px;">Giá bán theo phiên bản và màu</summary>
+        <p style="margin:0.35rem 0 0.75rem 0;color:var(--pmf-gray-600);">Giá đề xuất bằng giá sỉ cộng 10%. Đổi giá sỉ sẽ cần duyệt lại giá bán cho màu đó.</p>
+        <div style="overflow-x:auto;"><table style="width:100%;min-width:760px;">
+          <thead><tr><th>Phiên bản / Màu</th><th>Giá sỉ (VNĐ)</th><th>Thị trường tham khảo</th><th>Giá đề xuất</th><th>Giá đã duyệt</th><th>Giá duyệt mới</th><th></th></tr></thead>
+          <tbody id="retail-pricing-body"><tr><td colspan="7">Đang tải giá…</td></tr></tbody>
+        </table></div>
+      </details>
+      <% } %>
       <div class="pmf-card" style="padding:1.2rem;margin-bottom:1.5rem;">
         <h3 style="margin:0;font-size:1.05rem;">Danh sách xe theo dòng</h3>
         <div class="sales-detail-filters">
@@ -366,6 +381,98 @@
   </div>
 </div>
 
+<% if (_stockSsrAuth.authenticated && _stockCaps.isAdmin) { %>
+<div class="pmf-modal-backdrop" id="modal-vehicle-create" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="pmf-modal-dialog" style="max-width: 600px;">
+    <div class="pmf-modal-header">
+      <h3 class="pmf-modal-title">Thêm Xe Mới Vào Kho (VIN)</h3>
+      <button type="button" class="pmf-modal-close" id="btn-close-create-vehicle" aria-label="Đóng">&times;</button>
+    </div>
+    <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+      <div id="create-veh-error-banner" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.85rem;"></div>
+      <div class="pmf-grid-2">
+        <div>
+          <label for="create-veh-variant" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Phiên Bản Xe *</label>
+          <select id="create-veh-variant" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;"></select>
+        </div>
+        <div>
+          <label for="create-veh-color" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Màu Sắc *</label>
+          <select id="create-veh-color" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;"></select>
+        </div>
+      </div>
+      <div class="pmf-grid-3">
+        <div>
+          <label for="create-veh-internal-code" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Mã Nội Bộ</label>
+          <input type="text" id="create-veh-internal-code" class="pmf-search-input" placeholder="Ví dụ: PMF-2026-001" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+        </div>
+        <div>
+          <label for="create-veh-vin" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số Khung (VIN) *</label>
+          <input type="text" id="create-veh-vin" class="pmf-search-input" placeholder="Ví dụ: VNPMF2026WT00999" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+        </div>
+        <div>
+          <label for="create-veh-engine" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số Động Cơ</label>
+          <input type="text" id="create-veh-engine" class="pmf-search-input" placeholder="Ví dụ: EN-2026-0099" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+        </div>
+      </div>
+      <div class="pmf-grid-3">
+        <div>
+          <label for="create-veh-year" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Đời Xe</label>
+          <input type="number" id="create-veh-year" class="pmf-search-input" value="2026" style="width: 100%; padding: 0 1rem; font-size: 16px; min-height: 44px;">
+        </div>
+        <div>
+          <label for="create-veh-status" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Trạng Thái Kho *</label>
+          <select id="create-veh-status" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;">
+            <option value="available" selected>Sẵn sàng bán</option>
+            <option value="held">Đang giữ cọc</option>
+            <option value="allocated">Đã khóa xe</option>
+            <option value="incoming">Đang về kho</option>
+            <option value="sold">Đã bàn giao</option>
+          </select>
+        </div>
+        <div>
+          <label for="create-veh-source" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Trạng Thái Nguồn *</label>
+          <select id="create-veh-source" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;">
+            <option value="Sẵn" selected>Sẵn (Có sẵn tại kho)</option>
+            <option value="OK2S">OK2S (Đang vận chuyển / Đặt hãng)</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="create-veh-location" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Vị Trí Lưu Bãi</label>
+        <input type="text" id="create-veh-location" class="pmf-search-input" placeholder="Kho Phú Mỹ Quận 7 - Ô A01" style="width: 100%; padding: 0 1rem; font-size: 16px; min-height: 44px;">
+      </div>
+      <div>
+        <label for="create-veh-note" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Ghi Chú</label>
+        <textarea id="create-veh-note" rows="2" style="width: 100%; border: 1px solid var(--pmf-gray-300); border-radius: 10px; padding: 0.65rem 0.9rem; font-size: 16px; font-family: inherit;" placeholder="Ghi chú thêm về xe..."></textarea>
+      </div>
+    </div>
+    <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="btn-cancel-create-vehicle" style="min-height: 44px;">Hủy Bỏ</button>
+      <button type="button" class="btn btn-primary" id="btn-submit-create-vehicle" style="min-height: 44px;">Lưu Xe Vào Kho</button>
+    </div>
+  </div>
+</div>
+
+<% } %>
+<% if (_stockSsrAuth.authenticated && _stockCaps.isAdmin) { %>
+<div class="pmf-modal-backdrop" id="modal-dealer-import" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="dealer-import-title">
+  <div class="pmf-modal-dialog" style="max-width:1450px;width:98%;">
+    <div class="pmf-modal-header"><h3 class="pmf-modal-title" id="dealer-import-title">Nhập xe từ file đại lý</h3><button type="button" class="pmf-modal-close" id="dealer-import-close" aria-label="Đóng">×</button></div>
+    <div class="pmf-modal-body">
+      <p>Mỗi dòng là một xe và một VIN. Kiểm tra thông tin, giá sỉ và giá bán duyệt trước khi nhập; giá đề xuất bằng giá sỉ cộng 10%. Thông tin thanh toán trong file chỉ lưu để đối chiếu, không tự ghi nhận đã thanh toán.</p>
+      <label for="dealer-import-file">File Excel từ đại lý (.xlsx, tối đa 5 MB)</label>
+      <input type="file" id="dealer-import-file" accept=".xlsx" style="min-height:44px;">
+      <button type="button" class="btn btn-outline" id="dealer-import-preview">Xem trước file</button>
+      <div id="dealer-import-message" role="status" aria-live="polite" style="margin:.75rem 0;"></div>
+      <div class="pmf-table-container" style="overflow:auto;max-height:55vh;">
+        <table class="pmf-table-card" style="min-width:1900px;"><thead><tr><th>Dòng</th><th>Mã phiên bản</th><th>Tên phiên bản</th><th>VIN</th><th>Mã màu</th><th>Tên màu</th><th>Số lượng</th><th>Mã dòng xe</th><th>Tên dòng xe</th><th>Giá sỉ</th><th>Giá đề xuất</th><th>Giá duyệt</th><th>Kiểm tra</th></tr></thead><tbody id="dealer-import-rows"></tbody></table>
+      </div>
+    </div>
+    <div class="pmf-modal-footer"><button type="button" class="btn btn-outline" id="dealer-import-revalidate" disabled>Lưu sửa &amp; kiểm tra</button><button type="button" class="btn btn-primary" id="dealer-import-commit" disabled>Duyệt giá &amp; nhập kho</button></div>
+  </div>
+</div>
+<% } %>
+
 <%- include('../partials/notifications') %>
 <%- include('../partials/modal') %>
 <%- include('../partials/toast') %>
@@ -374,6 +481,54 @@
 <script>
   (function () {
     'use strict';
+
+    let currentDealerImport = null;
+    let currentDealerEtag = null;
+    let currentDealerKey = null;
+    const dealerFields=['variantCode','variantName','vin','colorCode','colorName','quantity','familyCode','familyName','wsPrice','approvedPrice'];
+    const dealerExtras=['lineTotal','shipTo','documentSendTo','offsetAmount','deductAmount','actualPaid','fromBank','toBank','note'];
+    const dealerExtraLabels={lineTotal:'Thành tiền theo file',shipTo:'Giao đến',documentSendTo:'Gửi chứng từ đến',offsetAmount:'Off-set',deductAmount:'Deduct on WS invoice',actualPaid:'Actual paid',fromBank:'From bank',toBank:'To bank',note:'Ghi chú'};
+    function renderDealerPreview(preview) {
+      const body=document.getElementById('dealer-import-rows');const message=document.getElementById('dealer-import-message');
+      const save=document.getElementById('dealer-import-revalidate');const commit=document.getElementById('dealer-import-commit');
+      if(!body||!message||!save||!commit)return;
+      message.textContent=`${preview.totalRows} xe · ${preview.errorRows} dòng cần chỉnh sửa.${preview.metadata?.paymentDate?' Ngày thanh toán theo file: '+preview.metadata.paymentDate+'.':''} Xe mới sẽ vào kho sau khi duyệt; giá bán được duyệt cùng lúc.`;
+      body.innerHTML=preview.rows.map(row=>{const d=row.parsedData||{};const field=(key)=>`<input type="text" data-dealer-row="${row.rowNumber}" data-dealer-field="${key}" value="${escapeHtml(d[key]??'')}" aria-label="${escapeHtml(key)} dòng ${row.rowNumber}" style="min-height:44px;min-width:${key==='variantName'?'240':'125'}px;font-size:16px;">`;
+        const errs=(row.validationErrors||[]).map(e=>e.message).join('; ');
+        const match=d.matchedVariantId?`Đã có: ${escapeHtml(d.matchedVariantName||d.variantCode)}`:'Tạo phiên bản mới';
+        const color=d.matchedColorId?`Màu có sẵn: ${escapeHtml(d.matchedColorName||d.colorCode)}`:'Tạo màu mới';
+        return `<tr class="${errs?'pmf-import-preview-row-error':'pmf-import-preview-row-ok'}"><td>${row.rowNumber}</td>${dealerFields.slice(0,9).map(k=>`<td>${field(k)}</td>`).join('')}<td>${d.suggestedPrice?escapeHtml(window.pmfApi.formatMoney(d.suggestedPrice)):'—'}</td><td>${field('approvedPrice')}</td><td><strong>${errs?escapeHtml(errs):'Hợp lệ'}</strong><br>${match}<br>${color}<details><summary>Thông tin khác trong file</summary>${dealerExtras.map(k=>`<label>${escapeHtml(dealerExtraLabels[k])}${field(k)}</label>`).join('')}</details></td></tr>`;
+      }).join('');
+      save.disabled=false;commit.disabled=!preview.canCommit;
+      body.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{
+        if(el.dataset.dealerField==='wsPrice'){
+          const approved=body.querySelector(`[data-dealer-row="${el.dataset.dealerRow}"][data-dealer-field="approvedPrice"]`);
+          if(approved)approved.value='';
+        }
+        commit.disabled=true;message.textContent='Có thay đổi chưa kiểm tra. Bấm “Lưu sửa & kiểm tra” trước khi duyệt. Khi sửa giá sỉ, giá bán sẽ được đề xuất lại; ông có thể nhập giá duyệt khác.';
+      }));
+    }
+    document.getElementById('btn-open-dealer-import')?.addEventListener('click',()=>{const modal=document.getElementById('modal-dealer-import');modal?.classList.add('is-open');modal?.setAttribute('aria-hidden','false');document.getElementById('dealer-import-file')?.focus()});
+    document.getElementById('dealer-import-close')?.addEventListener('click',()=>{const modal=document.getElementById('modal-dealer-import');modal?.classList.remove('is-open');modal?.setAttribute('aria-hidden','true');document.getElementById('btn-open-dealer-import')?.focus()});
+    document.getElementById('dealer-import-preview')?.addEventListener('click',async function(){
+      const file=document.getElementById('dealer-import-file')?.files?.[0],message=document.getElementById('dealer-import-message');
+      if(!file){message.textContent='Vui lòng chọn file Excel.';return}const fd=new FormData();fd.append('file',file);this.disabled=true;
+      try{const res=await window.pmfApi.previewDealerVehicleImport(fd);currentDealerImport=res.data;currentDealerEtag=res.etag;currentDealerKey=window.pmfApi.generateUuid();renderDealerPreview(currentDealerImport)}
+      catch(e){message.textContent=window.pmfApi.formatApiError(e);currentDealerImport=null;document.getElementById('dealer-import-commit').disabled=true}finally{this.disabled=false}
+    });
+    document.getElementById('dealer-import-revalidate')?.addEventListener('click',async function(){
+      if(!currentDealerImport)return;const body=document.getElementById('dealer-import-rows'),message=document.getElementById('dealer-import-message');
+      const rows=currentDealerImport.rows.map(row=>{const item={rowNumber:row.rowNumber};for(const key of [...dealerFields,...dealerExtras])item[key]=body.querySelector(`[data-dealer-row="${row.rowNumber}"][data-dealer-field="${key}"]`)?.value||'';return item});
+      this.disabled=true;try{const res=await window.pmfApi.updateDealerVehicleImport(currentDealerImport.importId,rows,currentDealerEtag);currentDealerImport=res.data;currentDealerEtag=res.etag;currentDealerKey=window.pmfApi.generateUuid();renderDealerPreview(currentDealerImport)}catch(e){message.textContent=window.pmfApi.formatApiError(e);this.disabled=false}
+    });
+    document.getElementById('dealer-import-commit')?.addEventListener('click',async function(){
+      if(!currentDealerImport?.canCommit)return;const message=document.getElementById('dealer-import-message');
+      return window.pmfApi.runActionLocked('dealer-import-commit', this, async () => {
+        try{const res=await window.pmfApi.commitDealerVehicleImport(currentDealerImport.importId,currentDealerEtag,currentDealerKey);message.textContent=`Đã duyệt giá và nhập ${res.data.createdCount} xe vào kho.`;document.getElementById('dealer-import-revalidate').disabled=true;currentDealerImport=null;await init()}
+        catch(e){message.textContent=window.pmfApi.formatApiError(e)}
+      });
+    });
+
 
     // State
     let isAuthenticated = false;
@@ -1219,24 +1374,27 @@
               const vehicleId = this.getAttribute('data-vehicle-id');
               if (!vehicleId) return;
               const origText = this.textContent;
-              this.disabled = true;
-              this.textContent = 'Đang giữ xe 30p...';
-              try {
-                const holdRes = await window.pmfApi.startVehicleHold(vehicleId);
-                const hold = holdRes?.data;
-                if (!hold || !hold.id) {
-                  throw new Error('Không nhận được mã giữ xe từ máy chủ.');
+              const btnEl = this;
+              return window.pmfApi.runActionLocked(`hold-ready-vin:${vehicleId}`, btnEl, async () => {
+                btnEl.textContent = 'Đang giữ xe 30p...';
+                try {
+                  const key = window.pmfApi.createIntentKey(`stock-hold-${vehicleId}`, {});
+                  const holdRes = await window.pmfApi.startVehicleHold(vehicleId, key);
+                  const hold = holdRes?.data;
+                  if (!hold || !hold.id) {
+                    throw new Error('Không nhận được mã giữ xe từ máy chủ.');
+                  }
+                  window.pmfApi.clearIntentKey(`stock-hold-${vehicleId}`);
+                  window.location.href = `/orders/create?holdId=${encodeURIComponent(hold.id)}`;
+                } catch (err) {
+                  btnEl.textContent = origText;
+                  const msg = window.pmfApi.formatApiError(err);
+                  showToast(msg, 'error', 'Không thể giữ xe 30 phút');
+                  if (err && err.status === 409) {
+                    await reloadStockAndVehicles();
+                  }
                 }
-                window.location.href = `/orders/create?holdId=${encodeURIComponent(hold.id)}`;
-              } catch (err) {
-                this.disabled = false;
-                this.textContent = origText;
-                const msg = window.pmfApi.formatApiError(err);
-                showToast(msg, 'error', 'Không thể giữ xe 30 phút');
-                if (err && err.status === 409) {
-                  await reloadStockAndVehicles();
-                }
-              }
+              });
             });
           });
         } catch (err) {
@@ -1395,10 +1553,7 @@
               if (file.size > 5 * 1024 * 1024) {
                 throw new Error('Dung lượng ảnh tối đa là 5MB.');
               }
-              const fd = new FormData();
-              fd.append('accessScope', 'vehicle-image');
-              fd.append('file', file);
-              const uploadRes = await window.pmfApi.uploadFile(fd);
+              const uploadRes = await window.pmfApi.uploadFileWithIntent(`stock-veh-img:${model.id}`, file, 'vehicle-image', model.id);
               nextImageFileId = uploadRes.data.id;
               nextImageUrl = `/api/v1/files/${encodeURIComponent(nextImageFileId)}/preview`;
             }
@@ -1657,6 +1812,7 @@
       renderModelSelector();
       const firstVariant = models.find(m => isAuthenticated ? m.modelId === line.id : m.id === line.id);
       renderSalesVehicles();
+      renderAdminRetailPrices();
       if (firstVariant) selectModel(firstVariant.id); else renderEmptyState();
     });
     document.getElementById('sales-back')?.addEventListener('click', () => {
@@ -1665,6 +1821,129 @@
       document.getElementById('sales-overview').hidden = false;
       document.getElementById('sales-overview-title').focus();
     });
+
+    function renderAdminRetailPrices() {
+      const body = document.getElementById('retail-pricing-body');
+      if (!body || !isAdmin) return;
+      const formatDisp = val => window.pmfApi ? window.pmfApi.formatMoney(String(val)) : String(val);
+      const pairs = apiVariantColors.filter(pair => pair.isActive !== false && apiVariants.some(v => v.id === pair.variantId && (!selectedLineId || v.modelId === selectedLineId)));
+      body.innerHTML = pairs.map(v => `<tr>
+        <td>${escapeHtml(apiVariants.find(x => x.id === v.variantId)?.name || '')}<br>${escapeHtml(apiColors.find(x => x.id === v.colorId)?.name || '')}</td>
+        <td><input type="text" inputmode="decimal" data-wholesale-price="${escapeHtml(v.id)}" value="${escapeHtml(String(v.wsPrice || ''))}" aria-label="Giá sỉ theo màu" style="min-height:44px;width:150px;"><button type="button" class="btn btn-outline" data-save-wholesale="${escapeHtml(v.id)}">Lưu giá sỉ</button></td>
+        <td>${v.marketReferencePrice ? escapeHtml(formatDisp(v.marketReferencePrice)) : 'Chưa có'}${/^https:\/\//i.test(v.marketReferenceSource || '') ? ` <a href="${escapeHtml(v.marketReferenceSource)}" target="_blank" rel="noopener noreferrer">Nguồn</a>` : ''}</td>
+        <td>${v.suggestedRetailPrice ? escapeHtml(formatDisp(v.suggestedRetailPrice)) : 'Chưa có'}</td>
+        <td>${v.approvedRetailPrice ? escapeHtml(formatDisp(v.approvedRetailPrice)) : 'Chưa duyệt'}</td>
+        <td><input type="text" inputmode="decimal" data-retail-price="${escapeHtml(v.id)}" value="${escapeHtml(String(v.approvedRetailPrice || v.suggestedRetailPrice || ''))}" aria-label="Giá duyệt theo màu" style="min-height:44px;width:160px;"></td>
+        <td><button type="button" class="btn btn-primary" data-approve-retail="${escapeHtml(v.id)}" ${v.suggestedRetailPrice ? '' : 'disabled'}>Duyệt giá</button></td></tr>`).join('') || '<tr><td colspan="7">Chưa có phiên bản xe.</td></tr>';
+      body.querySelectorAll('[data-save-wholesale]').forEach(button => button.addEventListener('click', () => {
+        const id = button.dataset.saveWholesale;
+        const price = String(body.querySelector(`[data-wholesale-price="${id}"]`)?.value || '').trim();
+        if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(price) || !/[1-9]/.test(price)) { showToast('Nhập giá sỉ dương, không dùng dấu phân cách hàng nghìn.', 'error'); return; }
+        return window.pmfApi.runActionLocked(`save-ws:${id}`, button, async () => {
+          try {
+            const current = await window.pmfApi.getVariantColor(id);
+            const displayed = apiVariantColors.find(v => v.id === id);
+            if (String(current?.data?.wsPrice || '') !== String(displayed?.wsPrice || '')) {
+              showToast('Giá sỉ đã thay đổi. Vui lòng kiểm tra lại.', 'error');
+              await init();
+              return;
+            }
+            await window.pmfApi.updateVehicleWholesalePrice(id, price, current.etag);
+            showToast('Đã lưu giá sỉ và tính lại giá đề xuất.', 'success');
+            await init();
+            renderAdminRetailPrices();
+          } catch (error) { showToast(window.pmfApi.formatApiError(error), 'error'); }
+        });
+      }));
+      body.querySelectorAll('[data-approve-retail]').forEach(button => button.addEventListener('click', () => {
+        const id = button.dataset.approveRetail;
+        const input = body.querySelector(`[data-retail-price="${id}"]`);
+        const price = String(input?.value || '').trim();
+        if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(price) || !/[1-9]/.test(price)) { showToast('Nhập giá bán dương, không dùng dấu phân cách hàng nghìn.', 'error'); return; }
+        return window.pmfApi.runActionLocked(`approve-retail:${id}`, button, async () => {
+          try {
+            const current = await window.pmfApi.getVariantColor(id);
+            const displayed = apiVariantColors.find(v => v.id === id);
+            if (!current?.data || String(current.data.suggestedRetailPrice || '') !== String(displayed?.suggestedRetailPrice || '') || String(current.data.approvedRetailPrice || '') !== String(displayed?.approvedRetailPrice || '')) {
+              showToast('Giá đã thay đổi. Vui lòng kiểm tra lại trước khi duyệt.', 'error');
+              await init();
+              return;
+            }
+            await window.pmfApi.approveVehicleRetailPrice(id, price, current.etag);
+            showToast('Đã duyệt giá bán.', 'success');
+            await init();
+            renderAdminRetailPrices();
+          } catch (error) { showToast(window.pmfApi.formatApiError(error), 'error'); }
+        });
+      }));
+    }
+
+    (function bindAdminCreateVehicleModal() {
+      const createModal = document.getElementById('modal-vehicle-create');
+      if (!createModal) return;
+      const populateModalSelects = () => {
+        const vSel = document.getElementById('create-veh-variant');
+        const cSel = document.getElementById('create-veh-color');
+        if (vSel) vSel.innerHTML = apiVariants.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name || v.modelCode || v.id)}</option>`).join('');
+        if (cSel) cSel.innerHTML = apiColors.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || c.code || c.id)}</option>`).join('');
+      };
+      const closeModal = () => {
+        createModal.classList.remove('is-open');
+        createModal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+      };
+      document.getElementById('btn-open-create-vehicle')?.addEventListener('click', () => {
+        if (!isAuthenticated || !isAdmin) return;
+        populateModalSelects();
+        const errEl = document.getElementById('create-veh-error-banner');
+        if (errEl) errEl.style.display = 'none';
+        createModal.classList.add('is-open');
+        createModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+      });
+      document.getElementById('btn-close-create-vehicle')?.addEventListener('click', closeModal);
+      document.getElementById('btn-cancel-create-vehicle')?.addEventListener('click', closeModal);
+      document.getElementById('btn-submit-create-vehicle')?.addEventListener('click', function () {
+        if (!isAuthenticated || !isAdmin) return;
+        const variantId = document.getElementById('create-veh-variant')?.value;
+        const colorId = document.getElementById('create-veh-color')?.value;
+        const internalCode = document.getElementById('create-veh-internal-code')?.value.trim();
+        const vin = document.getElementById('create-veh-vin')?.value.trim();
+        const engineNumber = document.getElementById('create-veh-engine')?.value.trim();
+        const yearRaw = document.getElementById('create-veh-year')?.value.trim();
+        const availabilityStatus = document.getElementById('create-veh-status')?.value.trim();
+        const sourceStatus = document.getElementById('create-veh-source')?.value.trim();
+        const location = document.getElementById('create-veh-location')?.value.trim();
+        const note = document.getElementById('create-veh-note')?.value.trim();
+        if (!variantId || !colorId || !availabilityStatus || !sourceStatus) {
+          showToast('Vui lòng chọn Phiên bản, Màu sắc, Trạng thái kho và Trạng thái nguồn!', 'warning');
+          return;
+        }
+        const payload = { variantId, colorId, availabilityStatus, sourceStatus };
+        if (internalCode) payload.internalCode = internalCode;
+        if (vin) payload.vin = vin;
+        if (engineNumber) payload.engineNumber = engineNumber;
+        if (yearRaw && Number.isInteger(Number(yearRaw))) payload.modelYear = Number(yearRaw);
+        if (location) payload.location = location;
+        if (note) payload.note = note;
+        const errBanner = document.getElementById('create-veh-error-banner');
+        if (errBanner) errBanner.style.display = 'none';
+        return window.pmfApi.runActionLocked('stock-create-vehicle', this, async () => {
+          try {
+            const key = window.pmfApi.createIntentKey('stock-create-vehicle', payload);
+            await window.pmfApi.createVehicle(payload, key);
+            window.pmfApi.clearIntentKey('stock-create-vehicle');
+            closeModal();
+            showToast('Đã thêm xe mới vào kho thành công!', 'success');
+            await init();
+          } catch (err) {
+            const msg = window.pmfApi.formatApiError(err);
+            if (errBanner) { errBanner.textContent = msg; errBanner.style.display = 'block'; }
+            showToast(msg, 'error', 'Không thể thêm xe');
+          }
+        });
+      });
+    })();
     document.getElementById('sales-filter-apply')?.addEventListener('click', () => { saleVehiclePage=1; renderSalesVehicles(); });
     for (const id of ['sales-variant-filter','sales-color-filter']) document.getElementById(id)?.addEventListener('change', () => { saleVehiclePage=1; renderSalesVehicles(); });
     for (const id of ['sales-vin-filter','sales-code-filter']) document.getElementById(id)?.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); saleVehiclePage=1; renderSalesVehicles(); } });

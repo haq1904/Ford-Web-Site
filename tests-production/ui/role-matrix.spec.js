@@ -30,12 +30,19 @@ for (const [role, aliases, viewsInventory, managesVehicles] of [
             await expect(page.getByRole('heading', {name: 'Không có quyền truy cập'})).toBeVisible();
             continue;
           }
-          await expect(page.locator('#inventory-models')).toBeVisible();
-          await expect(page.locator('#inventory-model-detail')).toBeHidden();
-          for (const selector of ['#btn-open-create-vehicle', '#btn-import-excel']) {
-            if (managesVehicles) await expect(page.locator(selector)).toBeVisible();
-            else await expect(page.locator(selector)).toBeHidden();
+          if (role === 'ADMIN') {
+            await expect(page.getByText(/Xe tại showroom khác/i)).toBeVisible();
+            await expect(page.locator('#inventory-kpi-grid')).toHaveCount(0);
+          } else {
+            await expect(page.locator('#inventory-models')).toBeVisible();
+            await expect(page.locator('#inventory-model-detail')).toBeHidden();
           }
+        }
+        if (role === 'ADMIN') {
+          const adminStockResponse = await page.goto(`${baseUrl()}/stock`, {waitUntil: 'domcontentloaded'});
+          expect(adminStockResponse.status()).toBe(200);
+          await expect(page.locator('#btn-open-create-vehicle')).toBeVisible();
+          await expect(page.locator('#btn-open-dealer-import')).toBeVisible();
         }
         if (role === 'SALE') {
           const stockResponse = await page.goto(`${baseUrl()}/stock`, {waitUntil: 'domcontentloaded'});
@@ -46,6 +53,8 @@ for (const [role, aliases, viewsInventory, managesVehicles] of [
           const saleMenu = page.locator('.pmf-role-section[data-role="sale"]');
           await expect(saleMenu.locator('a[href="/stock"]')).toHaveCount(1);
           await expect(saleMenu.locator('a[href="/vehicles"]')).toHaveCount(0);
+          await expect(saleMenu.locator('a[href="/registration"]')).toHaveCount(0);
+          await expect(saleMenu.locator('a[href="/handover"]')).toHaveCount(0);
         }
       } finally { await context.close(); }
     });
@@ -54,8 +63,8 @@ for (const [role, aliases, viewsInventory, managesVehicles] of [
 
 const access = {
   SALE:         ['/orders/create', '/customers/check-deal', '/finance/receipts', '/finance/loans', '/finance/invoices', '/registration', '/registration/checklist', '/handover', '/handover/checklist', '/reports/sales'],
-  ACCOUNTANT:   ['/finance/receipts', '/finance/loans', '/finance/invoices'],
-  ADMIN:        ['/ford-orders', '/customers/check-deal', '/registration', '/registration/checklist', '/handover', '/handover/checklist'],
+  ACCOUNTANT:   ['/ford-orders', '/finance/receipts', '/finance/loans', '/finance/invoices'],
+  ADMIN:        ['/ford-orders', '/customers/check-deal', '/handover', '/handover/checklist'],
   MANAGER:      ['/ford-orders', '/customers/check-deal', '/finance/receipts', '/finance/loans', '/finance/invoices', '/registration', '/registration/checklist', '/handover', '/handover/checklist', '/reports/sales'],
   REGISTRATION: ['/registration', '/registration/checklist'],
 };

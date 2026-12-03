@@ -2,6 +2,7 @@ const { lockQueues } = require('../../shared/vehicle-queue-lock');
 const { ApiError } = require('../../shared/errors');
 function whereScope(scope,values,alias='o') {
   if(scope.kind==='all') return 'TRUE';
+  if(scope.kind==='registration') return `EXISTS (SELECT 1 FROM public.registration_cases _reg WHERE _reg.order_id = ${alias}.id)`;
   if(scope.kind!=='sale' || typeof scope.userId!=='string') throw new Error('Invalid order scope');
   values.push(scope.userId); return `${alias}.sale_id = $${values.length}::uuid`;
 }
@@ -62,6 +63,12 @@ function createOrderStore(db) {
                   AND pc.decision = 'confirmed'
               ), 0)
           )::numeric(18,2)::text AS balance_without_adjustments,
+          COALESCE((
+            SELECT SUM(pr.amount)
+            FROM public.payment_requests pr
+            WHERE pr.order_id = o.id
+              AND pr.status = 'pending'
+          ), 0)::numeric(18,2)::text AS pending_requested,
           (SELECT COUNT(*)::int FROM public.payment_adjustments pa JOIN public.payment_requests pr ON pr.id = pa.payment_request_id WHERE pr.order_id = o.id) AS adjustment_count,
           now() AS as_of
         FROM public.sales_orders o

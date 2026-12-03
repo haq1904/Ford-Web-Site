@@ -254,6 +254,20 @@ test('Sidebar SSR Role Rendering prevents FOUC across all 5 roles, guest, and ex
     assert.ok(dangkyMatch, 'Missing dangky section');
     assert.equal(dangkyMatch[1].includes('href="/handover"'), false, 'dangky sidebar must not include /handover');
 
+    // 9b. Removed redundant tabs: Sale must not see /registration or /handover; Accountant must not see /approvals#orders; Admin must not see /registration
+    const saleOnlyRes = await fetch(`${baseUrl}/customers`, { headers: { Cookie: `pmf_session=${TOKENS.sale}` } });
+    const saleOnlyHtml = await saleOnlyRes.text();
+    const saleSecMatch = /data-role="sale">([\s\S]*?)data-role="ketoan"/.exec(saleOnlyHtml);
+    assert.ok(saleSecMatch);
+    assert.equal(saleSecMatch[1].includes('href="/registration"'), false);
+    assert.equal(saleSecMatch[1].includes('href="/handover"'), false);
+    const ktSecMatch = /data-role="ketoan">([\s\S]*?)data-role="quanly"/.exec(saleOnlyHtml);
+    assert.ok(ktSecMatch);
+    assert.equal(ktSecMatch[1].includes('href="/approvals#orders"'), false);
+    const admSecMatch = /data-role="admin">([\s\S]*?)data-role="dangky"/.exec(adminHtml);
+    assert.ok(admSecMatch);
+    assert.equal(admSecMatch[1].includes('href="/registration"'), false);
+
     // 10. must_change_password redirects /customers -> /change-password?first=true and hides sidebar sections
     const pwdSidebarHtml = await ejs.renderFile(
       path.join(__dirname, '..', 'views', 'partials', 'sidebar.ejs'),

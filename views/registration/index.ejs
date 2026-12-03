@@ -387,7 +387,7 @@
         appointmentDate: row.estimatedCompletionDate || (row.updatedAt ? String(row.updatedAt).slice(0, 10) : 'Chưa hẹn'),
         actionCapabilities: row.actionCapabilities || null,
         assignedTo: row.assignedTo || row.assigned_to || null,
-        assignedStaff: row.assignedTo ? row.assignedTo.slice(0, 8) : 'Chưa phân công',
+        assignedStaff: row.assignedTo ? row.assignedTo.slice(0, 8) : 'Bộ phận đăng ký',
         note: row.note || '',
       };
     }
@@ -979,10 +979,7 @@
                     if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) {
                       throw new Error('Chỉ hỗ trợ PDF, PNG hoặc JPEG cho file giấy hẹn/kết quả.');
                     }
-                    const fd = new FormData();
-                    fd.append('accessScope', 'registration-result');
-                    fd.append('file', file);
-                    const upRes = await window.pmfApi.uploadFile(fd);
+                    const upRes = await window.pmfApi.uploadFileWithIntent(`reg-idx-result:${item.id}`, file, 'registration-result', item.id);
                     resultFileId = upRes?.data?.id;
                     if (!resultFileId) throw new Error('Không nhận được mã tệp kết quả từ máy chủ.');
                   }
@@ -1000,6 +997,7 @@
                     'Hoàn Tất Đăng Kiểm',
                     `Đã hoàn tất đăng kiểm cho hồ sơ ${item.orderNumber}.`
                   );
+                  window.pmfApi.clearUploadIntent(`reg-idx-result:${item.id}`);
                 } catch (err) {
                   notifyError(err, 'Không thể hoàn tất hồ sơ đăng ký');
                 }

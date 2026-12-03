@@ -260,6 +260,9 @@
             <div>
               <span id="detail-remaining-label" style="font-size: 0.75rem; color: var(--pmf-gray-500); text-transform: uppercase;">Công nợ còn lại:</span>
               <div id="detail-remaining-amount" style="font-size: 1.05rem; font-weight: 800; color: #b91c1c;">—</div>
+              <div style="font-size: 0.72rem; color: var(--pmf-gray-600); margin-top: 0.25rem;">
+                Chờ duyệt: <strong id="detail-pending-requested">—</strong> • Tối đa: <strong id="detail-remaining-requestable">—</strong>
+              </div>
             </div>
           </div>
 
@@ -1578,6 +1581,8 @@
     const depEl = document.getElementById('detail-deposit-paid');
     const loanEl = document.getElementById('detail-loan-amount');
     const remEl = document.getElementById('detail-remaining-amount');
+    const pendingReqEl = document.getElementById('detail-pending-requested');
+    const remReqEl = document.getElementById('detail-remaining-requestable');
     const loanLabelEl = document.getElementById('detail-loan-label');
 
     if (loanData && loanData.expectedFinancedAmount) {
@@ -1650,6 +1655,8 @@
       if (totalEl) totalEl.textContent = totalDue !== undefined && totalDue !== null ? formatMoney(totalDue) : 'Theo quyền xem giá';
       if (depEl) depEl.textContent = confirmedPaid !== undefined && confirmedPaid !== null ? formatMoney(confirmedPaid) : '—';
       if (remEl) remEl.textContent = balance !== undefined && balance !== null ? formatMoney(balance) : '—';
+      if (pendingReqEl) pendingReqEl.textContent = paymentSummaryData.pendingRequested !== undefined ? formatMoney(paymentSummaryData.pendingRequested) : '—';
+      if (remReqEl) remReqEl.textContent = paymentSummaryData.remainingRequestable !== undefined ? formatMoney(paymentSummaryData.remainingRequestable) : '—';
     }
 
     if (!tbody) return;
@@ -1706,8 +1713,10 @@
     // Create payment button
     const payBtnSlot = document.getElementById('payment-create-btn-slot');
     if (payBtnSlot) {
+      const hasCap = detailState.paymentSummaryState === 'ok' && detailState.paymentSummary && detailState.paymentSummary.remainingRequestable !== undefined;
+      const exhausted = hasCap && window.pmfApi.compareMoney(detailState.paymentSummary.remainingRequestable, '0.00') <= 0;
       payBtnSlot.innerHTML = (isSaleOwner() && isOpen)
-        ? `<button type="button" id="btn-request-deposit" class="btn btn-primary" style="min-height:44px;" onclick="openCreatePaymentModal()">Tạo yêu cầu thu tiền</button>`
+        ? `<button type="button" id="btn-request-deposit" class="btn btn-primary" style="min-height:44px;" ${exhausted ? 'disabled title="Đã đạt hạn mức tổng giá trị đơn hàng (đã thu + chờ duyệt)."' : 'onclick="openCreatePaymentModal()"'}>${exhausted ? 'Đã đủ hạn mức thu tiền' : 'Tạo yêu cầu thu tiền'}</button>`
         : '';
     }
 
@@ -1957,14 +1966,14 @@
     ` : '';
 
     // Registration block
-    const canSendReg = (saleOwner || roles.isAdmin) && isOpen && !reg && hasIssuedInvoice && inspectionConfirmed;
-    const canOpenRegScreen = Boolean(roles.isRegistration || roles.isAdmin || roles.isManager || saleOwner);
+    const canSendReg = saleOwner && !roles.isAdmin && isOpen && !reg && hasIssuedInvoice && inspectionConfirmed;
+    const canOpenRegScreen = !roles.isAdmin && Boolean(roles.isRegistration || roles.isManager || saleOwner);
     let regBlocker = '';
-    if (!reg && (saleOwner || roles.isAdmin)) {
+    if (!reg && saleOwner && !roles.isAdmin) {
       if (!hasIssuedInvoice) regBlocker = 'Chưa có Hóa đơn GTGT đã xuất.';
       else if (!inspectionConfirmed) regBlocker = 'Cần xác nhận kiểm tra xe đạt trước khi chuyển Đăng ký.';
     }
-    const regHtml = `
+    const regHtml = roles.isAdmin ? '' : `
       <div class="pmf-sub-box" style="margin-bottom:0.85rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
           <div style="font-weight:700;font-size:0.875rem;">Đăng ký biển số xe</div>
@@ -1979,7 +1988,7 @@
           </div>
         ` : `
           ${regBlocker ? `<div style="font-size:0.825rem;color:var(--pmf-warning);margin-bottom:0.5rem;">Chặn chuyển Đăng ký: ${esc(regBlocker)}</div>` : ''}
-          ${(saleOwner || roles.isAdmin) && isOpen ? `
+          ${saleOwner && isOpen ? `
             <button type="button" class="btn btn-primary" style="min-height:44px;" ${canSendReg ? '' : 'disabled'} onclick="openCreateRegistrationModal()">
               Chuyển bộ phận Đăng ký
             </button>
@@ -2803,29 +2812,39 @@
       showToast('Vui lòng chọn file PDF/PNG/JPG bản cứng đã ký.', 'error');
       return;
     }
-    try {
-      const up = await window.pmfApi.uploadFile(file, 'contract');
-      const fileId = up.data && up.data.id;
-      if (!fileId) throw new Error('Không nhận được mã file sau khi tải lên.');
-      detailState.pendingContractFileId = fileId;
-      await attachContractFileId(fileId);
-      showToast('Đã tải lên và gắn bản cứng hợp đồng đã ký.', 'success');
-      await loadOrderDetail();
-    } catch (err) {
-      showToast(window.pmfApi.formatApiError(err), 'error', 'Lỗi gắn bản cứng hợp đồng');
-      renderContractSection();
-    }
+    const orderId = detailState.order?.id || 'order';
+    const uploadBtn = document.querySelector('#contract-section button[onclick="handleUploadAndAttachSignedContract()"]');
+    return window.pmfApi.runActionLocked(`contract-upload:${orderId}`, uploadBtn, async () => {
+      try {
+        const up = await window.pmfApi.uploadFileWithIntent(`contract:${orderId}`, file, 'contract', orderId);
+        const fileId = up.data && up.data.id;
+        if (!fileId) throw new Error('Không nhận được mã file sau khi tải lên.');
+        detailState.pendingContractFileId = fileId;
+        await attachContractFileId(fileId);
+        window.pmfApi.clearUploadIntent(`contract:${orderId}`);
+        showToast('Đã tải lên và gắn bản cứng hợp đồng đã ký.', 'success');
+        await loadOrderDetail();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Lỗi gắn bản cứng hợp đồng');
+        renderContractSection();
+      }
+    });
   }
 
   async function handleRetryAttachContract() {
     if (!detailState.pendingContractFileId) return;
-    try {
-      await attachContractFileId(detailState.pendingContractFileId);
-      showToast('Đã gắn lại bản cứng hợp đồng thành công.', 'success');
-      await loadOrderDetail();
-    } catch (err) {
-      showToast(window.pmfApi.formatApiError(err), 'error');
-    }
+    const orderId = detailState.order?.id || 'order';
+    const retryBtn = document.querySelector('#contract-section button[onclick="handleRetryAttachContract()"]');
+    return window.pmfApi.runActionLocked(`contract-retry:${orderId}`, retryBtn, async () => {
+      try {
+        await attachContractFileId(detailState.pendingContractFileId);
+        window.pmfApi.clearUploadIntent(`contract:${orderId}`);
+        showToast('Đã gắn lại bản cứng hợp đồng thành công.', 'success');
+        await loadOrderDetail();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error');
+      }
+    });
   }
 
   // ==================== SECTION 3: 3-STEP APPROVAL & SOFT DELETION ====================
@@ -3035,11 +3054,20 @@
     if (!order) return;
     const today = new Date().toISOString().slice(0, 10);
     const hasConfirmedDeposit = (detailState.payments || []).some(p => p.paymentType === 'deposit' && p.status === 'confirmed');
+    const summaryCap = detailState.paymentSummaryState === 'ok' ? detailState.paymentSummary?.remainingRequestable : null;
+    if (summaryCap !== null && summaryCap !== undefined && window.pmfApi.compareMoney(summaryCap, '0.00') <= 0) {
+      showToast('Đơn hàng đã đạt tối đa giá trị có thể yêu cầu thu tiền (đã thu + đang chờ duyệt).', 'warning');
+      return;
+    }
+    const defaultAmount = (summaryCap && window.pmfApi.compareMoney(summaryCap, '50000000.00') < 0)
+      ? summaryCap.replace(/\.00$/, '')
+      : '50000000';
 
     showModal({
       title: `Tạo yêu cầu thu tiền - ${order.orderCode || ''}`,
       bodyHtml: `
         <div style="font-size: 0.875rem; display:flex; flex-direction:column; gap:0.75rem;">
+          ${summaryCap ? `<div class="pmf-alert-box pmf-alert-info" style="margin:0;">Hạn mức có thể yêu cầu thêm tối đa: <strong>${esc(formatMoney(summaryCap))}</strong> (đã trừ khoản xác nhận &amp; khoản đang chờ Kế toán duyệt).</div>` : ''}
           ${hasConfirmedDeposit ? '<div class="pmf-alert-box pmf-alert-info" style="margin:0;">Đơn đã có khoản đặt cọc được xác nhận (mỗi đơn chỉ cọc 1 lần). Vui lòng chọn loại thanh toán đợt / đối ứng / giải ngân.</div>' : ''}
           <div>
             <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Loại thanh toán:</label>
@@ -3053,7 +3081,7 @@
           </div>
           <div>
             <label style="display:block;font-weight:600;margin-bottom:0.25rem;">Số tiền đề nghị thu (VNĐ):</label>
-            <input type="text" id="pay-req-amount" class="form-input" value="50000000" style="width:100%;min-height:44px;font-size:16px;" />
+            <input type="text" id="pay-req-amount" class="form-input" value="${esc(defaultAmount)}" style="width:100%;min-height:44px;font-size:16px;" />
           </div>
           <div class="pmf-grid-2">
             <div>
@@ -3094,10 +3122,14 @@
           showToast('Số tiền phải là số dương hợp lệ.', 'error');
           return false;
         }
+        if (summaryCap !== null && summaryCap !== undefined && window.pmfApi.compareMoney(normalizedAmount, summaryCap) > 0) {
+          showToast(`Số tiền đề nghị thu (${formatMoney(normalizedAmount)}) vượt quá hạn mức còn lại (${formatMoney(summaryCap)}).`, 'error');
+          return false;
+        }
         try {
           let evidenceFileId;
           if (file) {
-            const up = await window.pmfApi.uploadFile(file, 'payment');
+            const up = await window.pmfApi.uploadFileWithIntent(`pay-upload:${order.id}`, file, 'payment', order.id);
             evidenceFileId = up.data && up.data.id;
           }
           const payload = {
@@ -3112,6 +3144,7 @@
           const key = window.pmfApi.createIntentKey(scope, payload);
           await window.pmfApi.createPaymentRequest(order.id, payload, key);
           window.pmfApi.clearIntentKey(scope);
+          window.pmfApi.clearUploadIntent(`pay-upload:${order.id}`);
           showToast('Đã gửi yêu cầu thu tiền đến Kế toán!', 'success');
           await loadOrderDetail();
         } catch (err) {
@@ -3203,7 +3236,7 @@
         try {
           let approvalNoticeFileId;
           if (file) {
-            const up = await window.pmfApi.uploadFile(file, 'loan');
+            const up = await window.pmfApi.uploadFileWithIntent(`loan-upload:${order.id}`, file, 'loan', order.id);
             approvalNoticeFileId = up.data && up.data.id;
           }
           const payload = {
@@ -3218,6 +3251,7 @@
           const key = window.pmfApi.createIntentKey(scope, payload);
           await window.pmfApi.putBankLoan(order.id, payload, loanEtag, key);
           window.pmfApi.clearIntentKey(scope);
+          window.pmfApi.clearUploadIntent(`loan-upload:${order.id}`);
           showToast('Đã cập nhật hồ sơ vay ngân hàng.', 'success');
           await loadOrderDetail();
         } catch (err) {
@@ -3328,20 +3362,24 @@
       showToast('Kế toán cần tải lên chứng từ chi hoàn tiền thực tế (PDF/PNG/JPG).', 'error');
       return;
     }
-    try {
-      const up = await window.pmfApi.uploadFile(file, 'refund-evidence');
-      const evidenceFileId = up.data && up.data.id;
-      const etag = `"${refundId}:${status}"`;
-      const payload = { evidenceFileId };
-      const scope = `refund-complete-${refundId}`;
-      const key = window.pmfApi.createIntentKey(scope, { refundId, evidenceFileId, etag });
-      await window.pmfApi.completeRefund(refundId, payload, etag, key);
-      window.pmfApi.clearIntentKey(scope);
-      showToast('Đã xác nhận hoàn tiền thực tế thành công!', 'success');
-      await loadOrderDetail();
-    } catch (err) {
-      showToast(window.pmfApi.formatApiError(err), 'error');
-    }
+    const btn = document.querySelector(`button[onclick*="handleCompleteRefund('${refundId}'"]`);
+    return window.pmfApi.runActionLocked(`refund-complete:${refundId}`, btn, async () => {
+      try {
+        const up = await window.pmfApi.uploadFileWithIntent(`refund-upload:${refundId}`, file, 'refund-evidence', refundId);
+        const evidenceFileId = up.data && up.data.id;
+        const etag = `"${refundId}:${status}"`;
+        const payload = { evidenceFileId };
+        const scope = `refund-complete-${refundId}`;
+        const key = window.pmfApi.createIntentKey(scope, { refundId, evidenceFileId, etag });
+        await window.pmfApi.completeRefund(refundId, payload, etag, key);
+        window.pmfApi.clearIntentKey(scope);
+        window.pmfApi.clearUploadIntent(`refund-upload:${refundId}`);
+        showToast('Đã xác nhận hoàn tiền thực tế thành công!', 'success');
+        await loadOrderDetail();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error');
+      }
+    });
   }
 
   function openCreateInvoiceRequestModal() {
@@ -3378,18 +3416,21 @@
   async function handleCreateHandover() {
     const order = detailState.order;
     if (!order) return;
-    try {
-      const fresh = await window.pmfApi.getOrder(order.id);
-      const etag = fresh.etag || detailState.orderEtag;
-      const scope = `handover-create-${order.id}`;
-      const key = window.pmfApi.createIntentKey(scope, { orderId: order.id, etag });
-      await window.pmfApi.createHandover(order.id, {}, etag, key);
-      window.pmfApi.clearIntentKey(scope);
-      showToast('Đã khởi tạo hồ sơ kiểm tra & bàn giao.', 'success');
-      await loadOrderDetail();
-    } catch (err) {
-      showToast(window.pmfApi.formatApiError(err), 'error');
-    }
+    const btn = document.querySelector('button[onclick="handleCreateHandover()"]');
+    return window.pmfApi.runActionLocked(`handover-create:${order.id}`, btn, async () => {
+      try {
+        const fresh = await window.pmfApi.getOrder(order.id);
+        const etag = fresh.etag || detailState.orderEtag;
+        const scope = `handover-create-${order.id}`;
+        const key = window.pmfApi.createIntentKey(scope, { orderId: order.id, etag });
+        await window.pmfApi.createHandover(order.id, {}, etag, key);
+        window.pmfApi.clearIntentKey(scope);
+        showToast('Đã khởi tạo hồ sơ kiểm tra & bàn giao.', 'success');
+        await loadOrderDetail();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error');
+      }
+    });
   }
 
   async function handleUploadInspectionPhoto() {
@@ -3403,14 +3444,18 @@
       showToast('Ảnh kiểm tra xe chỉ chấp nhận định dạng PNG hoặc JPG.', 'error');
       return;
     }
-    try {
-      const up = await window.pmfApi.uploadFile(file, 'handover-inspection');
-      detailState.pendingInspectionFileId = up.data && up.data.id;
-      showToast('Đã tải ảnh kiểm tra xe. Bấm "Xác nhận kiểm tra xe đạt" để hoàn tất bước kiểm xe.', 'success');
-      renderHandoverAndRegistrationSection();
-    } catch (err) {
-      showToast(window.pmfApi.formatApiError(err), 'error');
-    }
+    const hoId = detailState.handover?.id || detailState.order?.id || 'order';
+    const btn = document.querySelector('button[onclick="handleUploadInspectionPhoto()"]');
+    return window.pmfApi.runActionLocked(`handover-insp-up:${hoId}`, btn, async () => {
+      try {
+        const up = await window.pmfApi.uploadFileWithIntent(`handover-insp:${hoId}`, file, 'handover-inspection', detailState.order?.id);
+        detailState.pendingInspectionFileId = up.data && up.data.id;
+        showToast('Đã tải ảnh kiểm tra xe. Bấm "Xác nhận kiểm tra xe đạt" để hoàn tất bước kiểm xe.', 'success');
+        renderHandoverAndRegistrationSection();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error');
+      }
+    });
   }
 
   async function handleConfirmInspection() {
@@ -3419,19 +3464,23 @@
       showToast('Cần tải ảnh kiểm tra xe trước khi xác nhận.', 'error');
       return;
     }
-    try {
-      const payload = { fileId: detailState.pendingInspectionFileId };
-      const scope = `handover-inspect-${ho.id}`;
-      const key = window.pmfApi.createIntentKey(scope, { ...payload, etag: detailState.handoverEtag });
-      await window.pmfApi.confirmHandoverInspection(ho.id, payload, detailState.handoverEtag, key);
-      window.pmfApi.clearIntentKey(scope);
-      detailState.pendingInspectionFileId = null;
-      showToast('Đã xác nhận kiểm tra xe đạt.', 'success');
-      await loadOrderDetail();
-    } catch (err) {
-      showToast(window.pmfApi.formatApiError(err), 'error');
-      if (err && (err.status === 409 || err.status === 412)) await loadOrderDetail();
-    }
+    const btn = document.querySelector('button[onclick="handleConfirmInspection()"]');
+    return window.pmfApi.runActionLocked(`handover-insp-confirm:${ho.id}`, btn, async () => {
+      try {
+        const payload = { fileId: detailState.pendingInspectionFileId };
+        const scope = `handover-inspect-${ho.id}`;
+        const key = window.pmfApi.createIntentKey(scope, { ...payload, etag: detailState.handoverEtag });
+        await window.pmfApi.confirmHandoverInspection(ho.id, payload, detailState.handoverEtag, key);
+        window.pmfApi.clearIntentKey(scope);
+        window.pmfApi.clearUploadIntent(`handover-insp:${ho.id}`);
+        detailState.pendingInspectionFileId = null;
+        showToast('Đã xác nhận kiểm tra xe đạt.', 'success');
+        await loadOrderDetail();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error');
+        if (err && (err.status === 409 || err.status === 412)) await loadOrderDetail();
+      }
+    });
   }
 
   function openCreateRegistrationModal() {
@@ -3484,29 +3533,39 @@
       showToast('Vui lòng chọn file biên bản bàn giao đã ký (PDF/PNG/JPG).', 'error');
       return;
     }
-    try {
-      const up = await window.pmfApi.uploadFile(file, 'handover');
-      const fileId = up.data && up.data.id;
-      if (!fileId) throw new Error('Không nhận được mã file.');
-      detailState.pendingHandoverFileId = fileId;
-      await attachHandoverFileId(fileId);
-      showToast('Đã tải lên và gắn biên bản bàn giao đã ký.', 'success');
-      await loadOrderDetail();
-    } catch (err) {
-      showToast(window.pmfApi.formatApiError(err), 'error');
-      renderHandoverAndRegistrationSection();
-    }
+    const orderId = detailState.order?.id || 'order';
+    const btn = document.querySelector('button[onclick="handleUploadSignedHandover()"]');
+    return window.pmfApi.runActionLocked(`handover-sign-up:${orderId}`, btn, async () => {
+      try {
+        const up = await window.pmfApi.uploadFileWithIntent(`handover-sign:${orderId}`, file, 'handover', orderId);
+        const fileId = up.data && up.data.id;
+        if (!fileId) throw new Error('Không nhận được mã file.');
+        detailState.pendingHandoverFileId = fileId;
+        await attachHandoverFileId(fileId);
+        window.pmfApi.clearUploadIntent(`handover-sign:${orderId}`);
+        showToast('Đã tải lên và gắn biên bản bàn giao đã ký.', 'success');
+        await loadOrderDetail();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error');
+        renderHandoverAndRegistrationSection();
+      }
+    });
   }
 
   async function handleRetryAttachHandover() {
     if (!detailState.pendingHandoverFileId) return;
-    try {
-      await attachHandoverFileId(detailState.pendingHandoverFileId);
-      showToast('Đã gắn lại biên bản bàn giao thành công.', 'success');
-      await loadOrderDetail();
-    } catch (err) {
-      showToast(window.pmfApi.formatApiError(err), 'error');
-    }
+    const orderId = detailState.order?.id || 'order';
+    const btn = document.querySelector('button[onclick="handleRetryAttachHandover()"]');
+    return window.pmfApi.runActionLocked(`handover-sign-retry:${orderId}`, btn, async () => {
+      try {
+        await attachHandoverFileId(detailState.pendingHandoverFileId);
+        window.pmfApi.clearUploadIntent(`handover-sign:${orderId}`);
+        showToast('Đã gắn lại biên bản bàn giao thành công.', 'success');
+        await loadOrderDetail();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error');
+      }
+    });
   }
 
   function handleCompleteHandover() {

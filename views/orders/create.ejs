@@ -1353,6 +1353,16 @@
           showToast(itemsRes.error, 'error');
           return;
         }
+        if (depRaw) {
+          const depVal = normalizePositiveDecimal(depRaw);
+          let itemsTotal = '0.00';
+          for (const it of itemsRes.items || []) itemsTotal = addMoney(itemsTotal, it.lineTotal);
+          const totalOrderStr = addMoney(saleStr, itemsTotal);
+          if (window.pmfApi.compareMoney(depVal, totalOrderStr) > 0) {
+            showToast(`Số tiền yêu cầu thu ban đầu (${formatMoney(depVal)}) không được vượt quá tổng giá trị đơn hàng (${formatMoney(totalOrderStr)}).`, 'error');
+            return;
+          }
+        }
       }
     }
 
@@ -1469,6 +1479,40 @@
     }
 
     clearFieldErrors();
+    const precheckSalePrice = normalizePositiveDecimal(document.getElementById('order-sale-price').value);
+    if (!precheckSalePrice || window.pmfApi.compareMoney(precheckSalePrice, '0.00') <= 0) {
+      showToast('Giá bán thỏa thuận phải là số dương hợp lệ.', 'error');
+      return;
+    }
+    const precheckItems = collectOrderItems();
+    if (precheckItems.error) {
+      showToast(precheckItems.error, 'error');
+      return;
+    }
+    const precheckPurchaseType = getSelectedPurchaseType();
+    const rawLoanAmtCheck = (document.getElementById('loan-amount')?.value || '').trim();
+    if (precheckPurchaseType === 'bank_loan' && rawLoanAmtCheck) {
+      const normalizedLoanAmt = normalizePositiveDecimal(rawLoanAmtCheck);
+      if (!normalizedLoanAmt || window.pmfApi.compareMoney(normalizedLoanAmt, '0.00') <= 0) {
+        showToast('Số tiền dự kiến vay phải là số dương hợp lệ.', 'error');
+        return;
+      }
+    }
+    const rawDepositCheck = (document.getElementById('order-deposit-amount')?.value || '').trim();
+    if (rawDepositCheck) {
+      const depPre = normalizePositiveDecimal(rawDepositCheck);
+      if (!depPre) {
+        showToast('Số tiền yêu cầu thu ban đầu không hợp lệ.', 'error');
+        return;
+      }
+      let preItemsTotal = '0.00';
+      for (const it of precheckItems.items || []) preItemsTotal = addMoney(preItemsTotal, it.lineTotal);
+      const preTotalOrder = addMoney(precheckSalePrice, preItemsTotal);
+      if (window.pmfApi.compareMoney(depPre, preTotalOrder) > 0) {
+        showToast(`Số tiền yêu cầu thu ban đầu (${formatMoney(depPre)}) không được vượt quá tổng giá trị đơn hàng (${formatMoney(preTotalOrder)}).`, 'error');
+        return;
+      }
+    }
     const submitBtn = document.getElementById('wizard-btn-submit');
     creatingOrder = true;
     if (submitBtn) submitBtn.disabled = true;
@@ -1529,6 +1573,10 @@
         variantId,
         colorId,
         salePrice: salePriceStr,
+        ...(purchaseType === 'bank_loan' && (document.getElementById('loan-bank-name')?.value || document.getElementById('loan-amount')?.value?.trim()) ? { initialLoan: {
+          ...(document.getElementById('loan-bank-name')?.value ? { bankName: document.getElementById('loan-bank-name').value } : {}),
+          ...(document.getElementById('loan-amount')?.value?.trim() ? { expectedFinancedAmount: normalizePositiveDecimal(document.getElementById('loan-amount').value) || 'invalid' } : {})
+        } } : {}),
         ...(userNote ? { note: userNote } : {}),
         ...(itemsCheck.items.length > 0 ? {
           items: itemsCheck.items.map(it => ({

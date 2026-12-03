@@ -887,10 +887,7 @@
       if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) {
         throw new Error('Chỉ hỗ trợ tệp PDF, PNG hoặc JPEG cho biên bản bàn giao.');
       }
-      const fd = new FormData();
-      fd.append('accessScope', 'handover');
-      fd.append('file', file);
-      const upRes = await window.pmfApi.uploadFile(fd);
+      const upRes = await window.pmfApi.uploadFileWithIntent(`handover-scan:${activeHandover.orderId}`, file, 'handover', activeHandover.orderId);
       const fileId = upRes?.data?.id;
       if (!fileId) throw new Error('Không nhận được mã tệp sau khi tải lên.');
 
@@ -919,6 +916,7 @@
         { fileId, signedAt: new Date().toISOString() },
         docEtag
       );
+      window.pmfApi.clearUploadIntent(`handover-scan:${activeHandover.orderId}`);
       attachedSignedDocId = hoDoc.id;
       attachedSignedVersion = signedRes?.data || null;
       return hoDoc.id;
@@ -1096,29 +1094,29 @@
             return;
           }
 
-          btnConfirmInsp.disabled = true;
-          try {
-            const fd = new FormData();
-            fd.append('accessScope', 'handover-inspection');
-            fd.append('file', file);
-            const uploadRes = await window.pmfApi.uploadFile(fd);
-            const fileId = uploadRes?.data?.id;
-            if (!fileId) throw new Error('Không nhận được mã ảnh kiểm tra từ máy chủ.');
+          await window.pmfApi.runActionLocked(`ho-insp:${activeHandover.id}`, btnConfirmInsp, async () => {
+            try {
+              const uploadRes = await window.pmfApi.uploadFileWithIntent(`handover-insp:${activeHandover.id}`, file, 'handover-inspection', activeHandover.orderId);
+              const fileId = uploadRes?.data?.id;
+              if (!fileId) throw new Error('Không nhận được mã ảnh kiểm tra từ máy chủ.');
 
-            const fresh = await window.pmfApi.getHandover(activeHandover.id);
-            await window.pmfApi.confirmHandoverInspection(
-              activeHandover.id,
-              { fileId },
-              fresh.etag || activeHandoverEtag
-            );
-            if (fileInput) fileInput.value = '';
-            notifySuccess('Đã tải ảnh và xác nhận kiểm tra xe đạt!', 'Hoàn tất Giai đoạn A');
-            await selectHandover(activeHandover.id);
-          } catch (err) {
-            notifyError(err, 'Không thể xác nhận kiểm tra xe đạt');
-          } finally {
-            btnConfirmInsp.disabled = false;
-          }
+              const fresh = await window.pmfApi.getHandover(activeHandover.id);
+              const key = window.pmfApi.createIntentKey(`ho-insp-confirm:${activeHandover.id}`, { fileId, etag: fresh.etag || activeHandoverEtag });
+              await window.pmfApi.confirmHandoverInspection(
+                activeHandover.id,
+                { fileId },
+                fresh.etag || activeHandoverEtag,
+                key
+              );
+              window.pmfApi.clearIntentKey(`ho-insp-confirm:${activeHandover.id}`);
+              window.pmfApi.clearUploadIntent(`handover-insp:${activeHandover.id}`);
+              if (fileInput) fileInput.value = '';
+              notifySuccess('Đã tải ảnh và xác nhận kiểm tra xe đạt!', 'Hoàn tất Giai đoạn A');
+              await selectHandover(activeHandover.id);
+            } catch (err) {
+              notifyError(err, 'Không thể xác nhận kiểm tra xe đạt');
+            }
+          });
         });
       }
 
@@ -1127,25 +1125,26 @@
       if (btnSendReg) {
         btnSendReg.addEventListener('click', async function () {
           if (!activeHandover || !activeHandover.orderId || !canWriteHandover() || isHandoverLocked()) return;
-          btnSendReg.disabled = true;
-          try {
-            const res = await window.pmfApi.createRegistrationCase(activeHandover.orderId, {});
-            const createdCase = res?.data;
-            notifySuccess('Đã chuyển hồ sơ sang Tổ Đăng ký biển số!', 'Tạo Hồ Sơ Đăng Ký');
-            await selectHandover(activeHandover.id);
-            if (createdCase && createdCase.id) {
-              const linkReg = document.getElementById('link-existing-registration');
-              if (linkReg) linkReg.href = '/registration?caseId=' + encodeURIComponent(createdCase.id);
+          await window.pmfApi.runActionLocked(`ho-send-reg:${activeHandover.orderId}`, btnSendReg, async () => {
+            try {
+              const key = window.pmfApi.createIntentKey(`ho-send-reg:${activeHandover.orderId}`, {});
+              const res = await window.pmfApi.createRegistrationCase(activeHandover.orderId, {}, key);
+              window.pmfApi.clearIntentKey(`ho-send-reg:${activeHandover.orderId}`);
+              const createdCase = res?.data;
+              notifySuccess('Đã chuyển hồ sơ sang Tổ Đăng ký biển số!', 'Tạo Hồ Sơ Đăng Ký');
+              await selectHandover(activeHandover.id);
+              if (createdCase && createdCase.id) {
+                const linkReg = document.getElementById('link-existing-registration');
+                if (linkReg) linkReg.href = '/registration?caseId=' + encodeURIComponent(createdCase.id);
+              }
+            } catch (err) {
+              const apiMsg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
+                ? window.pmfApi.formatApiError(err)
+                : (err && err.message) || 'Không thể chuyển sang Đăng ký.';
+              const blockerMsg = 'Không thể chuyển hồ sơ sang Đăng ký: Đơn hàng cần đã xuất Hóa đơn GTGT và đã xác nhận Kiểm tra xe đạt. (' + apiMsg + ')';
+              notifyError({ message: blockerMsg }, 'Chưa đủ điều kiện chuyển Đăng ký');
             }
-          } catch (err) {
-            const apiMsg = window.pmfApi && typeof window.pmfApi.formatApiError === 'function'
-              ? window.pmfApi.formatApiError(err)
-              : (err && err.message) || 'Không thể chuyển sang Đăng ký.';
-            const blockerMsg = 'Không thể chuyển hồ sơ sang Đăng ký: Đơn hàng cần đã xuất Hóa đơn GTGT và đã xác nhận Kiểm tra xe đạt. (' + apiMsg + ')';
-            notifyError({ message: blockerMsg }, 'Chưa đủ điều kiện chuyển Đăng ký');
-          } finally {
-            btnSendReg.disabled = false;
-          }
+          });
         });
       }
 

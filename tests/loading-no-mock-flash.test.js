@@ -101,7 +101,7 @@ test('CSS spinner styles and zero fake KPI/sidebar flashes across main pages', a
       const res = await fetch(`${baseUrl}${route}`, {
         headers: { Cookie: `pmf_session=${token}` },
       });
-      const restricted = ['/finance/receipts', '/finance/loans', '/finance/invoices', '/reports/sales', '/admin/users'];
+      const restricted = ['/finance/receipts', '/finance/loans', '/finance/invoices', '/registration', '/reports/sales', '/admin/users'];
       if (restricted.includes(route)) {
         assert.equal(res.status, 403, `Expected role-based denial on ${route}`);
         continue;
@@ -146,8 +146,8 @@ test('CSS spinner styles and zero fake KPI/sidebar flashes across main pages', a
       const res = await fetch(`${baseUrl}${route}`, {
         headers: { Cookie: `pmf_session=${token}` },
       });
-      if (route === '/orders/create') {
-        assert.equal(res.status, 403, 'Admin without Sale role cannot create orders');
+      if (route === '/orders/create' || route === '/registration/checklist') {
+        assert.equal(res.status, 403, `Admin cannot access ${route}`);
         continue;
       }
       assert.equal(res.status, 200, `Expected 200 on ${route}`);

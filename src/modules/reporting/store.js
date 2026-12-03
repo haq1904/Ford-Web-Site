@@ -222,11 +222,10 @@ function createReportingStore(db) {
             `SELECT rc.id, o.order_code, rc.status
              FROM public.registration_cases rc
              JOIN public.sales_orders o ON o.id = rc.order_id
-             WHERE rc.assigned_to = $1::uuid
-               AND rc.status NOT IN ('completed', 'cancelled')
+             WHERE rc.status NOT IN ('completed', 'cancelled')
              ORDER BY rc.estimated_completion_date ASC NULLS LAST, rc.id ASC
-             LIMIT $2`,
-            [actorId, limit]
+             LIMIT $1`,
+            [limit]
           );
           for (const row of res.rows) {
             tasks.push({

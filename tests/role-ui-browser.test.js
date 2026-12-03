@@ -52,8 +52,7 @@ test('registration checklist separates sale submission from assigned staff revie
     const base = `http://127.0.0.1:${server.address().port}`;
     for (const [role, assignedTo, saleId, submit, review, capabilities] of [
       ['sale', paymentId, uid, 1, 0], ['sale', paymentId, paymentId, 0, 0],
-      ['registration', uid, paymentId, 0, 1], ['registration', paymentId, paymentId, 0, 0],
-      ['admin', paymentId, paymentId, 0, 0],
+      ['registration', uid, paymentId, 0, 1], ['registration', paymentId, paymentId, 0, 1],
       ['registration', uid, paymentId, 0, 0, { review: false, submit: false }],
     ]) {
       const context = await browser.newContext();
@@ -156,9 +155,9 @@ test('approval tabs and queue requests follow roles, including combined roles', 
     browser = await chromium.launch({ executablePath: chrome, headless: true });
     const base = `http://127.0.0.1:${server.address().port}`;
     const cases = [
-      { roles: ['sale'], visible: ['deletions', 'refunds', 'other'], denied: ['/order-approval-queue', '/vehicle-proposals', '/ford-order-requests'] },
-      { roles: ['admin'], visible: ['orders', 'proposals', 'procurement', 'other'], denied: ['/refunds', '/order-deletion-requests'] },
-      { roles: ['admin', 'accountant'], visible: ['orders', 'proposals', 'refunds', 'procurement', 'other'], denied: ['/order-deletion-requests'] },
+      { roles: ['sale'], visible: ['deletions', 'refunds'], denied: ['/order-approval-queue', '/vehicle-proposals', '/ford-order-requests'] },
+      { roles: ['admin'], visible: ['orders', 'proposals'], denied: ['/refunds', '/order-deletion-requests', '/ford-order-requests'] },
+      { roles: ['admin', 'accountant'], visible: ['orders', 'proposals', 'refunds'], denied: ['/order-deletion-requests', '/ford-order-requests'] },
     ];
     for (const tc of cases) {
       const context = await browser.newContext();
@@ -174,7 +173,9 @@ test('approval tabs and queue requests follow roles, including combined roles', 
       });
       await page.goto(`${base}/approvals`, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => [...document.querySelectorAll('#hub-tabs button')].some(x => !x.hidden));
-      for (const name of ['orders', 'proposals', 'deletions', 'refunds', 'procurement', 'other']) {
+      assert.equal(await page.locator('#tab-procurement').count(), 0);
+      assert.equal(await page.locator('#tab-other').count(), 0);
+      for (const name of ['orders', 'proposals', 'deletions', 'refunds']) {
         assert.equal(await page.locator(`#tab-${name}`).isVisible(), tc.visible.includes(name), `${tc.roles}: ${name}`);
       }
       for (const endpoint of tc.denied) assert.equal(requested.some(p => p.endsWith(endpoint)), false, `${tc.roles}: ${endpoint}`);
@@ -322,7 +323,7 @@ test('approvals procurement tab links /print/ford-order, handover checklist sync
     browser = await chromium.launch({ executablePath: chrome, headless: true });
     const base = `http://127.0.0.1:${server.address().port}`;
 
-    // 1. Manager on /approvals#procurement sees approve/reject + /print/ford-order link
+    // 1. /approvals removes procurement/other tabs; Manager views procurement at /ford-orders & orders on mobile
     {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await context.newPage();
@@ -332,15 +333,15 @@ test('approvals procurement tab links /print/ford-order, handover checklist sync
         const url = new URL(route.request().url());
         let data = [];
         if (url.pathname.endsWith('/auth/me')) data = { user: { id: uid, fullName: 'Manager' }, roles: ['manager'], permissions: [], csrfToken: 'test' };
-        else if (url.pathname.endsWith('/ford-order-requests')) data = [{ id: paymentId, requestCode: 'DPR-TEST-1', status: 'submitted', items: [{ variantId: 'v1', quantity: 2 }], createdAt: '2026-12-01T00:00:00Z' }];
+        else if (url.pathname.endsWith('/ford-order-requests')) data = [{ id: paymentId, requestNumber: 'DPR-TEST-1', status: 'submitted', items: [{ variantId: 'v1', quantity: 2 }], createdAt: '2026-12-01T00:00:00Z' }];
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data, meta: { total: Array.isArray(data) ? data.length : 0 } }) });
       });
       await page.goto(`${base}/approvals#procurement`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => [...document.querySelectorAll('#hub-tabs button')].some(x => !x.hidden));
+      assert.equal(await page.locator('#tab-procurement').count(), 0);
+      assert.equal(await page.locator('#tab-other').count(), 0);
+      await page.goto(`${base}/ford-orders`, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('text=DPR-TEST-1', { timeout: 10000 });
-      assert.equal(await page.locator('.btn-ford-approve').count(), 1);
-      assert.equal(await page.locator('.btn-ford-reject').count(), 1);
-      assert.equal(await page.locator(`a[href="/print/ford-order/${paymentId}"]`).count(), 1);
-      assert.equal(await page.locator('a[href*="/print/ford-export/"]').count(), 0);
       await page.goto(`${base}/orders`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(300);
       assert.equal(await page.locator('#btn-create-order').isVisible(), false, 'Mobile manager must not see create order button');

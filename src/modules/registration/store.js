@@ -17,8 +17,8 @@ function createRegistrationStore(db){
    const rows=(await db.query(`SELECT rc.* ${from} ORDER BY rc.created_at ${query.sort.startsWith('-')?'DESC':'ASC'},rc.id LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,query.pageSize,query.offset])).rows;
    return {total,rows};
   },
-  async listAssignees(){
-   return (await db.query(
+  async listAssignees(client=db){
+   return (await client.query(
     `SELECT DISTINCT u.id, u.username, u.full_name
      FROM public.users u
      JOIN public.user_roles ur ON ur.user_id = u.id

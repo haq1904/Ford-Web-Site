@@ -13,15 +13,24 @@ function parseMultipart({ maxBytes, fixedAccessScope } = {}) {
     let parser;
     // Busboy signals partsLimit at the boundary, so allow one extra part and reject it explicitly.
     const requiresScope = fixedAccessScope === undefined;
-    try { parser = Busboy({ headers: req.headers, limits: { files: 2, fields: requiresScope ? 2 : 1, parts: requiresScope ? 3 : 2, fileSize: maxBytes, fieldSize: 100 } }); }
+    try { parser = Busboy({ headers: req.headers, limits: { files: 2, fields: requiresScope ? 3 : 1, parts: requiresScope ? 4 : 2, fileSize: maxBytes, fieldSize: 100 } }); }
     catch { return next(invalid('file', 'Can multipart/form-data hop le.')); }
-    let error; let file; let scope; let files = 0; let finished = false;
+    let error; let file; let scope; let targetRef; let files = 0; let finished = false;
     const fail = err => { if (!error) error = err; };
     const done = err => { if (finished) return; finished = true; next(err); };
     parser.on('field', (name, value, info) => {
       if (!requiresScope) return fail(invalid(name, 'Truong khong hop le.'));
-      if (name !== 'accessScope' || scope !== undefined || info.valueTruncated) return fail(invalid(name, 'Truong khong hop le.'));
-      scope = value;
+      if (name === 'accessScope') {
+        if (scope !== undefined || info.valueTruncated) return fail(invalid(name, 'Truong khong hop le.'));
+        scope = value;
+        return;
+      }
+      if (name === 'targetRef') {
+        if (targetRef !== undefined || info.valueTruncated) return fail(invalid(name, 'Truong khong hop le.'));
+        targetRef = value;
+        return;
+      }
+      return fail(invalid(name, 'Truong khong hop le.'));
     });
     parser.on('file', (name, stream, info) => {
       files++;
@@ -41,7 +50,7 @@ function parseMultipart({ maxBytes, fixedAccessScope } = {}) {
     parser.on('close', () => {
       if (error) return done(error);
       if (files !== 1 || !file?.buffer || (requiresScope && scope === undefined)) return done(invalid('file', requiresScope ? 'Can tep va accessScope.' : 'Can tep.'));
-      req.upload = { ...file, accessScope: fixedAccessScope ?? scope }; done();
+      req.upload = { ...file, accessScope: fixedAccessScope ?? scope, ...(targetRef !== undefined ? { targetRef } : {}) }; done();
     });
     req.pipe(parser);
   };

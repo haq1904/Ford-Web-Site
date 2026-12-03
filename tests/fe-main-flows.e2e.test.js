@@ -251,8 +251,9 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       const k = `${params[0]}:${params[1]}`;
       if (!state.api_idempotency.has(k)) {
         state.api_idempotency.set(k, { actor_id: params[0], idempotency_key: params[1], request_hash: params[2], response_status: null, response_body: null, response_headers: null, completed_at: null });
+        return { rows: [{ actor_id: params[0] }], rowCount: 1 };
       }
-      return { rows: [], rowCount: 1 };
+      return { rows: [], rowCount: 0 };
     }
     if (/^SELECT request_hash, response_status, response_body, response_headers, completed_at FROM public\.api_idempotency/i.test(sql)) {
       const row = state.api_idempotency.get(`${params[0]}:${params[1]}`);
@@ -615,9 +616,18 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       const r = state.sales_orders.find(o => o.id === params[0]);
       return { rows: r ? [{ variant_id: r.variant_id, color_id: r.color_id }] : [], rowCount: r ? 1 : 0 };
     }
-    if (/^SELECT \* FROM public\.sales_orders WHERE id\s*=\s*\$1/i.test(sql) || /^SELECT id FROM public\.sales_orders WHERE id=\$1 FOR UPDATE$/i.test(sql)) {
+    if (/^SELECT \* FROM public\.sales_orders WHERE id\s*=\s*\$1/i.test(sql) || /^SELECT id(?:,variant_id,color_id)? FROM public\.sales_orders WHERE id=\$1(?: FOR UPDATE)?$/i.test(sql)) {
       const r = state.sales_orders.find(o => o.id === params[0]);
       return { rows: r ? [structuredClone(r)] : [], rowCount: r ? 1 : 0 };
+    }
+    if (sql.includes('AS total_due') && sql.includes('AS pending_requested') && sql.includes('FROM public.sales_orders o')) {
+      const order = state.sales_orders.find(o => o.id === params[0]);
+      if (!order) return { rows: [], rowCount: 0 };
+      const sum = paymentMetrics(order.id);
+      const pendC = state.payment_requests
+        .filter(p => p.order_id === order.id && p.status === 'pending' && (!params[1] || p.id !== params[1]))
+        .reduce((s, p) => s + centsFromMoney(p.amount), 0n);
+      return { rows: [{ total_due: moneyFromCents(sum.totalDueCents), confirmed_paid: moneyFromCents(sum.confirmedPaidCents), pending_requested: moneyFromCents(pendC) }], rowCount: 1 };
     }
     if (/^SELECT o\.\* FROM public\.sales_orders o WHERE o\.id=\$1/i.test(sql)) {
       const saleMatch = /o\.sale_id = \$(\d+)::uuid/.exec(sql);
@@ -1253,6 +1263,7 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       state.approval_requests.push(row);
       return { rows: [structuredClone(row)], rowCount: 1 };
     }
+    if (/^INSERT INTO public\.ford_procurement_approval_steps/i.test(sql)) return {rows:[],rowCount:1};
     if (/^UPDATE public\.ford_order_requests SET status='submitted',approval_request_id=\$2 WHERE id=\$1/i.test(sql)) {
       const r = state.ford_order_requests.find(x => x.id === params[0] && ['draft', 'rejected'].includes(x.status));
       if (!r) return { rows: [], rowCount: 0 };
@@ -1269,10 +1280,10 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       r.status = params[1]; r.decision_by = params[2]; r.decided_at = nextIso(); r.decision_reason = params[3]; r.version += 1;
       return { rows: [structuredClone(r)], rowCount: 1 };
     }
-    if (/^UPDATE public\.ford_order_requests SET status=\$3 WHERE id=\$1 AND approval_request_id=\$2 AND status='submitted'/i.test(sql)) {
-      const r = state.ford_order_requests.find(x => x.id === params[0] && x.approval_request_id === params[1] && x.status === 'submitted');
+    if (/^UPDATE public\.ford_order_requests SET status=\$3,approval_request_id=COALESCE\(\$5,approval_request_id\) WHERE id=\$1/i.test(sql)) {
+      const r = state.ford_order_requests.find(x => x.id === params[0] && x.approval_request_id === params[1] && x.status === params[3]);
       if (!r) return { rows: [], rowCount: 0 };
-      r.status = params[2]; r.version += 1; r.updated_at = nextIso();
+      r.status = params[2]; r.approval_request_id = params[4] || r.approval_request_id; r.version += 1; r.updated_at = nextIso();
       return { rows: [structuredClone(r)], rowCount: 1 };
     }
 
@@ -1777,13 +1788,12 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
     assert.equal(insp.status, 200);
     hoEtag = insp.etag;
 
-    // 12. Registration case
+    // 12. Registration case (shared queue: Admin blocked; dangky claims and completes directly)
     const reg = await actors.sale.pmfApi.createRegistrationCase(o1Id, { note: 'DK bien so' });
     assert.equal(reg.status, 201);
     const regId = reg.data.id;
-    let regEtag = (await actors.admin.pmfApi.getRegistrationCase(regId)).etag;
-    regEtag = (await actors.admin.pmfApi.assignRegistrationCase(regId, IDS.dangky, regEtag)).etag;
-    regEtag = (await actors.dangky.pmfApi.getRegistrationCase(regId)).etag;
+    await expectApiError(actors.admin.pmfApi.getRegistrationCase(regId), 404);
+    let regEtag = (await actors.dangky.pmfApi.getRegistrationCase(regId)).etag;
     regEtag = (await actors.dangky.pmfApi.acceptRegistrationCase(regId, regEtag)).etag;
 
     const regFile = new File([JPG_BYTES], 'plate.jpg', { type: 'image/jpeg' });
@@ -1990,7 +2000,9 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
     assert.equal(fordSubmit.data.status, 'submitted');
     const fordApprove = await actors.quanly.pmfApi.decideFordOrderRequest(fordCreate.data.id, 'approve', {}, fordSubmit.etag);
     assert.equal(fordApprove.status, 200);
-    assert.equal(fordApprove.data.status, 'approved');
+    assert.equal(fordApprove.data.status, 'submitted_accounting');
+    const accountingApprove = await actors.ketoan.pmfApi.decideFordOrderRequest(fordCreate.data.id, 'approve', {}, fordApprove.etag);
+    assert.equal(accountingApprove.data.status, 'approved');
 
     // Bad XLSX via previewVehicleImportFile -> canCommit: false, commit blocked 422
     const badXlsxBuf = buildXlsxFromRows([

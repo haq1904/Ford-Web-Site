@@ -102,20 +102,20 @@ test('customer assignedRegistration scope generates parameterized registration_c
   assert.equal(getRes.data.phone, '0909000111');
   assert.equal(Object.hasOwn(getRes.data, 'identityNumber'), false);
 
-  // Verify SQL uses EXISTS against sales_orders + registration_cases with parameterized userId
+  // Verify SQL uses EXISTS against sales_orders + registration_cases without assigned_to filter (shared registration queue)
   const listDataQuery = calls[1];
-  assert.match(listDataQuery.sql, /EXISTS\s*\(\s*SELECT 1 FROM public\.sales_orders _o JOIN public\.registration_cases _rc ON _rc\.order_id = _o\.id WHERE _o\.customer_id = c\.id AND _rc\.assigned_to = \$1::uuid\)/);
-  assert.equal(listDataQuery.values[0], REG_USER);
+  assert.match(listDataQuery.sql, /EXISTS\s*\(\s*SELECT 1 FROM public\.sales_orders _o JOIN public\.registration_cases _rc ON _rc\.order_id = _o\.id WHERE _o\.customer_id = c\.id\)/);
+  assert.deepEqual(listDataQuery.values, [20, 0]);
 
   const getQuery = calls[2];
-  assert.match(getQuery.sql, /_rc\.assigned_to = \$2::uuid/);
-  assert.deepEqual(getQuery.values, [CUST_ID, REG_USER]);
+  assert.match(getQuery.sql, /EXISTS\s*\(\s*SELECT 1 FROM public\.sales_orders _o JOIN public\.registration_cases _rc ON _rc\.order_id = _o\.id WHERE _o\.customer_id = c\.id\)/);
+  assert.deepEqual(getQuery.values, [CUST_ID]);
 
   // Duplicate check uses the same assignedRegistration scope
   const dupRes = await service.duplicate(regPolicy, { phone: '0909000111' });
   assert.deepEqual(dupRes, { hasPossibleDuplicate: true, matchTypes: ['phone'], canOpenCustomer: true, customerId: CUST_ID });
-  assert.match(calls[3].sql, /_rc\.assigned_to = \$2::uuid/);
-  assert.deepEqual(calls[3].values, ['0909000111', REG_USER]);
+  assert.match(calls[3].sql, /EXISTS\s*\(\s*SELECT 1 FROM public\.sales_orders _o JOIN public\.registration_cases _rc ON _rc\.order_id = _o\.id WHERE _o\.customer_id = c\.id\)/);
+  assert.deepEqual(calls[3].values, ['0909000111']);
 
   // Write attempts are forbidden when writeFields is empty
   await assert.rejects(

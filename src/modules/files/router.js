@@ -13,7 +13,11 @@ function createFileRouter({ service, authenticate, authorizeUpload, verifyCsrf, 
   };
   router.use('/files', (_req, res, next) => { res.set('Cache-Control', 'no-store'); res.set('X-Content-Type-Options', 'nosniff'); next(); }, authenticate);
   router.post('/files', authorizeUpload, verifyCsrf, parseMultipart({ maxBytes }), async (req, res) => {
-    const data = await service.upload(req.auth.user, req.upload);
+    const idempotencyKey = req.get('Idempotency-Key');
+    const data = await service.upload(req.auth.user, {
+      ...req.upload,
+      ...(idempotencyKey !== undefined ? { idempotencyKey } : {}),
+    });
     res.location(`/api/v1/files/${data.id}`).status(201).json({ data });
   });
   router.get('/files/:id', async (req, res) => res.json({ data: await service.get(req.auth.user, req.params.id) }));

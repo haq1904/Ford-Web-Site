@@ -22,12 +22,12 @@ test('admin enters wholesale and approves calculated price; manager does not see
    else if(url.pathname.endsWith('/stock'))data={items:[]};
    await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({data,meta:{page:1,total:Array.isArray(data)?data.length:0,totalPages:1}})});
   });
-  await page.goto(`${base}/vehicles`);await page.locator('[data-model-id]').first().click();await page.locator('summary').filter({hasText:'Giá bán theo phiên bản và màu'}).click();await page.waitForSelector('[data-save-wholesale]');
+  await page.goto(`${base}/stock`);await page.locator('[data-line-id]').first().click();await page.locator('summary').filter({hasText:'Giá bán theo phiên bản và màu'}).click();await page.waitForSelector('[data-save-wholesale]');
   assert.equal(await page.locator('[data-approve-retail]').isDisabled(),true);await page.locator('[data-wholesale-price]').fill('660000000');await page.locator('[data-save-wholesale]').click();
   await page.waitForFunction(()=>document.querySelector('[data-approve-retail]')&&!document.querySelector('[data-approve-retail]').disabled);assert.match(await page.locator('#retail-pricing-body').innerText(),/726[.,]000[.,]000/);
   await page.locator('[data-approve-retail]').click();await page.waitForFunction(()=>document.querySelector('[data-retail-price]')?.value==='726000000.00');
   assert.deepEqual(calls.map(x=>x.kind),['wholesale','approve']);assert.equal(calls[0].body.wsPrice,'660000000');assert.equal(calls[1].body.approvedPrice,'726000000.00');assert.equal(calls[1].match,`"${pair}:2:wholesale"`);await ctx.close();
-  const mgr=await browser.newContext();await mgr.addCookies([{name:'pmf_session',value:tokens.manager,url:base}]);const managerPage=await mgr.newPage();await managerPage.goto(`${base}/vehicles`);assert.equal(await managerPage.locator('#retail-pricing-body').count(),0);await mgr.close();
+  const mgr=await browser.newContext();await mgr.addCookies([{name:'pmf_session',value:tokens.manager,url:base}]);const managerPage=await mgr.newPage();await managerPage.goto(`${base}/stock`);assert.equal(await managerPage.locator('#retail-pricing-body').count(),0);await mgr.close();
   const sale=await browser.newContext();await sale.addCookies([{name:'pmf_session',value:tokens.sale,url:base}]);const salePage=await sale.newPage();
   await salePage.route('**/api/v1/**',async route=>{const url=new URL(route.request().url());let data=[];
    if(url.pathname.endsWith('/auth/me'))data={user:{id:user,fullName:'Sale'},roles:['sale'],permissions:[],csrfToken:'test'};

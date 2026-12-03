@@ -789,7 +789,7 @@
               try {
                 if (uploadingPromise) await uploadingPromise;
                 if (selectedNoticeFile && !uploadedNoticeFileId) {
-                  const upRes = await window.pmfApi.uploadFile(selectedNoticeFile, 'loan');
+                  const upRes = await window.pmfApi.uploadFileWithIntent(`loan-notice:${item.orderId}`, selectedNoticeFile, 'loan', item.orderId);
                   uploadedNoticeFileId = upRes?.data?.id || null;
                 }
                 if (uploadError) {
@@ -817,6 +817,8 @@
                 const etag = (fresh && fresh.etag) || item.etag || (!item.hasLoanRecord ? `"loan-${String(item.orderId || '').toLowerCase()}-absent"` : undefined);
                 const idempKey = window.pmfApi.createIntentKey(`bank-loan:${item.orderId}`, body);
                 await window.pmfApi.putBankLoan(item.orderId, body, etag, idempKey);
+                window.pmfApi.clearIntentKey(`bank-loan:${item.orderId}`);
+                window.pmfApi.clearUploadIntent(`loan-notice:${item.orderId}`);
                 showToast(`Đã cập nhật hồ sơ vay cho đơn ${item.orderNumber}.`, 'success', 'Cập Nhật Thành Công');
                 await loadLoans();
               } catch (err) {
@@ -856,7 +858,7 @@
               if (uploadStatusEl) {
                 uploadStatusEl.innerHTML = `<span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span> Đang tải lên: ${escapeHtml(selectedNoticeFile.name)}...`;
               }
-              uploadingPromise = window.pmfApi.uploadFile(selectedNoticeFile, 'loan')
+              uploadingPromise = window.pmfApi.uploadFileWithIntent(`loan-notice:${item.orderId}`, selectedNoticeFile, 'loan', item.orderId)
                 .then(res => {
                   uploadedNoticeFileId = res?.data?.id || null;
                   if (uploadStatusEl) {

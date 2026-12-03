@@ -9,8 +9,7 @@ function scopeClause(scope, values, alias = 'c') {
   }
   if (scope.kind === 'assignedRegistration') {
     if (typeof scope.userId !== 'string') throw new Error('Invalid customer scope');
-    values.push(scope.userId);
-    return `EXISTS (SELECT 1 FROM public.sales_orders _o JOIN public.registration_cases _rc ON _rc.order_id = _o.id WHERE _o.customer_id = ${alias}.id AND _rc.assigned_to = $${values.length}::uuid)`;
+    return `EXISTS (SELECT 1 FROM public.sales_orders _o JOIN public.registration_cases _rc ON _rc.order_id = _o.id WHERE _o.customer_id = ${alias}.id)`;
   }
   throw new Error('Invalid customer scope');
 }

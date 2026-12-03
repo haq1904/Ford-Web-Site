@@ -76,4 +76,14 @@ function createFinanceService({store,authorize,authorizeOrder,verifyFile,canView
   async listInvoices(actor,orderId,q){await scope(actor,'invoice.read');id(orderId,'orderId');const p=page(q);await check(null,actor,'invoice.read',orderId);const result=await store.listInvoices(orderId,p.pageSize,p.offset);return {data:await Promise.all(result.rows.map(r=>invoiceDto(actor,r,canViewField))),meta:meta(p,result.total)};},
  };
 }
-module.exports={createFinanceService,decimal};
+// Transaction-aware entry point for an order's initial, unapproved loan estimate.
+function createInitialLoanWriter({store}) {
+ if(!store || typeof store.createLoan!=='function')throw new TypeError('Finance store required');
+ return async (tx,{order,data})=>{
+  if(order.purchase_type!=='bank_loan')throw new ApiError(422,'BUSINESS_RULE_UNMET','Don khong phai don vay.');
+  const result=await store.createLoan(tx,order.id,{status:'reviewing',bankName:data.bankName,expectedFinancedAmount:data.expectedFinancedAmount});
+  if(!result)throw new ApiError(409,'INVALID_TRANSITION','Ho so vay da ton tai.');
+  return result;
+ };
+}
+module.exports={createFinanceService,createInitialLoanWriter,decimal};

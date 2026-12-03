@@ -209,7 +209,7 @@
       canManageVehicles: isAdmin,
       canViewInternalInventory: isAdmin || isManager,
       canExportStock: isAdmin || isSale || isManager,
-      canViewFordOrders: isAdmin || isManager,
+      canViewFordOrders: isAdmin || isManager || isAccountant,
       canManageFordOrders: isAdmin,
       canDecideFordOrders: isManager,
       canReadCustomers: hasAnyRole,
@@ -270,6 +270,37 @@
     const prefix = `${String(scopeKey || 'default')}::`;
     for (const k of intentKeyStore.keys()) {
       if (k.startsWith(prefix)) intentKeyStore.delete(k);
+    }
+  }
+
+  const activeActionLocks = new Set();
+  const uploadIntentCache = new Map();
+
+  function fileFingerprint(file, accessScope, targetRef) {
+    if (!file) return `${String(accessScope || '')}:${String(targetRef || '')}:none`;
+    return `${String(file.name || 'file')}:${String(file.size || 0)}:${String(file.lastModified || 0)}:${String(accessScope || '')}:${String(targetRef || '')}`;
+  }
+
+  function clearUploadIntent(scopeKey) {
+    const key = String(scopeKey || 'default');
+    uploadIntentCache.delete(key);
+    clearIntentKey(`upload:${key}`);
+  }
+
+  async function runActionLocked(lockKey, btnOrEls, fn) {
+    const key = String(lockKey || 'action');
+    if (activeActionLocks.has(key)) return undefined;
+    activeActionLocks.add(key);
+    const els = Array.isArray(btnOrEls) ? btnOrEls : (btnOrEls ? [btnOrEls] : []);
+    const prevDisabled = els.map(el => Boolean(el && el.disabled));
+    els.forEach(el => { if (el) el.disabled = true; });
+    try {
+      return await fn();
+    } finally {
+      activeActionLocks.delete(key);
+      els.forEach((el, idx) => {
+        if (el) el.disabled = prevDisabled[idx];
+      });
     }
   }
 
@@ -423,6 +454,7 @@
       HOLD_EXPIRED: 'Thời gian giữ xe 30 phút đã hết hạn.',
       HOLD_ALREADY_ATTACHED: 'Lượt giữ xe đã gắn với đơn hàng khác.',
       DEPOSIT_ALREADY_CONFIRMED: 'Đơn hàng đã có khoản cọc được xác nhận. Mỗi khách chỉ cọc một lần.',
+      PAYMENT_EXCEEDS_BALANCE: 'Số tiền vượt quá công nợ còn lại có thể thu/yêu cầu của đơn hàng.',
       CONTRACT_OUTDATED: 'Đơn hàng hoặc thông tin khách đã thay đổi; cần tạo/ký lại bản hợp đồng mới.',
       ORDER_LOCKED: 'Đơn hàng đã được duyệt, hoàn tất hoặc bị khóa, không thể chỉnh sửa.',
       DELETION_REQUEST_OPEN: 'Đơn hàng đang có yêu cầu xóa chờ Giám đốc duyệt.',
@@ -739,6 +771,8 @@
     },
     createIntentKey,
     clearIntentKey,
+    runActionLocked,
+    clearUploadIntent,
     hasRole: roleCode => authClient.hasRole(roleCode),
     hasPermission: permCode => authClient.hasPermission(permCode),
     formatApiError,
@@ -1231,14 +1265,35 @@
       authClient.requestRaw(`/api/v1/users/${encodeURIComponent(id)}/reset-password`, { method: 'POST', body, ifMatch }),
     getRoles: () => authClient.requestRaw('/api/v1/roles'),
     getPermissions: () => authClient.requestRaw('/api/v1/permissions'),
-    uploadFile: (formDataOrFile, accessScope) => {
+    uploadFile: (formDataOrFile, accessScope, options = {}) => {
+      const idempotencyKey = options && typeof options === 'object' ? options.idempotencyKey : undefined;
+      const targetRef = options && typeof options === 'object' ? options.targetRef : undefined;
       if (typeof FormData !== 'undefined' && formDataOrFile instanceof FormData) {
-        return authClient.requestRaw('/api/v1/files', { method: 'POST', body: formDataOrFile });
+        if (targetRef && !formDataOrFile.has('targetRef')) {
+          formDataOrFile.append('targetRef', String(targetRef));
+        }
+        return authClient.requestRaw('/api/v1/files', { method: 'POST', body: formDataOrFile, idempotencyKey });
       }
       const fd = new FormData();
       if (accessScope) fd.append('accessScope', String(accessScope));
+      if (targetRef) fd.append('targetRef', String(targetRef));
       fd.append('file', formDataOrFile);
-      return authClient.requestRaw('/api/v1/files', { method: 'POST', body: fd });
+      return authClient.requestRaw('/api/v1/files', { method: 'POST', body: fd, idempotencyKey });
+    },
+    uploadFileWithIntent: async (scopeKey, file, accessScope, targetRef) => {
+      const key = String(scopeKey || 'default');
+      const fp = fileFingerprint(file, accessScope, targetRef);
+      const cached = uploadIntentCache.get(key);
+      if (cached && cached.fingerprint === fp && cached.fileId) {
+        return { status: 201, cached: true, data: { id: cached.fileId } };
+      }
+      const idempotencyKey = createIntentKey(`upload:${key}`, fp);
+      const res = await pmfApi.uploadFile(file, accessScope, { idempotencyKey, targetRef });
+      const fileId = res?.data?.id || null;
+      if (fileId) {
+        uploadIntentCache.set(key, { fingerprint: fp, idempotencyKey, fileId });
+      }
+      return res;
     },
     getFile: id => authClient.requestRaw(`/api/v1/files/${encodeURIComponent(id)}`),
     getFileDownloadUrl: id => `/api/v1/files/${encodeURIComponent(id)}/download`,

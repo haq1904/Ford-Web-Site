@@ -431,6 +431,8 @@ test('GET /orders/:id/payment-summary computes exact NUMERIC(18,2) strings, excl
     itemsAmount: '123456.01',
     totalDue: '10000123456.00',
     confirmedPaid: '50000000.00',
+    pendingRequested: '0.00',
+    remainingRequestable: '9950123456.00',
     approvedAdjustments: '0.00',
     balance: '9950123456.00',
     asOf: '2026-11-29T01:00:00.000Z',

@@ -157,58 +157,66 @@ function createMiddlewareIdempotencyAdapter({ db, secret }) {
       const hash = createHmac('sha256', secret).update(input).digest('hex');
 
       const state = await db.transaction(async client => {
-        await client.query(
+        const inserted = await client.query(
           `INSERT INTO public.api_idempotency (actor_id, idempotency_key, request_hash)
-           VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+           VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING actor_id`,
           [actorId, key, hash]
         );
+        if (inserted.rows && inserted.rows.length > 0) {
+          return { isNew: true, row: null };
+        }
         const { rows } = await client.query(
           `SELECT request_hash, response_status, response_body, response_headers, completed_at
            FROM public.api_idempotency WHERE actor_id = $1 AND idempotency_key = $2 FOR UPDATE`,
           [actorId, key]
         );
-        return rows[0] || null;
+        return { isNew: false, row: rows[0] || null };
       });
 
-      if (state) {
-        if (state.request_hash !== hash) {
+      if (!state.isNew && state.row) {
+        if (state.row.request_hash !== hash) {
           return next(new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'Khoa da duoc dung voi noi dung khac.'));
         }
-        if (state.completed_at) {
-          for (const [hName, hVal] of Object.entries(state.response_headers || {})) {
+        if (state.row.completed_at) {
+          for (const [hName, hVal] of Object.entries(state.row.response_headers || {})) {
             res.set(hName, hVal);
           }
-          return res.status(state.response_status).json(state.response_body);
+          return res.status(state.row.response_status).json(state.row.response_body);
         }
+        return next(new ApiError(409, 'IDEMPOTENCY_IN_PROGRESS', 'Yeu cau dang duoc xu ly, vui long cho.'));
       }
 
-      const originalJson = res.json.bind(res);
-      res.json = payload => {
-        const headers = {};
-        for (const hName of ['etag', 'location']) {
-          const val = res.getHeader(hName);
-          if (typeof val === 'string') headers[hName] = val;
-        }
-        const statusCode = res.statusCode || 200;
-        if (statusCode >= 200 && statusCode <= 299) {
-          db.query(
-            `UPDATE public.api_idempotency
-             SET response_status = $3, response_body = $4::jsonb, response_headers = $5::jsonb, completed_at = now()
-             WHERE actor_id = $1 AND idempotency_key = $2`,
-            [actorId, key, statusCode, canonicalJson(payload), JSON.stringify(headers)]
-          ).catch(() => {});
-        }
-        return originalJson(payload);
-      };
+      if (state.isNew) {
+        const originalJson = res.json.bind(res);
+        let settled = false;
+        res.json = payload => {
+          const headers = {};
+          for (const hName of ['etag', 'location']) {
+            const val = res.getHeader(hName);
+            if (typeof val === 'string') headers[hName] = val;
+          }
+          const statusCode = res.statusCode || 200;
+          if (!settled && statusCode >= 200 && statusCode <= 299) {
+            settled = true;
+            return db.query(
+              `UPDATE public.api_idempotency
+               SET response_status = $3, response_body = $4::jsonb, response_headers = $5::jsonb, completed_at = now()
+               WHERE actor_id = $1 AND idempotency_key = $2`,
+              [actorId, key, statusCode, canonicalJson(payload), JSON.stringify(headers)]
+            ).then(() => originalJson(payload), () => originalJson(payload));
+          }
+          return originalJson(payload);
+        };
 
-      res.once('finish', () => {
-        if (res.statusCode >= 400) {
-          db.query(
-            'DELETE FROM public.api_idempotency WHERE actor_id = $1 AND idempotency_key = $2 AND completed_at IS NULL',
-            [actorId, key]
-          ).catch(() => {});
-        }
-      });
+        res.once('finish', () => {
+          if (!settled && res.statusCode >= 400) {
+            db.query(
+              'DELETE FROM public.api_idempotency WHERE actor_id = $1 AND idempotency_key = $2 AND completed_at IS NULL',
+              [actorId, key]
+            ).catch(() => {});
+          }
+        });
+      }
 
       return next();
     } catch (error) {
@@ -270,8 +278,8 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
       if (['admin', 'accountant', 'manager'].some(r => roles.has(r))) return true;
       if (roles.has('registration')) {
         const reg = await client.query(
-          'SELECT 1 FROM public.registration_cases WHERE order_id = $1 AND assigned_to = $2 LIMIT 1',
-          [event.targetId, recipientId]
+          'SELECT 1 FROM public.registration_cases WHERE order_id = $1 LIMIT 1',
+          [event.targetId]
         );
         return reg.rowCount > 0;
       }
@@ -286,7 +294,7 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
     if (event.targetType === 'ford_order' && event.targetId) {
       const { rowCount } = await client.query('SELECT 1 FROM public.ford_order_requests WHERE id = $1', [event.targetId]);
       if (!rowCount) return false;
-      return roles.has('manager') || roles.has('admin');
+      return roles.has('manager') || roles.has('admin') || roles.has('accountant');
     }
     return event.targetType === null && event.targetId === null;
   };
@@ -361,10 +369,10 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
         body:'Đơn đã hủy. Nếu có tiền đã nộp, hãy yêu cầu kiểm tra và hoàn tiền.',targetType:'order',targetId:order.id};
     }
 
-    if (['ford_procurement.submitted','ford_procurement.approved','ford_procurement.rejected'].includes(kind)) {
-      const recipients=kind==='ford_procurement.submitted'?await activeUsersByRoles(client,['manager','quanly']):[event.requestedBy].filter(x=>UUID_RE.test(x||''));
+    if (['ford_procurement.submitted','ford_procurement.accounting_pending','ford_procurement.approved','ford_procurement.rejected'].includes(kind)) {
+      const recipients=kind==='ford_procurement.submitted'?await activeUsersByRoles(client,['manager','quanly']):kind==='ford_procurement.accounting_pending'?await activeUsersByRoles(client,['accountant','ketoan']):[event.requestedBy].filter(x=>UUID_RE.test(x||''));
       if(!recipients.length)return null;
-      return {eventType:kind,eventKey:`${kind}:${event.entityId}`,recipients,title:kind==='ford_procurement.submitted'?'Phiếu đặt xe chờ duyệt':kind==='ford_procurement.approved'?'Phiếu đặt xe đã duyệt':'Phiếu đặt xe bị từ chối',
+      return {eventType:kind,eventKey:`${kind}:${event.approvalId || event.entityId}`,recipients,title:kind==='ford_procurement.submitted'?'Phiếu đặt xe chờ Giám đốc duyệt':kind==='ford_procurement.accounting_pending'?'Phiếu đặt xe chờ Kế toán duyệt':kind==='ford_procurement.approved'?'Phiếu đặt xe đã duyệt':'Phiếu đặt xe bị từ chối',
         body:kind==='ford_procurement.rejected'?sanitizeNotificationText(event.reason,400):'Vui lòng xem chi tiết phiếu đặt xe.',targetType:'ford_order',targetId:event.requestId};
     }
 

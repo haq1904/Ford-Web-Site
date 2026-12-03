@@ -28,8 +28,42 @@ function createPaymentStore(db){
    return this.get(actor,'all',result.rows[0].id,tx);
   },
   async lockOrderForPayment(tx,orderId){
-   const result=await tx.query('SELECT id FROM public.sales_orders WHERE id=$1 FOR UPDATE',[orderId]);
-   return result.rowCount>0;
+   const snapshot=await tx.query('SELECT id,variant_id,color_id FROM public.sales_orders WHERE id=$1',[orderId]);
+   if(!snapshot.rows[0])return false;
+   if(snapshot.rows[0].variant_id&&snapshot.rows[0].color_id){
+    await lockQueue(tx,snapshot.rows[0].variant_id,snapshot.rows[0].color_id);
+   }
+   const result=await tx.query('SELECT id,variant_id,color_id FROM public.sales_orders WHERE id=$1 FOR UPDATE',[orderId]);
+   if(!result.rows[0])return false;
+   if(result.rows[0].variant_id!==snapshot.rows[0].variant_id||result.rows[0].color_id!==snapshot.rows[0].color_id){
+    throw new ApiError(409,'QUEUE_CHANGED','Cau hinh don da thay doi, vui long thu lai.');
+   }
+   return true;
+  },
+  async getOrderPaymentBalance(tx,orderId,excludePaymentId=null){
+   const result=await tx.query(
+    `SELECT
+      (o.sale_price + COALESCE((SELECT SUM(i.amount) FROM public.order_items i WHERE i.order_id = o.id), 0))::numeric(18,2)::text AS total_due,
+      COALESCE((
+        SELECT SUM(pc.confirmed_amount)
+        FROM public.payment_confirmations pc
+        JOIN public.payment_requests pr ON pr.id = pc.payment_request_id
+        WHERE pr.order_id = o.id
+          AND pr.status = 'confirmed'
+          AND pc.decision = 'confirmed'
+      ), 0)::numeric(18,2)::text AS confirmed_paid,
+      COALESCE((
+        SELECT SUM(pr.amount)
+        FROM public.payment_requests pr
+        WHERE pr.order_id = o.id
+          AND pr.status = 'pending'
+          AND ($2::uuid IS NULL OR pr.id <> $2)
+      ), 0)::numeric(18,2)::text AS pending_requested
+    FROM public.sales_orders o
+    WHERE o.id = $1`,
+    [orderId,excludePaymentId]
+   );
+   return result.rows[0]??null;
   },
   async decide(tx,actor,paymentId,decision,body){
    await tx.query('UPDATE public.payment_requests SET status=$2 WHERE id=$1',[paymentId,decision]);

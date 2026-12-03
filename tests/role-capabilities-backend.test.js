@@ -25,16 +25,16 @@ test('combined roles retain managerial reads while sale writes remain scoped to 
   await assert.rejects(makePolicy(['admin']).handovers.resolvePolicy(request(), 'complete'), { status: 403 });
 });
 
-test('only assigned registration staff update plate and result; only accountants reject loans', async () => {
+test('shared registration staff update plate and result and admin is blocked; only accountants reject loans', async () => {
   const row = { assigned_to: actor.id, status: 'accepted' };
   const registration = makePolicy(['registration']).registration;
   const admin = makePolicy(['admin']).registration;
   assert.equal(await registration.canUpdate(actor, row, 'update', { licensePlate: '51A-12345' }), true);
-  assert.equal(await registration.canUpdate(actor, { ...row, assigned_to: 'another' }, 'update', { resultFileId: 'file' }), false);
+  assert.equal(await registration.canUpdate(actor, { ...row, assigned_to: 'another' }, 'update', { resultFileId: 'file' }), true);
   assert.equal(await admin.canUpdate(actor, row, 'update', { licensePlate: '51A-12345' }), false);
   assert.equal(await admin.canUpdate(actor, row, 'update', { resultFileId: 'file' }), false);
   assert.equal(await admin.canUpdate(actor, row, 'update', { status: 'completed' }), false);
-  assert.equal(await admin.canUpdate(actor, row, 'update', { note: 'test' }), true);
+  assert.equal(await admin.canUpdate(actor, row, 'update', { note: 'test' }), false);
   assert.equal(await makePolicy(['sale']).finance.authorize(actor.id, 'loan.reject'), null);
   assert.equal(await makePolicy(['manager']).finance.authorize(actor.id, 'loan.reject'), null);
   assert.equal(await makePolicy(['accountant']).finance.authorize(actor.id, 'loan.reject'), 'all');

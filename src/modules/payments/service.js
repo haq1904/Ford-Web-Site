@@ -7,6 +7,8 @@ function id(v,k='id'){if(typeof v!=='string'||!UUID.test(v))throw invalid(k,'UUI
 function object(v,keys){if(!v||typeof v!=='object'||Array.isArray(v))throw invalid(null,'Can doi tuong JSON.');for(const k of Object.keys(v))if(!keys.includes(k))throw invalid(k,'Truong khong duoc ho tro.');}
 function text(v,k,max){if(typeof v!=='string'||!v.trim()||v.length>max)throw invalid(k,'Gia tri khong hop le.');return v;}
 function amount(v,k='amount') {if(typeof v!=='string'||!/^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/.test(v))throw invalid(k,'Can chuoi decimal duong, toi da numeric(18,2).');const [whole,frac='']=v.split('.');const cents=BigInt(whole)*100n+BigInt(frac.padEnd(2,'0'));if(cents<=0n)throw invalid(k,'So tien phai lon hon 0.');return `${whole}.${frac.padEnd(2,'0')}`;}
+function toCents(v){const match=/^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(String(v??'0.00').trim());if(!match)return 0n;const sign=match[1]?-1n:1n;return sign*(BigInt(match[2])*100n+BigInt((match[3]||'').padEnd(2,'0')));}
+function fromCents(cents){const neg=cents<0n;const abs=neg?-cents:cents;return `${neg?'-':''}${abs/100n}.${String(abs%100n).padStart(2,'0')}`;}
 function dt(v,k){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw invalid(k,'Ngay khong hop le.');return v;}
 function pagination(q,filters=[]){object(q,['page','pageSize',...filters]);function num(key,def,max){const v=q[key];if(v===undefined)return def;if(typeof v!=='string'||!/^[1-9]\d*$/.test(v)||!Number.isSafeInteger(+v)||+v>max)throw invalid(key,'Phan trang khong hop le.');return +v;}const page=num('page',1,1000000),pageSize=num('pageSize',20,100);return {page,pageSize,offset:(page-1)*pageSize};}
 function tag(row){return `"${row.id}:${row.version}"`;}
@@ -47,6 +49,19 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
    if(body.evidenceFileId!==undefined)data.evidenceFileId=body.evidenceFileId===null?null:id(body.evidenceFileId,'evidenceFileId');
    const stored=await idempotency.run({actorId:actor,key:key(idemKey),operation:'payment.create',resourceId:orderId,body},async tx=>{
     await orderCheck(tx,actor,'create',orderId);if(!await store.lockOrderForPayment(tx,orderId))throw missing();await orderCheck(tx,actor,'create',orderId);if(data.evidenceFileId&&await verifyFile(tx,actor,data.evidenceFileId,orderId)!==true)throw missing();
+    if(typeof store.getOrderPaymentBalance==='function'){
+     const bal=await store.getOrderPaymentBalance(tx,orderId);
+     if(!bal)throw missing();
+     const remainingCents=toCents(bal.total_due)-toCents(bal.confirmed_paid)-toCents(bal.pending_requested);
+     if(remainingCents<=0n||toCents(data.amount)>remainingCents){
+      throw new ApiError(422,'PAYMENT_EXCEEDS_BALANCE','So tien yeu cau thu vuot qua cong no con lai cua don hang.',{
+       totalDue:bal.total_due,
+       confirmedPaid:bal.confirmed_paid,
+       pendingRequested:bal.pending_requested,
+       remainingRequestable:fromCents(remainingCents>0n?remainingCents:0n),
+      });
+     }
+    }
     const row=await store.create(tx,actor,orderId,data);await recordAudit(tx,{actorId:actor,action:'payment.requested',entityId:row.id});await recordEvent(tx,{actorId:actor,event:'payment.requested',paymentId:row.id,orderId});
     return row;
    });
@@ -66,6 +81,18 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
     if(decision==='confirm' && await store.hasExpiredOpenHold(tx,row.order_id))throw new ApiError(409,'HOLD_EXPIRED','Luot giu xe da het han; can xu ly het han truoc.');
     if(decision==='confirm'&&amount(row.amount)!==clean.confirmedAmount)throw new ApiError(422,'BUSINESS_RULE_UNMET','So tien xac nhan phai bang yeu cau.');
     if(decision==='confirm'&&row.payment_type==='deposit'&&await store.hasOtherConfirmedDeposit(tx,row.order_id,paymentId))throw new ApiError(409,'DEPOSIT_ALREADY_CONFIRMED','Don da co khoan coc duoc xac nhan.');
+    if(decision==='confirm'&&typeof store.getOrderPaymentBalance==='function'){
+     const bal=await store.getOrderPaymentBalance(tx,row.order_id,paymentId);
+     if(!bal)throw missing();
+     const remainingConfirmCents=toCents(bal.total_due)-toCents(bal.confirmed_paid);
+     if(remainingConfirmCents<=0n||toCents(clean.confirmedAmount)>remainingConfirmCents){
+      throw new ApiError(422,'PAYMENT_EXCEEDS_BALANCE','So tien xac nhan thu vuot qua tong gia tri phai thu cua don hang.',{
+       totalDue:bal.total_due,
+       confirmedPaid:bal.confirmed_paid,
+       remainingBalance:fromCents(remainingConfirmCents>0n?remainingConfirmCents:0n),
+      });
+     }
+    }
     if(decision==='confirm'&&row.payment_type==='bank_disbursement'){
       if(typeof applyDisbursement!=='function'||await applyDisbursement(tx,actor,row)!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh quy trinh giai ngan.');
     }

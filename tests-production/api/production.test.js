@@ -194,6 +194,7 @@ cases('production API: sessions, roles and core order scenarios',async t=>{
    assert.equal(unpaidSurcharge.data.balance,'2000000.00');
    const earlyInvoice=await c('ACCOUNTANT','POST',`/invoice-requests/${invoice.data.id}/complete`,{invoiceNumber:`${f.runId}-INVOICE`,issuedDate:day()},{ifMatch:invoice.etag});
    assert.equal(earlyInvoice.status,422,'invoice must be blocked when the accessory surcharge is not paid');
+   assert.equal((await c('SALE','POST',`/orders/${order.data.id}/payment-requests`,{paymentType:'installment',amount:'2000000.01',note:`${f.runId} over limit`})).status,422,'payment request exceeding remaining balance must fail 422');
    const surcharge=ok(await c('SALE','POST',`/orders/${order.data.id}/payment-requests`,{paymentType:'installment',amount:'2000000.00',note:`${f.runId} accessory surcharge SIMULATED`}),201,'request accessory payment');
    ok(await c('ACCOUNTANT','POST',`/payment-requests/${surcharge.data.id}/confirm`,{confirmedAmount:'2000000.00'},{ifMatch:surcharge.etag}),200,'confirm accessory payment');
    ok(await c('ACCOUNTANT','POST',`/invoice-requests/${invoice.data.id}/complete`,{invoiceNumber:`${f.runId}-INVOICE`,issuedDate:day()},{ifMatch:invoice.etag}),200,'confirm simulated invoice');
@@ -202,17 +203,17 @@ cases('production API: sessions, roles and core order scenarios',async t=>{
    const photo=await upload('SALE','handover','inspection.png','image/png',PNG);
    const inspection=ok(await c('SALE','POST',`/handovers/${ho.data.id}/inspection`,{fileId:photo},{ifMatch:ho.etag}),200,'inspect vehicle');
    const reg=ok(await c('SALE','POST',`/orders/${order.data.id}/registration-case`,{note:f.runId}),201,'create registration');
-   const adminCase=ok(await c('ADMIN','GET',`/registration-cases/${reg.data.id}`),200,'admin reads registration before assigning');
-   ok(await c('ADMIN','POST',`/registration-cases/${reg.data.id}/assign`,{assignedTo:s.REGISTRATION.userId},{ifMatch:adminCase.etag}),200,'assign registration');
-   const assignedCase=ok(await c('REGISTRATION','GET',`/registration-cases/${reg.data.id}`),200,'assigned registration reads case');
-   const accept=ok(await c('REGISTRATION','POST',`/registration-cases/${reg.data.id}/accept`,{},{ifMatch:assignedCase.etag}),200,'accept registration');
-   assert.equal(accept.data.actionCapabilities?.updateResult,true,'assigned registration must be offered result update');
+   const adminReadReg=await c('ADMIN','GET',`/registration-cases/${reg.data.id}`);
+   assert.ok([403,404].includes(adminReadReg.status),'admin must not read registration cases');
+   const sharedCase=ok(await c('REGISTRATION','GET',`/registration-cases/${reg.data.id}`),200,'registration reads case on shared queue');
+   const accept=ok(await c('REGISTRATION','POST',`/registration-cases/${reg.data.id}/accept`,{},{ifMatch:sharedCase.etag}),200,'accept registration');
+   assert.equal(accept.data.actionCapabilities?.updateResult,true,'registration must be offered result update');
    const saleCase=ok(await c('SALE','GET',`/registration-cases/${reg.data.id}`),200,'sale reads registration');
    assert.equal(saleCase.data.actionCapabilities?.updateResult,false,'sale must not be offered registration result update');
    assert.equal((await c('SALE','PATCH',`/registration-cases/${reg.data.id}`,{licensePlate:'TEST-DENIED'},{ifMatch:saleCase.etag})).status,403,'sale must not enter the registration result');
    if(s.REGISTRATION_B){
      const other=await c('REGISTRATION_B','GET',`/registration-cases/${reg.data.id}`);
-     assert.ok([403,404].includes(other.status),'unassigned registration must not access another registration case');
+     assert.equal(other.status,200,'registration peers share queue access');
    } else t.diagnostic('SKIP registration scope: PMF_REGISTRATION_B credentials not configured');
    const proof=await upload('REGISTRATION','registration-result','registration.png','image/png',PNG);
    assert.equal((await c('REGISTRATION','PATCH',`/registration-cases/${reg.data.id}`,{status:'completed',licensePlate:'TEST-PLATE'},{ifMatch:accept.etag})).status,422,'registration cannot complete without a result file');
@@ -464,8 +465,11 @@ cases('production API: sessions, roles and core order scenarios',async t=>{
      assert.equal(submitted.data.status,'submitted');
      assert.equal((await c('ADMIN','POST',`/ford-order-requests/${requestId}/approve`,{},{ifMatch:submitted.etag})).status,403,'admin cannot approve procurement');
      const managerView=ok(await c('MANAGER','GET',`/ford-order-requests/${requestId}`),200,'manager reads procurement');
-     const approved=ok(await c('MANAGER','POST',`/ford-order-requests/${requestId}/approve`,{},{ifMatch:etag(managerView,'manager procurement view')}),200,'manager approves procurement');
-     assert.equal(approved.data.status,'approved');
+     const managerApproved=ok(await c('MANAGER','POST',`/ford-order-requests/${requestId}/approve`,{},{ifMatch:etag(managerView,'manager procurement view')}),200,'manager approves procurement to accounting');
+     assert.equal(managerApproved.data.status,'submitted_accounting');
+     const accountantView=ok(await c('ACCOUNTANT','GET',`/ford-order-requests/${requestId}`),200,'accountant reads procurement');
+     const finalApproved=ok(await c('ACCOUNTANT','POST',`/ford-order-requests/${requestId}/approve`,{},{ifMatch:etag(accountantView,'accountant procurement view')}),200,'accountant approves procurement');
+     assert.equal(finalApproved.data.status,'approved');
      const after=ok(await c('SALE','GET',`/orders/${first}/approval-steps`),200,'read order steps after procurement').data.steps;
      assert.deepEqual(after.map(step=>step.status),before.map(step=>step.status),'procurement approval must not approve the customer order');
    });

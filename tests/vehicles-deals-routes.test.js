@@ -385,8 +385,8 @@ test('vehicles listScope supports assignedRegistration and vehicle store joins a
   assert.equal(queries.length, 2);
   assert.match(queries[0].sql, /vehicle_allocations/);
   assert.match(queries[0].sql, /registration_cases rc/);
-  assert.match(queries[0].sql, /rc\.assigned_to = \$1/);
-  assert.deepEqual(queries[0].params, [REG_ID]);
+  assert.equal(queries[0].sql.includes('rc.assigned_to'), false);
+  assert.deepEqual(queries[0].params, []);
 
   await assert.rejects(
     service.list({ id: REG_ID }, 'batches', {}),

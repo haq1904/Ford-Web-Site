@@ -7,12 +7,12 @@ test.setTimeout(120000);
 test('B03: Admin gửi, Giám đốc duyệt tổng hợp riêng với duyệt đơn khách',async({browser},testInfo)=>{
  const requestKey='PMF_UI_FORD_REQUEST_ID',orderKey='PMF_UI_FORD_ORDER_ID';
  test.skip(!process.env.PMF_BASE_URL||!process.env.PMF_RUN_ID||process.env.PMF_UI_ALLOW_WRITES!=='1'||
-   ['SALE','ADMIN','MANAGER'].some(role=>!credentials(role))||!process.env[requestKey]||!process.env[orderKey],
-   'BLOCKED: write flag, RUN_ID, SALE/ADMIN/MANAGER and tagged procurement/order fixtures required');
+   ['SALE','ADMIN','MANAGER','ACCOUNTANT'].some(role=>!credentials(role))||!process.env[requestKey]||!process.env[orderKey],
+   'BLOCKED: write flag, RUN_ID, SALE/ADMIN/MANAGER/ACCOUNTANT and tagged procurement/order fixtures required');
  const requestId=fixtureId(requestKey),orderId=fixtureId(orderKey),sessions={};
  try{
-  sessions.sale=await login(browser,'SALE',testInfo);sessions.admin=await login(browser,'ADMIN',testInfo);sessions.manager=await login(browser,'MANAGER',testInfo);
-  const sale=sessions.sale.page,admin=sessions.admin.page,manager=sessions.manager.page;
+  sessions.sale=await login(browser,'SALE',testInfo);sessions.admin=await login(browser,'ADMIN',testInfo);sessions.manager=await login(browser,'MANAGER',testInfo);sessions.accountant=await login(browser,'ACCOUNTANT',testInfo);
+  const sale=sessions.sale.page,admin=sessions.admin.page,manager=sessions.manager.page,accountant=sessions.accountant.page;
   await taggedFixture(sale,'orders',orderId);
   const detail=await admin.request.get(`${baseUrl()}/api/v1/ford-order-requests/${requestId}`);expect(detail.status()).toBe(200);
   const procurement=(await detail.json()).data;
@@ -31,8 +31,14 @@ test('B03: Admin gửi, Giám đốc duyệt tổng hợp riêng với duyệt �
   const approve=manager.locator(`.btn-approve-batch[data-id="${requestId}"]`);
   await expect(approve).toBeVisible({timeout:30000});await approve.click();
   await expect(manager.locator('#pmf-modal-root')).toHaveAttribute('aria-hidden','false');
-  const approved=manager.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/ford-order-requests/${requestId}/approve`&&r.request().method()==='POST');
-  await manager.locator('#pmf-modal-confirm-btn').click();expect((await approved).status()).toBe(200);
+  const mgrApproved=manager.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/ford-order-requests/${requestId}/approve`&&r.request().method()==='POST');
+  await manager.locator('#pmf-modal-confirm-btn').click();expect((await mgrApproved).status()).toBe(200);
+  await accountant.goto(`${baseUrl()}/ford-orders`,{waitUntil:'domcontentloaded'});
+  const accApprove=accountant.locator(`.btn-approve-batch[data-id="${requestId}"]`);
+  await expect(accApprove).toBeVisible({timeout:30000});await accApprove.click();
+  await expect(accountant.locator('#pmf-modal-root')).toHaveAttribute('aria-hidden','false');
+  const accApproved=accountant.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/ford-order-requests/${requestId}/approve`&&r.request().method()==='POST');
+  await accountant.locator('#pmf-modal-confirm-btn').click();expect((await accApproved).status()).toBe(200);
   const afterRequest=await admin.request.get(`${baseUrl()}/api/v1/ford-order-requests/${requestId}`);expect(afterRequest.status()).toBe(200);
   expect((await afterRequest.json()).data.status).toBe('approved');
   const after=await sale.request.get(`${baseUrl()}/api/v1/orders/${orderId}/approval-steps`);expect(after.status()).toBe(200);

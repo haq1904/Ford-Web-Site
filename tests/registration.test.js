@@ -116,41 +116,24 @@ test('registration assignees fails closed and routes before :id',async()=>{
  const jsonBody=res.raw.split('\r\n\r\n').slice(1).join('\r\n\r\n');
  assert.deepEqual(JSON.parse(jsonBody),{data:[{id:regUserId,username:'dangky',fullName:'Đăng ký thử nghiệm'}]});
 });
-test('policies.registration.canAssign enforces active dangky role and canListAssignees restricts to admin/manager',async()=>{
- const ADMIN_ID='11111111-1111-4111-8111-111111111111';
- const MANAGER_ID='22222222-2222-4222-8222-222222222222';
- const SALE_ID='33333333-3333-4333-8333-333333333333';
- const KETOAN_ID='44444444-4444-4444-8444-444444444444';
- const DANGKY_ID='55555555-5555-4555-8555-555555555555';
- const INACTIVE_DANGKY_ID='66666666-6666-4666-8666-666666666666';
- const users=new Map([
-  [ADMIN_ID,{isActive:true,roles:['admin']}],
-  [MANAGER_ID,{isActive:true,roles:['quanly']}],
-  [SALE_ID,{isActive:true,roles:['sale']}],
-  [KETOAN_ID,{isActive:true,roles:['ketoan']}],
-  [DANGKY_ID,{isActive:true,roles:['dangky']}],
-  [INACTIVE_DANGKY_ID,{isActive:false,roles:['dangky']}],
- ]);
- const db={
-  async query(_sql,params){
-   const u=users.get(params?.[0]);
-   if(!u)return {rows:[],rowCount:0};
-   return {rows:u.roles.map(r=>({is_active:u.isActive,role_code:r})),rowCount:u.roles.length};
-  },
- };
- const authStore={async getRolesAndPermissions(uid){return {roles:users.get(uid)?.roles||[],permissions:[]};}};
- const policies=createPolicies({db,authStore});
-
- assert.equal(await policies.registration.canListAssignees({id:ADMIN_ID}),true);
- assert.equal(await policies.registration.canListAssignees({id:MANAGER_ID}),true);
- assert.equal(await policies.registration.canListAssignees({id:SALE_ID}),false);
- assert.equal(await policies.registration.canListAssignees({id:KETOAN_ID}),false);
- assert.equal(await policies.registration.canListAssignees({id:DANGKY_ID}),false);
-
- const openCase={id,status:'pending'};
- assert.equal(await policies.registration.canAssign({id:ADMIN_ID},openCase),true);
- assert.equal(await policies.registration.canAssign({id:ADMIN_ID},openCase,DANGKY_ID),true);
- await assert.rejects(policies.registration.canAssign({id:ADMIN_ID},openCase,SALE_ID),e=>e.status===422&&e.code==='VALIDATION_ERROR');
- await assert.rejects(policies.registration.canAssign({id:ADMIN_ID},openCase,INACTIVE_DANGKY_ID),e=>e.status===422&&e.code==='VALIDATION_ERROR');
- await assert.rejects(policies.registration.canAssign({id:ADMIN_ID},openCase,'77777777-7777-4777-8777-777777777777'),e=>e.status===422&&e.code==='VALIDATION_ERROR');
+test('registration queue grants staff access without assignment while denying admin',async()=>{
+ const ADMIN='11111111-1111-4111-8111-111111111111', MANAGER='22222222-2222-4222-8222-222222222222', SALE='33333333-3333-4333-8333-333333333333', REG='55555555-5555-4555-8555-555555555555';
+ const users=new Map([[ADMIN,['admin']],[MANAGER,['quanly']],[SALE,['sale']],[REG,['dangky']]]);
+ const db={async query(_sql,params){return {rows:params?.[0]===orderId?[{sale_id:SALE}]:[],rowCount:1}}};
+ const authStore={async getRolesAndPermissions(uid){return {roles:users.get(uid)||[],permissions:[]}}};
+ const p=createPolicies({db,authStore}).registration;
+ const unassigned={id,order_id:orderId,status:'pending',assigned_to:null};
+ const oldAssignment={...unassigned,assigned_to:'66666666-6666-4666-8666-666666666666'};
+ assert.equal(await p.canRead({id:REG},unassigned),true);
+ assert.equal(await p.canRead({id:REG},oldAssignment),true);
+ assert.deepEqual(await p.listScope({id:REG}),{kind:'all'});
+ assert.equal(await p.canUpdate({id:REG},unassigned,'accept',{}),true);
+ assert.equal(await p.canUpdateResult({id:REG},oldAssignment),true);
+ assert.equal(await p.canCreate({id:SALE},{sale_id:SALE}),true);
+ assert.equal(await p.canCreate({id:ADMIN},{sale_id:SALE}),false);
+ assert.equal(await p.canRead({id:ADMIN},unassigned),false);
+ await assert.rejects(p.listScope({id:ADMIN}),e=>e.status===403);
+ assert.equal(await p.canAssign({id:ADMIN},unassigned,REG),false);
+ assert.equal(await p.canAssign({id:MANAGER},unassigned,REG),false);
+ assert.equal(await p.canListAssignees({id:ADMIN}),false);
 });

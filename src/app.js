@@ -28,8 +28,8 @@ function createOrderPrintLoader({ db }) {
     }
     if (roles.includes('dangky')) {
       const reg = await db.query(
-        'SELECT 1 FROM public.registration_cases WHERE order_id = $1 AND assigned_to = $2 LIMIT 1',
-        [orderId, auth.userId]
+        'SELECT 1 FROM public.registration_cases WHERE order_id = $1 LIMIT 1',
+        [orderId]
       );
       if (reg.rowCount > 0) return { allowed: true, order, roles };
     }
@@ -49,6 +49,7 @@ function createOrderPrintLoader({ db }) {
       );
       const fr = rows[0];
       if (!fr) return { status: 404, data: null };
+      if (fr.status !== 'approved') return { status: 409, data: null };
       const itemsRes = await db.query(
         `SELECT i.*, vv.model_code AS variant_code, vv.name AS variant_name, c.name AS color_name
          FROM public.ford_order_request_items i
@@ -157,7 +158,9 @@ function createOrderPrintLoader({ db }) {
             [order.id]
           )
         : Promise.resolve({ rows: [] }),
-      db.query('SELECT license_plate, status FROM public.registration_cases WHERE order_id = $1 LIMIT 1', [order.id]),
+      !roles.includes('admin')
+        ? db.query('SELECT license_plate, status FROM public.registration_cases WHERE order_id = $1 LIMIT 1', [order.id])
+        : Promise.resolve({ rows: [] }),
       db.query('SELECT id, status, handover_at, note FROM public.handovers WHERE order_id = $1 LIMIT 1', [order.id]),
     ]);
 
@@ -431,10 +434,10 @@ function createApp({ config, store, db, apiRouter }) {
       return res.render('print/handover', { title: 'In Biên Bản Bàn Giao Xe - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
     } catch (err) { return next(err); }
   });
-  app.get(['/print/ford-order', '/print/ford-order/:id'], requirePrintAuth(['admin', 'quanly']), async (req, res, next) => {
+  app.get(['/print/ford-order', '/print/ford-order/:id'], requirePrintAuth(['admin']), async (req, res, next) => {
     try {
       const loaded = await loadPrintData('ford-order', req.params.id, res.locals.ssrAuth);
-      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Khong tim thay phieu dat xe Ford.'));
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 409 ? 'INVALID_TRANSITION' : loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', loaded.status === 409 ? 'Phieu chua duoc duyet day du.' : 'Khong tim thay phieu dat xe Ford.'));
       return res.render('print/ford-export', { title: 'Phiếu Đề Nghị Đặt Xe - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
     } catch (err) { return next(err); }
   });

@@ -44,14 +44,12 @@ function createVehicleStore(db, audit) {
       } else if (scopeKind === 'saleAvailableOrAssignedRegistration' && resource === 'vehicles' && scope?.userId) {
         values.push(STOCK_SOURCE.AVAILABLE);
         const available = saleAvailableSql('v', `$${values.length}`);
-        values.push(scope.userId);
-        where.push(`(${available} OR EXISTS (SELECT 1 FROM public.vehicle_allocations va JOIN public.registration_cases rc ON rc.order_id = va.order_id WHERE va.vehicle_id = v.id AND va.released_at IS NULL AND rc.assigned_to = $${values.length}))`);
+        where.push(`(${available} OR EXISTS (SELECT 1 FROM public.vehicle_allocations va JOIN public.registration_cases rc ON rc.order_id = va.order_id WHERE va.vehicle_id = v.id AND va.released_at IS NULL))`);
       } else if (scopeKind === 'assignedRegistration') {
         if (resource !== 'vehicles' || typeof scope?.userId !== 'string' || !scope.userId) {
           throw new TypeError('assignedRegistration scope requires vehicles resource and userId');
         }
-        values.push(scope.userId);
-        where.push(`EXISTS (SELECT 1 FROM public.vehicle_allocations va JOIN public.registration_cases rc ON rc.order_id = va.order_id WHERE va.vehicle_id = v.id AND va.released_at IS NULL AND rc.assigned_to = $${values.length})`);
+        where.push(`EXISTS (SELECT 1 FROM public.vehicle_allocations va JOIN public.registration_cases rc ON rc.order_id = va.order_id WHERE va.vehicle_id = v.id AND va.released_at IS NULL)`);
       } else if (scopeKind !== 'all') {
         throw new TypeError('Invalid vehicle list scope');
       }
@@ -121,6 +119,9 @@ function createVehicleStore(db, audit) {
           m.id AS model_id,
           v.id AS variant_id,
           c.id AS color_id,
+          m.name AS model_name,
+          v.name AS variant_name,
+          c.name AS color_name,
           count(vehicle.id) FILTER (
             WHERE vehicle.source_status=$${sourceAvailableIndex}
                 AND vehicle.availability_status = 'available'

@@ -205,9 +205,7 @@ test('Subagent 3: Orders & Printable Documents Frontend Views (7 Screens)', asyn
     assert.match(htmlFordOrder, /id="btn-export-dpr-excel"/, 'Admin must see XLSX export button on /print/ford-order');
 
     const rFordOrderManager = await fetch(`${baseUrl}/print/ford-order/DPR-2026-0045`, { headers: managerAuthHeaders });
-    assert.equal(rFordOrderManager.status, 200, 'Manager can preview /print/ford-order');
-    const htmlFordOrderManager = await rFordOrderManager.text();
-    assert.equal(htmlFordOrderManager.includes('id="btn-export-dpr-excel"'), false, 'Manager must not see Admin XLSX export button on /print/ford-order');
+    assert.equal(rFordOrderManager.status, 403, 'Manager must not access Admin-only /print/ford-order');
 
   } finally {
     server.close();

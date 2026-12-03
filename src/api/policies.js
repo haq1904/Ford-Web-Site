@@ -176,9 +176,9 @@ function createPolicies({ db, authStore, overrides = {} }) {
           const { rowCount } = await db.query(
             `SELECT 1 FROM public.vehicle_allocations va
              JOIN public.registration_cases rc ON rc.order_id = va.order_id
-             WHERE va.vehicle_id = $1 AND va.released_at IS NULL AND rc.assigned_to = $2::uuid
+             WHERE va.vehicle_id = $1 AND va.released_at IS NULL
              LIMIT 1`,
-            [row.id, ctx.userId]
+            [row.id]
           );
           return rowCount > 0;
         }
@@ -222,7 +222,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
       },
       canExportStock: async (actor, _query) => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin', 'sale', 'manager']);
+        return hasAnyRole(ctx, ['admin']);
       },
       canImport: async (actor, _input) => {
         const ctx = await ctxLoader.forActor(actor);
@@ -323,7 +323,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
               scope: { kind: 'all' },
               canViewPrice: true,
               canEditPrice: false,
-              sections: { items: true, allocation: true, paymentSummary: false, loan: false, documents: true, registration: true, handover: true, workflow: true },
+              sections: { items: true, allocation: true, paymentSummary: false, loan: false, documents: true, registration: false, handover: true, workflow: true },
             };
           }
           if (ctx.roleSet.has('sale')) {
@@ -336,10 +336,10 @@ function createPolicies({ db, authStore, overrides = {} }) {
           }
           if (ctx.roleSet.has('registration')) {
             return {
-              scope: { kind: 'all' },
+              scope: { kind: 'registration' },
               canViewPrice: false,
               canEditPrice: false,
-              sections: { items: false, allocation: true, paymentSummary: false, loan: false, documents: false, registration: { assignedTo: ctx.userId }, handover: false, workflow: false },
+              sections: { items: false, allocation: true, paymentSummary: false, loan: false, documents: false, registration: true, handover: false, workflow: false },
             };
           }
           throw forbidden();
@@ -354,7 +354,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
         }
         if (ctx.roleSet.has('registration')) {
           if (saleWriteActions.includes(action)) throw forbidden();
-          return { scope: { kind: 'all' }, canViewPrice: false, canEditPrice: false };
+          return { scope: { kind: 'registration' }, canViewPrice: false, canEditPrice: false };
         }
         throw forbidden();
       },
@@ -534,8 +534,9 @@ function createPolicies({ db, authStore, overrides = {} }) {
     registration: {
       canRead: async (actor, row) => {
         const ctx = await ctxLoader.forActor(actor);
-        if (hasAnyRole(ctx, ['admin', 'manager'])) return true;
-        if (ctx.roleSet.has('registration')) return row.assigned_to === ctx.userId;
+        if (ctx.roleSet.has('admin')) return false;
+        if (ctx.roleSet.has('manager')) return true;
+        if (ctx.roleSet.has('registration')) return true;
         if (ctx.roleSet.has('sale')) {
           const { rows } = await db.query('SELECT sale_id FROM public.sales_orders WHERE id = $1', [row.order_id]);
           return rows[0]?.sale_id === ctx.userId;
@@ -544,56 +545,36 @@ function createPolicies({ db, authStore, overrides = {} }) {
       },
       listScope: async actor => {
         const ctx = await ctxLoader.forActor(actor);
-        if (hasAnyRole(ctx, ['admin', 'manager'])) return { kind: 'all' };
-        if (ctx.roleSet.has('registration')) return { kind: 'assigned', userId: ctx.userId };
+        if (ctx.roleSet.has('admin')) throw forbidden();
+        if (ctx.roleSet.has('manager')) return { kind: 'all' };
+        if (ctx.roleSet.has('registration')) return { kind: 'all' };
         if (ctx.roleSet.has('sale')) return { kind: 'sale', userId: ctx.userId };
         throw forbidden();
       },
       canCreate: async (actor, order) => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin']) || (ctx.roleSet.has('sale') && order.sale_id === ctx.userId);
+        return !ctx.roleSet.has('admin') && ctx.roleSet.has('sale') && order.sale_id === ctx.userId;
       },
-      canListAssignees: async actor => {
-        const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin', 'manager']);
-      },
-      canAssign: async (actor, row, assignedTo, client) => {
-        const ctx = await ctxLoader.forActor(actor);
-        if (!registrationWorkflow.canEditCase(row) || !hasAnyRole(ctx, ['admin', 'manager'])) return false;
-        if (assignedTo === undefined) return true;
-        const q = client && typeof client.query === 'function' ? client : db;
-        const { rows } = await q.query(
-          `SELECT u.is_active, LOWER(r.code) AS role_code
-           FROM public.users u
-           LEFT JOIN public.user_roles ur ON ur.user_id = u.id
-           LEFT JOIN public.roles r ON r.id = ur.role_id
-           WHERE u.id = $1`,
-          [assignedTo]
-        );
-        const isValidAssignee = rows.length > 0 && rows[0].is_active === true && rows.some(r => ROLE_ALIASES[r.role_code] === 'registration');
-        if (!isValidAssignee) {
-          throw invalid('assignedTo', 'Người được phân công phải là nhân viên hoạt động thuộc vai trò Đăng ký.');
-        }
-        return true;
-      },
+      canListAssignees: async () => false,
+      canAssign: async () => false,
       canUpdateResult: async (actor, row) => {
         const ctx = await ctxLoader.forActor(actor);
-        return registrationWorkflow.canEditCase(row) && ctx.roleSet.has('registration') && row.assigned_to === ctx.userId;
+        return registrationWorkflow.canEditCase(row) && ctx.roleSet.has('registration') && !ctx.roleSet.has('admin');
       },
       canUpdate: async (actor, row, _action, input = {}) => {
         const ctx = await ctxLoader.forActor(actor);
         if (Object.hasOwn(input, 'licensePlate') || Object.hasOwn(input, 'resultFileId') || input.status === 'completed') {
-          return registrationWorkflow.canEditCase(row) && ctx.roleSet.has('registration') && row.assigned_to === ctx.userId;
+          return registrationWorkflow.canEditCase(row) && ctx.roleSet.has('registration') && !ctx.roleSet.has('admin');
         }
-        return registrationWorkflow.canEditCase(row) && (hasAnyRole(ctx, ['admin']) || (ctx.roleSet.has('registration') && row.assigned_to === ctx.userId));
+        return registrationWorkflow.canEditCase(row) && ctx.roleSet.has('registration') && !ctx.roleSet.has('admin');
       },
       canCreateItem: async (actor, row) => {
         const ctx = await ctxLoader.forActor(actor);
-        return registrationWorkflow.canEditCase(row) && (hasAnyRole(ctx, ['admin']) || (ctx.roleSet.has('registration') && row.assigned_to === ctx.userId));
+        return registrationWorkflow.canEditCase(row) && ctx.roleSet.has('registration') && !ctx.roleSet.has('admin');
       },
       canUpdateItem: async (actor, row, item) => {
         const ctx = await ctxLoader.forActor(actor);
-        return registrationWorkflow.canEditItem(row,item) && ctx.roleSet.has('registration') && row.assigned_to === ctx.userId;
+        return registrationWorkflow.canEditItem(row,item) && ctx.roleSet.has('registration') && !ctx.roleSet.has('admin');
       },
       canSubmitItem: async (actor, row, item) => {
         const ctx = await ctxLoader.forActor(actor);
@@ -604,7 +585,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
       canViewFileRef: async (actor, _row, fileId) => Boolean(fileId) && (await canAccessFile(null, actor.id, fileId)),
       canViewSensitiveField: async actor => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin', 'manager', 'registration', 'sale']);
+        return !ctx.roleSet.has('admin') && hasAnyRole(ctx, ['manager', 'registration', 'sale']);
       },
       allowInitial: overrides.allowRegistrationInitial || registrationWorkflow.allowInitial,
       caseTransition: overrides.registrationCaseTransition || registrationWorkflow.caseTransition,
@@ -703,12 +684,13 @@ function createPolicies({ db, authStore, overrides = {} }) {
           if (row.access_scope === 'profile-avatar') return false;
           const ctx = await ctxLoader.forActor(actor);
           if (row.access_scope === 'vehicle-image') return hasAnyRole(ctx, ['admin', 'sale', 'accountant', 'manager', 'registration']);
+          if (['registration-result','registration-checklist'].includes(row.access_scope) && ctx.roleSet.has('admin')) return false;
           if (row.uploaded_by === ctx.userId) return true;
           if (['registration-result','registration-checklist'].includes(row.access_scope)) {
-            if (hasAnyRole(ctx, ['manager','admin'])) return true;
+            if (ctx.roleSet.has('manager')) return true;
             const result = await db.query(`SELECT 1 FROM public.registration_cases r JOIN public.sales_orders o ON o.id=r.order_id
               WHERE (r.result_file_id=$1 OR EXISTS (SELECT 1 FROM public.registration_checklist_items i WHERE i.case_id=r.id AND i.file_id=$1))
-                AND (($2::boolean AND r.assigned_to=$3) OR ($4::boolean AND o.sale_id=$3)) LIMIT 1`,
+                AND ($2::boolean OR ($4::boolean AND o.sale_id=$3)) LIMIT 1`,
               [row.id,ctx.roleSet.has('registration'),ctx.userId,ctx.roleSet.has('sale')]);
             return result.rowCount>0;
           }
@@ -720,11 +702,11 @@ function createPolicies({ db, authStore, overrides = {} }) {
     fordOrders: {
       canList: async actor => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin', 'manager']);
+        return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
       },
       canRead: async (actor, _row) => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin', 'manager']);
+        return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
       },
       canCreate: async (actor, _input) => {
         const ctx = await ctxLoader.forActor(actor);
@@ -732,7 +714,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
       },
       canUpdate: async (actor, row, _input) => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin']) && ['draft','rejected'].includes(row.status);
+        return hasAnyRole(ctx, ['admin']) && ['draft','rejected','legacy_review'].includes(row.status);
       },
       canExport: async (actor, _row) => {
         const ctx = await ctxLoader.forActor(actor);
@@ -740,11 +722,11 @@ function createPolicies({ db, authStore, overrides = {} }) {
       },
       canViewBankDetails: async (actor, _row) => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin', 'manager']);
+        return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
       },
       canViewWsPrice: async (actor, _row) => {
         const ctx = await ctxLoader.forActor(actor);
-        return hasAnyRole(ctx, ['admin', 'manager']);
+        return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
       },
       allowEditAfterExport: overrides.allowFordOrderEditAfterExport || (async () => false),
     },
@@ -762,7 +744,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
           return { stock: false, orders: 'all', pendingPayments: 'all', overdueRegistrations: false, taskKinds: ['pending_payments'] };
         }
         if (ctx.roleSet.has('registration')) {
-          return { stock: false, orders: false, pendingPayments: false, overdueRegistrations: 'assigned', taskKinds: ['assigned_registrations'] };
+          return { stock: false, orders: false, pendingPayments: false, overdueRegistrations: 'all', taskKinds: ['assigned_registrations'] };
         }
         if (ctx.roleSet.has('sale')) {
           return { stock: true, orders: 'sale', pendingPayments: 'sale', overdueRegistrations: 'sale', taskKinds: ['draft_handovers'] };

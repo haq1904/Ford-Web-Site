@@ -257,7 +257,8 @@ function createFordOrderService({
         v.assertRowEtag(ifMatch, row, beforeVisibility);
         const validated = v.validateBody(input, { isCreate: false });
 
-        if (row.exported_at !== null && (await policy.allowEditAfterExport(actor, row)) !== true) {
+        // A rejected request (or one awaiting migration-era reapproval) must remain editable.
+        if (row.exported_at !== null && !['rejected', 'legacy_review'].includes(row.status) && (await policy.allowEditAfterExport(actor, row)) !== true) {
           throw unconfiguredEditAfterExport();
         }
 

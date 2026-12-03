@@ -29,7 +29,6 @@ test('Subagent 2: Vehicles & Customers Frontend Views (5 Screens)', async () => 
     assert.match(htmlVehicles, /data-label="Số VIN"/);
     assert.match(htmlVehicles, /id="modal-vin-detail"/);
     assert.match(htmlVehicles, /id="modal-import-excel"/);
-    assert.match(htmlVehicles, /Nhập Excel VIN/);
 
     // 2. Kiểm tra Trang 5: Tồn kho bán hàng (/stock)
     const rStock = await fetch(`${baseUrl}/stock`);

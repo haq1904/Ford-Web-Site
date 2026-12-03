@@ -942,12 +942,12 @@
 
               if (!rawConfirmed) {
                 showToast('Vui lòng nhập số tiền thực thu xác nhận.', 'error', 'Thiếu số tiền');
-                return;
+                return false;
               }
 
               if (!isAuthenticated || !window.pmfApi || !caps.canConfirmPayments) {
                 showToast('Không có quyền xác nhận thu tiền.', 'error');
-                return;
+                return false;
               }
               try {
                 const fresh = await window.pmfApi.getPaymentRequest(item.id);
@@ -957,7 +957,9 @@
                   confirmedAmount: rawConfirmed,
                   ...(evidenceNote ? { evidenceNote } : {})
                 };
-                await window.pmfApi.confirmPaymentRequest(item.id, body, etag);
+                const key = window.pmfApi.createIntentKey(`confirm-receipt:${item.id}`, { body, etag });
+                await window.pmfApi.confirmPaymentRequest(item.id, body, etag, key);
+                window.pmfApi.clearIntentKey(`confirm-receipt:${item.id}`);
                 showBanner('');
                 showToast(`Đã xác nhận thực thu ${formatMoney(rawConfirmed)} cho đơn ${item.orderNumber}.`, 'success', 'Duyệt Thu Tiền Thành Công', 5000);
                 await loadReceipts();
@@ -971,6 +973,7 @@
                   showBanner(msg, true);
                   showToast(msg, 'error', 'Không thể xác nhận thu tiền', 6000);
                 }
+                return false;
               }
             }
           });
@@ -1013,12 +1016,12 @@
 
               if (!reason) {
                 showToast('Vui lòng chọn hoặc nhập lý do từ chối phiếu thu.', 'error', 'Thiếu lý do bắt buộc', 5000);
-                return;
+                return false;
               }
 
               if (!isAuthenticated || !window.pmfApi || !caps.canConfirmPayments) {
                 showToast('Không có quyền từ chối phiếu thu.', 'error');
-                return;
+                return false;
               }
               try {
                 const fresh = await window.pmfApi.getPaymentRequest(item.id);
@@ -1028,12 +1031,15 @@
                   body.reason = selectVal;
                   body.evidenceNote = noteText;
                 }
-                await window.pmfApi.rejectPaymentRequest(item.id, body, etag);
+                const key = window.pmfApi.createIntentKey(`reject-receipt:${item.id}`, { body, etag });
+                await window.pmfApi.rejectPaymentRequest(item.id, body, etag, key);
+                window.pmfApi.clearIntentKey(`reject-receipt:${item.id}`);
                 showBanner('');
                 showToast(`Đã từ chối phiếu thu ${item.txCode}.`, 'warning', 'Đã Từ Chối Phiếu Thu', 5000);
                 await loadReceipts();
               } catch (err) {
                 showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể từ chối phiếu thu', 6000);
+                return false;
               }
             }
           });
@@ -1370,33 +1376,34 @@
             onConfirm: async () => {
               if (!selectedFile && !uploadedFileId) {
                 showToast('Vui lòng chọn tệp chứng từ hoàn tiền (PDF/PNG/JPG) trước khi xác nhận.', 'error', 'Thiếu chứng từ hoàn tiền', 5000);
-                return;
+                return false;
               }
               try {
                 if (uploadingPromise) {
                   await uploadingPromise;
                 }
                 if (!uploadedFileId && selectedFile) {
-                  const fd = new FormData();
-                  fd.append('accessScope', 'refund-evidence');
-                  fd.append('file', selectedFile);
-                  const upRes = await window.pmfApi.uploadFile(fd);
+                  const upRes = await window.pmfApi.uploadFileWithIntent(`receipt-refund:${r.id}`, selectedFile, 'refund-evidence', r.id);
                   uploadedFileId = upRes?.data?.id || null;
                 }
                 if (uploadError) {
                   showToast(uploadError, 'error', 'Lỗi tải chứng từ hoàn tiền', 6000);
-                  return;
+                  return false;
                 }
                 if (!uploadedFileId) {
                   showToast('Không lấy được mã tệp chứng từ đã tải lên.', 'error', 'Lỗi chứng từ');
-                  return;
+                  return false;
                 }
                 const fresh = await window.pmfApi.getRefund(r.id);
-                await window.pmfApi.completeRefund(r.id, { evidenceFileId: uploadedFileId }, fresh.etag);
+                const key = window.pmfApi.createIntentKey(`receipt-refund-complete:${r.id}`, { evidenceFileId: uploadedFileId, etag: fresh.etag });
+                await window.pmfApi.completeRefund(r.id, { evidenceFileId: uploadedFileId }, fresh.etag, key);
+                window.pmfApi.clearIntentKey(`receipt-refund-complete:${r.id}`);
+                window.pmfApi.clearUploadIntent(`receipt-refund:${r.id}`);
                 showToast(`Đã xác nhận hoàn tất chi hoàn ${formatMoney(r.amount)} cho đơn ${r.orderCode || r.orderId}.`, 'success', 'Hoàn Tiền Thành Công', 5000);
                 await loadRefundsQueue();
               } catch (err) {
                 showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể hoàn tất chi hoàn tiền', 6000);
+                return false;
               }
             }
           });
@@ -1415,10 +1422,7 @@
               if (statusEl) {
                 statusEl.innerHTML = `<span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span> Đang tải lên: ${escapeHtml(selectedFile.name)}...`;
               }
-              const fd = new FormData();
-              fd.append('accessScope', 'refund-evidence');
-              fd.append('file', selectedFile);
-              uploadingPromise = window.pmfApi.uploadFile(fd)
+              uploadingPromise = window.pmfApi.uploadFileWithIntent(`receipt-refund:${r.id}`, selectedFile, 'refund-evidence', r.id)
                 .then(res => {
                   uploadedFileId = res?.data?.id || null;
                   if (statusEl) {

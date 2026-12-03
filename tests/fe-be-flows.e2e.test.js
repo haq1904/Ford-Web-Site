@@ -179,8 +179,9 @@ function createInMemoryDbAndAuthStore(passwordHash) {
           response_headers: null,
           completed_at: null,
         });
+        return { rows: [{ actor_id: params[0] }], rowCount: 1 };
       }
-      return { rows: [], rowCount: 1 };
+      return { rows: [], rowCount: 0 };
     }
     if (/^SELECT request_hash, response_status, response_body, response_headers, completed_at FROM public\.api_idempotency/i.test(sql)) {
       const row = state.api_idempotency.get(`${params[0]}:${params[1]}`);
@@ -487,9 +488,31 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       const exists = state.vehicle_holds.some(h => h.order_id === params[0] && h.ended_at === null && new Date(h.expires_at) <= new Date());
       return { rows: exists ? [{ '?column?': 1 }] : [], rowCount: exists ? 1 : 0 };
     }
-    if (/^SELECT id FROM public\.sales_orders WHERE id=\$1 FOR UPDATE$/i.test(sql)) {
+    if (/^SELECT id(?:,variant_id,color_id)? FROM public\.sales_orders WHERE id=\$1(?: FOR UPDATE)?$/i.test(sql)) {
       const order = state.sales_orders.find(o => o.id === params[0]);
-      return { rows: order ? [{ id: order.id }] : [], rowCount: order ? 1 : 0 };
+      return { rows: order ? [{ id: order.id, variant_id: order.variant_id, color_id: order.color_id }] : [], rowCount: order ? 1 : 0 };
+    }
+    if (sql.includes('AS total_due') && sql.includes('AS pending_requested') && sql.includes('FROM public.sales_orders o')) {
+      const toCentsLocal = v => {
+        const m = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(String(v ?? '0.00').trim());
+        if (!m) return 0n;
+        return (m[1] ? -1n : 1n) * (BigInt(m[2]) * 100n + BigInt((m[3] || '').padEnd(2, '0')));
+      };
+      const fmtLocal = c => `${c < 0n ? '-' : ''}${(c < 0n ? -c : c) / 100n}.${String((c < 0n ? -c : c) % 100n).padStart(2, '0')}`;
+      const order = state.sales_orders.find(o => o.id === params[0]);
+      if (!order) return { rows: [], rowCount: 0 };
+      const itemsC = state.order_items.filter(i => i.order_id === order.id).reduce((s, i) => s + toCentsLocal(i.amount), 0n);
+      const totalC = toCentsLocal(order.sale_price) + itemsC;
+      const confC = state.payment_requests
+        .filter(p => p.order_id === order.id && p.status === 'confirmed')
+        .reduce((s, p) => {
+          const pc = state.payment_confirmations.find(c => c.payment_request_id === p.id && c.decision === 'confirmed');
+          return pc ? s + toCentsLocal(pc.confirmed_amount) : s;
+        }, 0n);
+      const pendC = state.payment_requests
+        .filter(p => p.order_id === order.id && p.status === 'pending' && (!params[1] || p.id !== params[1]))
+        .reduce((s, p) => s + toCentsLocal(p.amount), 0n);
+      return { rows: [{ total_due: fmtLocal(totalC), confirmed_paid: fmtLocal(confC), pending_requested: fmtLocal(pendC) }], rowCount: 1 };
     }
     if (/^SELECT 1 FROM public\.payment_requests p\s+WHERE p\.order_id=\$1 AND p\.id<>\$2 AND p\.payment_type='deposit'/i.test(sql)) {
       const exists = state.payment_requests.some(p => p.order_id === params[0] && p.id !== params[1] && p.payment_type === 'deposit' &&
@@ -1355,8 +1378,8 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
           'If-Match': fordEtag2,
         },
       });
-      assert.equal(fordExport.status, 422);
-      assert.equal(fordExport.body.error.code, 'BUSINESS_RULE_UNCONFIGURED');
+      assert.equal(fordExport.status, 409);
+      assert.equal(fordExport.body.error.code, 'INVALID_TRANSITION');
     });
 
     await t.test('Flow 5: Reports Scope, user.manage Separation & 4 Printable Document Views', async () => {
