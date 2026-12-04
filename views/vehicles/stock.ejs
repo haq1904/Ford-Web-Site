@@ -526,10 +526,7 @@
           <label for="create-veh-status" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Trạng Thái Kho *</label>
           <select id="create-veh-status" class="pmf-filter-select">
             <option value="available" selected>Sẵn sàng bán</option>
-            <option value="held">Đang giữ cọc</option>
-            <option value="allocated">Đã khóa xe</option>
             <option value="incoming">Đang về kho</option>
-            <option value="sold">Đã bàn giao</option>
           </select>
         </div>
         <div>
@@ -2614,6 +2611,17 @@
             }
           });
         }
+      });
+
+      const sourceSelect = document.getElementById('create-veh-source');
+      const statusSelect = document.getElementById('create-veh-status');
+      sourceSelect?.addEventListener('change', () => {
+        if (!statusSelect) return;
+        statusSelect.value = sourceSelect.value === 'OK2S' ? 'incoming' : 'available';
+      });
+      statusSelect?.addEventListener('change', () => {
+        if (!sourceSelect) return;
+        sourceSelect.value = statusSelect.value === 'incoming' ? 'OK2S' : 'Sẵn';
       });
 
       btnOpen?.addEventListener('click', () => {

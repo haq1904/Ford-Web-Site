@@ -206,7 +206,18 @@ function createPolicies({ db, authStore, overrides = {} }) {
         const ctx = await ctxLoader.forActor(actor);
         return hasAnyRole(ctx, ['admin']);
       },
-      allowTransition: overrides.allowVehicleTransition || (async () => false),
+      allowTransition: overrides.allowVehicleTransition || (async (actor, row, input) => {
+        const ctx = await ctxLoader.forActor(actor);
+        if (!hasAnyRole(ctx, ['admin'])) return false;
+        // Allow manual vehicle creation only for confirmed, mutually consistent stock states.
+        if (row === null && input) {
+          return (
+            (input.sourceStatus === STOCK_SOURCE.AVAILABLE && input.availabilityStatus === 'available') ||
+            (input.sourceStatus === STOCK_SOURCE.INCOMING && input.availabilityStatus === 'incoming')
+          );
+        }
+        return false;
+      }),
       allowBatchQuantity: overrides.allowBatchQuantity || (async () => false),
       canReadHistory: async (actor, _row) => {
         const ctx = await ctxLoader.forActor(actor);

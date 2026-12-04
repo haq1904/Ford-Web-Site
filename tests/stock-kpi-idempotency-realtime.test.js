@@ -10,6 +10,7 @@ const { createApp } = require('../src/app');
 const { createVehicleService } = require('../src/modules/vehicles/service');
 const { createNotificationStream } = require('../src/modules/notifications/stream');
 const { createSharedAdapters } = require('../src/api/adapters');
+const { createPolicies } = require('../src/api/policies');
 const { buildXlsxFromRows } = require('../src/modules/vehicles/import-xlsx');
 
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -432,4 +433,26 @@ test('K01-K08, F01-F11, RT01-RT09, V01-V02 Browser E2E: default showrooms, 4 KPI
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test('vehicles.allowTransition policy allows consistent Admin manual creation and rejects mismatches/non-admin/updates', async () => {
+  const adminId = '11111111-1111-4111-8111-111111111111';
+  const saleId = '22222222-2222-4222-8222-222222222222';
+  const policies = createPolicies({
+    db: { async query() { return { rows: [], rowCount: 0 }; } },
+    authStore: {
+      async getRolesAndPermissions(userId) {
+        if (userId === adminId) return { roles: ['admin'], permissions: [] };
+        return { roles: ['sale'], permissions: [] };
+      },
+    },
+  });
+
+  assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'Sẵn', availabilityStatus: 'available' }), true);
+  assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'OK2S', availabilityStatus: 'incoming' }), true);
+  assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'Sẵn', availabilityStatus: 'incoming' }), false);
+  assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'OK2S', availabilityStatus: 'available' }), false);
+  assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'Sẵn', availabilityStatus: 'allocated' }), false);
+  assert.equal(await policies.vehicles.allowTransition({ id: saleId }, null, { sourceStatus: 'Sẵn', availabilityStatus: 'available' }), false);
+  assert.equal(await policies.vehicles.allowTransition({ id: adminId }, { id: 'veh-1' }, { sourceStatus: 'Sẵn', availabilityStatus: 'available' }), false);
 });
