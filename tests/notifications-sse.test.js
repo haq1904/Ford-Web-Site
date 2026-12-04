@@ -15,7 +15,7 @@ const NOTIF_2 = '7d5f6255-3346-42ac-a9d2-e9afc34b8904';
 const NOTIF_3 = '7d5f6255-3346-42ac-a9d2-e9afc34b8905';
 const ORDER_1 = '7d5f6255-3346-42ac-a9d2-e9afc34b8906';
 
-function createTestApp({ stream, storeOverride } = {}) {
+function createTestApp({ stream, storeOverride, resolveRoles } = {}) {
   const store = storeOverride || {
     insertRow: async () => null,
     insert: async () => true,
@@ -59,6 +59,7 @@ function createTestApp({ stream, storeOverride } = {}) {
       authenticate,
       verifyCsrf,
       stream,
+      resolveRoles,
     })
   );
   app.use((err, _req, res, _next) => {
@@ -525,6 +526,41 @@ test('stream.close() terminates open connections cleanly and store.listSince / s
     assert.equal(stream.activeConnectionCount(), 0);
   } finally {
     sse.close();
+    await closeServer(server);
+  }
+});
+
+test('GET /notifications/events resolves roles via resolveRoles when req.auth.roles is absent and filters broadcastSync by role', async () => {
+  const stream = createNotificationStream({ heartbeatMs: 25000 });
+  const { app } = createTestApp({
+    stream,
+    resolveRoles: async (userId) => (userId === USER_A ? ['sale'] : ['registration']),
+  });
+  const { server, baseUrl } = await listenServer(app);
+  const sseSale = await openSse(`${baseUrl}/notifications/events`, { authorization: 'user-a' });
+  const sseReg = await openSse(`${baseUrl}/notifications/events`, { authorization: 'user-b' });
+  try {
+    await sseSale.waitFor((b) => b.includes(': connected\n\n'));
+    await sseReg.waitFor((b) => b.includes(': connected\n\n'));
+
+    stream.broadcastSync(['sale', 'admin'], {
+      id: 'sync-role-test-1',
+      eventType: 'vehicles.created',
+      resourceType: 'vehicle',
+      resourceId: 'veh-123',
+    });
+
+    const saleBuf = await sseSale.waitFor((b) => b.includes('sync-role-test-1'));
+    assert.match(saleBuf, /event: sync\n/);
+    assert.match(saleBuf, /"eventType":"vehicles\.created"/);
+
+    await new Promise((r) => setTimeout(r, 80));
+    const regBuf = sseReg.getBuffer();
+    assert.equal(regBuf.includes('sync-role-test-1'), false, 'Non-matching role must not receive broadcastSync');
+  } finally {
+    sseSale.close();
+    sseReg.close();
+    stream.close();
     await closeServer(server);
   }
 });

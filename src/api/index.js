@@ -470,6 +470,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     authenticate,
     verifyCsrf,
     stream: notificationStream,
+    resolveRoles: async userId => (await authStore.getRolesAndPermissions(userId))?.roles || [],
   });
 
   // 15. Private Files
