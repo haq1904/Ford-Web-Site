@@ -887,6 +887,15 @@
       if (exportBtn) {
         exportBtn.addEventListener('click', exportInvoicesCsv);
       }
+      if (window.pmfRealtime) {
+        window.pmfRealtime.register('finance-invoices', {
+          topics: ['invoices', 'orders'],
+          isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+          refresh: async () => {
+            if (isAuthenticated) await loadInvoices();
+          },
+        });
+      }
     });
   })();
 </script>

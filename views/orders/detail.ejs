@@ -1973,7 +1973,7 @@
       if (!hasIssuedInvoice) regBlocker = 'Chưa có Hóa đơn GTGT đã xuất.';
       else if (!inspectionConfirmed) regBlocker = 'Cần xác nhận kiểm tra xe đạt trước khi chuyển Đăng ký.';
     }
-    const regHtml = roles.isAdmin ? '' : `
+    const regHtml = `
       <div class="pmf-sub-box" style="margin-bottom:0.85rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.45rem;">
           <div style="font-weight:700;font-size:0.875rem;">Đăng ký biển số xe</div>
@@ -1984,7 +1984,7 @@
             <div><strong>Trạng thái:</strong> ${esc(translateStatusVi(reg.status))}</div>
             <div><strong>Biển số:</strong> ${esc(reg.licensePlate || 'Chưa cấp')}</div>
             <div><strong>Dự kiến xong:</strong> ${esc(formatDateOnly(reg.estimatedCompletionDate))}</div>
-            <div><strong>Giấy hẹn / Kết quả:</strong> ${reg.resultFileId ? `<a href="${esc(window.pmfApi.getFileDownloadUrl(reg.resultFileId))}" target="_blank">Tải kết quả ĐK</a>` : 'Chưa có'}</div>
+            <div><strong>Giấy hẹn / Kết quả:</strong> ${reg.resultFileId ? (roles.isAdmin ? 'Đã đính kèm' : `<a href="${esc(window.pmfApi.getFileDownloadUrl(reg.resultFileId))}" target="_blank">Tải kết quả ĐK</a>`) : 'Chưa có'}</div>
           </div>
         ` : `
           ${regBlocker ? `<div style="font-size:0.825rem;color:var(--pmf-warning);margin-bottom:0.5rem;">Chặn chuyển Đăng ký: ${esc(regBlocker)}</div>` : ''}
@@ -3613,5 +3613,18 @@
   window.addEventListener('online', () => {
     revalidateActiveHold();
   });
-  document.addEventListener('DOMContentLoaded', loadOrderDetail);
+  document.addEventListener('DOMContentLoaded', () => {
+    loadOrderDetail();
+    if (window.pmfRealtime) {
+      window.pmfRealtime.register('order-detail', {
+        topics: ['orders', 'payments', 'loans', 'invoices', 'refunds', 'approvals', 'proposals', 'registration', 'handover', 'holds'],
+        match: evt => !evt?.resourceId || evt.topic === 'holds' || String(evt.resourceId) === String(detailState.orderId),
+        isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+        onConflict: () => showToast('Đơn hàng vừa có cập nhật mới trên máy chủ. Dữ liệu bạn đang nhập vẫn được giữ nguyên.', 'warning'),
+        refresh: async () => {
+          if (detailState.session && detailState.orderId) await loadOrderDetail();
+        },
+      });
+    }
+  });
 </script>

@@ -972,6 +972,15 @@
       if (exportBtn) {
         exportBtn.addEventListener('click', exportLoansCsv);
       }
+      if (window.pmfRealtime) {
+        window.pmfRealtime.register('finance-loans', {
+          topics: ['loans', 'orders'],
+          isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+          refresh: async () => {
+            if (isAuthenticated) await loadLoans();
+          },
+        });
+      }
     });
   })();
 </script>

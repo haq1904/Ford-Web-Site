@@ -1996,7 +1996,18 @@
       }
 
       syncTabButtons();
-      if (allowed.length) await refreshAllCounts();
+      if (allowed.length) {
+        await refreshAllCounts();
+        if (window.pmfRealtime) {
+          window.pmfRealtime.register('approvals-hub', {
+            topics: ['approvals', 'proposals', 'orders', 'refunds', 'ford_orders'],
+            isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+            refresh: async () => {
+              if (state.isAuthenticated && allowedTabs().length) await refreshAllCounts();
+            },
+          });
+        }
+      }
       else {
         const controlsBar = document.getElementById('hub-controls-bar');
         const noticeEl = document.getElementById('hub-context-notice');

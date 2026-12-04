@@ -1105,6 +1105,15 @@
           }
         });
       }
+      if (window.pmfRealtime) {
+        window.pmfRealtime.register('registration-list', {
+          topics: ['registration', 'orders', 'handover'],
+          isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+          refresh: async () => {
+            if (typeof loadRegistrations === 'function') await loadRegistrations();
+          },
+        });
+      }
     });
   })();
 </script>

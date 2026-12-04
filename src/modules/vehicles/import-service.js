@@ -145,7 +145,7 @@ function formatImportRow(row) {
   };
 }
 
-function createVehicleImportService({ db, store, executeIdempotent, recordAudit, onVehicleCreated }) {
+function createVehicleImportService({ db, store, executeIdempotent, recordAudit, onVehicleCreated, onInventoryChanged }) {
   if (!db || typeof db.transaction !== 'function') {
     throw new TypeError('Database with transaction support is required');
   }
@@ -527,13 +527,13 @@ function createVehicleImportService({ db, store, executeIdempotent, recordAudit,
           for (const row of rows) {
             const data = row.parsed_data || {};
             if (!data.vin || seenVins.has(data.vin) || existingVins.has(data.vin)) {
-              throw new ApiError(409, 'DUPLICATE_VIN', 'VIN da ton tai.');
+              throw new ApiError(409, 'DUPLICATE_VIN', 'Số VIN đã tồn tại trong hệ thống.');
             }
             seenVins.add(data.vin);
 
             if (data.internalCode) {
               if (seenCodes.has(data.internalCode) || existingCodes.has(data.internalCode)) {
-                throw new ApiError(409, 'DUPLICATE_INTERNAL_CODE', 'Ma noi bo da ton tai.');
+                throw new ApiError(409, 'DUPLICATE_INTERNAL_CODE', 'Mã nội bộ xe đã tồn tại.');
               }
               seenCodes.add(data.internalCode);
             }
@@ -543,14 +543,14 @@ function createVehicleImportService({ db, store, executeIdempotent, recordAudit,
               !data.colorId ||
               !indexes.activePairs.has(`${String(data.variantId).toLowerCase()}:${String(data.colorId).toLowerCase()}`)
             ) {
-              throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Cau hinh phien ban va mau khong con hoat dong.');
+              throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Cấu hình phiên bản và màu hiện không còn hoạt động.');
             }
 
             if (
               ![STOCK_SOURCE.AVAILABLE, STOCK_SOURCE.INCOMING].includes(data.sourceStatus) ||
               !['available', 'incoming'].includes(data.availabilityStatus)
             ) {
-              throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Trang thai nguon chi chap nhan San hoac OK2S.');
+              throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Trạng thái nguồn chỉ chấp nhận Sẵn hoặc OK2S.');
             }
           }
 
@@ -579,10 +579,10 @@ function createVehicleImportService({ db, store, executeIdempotent, recordAudit,
               );
             } catch (error) {
               if (error?.code === '23505' && error?.constraint === 'vehicles_vin_key') {
-                throw new ApiError(409, 'DUPLICATE_VIN', 'VIN da ton tai.');
+                throw new ApiError(409, 'DUPLICATE_VIN', 'Số VIN đã tồn tại trong hệ thống.');
               }
               if (error?.code === '23505' && error?.constraint === 'vehicles_internal_code_unique') {
-                throw new ApiError(409, 'DUPLICATE_INTERNAL_CODE', 'Ma noi bo da ton tai.');
+                throw new ApiError(409, 'DUPLICATE_INTERNAL_CODE', 'Mã nội bộ xe đã tồn tại.');
               }
               throw error;
             }
@@ -598,6 +598,16 @@ function createVehicleImportService({ db, store, executeIdempotent, recordAudit,
             entityId: importId,
             afterData: { createdCount: createdRows.length },
           });
+
+          if (typeof onInventoryChanged === 'function') {
+            await onInventoryChanged(client, {
+              eventType: 'vehicle_imports.commit',
+              resourceType: 'vehicle',
+              resourceId: importId,
+              roles: ['sale', 'admin', 'manager'],
+              actorId: actor.id,
+            });
+          }
 
           const autoProposals = [];
           if (typeof onVehicleCreated === 'function') {

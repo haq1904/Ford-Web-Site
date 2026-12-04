@@ -1552,6 +1552,15 @@
         }
 
         await loadFordOrders();
+        if (window.pmfRealtime) {
+          window.pmfRealtime.register('ford-orders-list', {
+            topics: ['ford_orders'],
+            isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+            refresh: async () => {
+              if (isAuthenticated) await loadFordOrders();
+            },
+          });
+        }
         return;
       }
 

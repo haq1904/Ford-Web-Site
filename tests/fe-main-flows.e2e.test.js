@@ -755,7 +755,7 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 7. documents & document_versions
-    if (/^SELECT d\.id, d\.document_number, d\.document_type, d\.status, dv\.version_number, dv\.template_code, dv\.is_signed FROM public\.documents d LEFT JOIN LATERAL/i.test(sql)) {
+    if (/^SELECT d\.id, d\.document_number, d\.document_type, d\.status, dv\.version_number, dv\.template_code, dv\.is_signed(?:, dv\.data_snapshot)? FROM public\.documents d LEFT JOIN LATERAL/i.test(sql)) {
       const docs = state.documents.filter(d => d.order_id === params[0] && d.document_type === 'contract').sort((a, b) => b.created_at.localeCompare(a.created_at));
       if (!docs[0]) return { rows: [], rowCount: 0 };
       const d = docs[0];
@@ -764,6 +764,7 @@ function createInMemoryDbAndAuthStore(passwordHash) {
         rows: [{
           id: d.id, document_number: d.document_number, document_type: d.document_type, status: d.status,
           version_number: dv?.version_number ?? null, template_code: dv?.template_code ?? null, is_signed: dv?.is_signed ?? null,
+          data_snapshot: dv?.data_snapshot ?? null,
         }],
         rowCount: 1,
       };

@@ -1408,6 +1408,14 @@
             return;
           }
           await loadAuthenticatedDashboard();
+          if (window.pmfRealtime) {
+            window.pmfRealtime.register('main-dashboard', {
+              topics: ['orders', 'payments', 'loans', 'invoices', 'refunds', 'approvals', 'proposals', 'vehicles', 'holds', 'registration', 'handover', 'ford_orders'],
+              refresh: async () => {
+                if (activeSession) await loadAuthenticatedDashboard();
+              },
+            });
+          }
           return;
         }
       } catch (err) {

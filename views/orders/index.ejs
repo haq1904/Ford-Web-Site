@@ -826,6 +826,14 @@
         }
         await loadLookupMaps(session);
         await fetchApiOrders(1);
+        if (window.pmfRealtime) {
+          window.pmfRealtime.register('orders-list', {
+            topics: ['orders', 'payments', 'loans', 'invoices', 'refunds', 'approvals', 'proposals', 'registration', 'handover'],
+            refresh: async () => {
+              if (isAuthenticated) await fetchApiOrders(currentPage || 1);
+            },
+          });
+        }
       } catch (err) {
         currentOrders = [];
         totalOrdersCount = 0;

@@ -224,6 +224,26 @@ test('accountRouter isolation, user.manage separation, and memoized auth', async
   assert.equal(notif.status, 200);
 });
 
+test('default sales export returns XLSX for admin and manager and denies sale', async () => {
+  const { app, loginAs } = await createIntegrationFixture();
+  for (const username of ['admin_no_manage', 'manager']) {
+    const session = await loginAs(username);
+    const result = await request(app, 'GET', '/api/v1/reports/sales/export?from=2026-12-01&to=2026-12-31', undefined, {cookie:session.cookie});
+    assert.equal(result.status, 200);
+    assert.match(result.headers['content-type'], /spreadsheetml\.sheet/);
+    assert.match(result.headers['content-disposition'], /attachment;.*\.xlsx/);
+    assert.ok(result.body.startsWith('PK'), 'Endpoint must send an XLSX ZIP file');
+  }
+  const sale = await loginAs('sale');
+  const denied = await request(app, 'GET', '/api/v1/reports/sales/export', undefined, {cookie:sale.cookie});
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.error.code, 'FORBIDDEN');
+  const manager = await loginAs('manager');
+  const operations = await request(app, 'GET', '/api/v1/reports/operations/export', undefined, {cookie:manager.cookie});
+  assert.equal(operations.status, 422);
+  assert.equal(operations.body.error.code, 'BUSINESS_RULE_UNCONFIGURED');
+});
+
 test('CSRF protection and unconfigured business rules fail closed across mounted routes', async () => {
   const { app, loginAs } = await createIntegrationFixture();
   const saleSession = await loginAs('sale');
@@ -282,10 +302,10 @@ test('CSRF protection and unconfigured business rules fail closed across mounted
   assert.equal(fordExport.status, 409);
   assert.equal(fordExport.body.error.code, 'INVALID_TRANSITION');
 
-  // Unconfigured sales report XLSX export -> 422 BUSINESS_RULE_UNCONFIGURED
+  // Sale may view their report, but only Admin and Manager may export it.
   const reportExport = await request(app, 'GET', '/api/v1/reports/sales/export', undefined, { cookie: saleSession.cookie });
-  assert.equal(reportExport.status, 422);
-  assert.equal(reportExport.body.error.code, 'BUSINESS_RULE_UNCONFIGURED');
+  assert.equal(reportExport.status, 403);
+  assert.equal(reportExport.body.error.code, 'FORBIDDEN');
 });
 
 test('authenticated requests dispatch cleanly across mounted domain routers', async () => {

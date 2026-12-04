@@ -244,9 +244,11 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     maxAvatarBytes: config.profile.avatarMaxBytes,
   });
 
+  const onInventoryChanged = (client, evt) => adapters.emitSync(client, evt);
+
   // 2. Vehicle Catalog
   const retailPricingRouter = createRetailPricingRouter({
-    service: createRetailPricingService({ db, recordAudit: adapters.recordAudit }),
+    service: createRetailPricingService({ db, recordAudit: adapters.recordAudit, onInventoryChanged }),
     authenticate,
     authorizeAdmin: policies.catalog.authorizeWrite,
     verifyCsrf,
@@ -268,7 +270,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       actor: actor?.id ?? actor ?? null,
     });
   const dealerOrderRouter=createDealerOrderRouter({
-    service:createDealerOrderService({db,store:createDealerOrderStore(db),executeIdempotent:adapters.executeIdempotent,recordAudit:adapters.recordAudit,onVehicleCreated:autoProposeVehicle}),
+    service:createDealerOrderService({db,store:createDealerOrderStore(db),executeIdempotent:adapters.executeIdempotent,recordAudit:adapters.recordAudit,onVehicleCreated:autoProposeVehicle,onInventoryChanged}),
     authenticate,authorizeAdmin:policies.catalog.authorizeWrite,verifyCsrf,
   });
   const vehicleImportService = overrides.vehicleImportService || createVehicleImportService({
@@ -277,6 +279,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     executeIdempotent: adapters.executeIdempotent,
     recordAudit: adapters.recordAudit,
     onVehicleCreated: autoProposeVehicle,
+    onInventoryChanged,
   });
   const vehiclesRouter = createVehiclesRouter({
     service: createVehicleService({
@@ -286,6 +289,8 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       exportStockXlsx: overrides.stockExportXlsx || require('../modules/vehicles/stock-xlsx').buildStockXlsx,
       importService: vehicleImportService,
       onVehicleCreated: autoProposeVehicle,
+      executeIdempotent: adapters.executeIdempotent,
+      onInventoryChanged,
     }),
     authenticate,
     verifyCsrf,
@@ -505,7 +510,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       policy: policies.reporting,
       stockCalculator: overrides.stockCalculator || null,
       computeCommission: overrides.computeCommission || null,
-      exportXlsx: overrides.reportExportXlsx || null,
+      exportXlsx: overrides.reportExportXlsx || require('../modules/reporting/sales-export-xlsx').buildSalesReportXlsx,
     }),
     authenticate,
   });
@@ -541,6 +546,8 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   api.use(fordOrderRouter);
   api.use(procurementRouter);
 
+  api.holdService = holdService;
+  api.notificationStream = notificationStream;
   api.close = () => {
     if (notificationStream && typeof notificationStream.close === 'function') {
       notificationStream.close();

@@ -5,8 +5,8 @@ function createNotificationsRouter({notifications,audit,authenticate,verifyCsrf,
  router.get('/notifications',async(req,res)=>res.json(await notifications.list(req.auth.user,req.query)));
  router.get('/notifications/unread-count',async(req,res)=>res.json({data:await notifications.count(req.auth.user)}));
  router.get('/notifications/events',async(req,res,next)=>{
-  if(!stream||typeof stream.subscribe!=='function')return next(new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Realtime chua duoc cau hinh.'));
-  await stream.subscribe(req,res,req.auth?.user?.id);
+  if(!stream||typeof stream.subscribe!=='function')return next(new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Tính năng thông báo tức thời chưa được cấu hình.'));
+  await stream.subscribe(req,res,req.auth?.user?.id,req.auth?.roles||[]);
  });
  router.post('/notifications/read-all',verifyCsrf,async(req,res)=>{empty(req.body);res.json({data:await notifications.readAll(req.auth.user)});});
  router.post('/notifications/:id/read',verifyCsrf,async(req,res)=>{empty(req.body);res.json({data:await notifications.read(req.auth.user,req.params.id)});});

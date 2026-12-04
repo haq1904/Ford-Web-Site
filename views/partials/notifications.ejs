@@ -95,6 +95,7 @@
         try { sseConnection.close(); } catch (_err) {}
       }
       sseConnection = null;
+      if (window.pmfRealtime) window.pmfRealtime.setSessionActive(false);
       syncUnreadBadges(0);
     }
 
@@ -840,23 +841,49 @@
       }
     }
 
+    const seenSseNotiIds = new Set();
+
     function ensureNotificationStream() {
       if (!isAuthenticatedUser || sseConnection) return;
       if (!window.pmfApi || typeof window.pmfApi.connectNotificationStream !== 'function') return;
+      if (window.pmfRealtime) window.pmfRealtime.setSessionActive(true);
       sseConnection = window.pmfApi.connectNotificationStream({
         onNotification: async function (payload) {
+          if (payload && payload.id) {
+            if (seenSseNotiIds.has(payload.id)) return;
+            if (seenSseNotiIds.size >= 300) seenSseNotiIds.clear();
+            seenSseNotiIds.add(payload.id);
+          }
           await refreshUnreadCount();
           if (backdrop && backdrop.classList.contains('is-open')) {
             await window.pmfRenderNotifications(currentRole);
           } else if (payload && payload.title) {
             showToast(escapeHtml(payload.title), 'info', 3500);
           }
+          if (window.pmfRealtime && payload) {
+            window.pmfRealtime.dispatch(payload);
+          }
+        },
+        onSync: function (signal) {
+          if (window.pmfRealtime && signal) {
+            window.pmfRealtime.dispatch(signal);
+          }
+        },
+        onResync: function () {
+          refreshUnreadCount();
+          if (backdrop && backdrop.classList.contains('is-open')) {
+            window.pmfRenderNotifications(currentRole);
+          }
+          if (window.pmfRealtime) {
+            window.pmfRealtime.resyncAll('sse_replay_limit');
+          }
         },
         onOpen: function () {
           refreshUnreadCount();
+          if (window.pmfRealtime) window.pmfRealtime.setSseConnected(true);
         },
         onError: function () {
-          // EventSource tự kết nối lại; khi có mạng sẽ đồng bộ qua sự kiện online
+          if (window.pmfRealtime) window.pmfRealtime.setSseConnected(false);
         }
       });
     }
@@ -867,6 +894,7 @@
       if (backdrop && backdrop.classList.contains('is-open')) {
         await window.pmfRenderNotifications(currentRole);
       }
+      if (window.pmfRealtime) window.pmfRealtime.resyncAll('network_online');
     });
 
     // Tự động nạp số thông báo chưa đọc & kết nối SSE ban đầu (không gọi trùng getUnreadNotificationCount ở header/sidebar)

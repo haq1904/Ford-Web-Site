@@ -209,10 +209,26 @@
           <div id="step2-branch-notice" style="margin-bottom: 1.25rem;"></div>
 
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem;">
-            <!-- Chọn Dòng xe / Phiên bản -->
+            <!-- Chọn Dòng xe / Phiên bản (Hỗ trợ gõ tìm toàn danh mục cho đơn chờ xe) -->
             <div class="form-group">
-              <label class="form-label" for="vehicle-model-select">Dòng xe &amp; Phiên bản Ford <span style="color: var(--pmf-error);">*</span></label>
-              <select id="vehicle-model-select" class="form-control" onchange="onModelSelected(this.value)" required>
+              <label class="form-label" for="vehicle-variant-search">Dòng xe &amp; Phiên bản Ford <span style="color: var(--pmf-error);">*</span></label>
+              <div id="variant-quick-chips" class="pmf-quick-chips" aria-label="Lọc nhanh dòng xe"></div>
+              <div id="variant-combobox-wrap" class="pmf-combobox-wrap">
+                <input
+                  type="text"
+                  id="vehicle-variant-search"
+                  class="form-control"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="vehicle-variant-listbox"
+                  autocomplete="off"
+                  placeholder="Gõ tên xe, viết tắt hoặc thông số (VD: wt, ev plat, ranger 4x4, biturbo)..."
+                />
+                <ul id="vehicle-variant-listbox" class="pmf-combobox-list" role="listbox" hidden></ul>
+                <div id="vehicle-variant-search-status" class="pmf-combobox-status" aria-live="polite"></div>
+              </div>
+              <select id="vehicle-model-select" class="form-control" style="margin-top: 0.45rem;" aria-label="Phiên bản Ford đã chọn" onchange="onModelSelectChanged(this.value)" required>
                 <option value="">-- Đang tải danh mục xe... --</option>
               </select>
               <div class="pmf-field-error" id="err-variantId"></div>
@@ -570,6 +586,60 @@
     margin-top: 0.3rem;
   }
 
+  .pmf-combobox-wrap {
+    position: relative;
+  }
+  .pmf-combobox-status {
+    font-size: 0.78rem;
+    color: var(--pmf-gray-600);
+    margin-top: 0.3rem;
+    min-height: 1.1em;
+  }
+  .pmf-combobox-list {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 2px);
+    z-index: 40;
+    max-height: 280px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.25rem;
+    list-style: none;
+    background: var(--pmf-surface);
+    border: 1px solid var(--pmf-gray-300);
+    border-radius: 10px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+  }
+  .pmf-combobox-option {
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    font-size: 0.9rem;
+    color: var(--pmf-gray-800);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .pmf-combobox-option:hover {
+      background: var(--pmf-ford-blue-50);
+    }
+  }
+  .pmf-combobox-option.is-active,
+  .pmf-combobox-option[aria-selected="true"] {
+    background: var(--pmf-ford-blue-50);
+    color: var(--pmf-ford-blue);
+    font-weight: 700;
+  }
+  .pmf-combobox-empty {
+    padding: 0.75rem;
+    font-size: 0.85rem;
+    color: var(--pmf-gray-600);
+  }
+
   .pmf-item-row {
     display: grid;
     grid-template-columns: 180px 1fr 90px 160px 48px;
@@ -697,6 +767,13 @@
   let cancellingHold = false;
   let creatingOrder = false;
   let vehicleLookupReqId = 0;
+  let variantSearchReqId = 0;
+  let variantColorsReqId = 0;
+  let variantSearchTimer = null;
+  let variantSearchResults = [];
+  let variantActiveIndex = -1;
+  let selectedVariantId = '';
+  const fetchedColorPairVariants = new Set();
 
   const CONTRACT_TEMPLATES = {
     individual: {
@@ -809,7 +886,7 @@
       email: { errId: 'err-email', inputId: 'cust-email', step: 1 },
       representativeName: { errId: 'err-representativeName', inputId: 'cust-representative', step: 1 },
       address: { errId: 'err-address', inputId: 'cust-address', step: 1 },
-      variantId: { errId: 'err-variantId', inputId: 'vehicle-model-select', step: 2 },
+      variantId: { errId: 'err-variantId', inputId: 'vehicle-variant-search', step: 2 },
       colorId: { errId: 'err-colorId', inputId: 'vehicle-color-select', step: 2 },
       holdId: { errId: 'err-holdId', inputId: 'vehicle-vin-select', step: 2 },
       salePrice: { errId: 'err-salePrice', inputId: 'order-sale-price', step: 3 },
@@ -964,20 +1041,407 @@
     }
   }
 
+  function formatVariantDisplayLabel(variant) {
+    if (!variant) return '';
+    const modelName = variant.modelName || apiModels.find(m => m.id === variant.modelId)?.name || '';
+    const base = modelName ? `${modelName} - ${variant.name}` : String(variant.name || '');
+    return variant.modelCode ? `${base} (${variant.modelCode})` : base;
+  }
+
+  function mergeVariants(list) {
+    if (!Array.isArray(list)) return;
+    const byId = new Map(apiVariants.map(v => [v.id, v]));
+    for (const item of list) {
+      if (item && item.id) {
+        const existing = byId.get(item.id) || {};
+        byId.set(item.id, { ...existing, ...item });
+      }
+    }
+    apiVariants = Array.from(byId.values());
+  }
+
+  function mergeColors(list) {
+    if (!Array.isArray(list)) return;
+    const byId = new Map(apiColors.map(c => [c.id, c]));
+    for (const item of list) {
+      if (item && item.id) byId.set(item.id, item);
+    }
+    apiColors = Array.from(byId.values());
+  }
+
+  function mergeVariantColors(list) {
+    if (!Array.isArray(list)) return;
+    const byKey = new Map(apiVariantColors.map(vc => [`${vc.variantId}:${vc.colorId}`, vc]));
+    for (const item of list) {
+      if (item && item.variantId && item.colorId) {
+        byKey.set(`${item.variantId}:${item.colorId}`, item);
+      }
+    }
+    apiVariantColors = Array.from(byKey.values());
+  }
+
+  function ensureVariantOptionInSelect(variant) {
+    const modelSelect = document.getElementById('vehicle-model-select');
+    if (!modelSelect || !variant || !variant.id) return;
+    let opt = Array.from(modelSelect.options).find(o => o.value === variant.id);
+    if (!opt) {
+      opt = document.createElement('option');
+      opt.value = variant.id;
+      opt.textContent = formatVariantDisplayLabel(variant);
+      modelSelect.appendChild(opt);
+    } else {
+      opt.textContent = formatVariantDisplayLabel(variant);
+    }
+  }
+
+  function setVariantFieldError(message) {
+    const errEl = document.getElementById('err-variantId');
+    const searchEl = document.getElementById('vehicle-variant-search');
+    if (errEl) {
+      errEl.textContent = message || '';
+      errEl.style.display = message ? 'block' : 'none';
+    }
+    if (searchEl) {
+      searchEl.classList.toggle('is-invalid', Boolean(message));
+    }
+  }
+
+  function setSearchStatus(text, isError = false) {
+    const el = document.getElementById('vehicle-variant-search-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = isError ? '#b91c1c' : 'var(--pmf-gray-600)';
+  }
+
+  function closeVariantListbox() {
+    const listbox = document.getElementById('vehicle-variant-listbox');
+    const input = document.getElementById('vehicle-variant-search');
+    if (listbox) listbox.hidden = true;
+    if (input) {
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+    variantActiveIndex = -1;
+  }
+
+  function getVariantStockSummary(variantId) {
+    let available = 0;
+    let incoming = 0;
+    for (const item of apiStockItems || []) {
+      if (item && item.variantId === variantId) {
+        available += Number(item.available) || 0;
+        incoming += Number(item.incoming) || 0;
+      }
+    }
+    return { available, incoming };
+  }
+
+  function getQuickChipLabels() {
+    const names = Array.isArray(apiModels) && apiModels.length > 0
+      ? apiModels.map(m => String(m.name || '').replace(/^Ford\s+/i, '').trim()).filter(Boolean)
+      : ['Ranger', 'Everest', 'Territory', 'Explorer', 'Transit'];
+    return Array.from(new Set(names)).slice(0, 6);
+  }
+
+  function renderVariantQuickChips(activeRaw = '') {
+    const container = document.getElementById('variant-quick-chips');
+    if (!container) return;
+    const labels = getQuickChipLabels();
+    const fold = window.pmfSmartVehicleSearch?.foldVietnamese || (s => String(s || '').toLowerCase());
+    const qFolded = fold(activeRaw).trim();
+    const isHold = creationBranch === 'HOLD';
+    container.innerHTML = '';
+    for (const label of labels) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isActive = Boolean(qFolded && fold(label) === qFolded);
+      btn.className = 'pmf-quick-chip' + (isActive ? ' is-active' : '');
+      btn.textContent = label;
+      btn.disabled = isHold;
+      btn.setAttribute('data-quick-chip', label);
+      btn.addEventListener('click', () => {
+        if (creationBranch === 'HOLD') return;
+        const input = document.getElementById('vehicle-variant-search');
+        setVariantFieldError('');
+        clearSelectedVariantForTyping();
+        if (input) {
+          input.value = label;
+          input.focus();
+        }
+        renderVariantQuickChips(label);
+        if (variantSearchTimer) clearTimeout(variantSearchTimer);
+        runVariantSearch(label);
+      });
+      container.appendChild(btn);
+    }
+  }
+
+  function renderVariantListbox(items, state = 'ready', errMsg = '', meta = {}) {
+    const listbox = document.getElementById('vehicle-variant-listbox');
+    const input = document.getElementById('vehicle-variant-search');
+    if (!listbox || !input) return;
+    listbox.innerHTML = '';
+
+    if (state === 'loading') {
+      const li = document.createElement('li');
+      li.className = 'pmf-combobox-empty';
+      li.textContent = 'Đang tìm dòng xe / phiên bản phù hợp...';
+      listbox.appendChild(li);
+      listbox.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      return;
+    }
+
+    if (state === 'error') {
+      const li = document.createElement('li');
+      li.className = 'pmf-combobox-empty';
+      li.style.color = '#b91c1c';
+      li.textContent = errMsg || 'Không tải được danh mục xe. Vui lòng thử lại.';
+      listbox.appendChild(li);
+      listbox.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      return;
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'pmf-combobox-empty';
+      li.textContent = 'Không tìm thấy dòng xe hoặc phiên bản phù hợp.';
+      listbox.appendChild(li);
+      listbox.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      return;
+    }
+
+    const queryText = String(meta?.query || input.value || '').trim();
+    const hlFn = window.pmfSmartVehicleSearch?.highlightSmartMatch;
+
+    if (meta && meta.isFuzzy && queryText) {
+      const noteLi = document.createElement('li');
+      noteLi.className = 'pmf-combobox-empty';
+      noteLi.style.padding = '0.45rem 0.75rem';
+      noteLi.style.color = 'var(--pmf-ford-blue)';
+      noteLi.style.fontWeight = '600';
+      noteLi.style.background = 'var(--pmf-ford-blue-50)';
+      noteLi.style.borderRadius = '6px';
+      noteLi.style.marginBottom = '0.2rem';
+      noteLi.textContent = `Gợi ý gần đúng cho "${queryText}"`;
+      listbox.appendChild(noteLi);
+    }
+
+    items.forEach((v, idx) => {
+      const li = document.createElement('li');
+      li.id = `variant-opt-${idx}`;
+      li.className = 'pmf-combobox-option' + (idx === variantActiveIndex ? ' is-active' : '');
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', v.id === selectedVariantId ? 'true' : 'false');
+      const modelTitle = v.modelName || apiModels.find(m => m.id === v.modelId)?.name || 'Ford';
+      const titleText = `${modelTitle} — ${v.name}`;
+      const codeText = v.modelCode ? `Mã: ${v.modelCode}` : 'Phiên bản chính hãng';
+
+      const mainWrap = document.createElement('div');
+      mainWrap.className = 'pmf-smart-option-main';
+      const titleLine = document.createElement('div');
+      if (typeof hlFn === 'function' && queryText) {
+        titleLine.innerHTML = hlFn(titleText, queryText);
+      } else {
+        titleLine.textContent = titleText;
+      }
+      const subLine = document.createElement('div');
+      subLine.className = 'pmf-smart-option-sub';
+      if (typeof hlFn === 'function' && queryText && v.modelCode) {
+        subLine.innerHTML = `Mã: ${hlFn(v.modelCode, queryText)}`;
+      } else {
+        subLine.textContent = codeText;
+      }
+      mainWrap.appendChild(titleLine);
+      mainWrap.appendChild(subLine);
+
+      const stock = getVariantStockSummary(v.id);
+      const badge = document.createElement('span');
+      if (stock.available > 0) {
+        badge.className = 'pmf-smart-badge pmf-smart-badge-ready';
+        badge.textContent = `Sẵn ${stock.available} xe`;
+      } else if (stock.incoming > 0) {
+        badge.className = 'pmf-smart-badge pmf-smart-badge-incoming';
+        badge.textContent = `Đang về ${stock.incoming}`;
+      } else {
+        badge.className = 'pmf-smart-badge pmf-smart-badge-waiting';
+        badge.textContent = 'Đặt chờ FIFO';
+      }
+
+      li.appendChild(mainWrap);
+      li.appendChild(badge);
+      li.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        selectVariantFromSuggestion(v);
+      });
+      listbox.appendChild(li);
+    });
+    listbox.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  }
+
+  function highlightVariantOption(nextIdx) {
+    const listbox = document.getElementById('vehicle-variant-listbox');
+    const input = document.getElementById('vehicle-variant-search');
+    if (!listbox || !input || variantSearchResults.length === 0) return;
+    if (nextIdx < 0) nextIdx = variantSearchResults.length - 1;
+    if (nextIdx >= variantSearchResults.length) nextIdx = 0;
+    variantActiveIndex = nextIdx;
+    const options = listbox.querySelectorAll('.pmf-combobox-option');
+    options.forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === variantActiveIndex);
+      if (idx === variantActiveIndex) {
+        input.setAttribute('aria-activedescendant', el.id);
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  function clearSelectedVariantForTyping() {
+    selectedVariantId = '';
+    lastPricedPair = '';
+    const modelSelect = document.getElementById('vehicle-model-select');
+    if (modelSelect) modelSelect.value = '';
+    const colorSelect = document.getElementById('vehicle-color-select');
+    if (colorSelect) {
+      colorSelect.innerHTML = '<option value="">-- Vui lòng chọn phiên bản xe từ gợi ý --</option>';
+      colorSelect.value = '';
+    }
+    const listPriceEl = document.getElementById('display-list-price');
+    const salePriceInput = document.getElementById('order-sale-price');
+    if (listPriceEl) listPriceEl.textContent = '0 ₫';
+    if (salePriceInput) salePriceInput.value = '';
+    calculateFinancials();
+    onColorSelected();
+  }
+
+  async function runVariantSearch(rawQuery) {
+    if (!isAuthenticated || !window.pmfApi || creationBranch === 'HOLD') return;
+    const reqId = ++variantSearchReqId;
+    const q = String(rawQuery || '').trim();
+    setSearchStatus('Đang tìm dòng xe / phiên bản...');
+    renderVariantListbox([], 'loading');
+    try {
+      const params = { isActive: 'true', pageSize: 30 };
+      if (q) params.q = q;
+      const res = await window.pmfApi.getVehicleVariants(params);
+      if (reqId !== variantSearchReqId || creationBranch === 'HOLD') return;
+      const apiList = res && Array.isArray(res.data) ? res.data : [];
+      mergeVariants(apiList);
+
+      let rankedList = apiList;
+      let isFuzzy = false;
+      const smart = window.pmfSmartVehicleSearch;
+      const getVariantFields = v => ({
+        primary: `${v.modelName || apiModels.find(m => m.id === v.modelId)?.name || ''} ${v.name || ''}`.trim(),
+        code: String(v.modelCode || ''),
+      });
+      if (q && smart) {
+        if (rankedList.length > 0) {
+          const reranked = smart.rankSmartVehicleMatches(rankedList, q, getVariantFields);
+          if (reranked.items.length > 0) {
+            rankedList = reranked.items;
+            isFuzzy = reranked.isFuzzy;
+          }
+        } else if (apiVariants.length > 0) {
+          const localRanked = smart.rankSmartVehicleMatches(apiVariants, q, getVariantFields);
+          if (localRanked.items.length > 0) {
+            rankedList = localRanked.items.slice(0, 30);
+            isFuzzy = localRanked.isFuzzy;
+          }
+        }
+      }
+
+      variantSearchResults = rankedList;
+      variantActiveIndex = rankedList.length > 0 ? 0 : -1;
+      if (rankedList.length === 0) {
+        setSearchStatus(q ? `Không tìm thấy kết quả cho "${q}".` : 'Chưa có phiên bản đang hoạt động.');
+      } else if (isFuzzy) {
+        setSearchStatus(`Gợi ý ${rankedList.length} phiên bản gần đúng cho "${q}".`);
+      } else {
+        const displayTotal = Math.max(Number(res?.meta?.total ?? 0), rankedList.length);
+        setSearchStatus(q ? `Tìm thấy ${displayTotal} phiên bản phù hợp.` : `Hiển thị ${rankedList.length} phiên bản gợi ý.`);
+      }
+      renderVariantListbox(rankedList, 'ready', '', { query: q, isFuzzy });
+    } catch (err) {
+      if (reqId !== variantSearchReqId) return;
+      const msg = window.pmfApi ? window.pmfApi.formatApiError(err) : 'Lỗi tải danh mục xe.';
+      variantSearchResults = [];
+      setSearchStatus(`Không thể tìm danh mục xe: ${msg}`, true);
+      renderVariantListbox([], 'error', `Không tải được danh mục xe (${msg}). Vui lòng thử lại.`);
+    }
+  }
+
+  async function selectVariantFromSuggestion(variant, preferredColorId = null) {
+    if (!variant || !variant.id) return;
+    mergeVariants([variant]);
+    ensureVariantOptionInSelect(variant);
+    selectedVariantId = variant.id;
+    setVariantFieldError('');
+    const modelSelect = document.getElementById('vehicle-model-select');
+    const searchInput = document.getElementById('vehicle-variant-search');
+    if (modelSelect) modelSelect.value = variant.id;
+    if (searchInput) searchInput.value = formatVariantDisplayLabel(variant);
+    closeVariantListbox();
+    setSearchStatus(`Đã chọn: ${formatVariantDisplayLabel(variant)}`);
+    await onModelSelected(variant.id, preferredColorId);
+  }
+
+  async function ensureVariantColorsLoaded(variantId) {
+    if (!isAuthenticated || !window.pmfApi || !variantId || fetchedColorPairVariants.has(variantId)) return;
+    const reqId = ++vehicleLookupReqId;
+    const vcReqId = ++variantColorsReqId;
+    try {
+      const vcRes = await window.pmfApi.getVariantColors({ variantId, isActive: 'true', pageSize: 100 });
+      if (vcReqId !== variantColorsReqId) return;
+      const vcRows = vcRes && Array.isArray(vcRes.data) ? vcRes.data : [];
+      mergeVariantColors(vcRows);
+      fetchedColorPairVariants.add(variantId);
+
+      const missingColorIds = vcRows
+        .map(vc => vc.colorId)
+        .filter(cid => cid && !apiColors.some(c => c.id === cid));
+      if (missingColorIds.length > 0) {
+        const extraColorsRes = await window.pmfApi.getColors({ isActive: 'true', pageSize: 100, page: 2 }).catch(() => null);
+        if (extraColorsRes && Array.isArray(extraColorsRes.data)) mergeColors(extraColorsRes.data);
+        const stillMissing = missingColorIds.filter(cid => !apiColors.some(c => c.id === cid));
+        if (stillMissing.length > 0 && typeof window.pmfApi.requestRaw === 'function') {
+          const singleResults = await Promise.all(
+            stillMissing.map(cid => window.pmfApi.requestRaw(`/api/v1/colors/${encodeURIComponent(cid)}`).catch(() => null))
+          );
+          mergeColors(singleResults.map(r => r && r.data).filter(Boolean));
+        }
+      }
+    } catch (_err) {
+      // Keep cached variant-colors when lookup fails cleanly
+    } finally {
+      void reqId;
+    }
+  }
+
   function populateColorsForVariant(variantId, lockedColorId = null) {
     const colorSelect = document.getElementById('vehicle-color-select');
     if (!colorSelect) return;
     colorSelect.innerHTML = '<option value="">-- Chọn màu ngoại thất --</option>';
+    if (!variantId) return;
 
     const allowedPairs = apiVariantColors.filter(vc => vc.variantId === variantId && vc.isActive !== false);
     const allowedColorIds = new Set(allowedPairs.map(vc => vc.colorId));
     let colorList = allowedColorIds.size > 0
       ? apiColors.filter(c => allowedColorIds.has(c.id))
-      : apiColors;
+      : (fetchedColorPairVariants.has(variantId) ? [] : apiColors);
 
     if (lockedColorId && !colorList.some(c => c.id === lockedColorId)) {
       const matched = apiColors.find(c => c.id === lockedColorId);
       if (matched) colorList = [matched, ...colorList];
+    }
+
+    if (colorList.length === 0 && fetchedColorPairVariants.has(variantId)) {
+      colorSelect.innerHTML = '<option value="">-- Phiên bản này chưa có màu hợp lệ --</option>';
+      colorSelect.value = '';
+      return;
     }
 
     colorList.forEach(col => {
@@ -994,22 +1458,71 @@
     }
   }
 
-  function onModelSelected(variantId, preferredColorId = null) {
+  async function onModelSelected(variantId, preferredColorId = null) {
     if (!isAuthenticated) return;
     const listPriceEl = document.getElementById('display-list-price');
-    const salePriceInput = document.getElementById('order-sale-price');
-    const variant = apiVariants.find(v => v.id === variantId);
+    let variant = apiVariants.find(v => v.id === variantId);
+
+    if (!variant && variantId && UUID_REGEX.test(variantId) && typeof window.pmfApi?.getVehicleVariant === 'function') {
+      try {
+        const res = await window.pmfApi.getVehicleVariant(variantId);
+        if (res && res.data) {
+          mergeVariants([res.data]);
+          ensureVariantOptionInSelect(res.data);
+          variant = res.data;
+        }
+      } catch (_err) {
+        // leave variant undefined
+      }
+    }
 
     if (!variant) {
+      selectedVariantId = '';
       if (listPriceEl) listPriceEl.textContent = '0 ₫';
       populateColorsForVariant('', null);
       onColorSelected();
       return;
     }
 
+    selectedVariantId = variant.id;
+    const searchInput = document.getElementById('vehicle-variant-search');
+    if (searchInput && (!searchInput.value.trim() || creationBranch === 'HOLD' || preferredColorId !== null)) {
+      searchInput.value = formatVariantDisplayLabel(variant);
+    }
+
     const lockColor = creationBranch === 'HOLD' && heldVehicle ? heldVehicle.colorId : preferredColorId;
-    populateColorsForVariant(variant.id, lockColor);
-    onColorSelected();
+    const hasCachedColors = apiVariantColors.some(vc => vc.variantId === variant.id && vc.isActive !== false);
+    if (hasCachedColors || creationBranch === 'HOLD') {
+      populateColorsForVariant(variant.id, lockColor);
+      onColorSelected();
+    }
+
+    if (creationBranch !== 'HOLD' && !fetchedColorPairVariants.has(variant.id)) {
+      await ensureVariantColorsLoaded(variant.id);
+      if (selectedVariantId === variant.id) {
+        const curColor = document.getElementById('vehicle-color-select')?.value || '';
+        populateColorsForVariant(variant.id, lockColor || curColor || null);
+        onColorSelected();
+      }
+    }
+  }
+
+  function onModelSelectChanged(variantId) {
+    if (creationBranch === 'HOLD') return;
+    setVariantFieldError('');
+    const variant = apiVariants.find(v => v.id === variantId) || null;
+    const searchInput = document.getElementById('vehicle-variant-search');
+    if (variant) {
+      if (searchInput) searchInput.value = formatVariantDisplayLabel(variant);
+      setSearchStatus(`Đã chọn: ${formatVariantDisplayLabel(variant)}`);
+      closeVariantListbox();
+    } else {
+      clearSelectedVariantForTyping();
+      if (searchInput) searchInput.value = '';
+      setSearchStatus('');
+      return;
+    }
+    onModelSelected(variantId);
   }
 
   function onVinSelectionChanged(val) {
@@ -1062,9 +1575,16 @@
 
       const modelSelect = document.getElementById('vehicle-model-select');
       const colorSelect = document.getElementById('vehicle-color-select');
+      const searchInput = document.getElementById('vehicle-variant-search');
       if (modelSelect) {
         modelSelect.value = vehData.variantId;
         modelSelect.disabled = true;
+      }
+      if (searchInput) {
+        const heldVarObj = apiVariants.find(v => v.id === vehData.variantId);
+        if (heldVarObj) searchInput.value = formatVariantDisplayLabel(heldVarObj);
+        searchInput.disabled = true;
+        closeVariantListbox();
       }
       if (colorSelect) {
         populateColorsForVariant(vehData.variantId, vehData.colorId);
@@ -1328,10 +1848,18 @@
         }
         const model = document.getElementById('vehicle-model-select').value;
         const color = document.getElementById('vehicle-color-select').value;
+        if (creationBranch !== 'HOLD' && (!model || !UUID_REGEX.test(model) || model !== selectedVariantId)) {
+          const msg = 'Vui lòng chọn một dòng xe / phiên bản hợp lệ từ danh sách gợi ý.';
+          setVariantFieldError(msg);
+          showToast(msg, 'error');
+          document.getElementById('vehicle-variant-search')?.focus();
+          return;
+        }
         if (!model || !color) {
           showToast('Vui lòng chọn Phiên bản xe và Màu ngoại thất.', 'error');
           return;
         }
+        setVariantFieldError('');
         const vinVal = document.getElementById('vehicle-vin-select')?.value || '';
         if (creationBranch !== 'HOLD' && vinVal && UUID_REGEX.test(vinVal)) {
           showToast('Bạn đã chọn một xe sẵn tại kho nhưng chưa bấm "Giữ xe này (30 phút)". Hãy bấm giữ xe trước hoặc chọn "Đơn chờ xe — chưa gán xe cụ thể".', 'error');
@@ -1788,8 +2316,14 @@
           creationBranch = 'WAITING'; activeHold = null; heldVehicle = null; holdExpired = false;
           const model = document.getElementById('vehicle-model-select');
           const color = document.getElementById('vehicle-color-select');
+          const searchInput = document.getElementById('vehicle-variant-search');
           if (model) model.disabled = false;
           if (color) color.disabled = false;
+          if (searchInput) {
+            searchInput.disabled = false;
+            const currentVar = apiVariants.find(v => v.id === (model?.value || ''));
+            searchInput.value = currentVar ? formatVariantDisplayLabel(currentVar) : '';
+          }
           const nextUrl = new URL(window.location.href);
           nextUrl.searchParams.delete('holdId'); nextUrl.searchParams.set('mode', 'waiting');
           window.history.replaceState({}, '', nextUrl.toString());
@@ -1988,46 +2522,55 @@
       creationBranch = 'WAITING';
     }
 
-    // Populate vehicle variant dropdown
-    const modelNameById = new Map(apiModels.map(m => [m.id, m.name]));
+    // Populate vehicle variant dropdown & combobox
     const modelSelect = document.getElementById('vehicle-model-select');
     const colorSelect = document.getElementById('vehicle-color-select');
+    const searchInput = document.getElementById('vehicle-variant-search');
     if (modelSelect) {
       modelSelect.innerHTML = '<option value="">-- Chọn dòng xe / phiên bản muốn đặt --</option>';
       apiVariants.forEach(v => {
-        const opt = document.createElement('option');
-        opt.value = v.id;
-        const mName = modelNameById.get(v.modelId);
-        opt.textContent = (mName ? `${mName} - ` : '') + v.name;
-        modelSelect.appendChild(opt);
+        ensureVariantOptionInSelect(v);
       });
 
       if (creationBranch === 'HOLD' && heldVehicle) {
         if (!apiVariants.some(v => v.id === heldVehicle.variantId)) {
-          const opt = document.createElement('option');
-          opt.value = heldVehicle.variantId;
-          opt.textContent = `Phiên bản #${heldVehicle.variantId.slice(0, 8)}`;
-          modelSelect.appendChild(opt);
+          const fallbackVar = { id: heldVehicle.variantId, name: `Phiên bản #${heldVehicle.variantId.slice(0, 8)}` };
+          mergeVariants([fallbackVar]);
+          ensureVariantOptionInSelect(fallbackVar);
         }
         modelSelect.value = heldVehicle.variantId;
         modelSelect.disabled = true;
         if (colorSelect) colorSelect.disabled = true;
-        onModelSelected(heldVehicle.variantId, heldVehicle.colorId);
+        if (searchInput) {
+          const hv = apiVariants.find(v => v.id === heldVehicle.variantId);
+          searchInput.value = hv ? formatVariantDisplayLabel(hv) : '';
+          searchInput.disabled = true;
+        }
+        await onModelSelected(heldVehicle.variantId, heldVehicle.colorId);
       } else {
         modelSelect.disabled = false;
         if (colorSelect) colorSelect.disabled = false;
-        const preferredVariant = (paramVariantId && UUID_REGEX.test(paramVariantId) && apiVariants.some(v => v.id === paramVariantId))
+        if (searchInput) searchInput.disabled = false;
+        const preferredVariant = (paramVariantId && UUID_REGEX.test(paramVariantId))
           ? paramVariantId
           : (modelSelect.options.length > 1 ? modelSelect.options[1].value : '');
         const preferredColor = (paramColorId && UUID_REGEX.test(paramColorId)) ? paramColorId : null;
         if (preferredVariant) {
-          modelSelect.value = preferredVariant;
-          onModelSelected(preferredVariant, preferredColor);
+          await onModelSelected(preferredVariant, preferredColor);
+          if (selectedVariantId) {
+            modelSelect.value = selectedVariantId;
+            const chosen = apiVariants.find(v => v.id === selectedVariantId);
+            if (chosen && searchInput) {
+              searchInput.value = formatVariantDisplayLabel(chosen);
+              setSearchStatus(`Đã chọn: ${formatVariantDisplayLabel(chosen)}`);
+            }
+          }
         }
       }
     }
 
     renderBranchBanner();
+    renderVariantQuickChips(searchInput ? searchInput.value : '');
     if (creationBranch === 'HOLD' && activeHold && !holdExpired) {
       startHoldCountdown();
     }
@@ -2047,6 +2590,51 @@
 
   document.addEventListener('DOMContentLoaded', async function () {
     updateContractTemplatePreview();
+
+    const variantSearchEl = document.getElementById('vehicle-variant-search');
+    if (variantSearchEl) {
+      variantSearchEl.addEventListener('input', function () {
+        if (creationBranch === 'HOLD') return;
+        setVariantFieldError('');
+        clearSelectedVariantForTyping();
+        if (variantSearchTimer) clearTimeout(variantSearchTimer);
+        const val = variantSearchEl.value;
+        renderVariantQuickChips(val);
+        variantSearchTimer = setTimeout(() => runVariantSearch(val), 250);
+      });
+      variantSearchEl.addEventListener('focus', function () {
+        if (creationBranch === 'HOLD') return;
+        if (!variantSearchEl.value.trim() || variantSearchResults.length === 0) {
+          runVariantSearch(variantSearchEl.value);
+        } else {
+          renderVariantListbox(variantSearchResults, 'ready');
+        }
+      });
+      variantSearchEl.addEventListener('keydown', function (ev) {
+        if (creationBranch === 'HOLD') return;
+        const listbox = document.getElementById('vehicle-variant-listbox');
+        const isOpen = listbox && !listbox.hidden;
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          if (!isOpen) runVariantSearch(variantSearchEl.value);
+          else highlightVariantOption(variantActiveIndex + 1);
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          if (isOpen) highlightVariantOption(variantActiveIndex - 1);
+        } else if (ev.key === 'Enter') {
+          if (isOpen && variantActiveIndex >= 0 && variantSearchResults[variantActiveIndex]) {
+            ev.preventDefault();
+            selectVariantFromSuggestion(variantSearchResults[variantActiveIndex]);
+          }
+        } else if (ev.key === 'Escape') {
+          closeVariantListbox();
+        }
+      });
+      document.addEventListener('click', function (ev) {
+        const wrap = document.getElementById('variant-combobox-wrap');
+        if (wrap && !wrap.contains(ev.target)) closeVariantListbox();
+      });
+    }
 
     const form = document.getElementById('order-wizard-form');
     if (form) {

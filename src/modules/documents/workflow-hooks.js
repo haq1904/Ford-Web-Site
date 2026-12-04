@@ -1,6 +1,7 @@
 'use strict';
 const { ApiError } = require('../../shared/errors');
 const { resolveApprovedTemplate } = require('../contracts/templates');
+const { getSellerProfile } = require('../contracts/seller-profile');
 const missing = () => new ApiError(404, 'NOT_FOUND', 'Khong tim thay chung tu hoac tep.');
 
 function isApprovedEntry(entry) {
@@ -82,6 +83,7 @@ function createDocumentWorkflowHooks({ templateRegistry = null } = {}) {
         snapshot.variant = variantRes.rows[0] ?? null;
         snapshot.color = colorRes.rows[0] ?? null;
         snapshot.vehicle = vehicleRes.rows[0] ?? null;
+        snapshot.seller = getSellerProfile();
         snapshot.templateMeta = {
           code: template.code,
           version: template.version,

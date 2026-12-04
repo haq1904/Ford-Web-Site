@@ -101,7 +101,7 @@ test('CSS spinner styles and zero fake KPI/sidebar flashes across main pages', a
       const res = await fetch(`${baseUrl}${route}`, {
         headers: { Cookie: `pmf_session=${token}` },
       });
-      const restricted = ['/finance/receipts', '/finance/loans', '/finance/invoices', '/registration', '/reports/sales', '/admin/users'];
+      const restricted = ['/finance/receipts', '/finance/loans', '/finance/invoices', '/registration', '/admin/users'];
       if (restricted.includes(route)) {
         assert.equal(res.status, 403, `Expected role-based denial on ${route}`);
         continue;

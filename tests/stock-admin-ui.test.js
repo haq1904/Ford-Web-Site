@@ -29,6 +29,9 @@ test('dealer import and export appear only on admin sales stock, showroom exampl
       await page.goto(`${base}/stock`);
       assert.equal(await page.locator('#btn-open-dealer-import').count(),role==='admin'?1:0);
       assert.equal(await page.locator('#btn-export-stock').count(),role==='admin'?1:0);
+      if (role === 'sale') {
+        assert.equal(await page.locator('#sales-smart-vehicle-search').count(), 1);
+      }
       if(role==='admin'){
         assert.equal(await page.locator('#btn-export-stock').getAttribute('href'),'/api/v1/stock/export');
         await page.locator('#btn-open-dealer-import').click();
@@ -42,9 +45,16 @@ test('dealer import and export appear only on admin sales stock, showroom exampl
         assert.ok(requests.some(([method,path])=>method==='POST'&&path==='/api/v1/dealer-vehicle-imports/preview'));
         await page.goto(`${base}/vehicles`);
         assert.equal(await page.locator('#btn-open-dealer-import, #btn-import-excel, #btn-export-excel').count(),0);
-        assert.match(await page.locator('main').innerText(),/showroom khác — dữ liệu minh họa/i);
-        await page.locator('summary').filter({hasText:'Xe tại showroom khác'}).click();
-        assert.match(await page.locator('main').innerText(),/không phải tồn kho thực tế/i);
+        const vehText = await page.locator('main').innerText();
+        assert.match(vehText,/Tra Cứu Xe Tại Showroom Ford Khác/i);
+        assert.equal(/minh họa|Showroom mẫu|dữ liệu giả/i.test(vehText),false,'Showroom UI must not display sample/demo labels');
+        await page.locator('#other-showrooms-search').fill('wt');
+        assert.match(await page.locator('#other-showrooms-results').innerText(), /Wildtrak/);
+        assert.ok((await page.locator('#other-showrooms-results mark.pmf-search-mark').count()) > 0);
+        await page.locator('[data-showroom-chip="Everest"]').click();
+        assert.match(await page.locator('#other-showrooms-results').innerText(), /Everest/);
+        await page.locator('#other-showrooms-search').fill('KhongCoXeNay999');
+        assert.match(await page.locator('#other-showrooms-results').innerText(), /Không tìm thấy kết quả phù hợp/);
       }
       await context.close();
     }

@@ -4,7 +4,7 @@ const { normalize } = require('../orders/decimal');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function createRetailPricingService({ db, recordAudit }) {
+function createRetailPricingService({ db, recordAudit, onInventoryChanged }) {
   if (!db || typeof db.transaction !== 'function' || typeof recordAudit !== 'function') throw new TypeError('Retail pricing needs database and audit');
   return {
     async setWholesale(actor, variantId, body, ifMatch) {
@@ -25,6 +25,9 @@ function createRetailPricingService({ db, recordAudit }) {
         if ((priceCents*(1000000n+percentageUnits)+500000n)/1000000n >= 1000000000000000000n) throw invalid('wsPrice','Giá đề xuất vượt giới hạn lưu trữ.');
         const row=(await client.query('UPDATE public.variant_colors SET ws_price=$2,approved_retail_price=NULL,retail_price_approved_by=NULL,retail_price_approved_at=NULL WHERE id=$1 RETURNING *',[variantId,price])).rows[0];
         await recordAudit(client,{actorId:actor.id,action:'vehicle.wholesale_price.updated',entityType:'variant_color',entityId:variantId,beforeData:{wsPrice:current.ws_price},afterData:{wsPrice:price}});
+        if (typeof onInventoryChanged === 'function') {
+          await onInventoryChanged(client, { eventType: 'pricing.wholesale_updated', resourceType: 'pricing', resourceId: variantId, roles: ['admin'], actorId: actor.id });
+        }
         return {data:{id:variantId,wsPrice:row.ws_price,suggestedRetailPrice:row.suggested_retail_price},etag:`"${variantId}:${row.version}:wholesale"`};
       });
     },
@@ -43,6 +46,9 @@ function createRetailPricingService({ db, recordAudit }) {
         const next = (await client.query(`UPDATE public.variant_colors SET approved_retail_price=$2,retail_price_approved_by=$3,retail_price_approved_at=clock_timestamp() WHERE id=$1 RETURNING *`, [variantId, price, actor.id])).rows[0];
         await client.query(`INSERT INTO public.vehicle_retail_price_approvals (variant_id,variant_color_id,suggested_price,approved_price,wholesale_price,markup_percent,approved_by,approved_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [current.variant_id, variantId, current.suggested_retail_price, price, current.ws_price, current.retail_markup_percent, actor.id, next.retail_price_approved_at]);
         await recordAudit(client, {actorId:actor.id, action:'vehicle.retail_price.approved', entityType:'variant_color', entityId:variantId, beforeData:{approvedRetailPrice:current.approved_retail_price}, afterData:{approvedRetailPrice:price, suggestedRetailPrice:current.suggested_retail_price}});
+        if (typeof onInventoryChanged === 'function') {
+          await onInventoryChanged(client, { eventType: 'pricing.retail_approved', resourceType: 'pricing', resourceId: variantId, roles: ['sale', 'admin', 'manager'], actorId: actor.id });
+        }
         return {data:{id:variantId,approvedRetailPrice:next.approved_retail_price,approvedAt:next.retail_price_approved_at,approvedBy:actor.id},etag:`"${variantId}:${next.version}:wholesale"`};
       });
     },

@@ -352,11 +352,15 @@ function readZip(buffer) {
   return files;
 }
 
-function buildXlsxFromRows(rows, sheetName = SHEET_NAME) {
+function buildXlsxFromRows(rows, sheetName = SHEET_NAME, options = {}) {
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new TypeError('XLSX rows must be a non-empty array');
   }
   const safeSheet = escapeXml(String(sheetName || SHEET_NAME).slice(0, 31));
+  const titleRows = new Set(options.titleRows || []);
+  const headerRows = new Set(options.headerRows || []);
+  const moneyCells = new Set(options.moneyCells || []);
+  const styled = titleRows.size > 0 || headerRows.size > 0 || moneyCells.size > 0;
   const rowXml = rows
     .map((cells, rIdx) => {
       const rowNum = rIdx + 1;
@@ -364,10 +368,11 @@ function buildXlsxFromRows(rows, sheetName = SHEET_NAME) {
         .map((val, cIdx) => {
           if (val === null || val === undefined || val === '') return '';
           const ref = `${colIndexToLetters(cIdx)}${rowNum}`;
+          const style = titleRows.has(rowNum) ? ' s="1"' : headerRows.has(rowNum) ? ' s="2"' : moneyCells.has(ref) && typeof val === 'number' ? ' s="3"' : '';
           if (typeof val === 'number' && Number.isFinite(val)) {
-            return `<c r="${ref}" t="n"><v>${val}</v></c>`;
+            return `<c r="${ref}" t="n"${style}><v>${val}</v></c>`;
           }
-          return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(val)}</t></is></c>`;
+          return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${escapeXml(val)}</t></is></c>`;
         })
         .filter(Boolean)
         .join('');
@@ -378,10 +383,11 @@ function buildXlsxFromRows(rows, sheetName = SHEET_NAME) {
   const contentTypesXml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
-    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/>' +
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
     '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    (styled ? '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' : '') +
     '</Types>';
 
   const rootRelsXml =
@@ -400,21 +406,38 @@ function buildXlsxFromRows(rows, sheetName = SHEET_NAME) {
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    (styled ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' : '') +
     '</Relationships>';
 
+  const columns = Array.isArray(options.columnWidths) ? options.columnWidths.map((width, i) => {
+    if (typeof width !== 'number' || !Number.isFinite(width) || width < 1 || width > 100) throw new TypeError('Invalid XLSX column width');
+    return `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`;
+  }).join('') : '';
   const sheetXml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    (styled ? '<sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>' : '') +
+    (columns ? `<cols>${columns}</cols>` : '') +
     `<sheetData>${rowXml}</sheetData>` +
     '</worksheet>';
 
-  return writeZip([
+  const entries = [
     { name: '[Content_Types].xml', data: contentTypesXml },
     { name: '_rels/.rels', data: rootRelsXml },
     { name: 'xl/workbook.xml', data: workbookXml },
     { name: 'xl/_rels/workbook.xml.rels', data: workbookRelsXml },
     { name: 'xl/worksheets/sheet1.xml', data: sheetXml },
-  ]);
+  ];
+  if (styled) entries.push({name:'xl/styles.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF003478"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF003478"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+    '</styleSheet>'});
+  return writeZip(entries);
 }
 
 function buildImportTemplateXlsx() {

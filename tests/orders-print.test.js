@@ -376,6 +376,9 @@ test('Orders UUID detail loading state and mocked DB contract/handover print rou
     assert.ok(htmlLockedContract.includes('company_bank_loan'), 'Locked contract must display company_bank_loan templateCode');
     assert.equal(htmlLockedContract.includes('class="contract-type-pill"'), false, 'Locked contract must hide arbitrary mode switching pills');
     assert.equal(htmlLockedContract.includes('onclick="switchContractMode('), false, 'Locked contract must hide mode switching click handlers');
+    assert.ok(htmlLockedContract.includes('Ông Trần Minh Quân'), 'Contract must render seller representative without placeholder');
+    assert.ok(htmlLockedContract.includes('0000-DEMO-PMF-2026'), 'Contract must render non-transactable demo seller bank account');
+    assert.equal(htmlLockedContract.includes('<span class="doc-info-label">Thông tin tài khoản:</span>\n          <span class="doc-info-value">[Chưa có dữ liệu hồ sơ]</span>'), false, 'Seller bank account must no longer use placeholder');
 
     // 3. /print/handover/:uuid renders real items, vehicle.internalCode, and registration.plateNumber
     const rRealHandover = await fetch(`${baseUrl}/print/handover/${orderUuid}`, { headers: authHeaders });
@@ -386,6 +389,62 @@ test('Orders UUID detail loading state and mocked DB contract/handover print rou
     assert.ok(htmlRealHandover.includes('Phim cách nhiệt 3M Crystalline'), 'Handover print must render first order item');
     assert.ok(htmlRealHandover.includes('Bảo hiểm vật chất Liberty'), 'Handover print must render second order item');
     assert.ok(htmlRealHandover.includes('33.500.000 VNĐ'), 'Handover print must render summed items total');
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('contract print preserves historical data_snapshot seller profile and escapes long/special seller values', async () => {
+  const config = loadConfig();
+  const saleToken = 'h'.repeat(43);
+  const saleTokenHash = createHash('sha256').update(saleToken).digest('hex');
+  const saleUserId = '11111111-1111-4111-8111-111111111111';
+  const orderUuid = '00000000-0000-4000-8000-000000000009';
+  const mockStore = {
+    async getSession(hash) {
+      return hash === saleTokenHash
+        ? { id: saleUserId, username: 'sale', full_name: 'Sale', is_active: true, must_change_password: false, expires_at: new Date(Date.now() + 3600_000).toISOString() }
+        : null;
+    },
+    async getRolesAndPermissions() {
+      return { roles: ['sale'], permissions: [] };
+    },
+  };
+  const historicalSeller = {
+    companyName: 'CÔNG TY CỔ PHẦN PHÚ MỸ FORD <LỊCH SỬ>',
+    address: 'Địa chỉ cũ đã chốt trên hợp đồng ký 01/2026',
+    representativeName: 'Ông Nguyễn Văn Cũ',
+    representativeTitle: 'Phó Giám đốc',
+    bankName: 'Ngân hàng Demo Cổ Điển',
+    bankBranch: 'Chi nhánh Q7',
+    accountHolder: 'PHÚ MỸ FORD',
+    accountNumber: '0000-OLD-SNAPSHOT',
+  };
+  const mockDb = {
+    async query(sql) {
+      if (sql.includes('FROM public.sales_orders WHERE id = $1')) {
+        return { rowCount: 1, rows: [{ id: orderUuid, order_code: 'PMF-DH-HIST', purchase_type: 'cash', sale_price: '900000000.00', customer_id: 'c1', variant_id: 'v1', color_id: 'col1', sale_id: saleUserId }] };
+      }
+      if (sql.includes('FROM public.customers WHERE id = $1')) {
+        return { rowCount: 1, rows: [{ id: 'c1', customer_type: 'individual', legal_name: 'Khách Cá Nhân', phone: '0901000222', address: 'TP.HCM' }] };
+      }
+      if (sql.includes('FROM public.documents d')) {
+        return { rowCount: 1, rows: [{ id: 'd1', document_number: 'HD-HIST-1', document_type: 'contract', status: 'signed', version_number: 2, template_code: 'individual_cash', is_signed: true, data_snapshot: { seller: historicalSeller } }] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+  };
+  const server = createApp({ config, store: mockStore, db: mockDb, apiRouter: express.Router() }).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/print/contract/${orderUuid}`, {
+      headers: { Cookie: `pmf_session=${saleToken}` },
+    });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes('&lt;LỊCH SỬ&gt;'), 'Seller company HTML special characters must be escaped');
+    assert.ok(html.includes('Ông Nguyễn Văn Cũ'), 'Historical signed contract snapshot seller must be preserved');
+    assert.ok(html.includes('0000-OLD-SNAPSHOT'), 'Historical signed contract bank account must not be overwritten by current config');
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

@@ -1,4 +1,11 @@
 const { escapeLike, SEARCH_TYPES } = require('./validation');
+const {
+  VI_FROM,
+  VI_TO,
+  normalizeCompact,
+  tokenizeQuery,
+  expandToken,
+} = require('../../../public/js/smart-vehicle-search');
 
 const TASK_KINDS = [
   'pending_allocations',
@@ -16,13 +23,25 @@ function resolveClient(client, fallbackDb) {
   return runner;
 }
 
+function moneyToCents(value) {
+  const match = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(String(value ?? '0.00').trim());
+  if (!match) throw new TypeError('Invalid monetary aggregate');
+  const sign = match[1] ? -1n : 1n;
+  return sign * (BigInt(match[2]) * 100n + BigInt((match[3] || '').padEnd(2, '0')));
+}
+
+function sumMoneyStrings(valuesList) {
+  let total = 0n;
+  for (const val of valuesList) {
+    total += moneyToCents(val ?? '0.00');
+  }
+  const neg = total < 0n;
+  const abs = neg ? -total : total;
+  return `${neg ? '-' : ''}${abs / 100n}.${String(abs % 100n).padStart(2, '0')}`;
+}
+
 function netMoney(receipts, refunds) {
-  const cents = value => {
-    const match = /^(\d+)\.(\d{2})$/.exec(value);
-    if (!match) throw new TypeError('Invalid monetary aggregate');
-    return BigInt(match[1]) * 100n + BigInt(match[2]);
-  };
-  const net = cents(receipts) - cents(refunds);
+  const net = moneyToCents(receipts) - moneyToCents(refunds);
   const absolute = net < 0n ? -net : net;
   return `${net < 0n ? '-' : ''}${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`;
 }
@@ -327,6 +346,51 @@ function createReportingStore(db) {
           );
         } else if (type === 'model') {
           assertValidScope(scope, ['all']);
+          const modelTokens = tokenizeQuery(q);
+          let modelWhere = `(m.code ILIKE $1 ESCAPE '\\' OR m.name ILIKE $1 ESCAPE '\\')`;
+          if (modelTokens.length > 0) {
+            values.push(VI_FROM, VI_TO);
+            const fromP = `$${values.length - 1}`;
+            const toP = `$${values.length}`;
+            const mFolded = `translate(lower(COALESCE(m.code, '') || ' ' || COALESCE(m.name, '')), ${fromP}, ${toP})`;
+            const mCompact = `regexp_replace(${mFolded}, '[^a-z0-9]+', '', 'g')`;
+            const vvFolded = `translate(lower(COALESCE(m.code, '') || ' ' || COALESCE(m.name, '') || ' ' || COALESCE(vv.model_code, '') || ' ' || COALESCE(vv.name, '')), ${fromP}, ${toP})`;
+            const vvCompact = `regexp_replace(${vvFolded}, '[^a-z0-9]+', '', 'g')`;
+            const mTokenClauses = [];
+            const vvTokenClauses = [];
+            for (const tok of modelTokens) {
+              const expanded = expandToken(tok);
+              const mPreds = [];
+              const vvPreds = [];
+              const seen = new Set();
+              for (const term of expanded) {
+                const foldPat = `%${escapeLike(term)}%`;
+                if (!seen.has(`f:${foldPat}`)) {
+                  seen.add(`f:${foldPat}`);
+                  values.push(foldPat);
+                  const patP = `$${values.length}`;
+                  mPreds.push(`${mFolded} LIKE ${patP} ESCAPE '\\'`);
+                  vvPreds.push(`${vvFolded} LIKE ${patP} ESCAPE '\\'`);
+                }
+                const comp = normalizeCompact(term);
+                if (comp) {
+                  const compPat = `%${escapeLike(comp)}%`;
+                  if (!seen.has(`c:${compPat}`)) {
+                    seen.add(`c:${compPat}`);
+                    values.push(compPat);
+                    const compP = `$${values.length}`;
+                    mPreds.push(`${mCompact} LIKE ${compP} ESCAPE '\\'`);
+                    vvPreds.push(`${vvCompact} LIKE ${compP} ESCAPE '\\'`);
+                  }
+                }
+              }
+              if (mPreds.length) mTokenClauses.push(`(${mPreds.join(' OR ')})`);
+              if (vvPreds.length) vvTokenClauses.push(`(${vvPreds.join(' OR ')})`);
+            }
+            if (mTokenClauses.length && vvTokenClauses.length) {
+              modelWhere = `(m.code ILIKE $1 ESCAPE '\\' OR m.name ILIKE $1 ESCAPE '\\' OR (${mTokenClauses.join(' AND ')}) OR EXISTS (SELECT 1 FROM public.vehicle_variants vv WHERE vv.model_id = m.id AND vv.is_active = true AND ${vvTokenClauses.join(' AND ')}))`;
+            }
+          }
           branches.push(
             `SELECT 'model'::text AS type,
                     m.id,
@@ -334,7 +398,7 @@ function createReportingStore(db) {
                     (CASE WHEN m.is_active THEN 'active' ELSE 'inactive' END)::text AS status,
                     ('/vehicle-models/' || m.id::text) AS target_path
              FROM public.vehicle_models m
-             WHERE (m.code ILIKE $1 ESCAPE '\\' OR m.name ILIKE $1 ESCAPE '\\')`
+             WHERE ${modelWhere}`
           );
         }
       }
@@ -379,50 +443,148 @@ function createReportingStore(db) {
       const runner = resolveClient(client, db);
       assertValidScope(scope, ['all', 'sale']);
       const values = [];
-      const where = [];
+      const baseWhere = [
+        `o.cancelled_at IS NULL`,
+        `o.deleted_at IS NULL`,
+      ];
 
       if (scope.kind === 'sale') {
         values.push(scope.userId);
-        where.push(`o.sale_id = $${values.length}::uuid`);
+        baseWhere.push(`o.sale_id = $${values.length}::uuid`);
       } else if (saleId) {
         values.push(saleId);
-        where.push(`o.sale_id = $${values.length}::uuid`);
+        baseWhere.push(`o.sale_id = $${values.length}::uuid`);
       }
-      appendDateBounds(where, values, 'o.created_at::date', { from, to });
 
-      const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-      const res = await runner.query(
-        `SELECT
-           o.sale_id,
-           COUNT(*)::int AS order_count,
-           COUNT(*) FILTER (
-             WHERE h.status = 'completed'
-                OR hv.availability_status = 'delivered'
-                OR EXISTS (
-                  SELECT 1
-                  FROM public.vehicle_allocations va
-                  JOIN public.vehicles v ON v.id = va.vehicle_id
-                  WHERE va.order_id = o.id
-                    AND va.released_at IS NULL
-                    AND v.availability_status = 'delivered'
-                )
-           )::int AS completed_vehicles,
-           COALESCE(SUM(o.sale_price), 0)::numeric(18,2)::text AS sales_amount
-         FROM public.sales_orders o
-         LEFT JOIN public.handovers h ON h.order_id = o.id
-         LEFT JOIN public.vehicles hv ON hv.id = h.vehicle_id
-         ${clause}
-         GROUP BY o.sale_id
-         ORDER BY o.sale_id ASC`,
-        values
-      );
+      const deliveredWhere = [
+        ...baseWhere,
+        `o.status = 'delivered'`,
+        `o.completed_at IS NOT NULL`,
+        `EXISTS (SELECT 1 FROM public.handovers h WHERE h.order_id = o.id AND h.status = 'delivered')`,
+      ];
+      const deliveredValues = [...values];
+      if (from !== undefined) {
+        deliveredValues.push(from);
+        deliveredWhere.push(
+          `o.completed_at >= ($${deliveredValues.length}::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`
+        );
+      }
+      if (to !== undefined) {
+        deliveredValues.push(to);
+        deliveredWhere.push(
+          `o.completed_at < (($${deliveredValues.length}::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`
+        );
+      }
 
-      return res.rows.map((row) => ({
+      const deliveredClause = `WHERE ${deliveredWhere.join(' AND ')}`;
+      const missingClause = `WHERE ${[
+        ...baseWhere,
+        `o.status = 'delivered'`,
+        `o.completed_at IS NULL`,
+      ].join(' AND ')}`;
+
+      const [bySaleRes, byModelRes, byVariantRes, missingRes] = await Promise.all([
+        runner.query(
+          `SELECT
+             o.sale_id,
+             COALESCE(NULLIF(btrim(u.full_name), ''), u.username) AS sale_name,
+             COUNT(*)::int AS order_count,
+             COUNT(*)::int AS completed_vehicles,
+             COALESCE(SUM(o.sale_price), 0)::numeric(18,2)::text AS sales_amount
+           FROM public.sales_orders o
+           LEFT JOIN public.users u ON u.id = o.sale_id
+           ${deliveredClause}
+           GROUP BY o.sale_id, u.full_name, u.username
+           ORDER BY COUNT(*) DESC, SUM(o.sale_price) DESC, o.sale_id ASC`,
+          deliveredValues
+        ),
+        runner.query(
+          `SELECT
+             vm.id AS model_id,
+             vm.code AS model_code,
+             vm.name AS model_name,
+             COUNT(*)::int AS delivered_count,
+             COALESCE(SUM(o.sale_price), 0)::numeric(18,2)::text AS sales_amount
+           FROM public.sales_orders o
+           JOIN public.vehicle_variants vv ON vv.id = o.variant_id
+           JOIN public.vehicle_models vm ON vm.id = vv.model_id
+           ${deliveredClause}
+           GROUP BY vm.id, vm.code, vm.name
+           ORDER BY COUNT(*) DESC, SUM(o.sale_price) DESC, vm.name ASC, vm.id ASC`,
+          deliveredValues
+        ),
+        runner.query(
+          `SELECT
+             vm.id AS model_id,
+             vm.name AS model_name,
+             vv.id AS variant_id,
+             vv.model_code AS variant_code,
+             vv.name AS variant_name,
+             c.id AS color_id,
+             c.code AS color_code,
+             c.name AS color_name,
+             COUNT(*)::int AS delivered_count,
+             COALESCE(SUM(o.sale_price), 0)::numeric(18,2)::text AS sales_amount
+           FROM public.sales_orders o
+           JOIN public.vehicle_variants vv ON vv.id = o.variant_id
+           JOIN public.vehicle_models vm ON vm.id = vv.model_id
+           JOIN public.colors c ON c.id = o.color_id
+           ${deliveredClause}
+           GROUP BY vm.id, vm.name, vv.id, vv.model_code, vv.name, c.id, c.code, c.name
+           ORDER BY COUNT(*) DESC, SUM(o.sale_price) DESC, vv.name ASC, c.name ASC, vv.id ASC, c.id ASC`,
+          deliveredValues
+        ),
+        runner.query(
+          `SELECT COUNT(*)::int AS missing_count
+           FROM public.sales_orders o
+           ${missingClause}`,
+          values
+        ),
+      ]);
+
+      const rows = bySaleRes.rows.map((row) => ({
         saleId: row.sale_id,
-        orderCount: Number(row.order_count),
-        completedVehicles: Number(row.completed_vehicles),
-        salesAmount: String(row.sales_amount),
+        saleName: row.sale_name ?? null,
+        orderCount: Number(row.order_count ?? row.completed_vehicles ?? 0),
+        completedVehicles: Number(row.completed_vehicles ?? 0),
+        salesAmount: String(row.sales_amount ?? '0.00'),
       }));
+
+      const byModel = byModelRes.rows.map((row) => ({
+        modelId: row.model_id,
+        modelCode: row.model_code ?? null,
+        modelName: row.model_name,
+        deliveredCount: Number(row.delivered_count ?? 0),
+        salesAmount: String(row.sales_amount ?? '0.00'),
+      }));
+
+      const byVariant = byVariantRes.rows.map((row) => ({
+        modelId: row.model_id,
+        modelName: row.model_name,
+        variantId: row.variant_id,
+        variantCode: row.variant_code ?? null,
+        variantName: row.variant_name,
+        colorId: row.color_id,
+        colorCode: row.color_code ?? null,
+        colorName: row.color_name,
+        deliveredCount: Number(row.delivered_count ?? 0),
+        salesAmount: String(row.sales_amount ?? '0.00'),
+      }));
+
+      const deliveredVehicles = rows.reduce((sum, r) => sum + r.completedVehicles, 0);
+      const deliveredSalesAmount = sumMoneyStrings(rows.map((r) => r.salesAmount));
+      const missingCompletedAtCount = Number(missingRes.rows[0]?.missing_count ?? 0);
+
+      return {
+        rows,
+        byModel,
+        byVariant,
+        summary: {
+          deliveredVehicles,
+          deliveredSalesAmount,
+          missingCompletedAtCount,
+        },
+      };
     },
 
     /**

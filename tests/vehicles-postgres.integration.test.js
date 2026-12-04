@@ -46,5 +46,33 @@ test('PostgreSQL guards VIN, revisions and status history', {skip:process.env.RU
     assert.deepEqual((await salesList()).rows.map(row=>row.id),[vehicle2.id]);
     await client.query("UPDATE public.vehicles SET availability_status='sold' WHERE id=$1",[vehicle2.id]);
     assert.equal((await salesList()).total,0);
+
+    // K04/K05 oracle (Section 4 A2): A free Sẵn, B held Sẵn, C proposal Sẵn, D OK2S incoming, E delivered + unknown VIN-less car
+    const oracleVariant = (await client.query('INSERT INTO public.vehicle_variants(model_id,model_code,name,is_active) VALUES($1,$2,$3,true) RETURNING id', [model.id, randomUUID(), 'Oracle Variant'])).rows[0];
+    await client.query('INSERT INTO public.variant_colors(variant_id,color_id,is_active) VALUES($1,$2,true)', [oracleVariant.id, color.id]);
+    const cust = (await client.query("INSERT INTO public.customers(customer_type,legal_name,phone,identity_number,address,created_by) VALUES('individual','Oracle Cust','0909000111',$1,'HCM',$2) RETURNING id", [randomUUID().slice(0, 12), user.id])).rows[0];
+    const ordC = (await client.query("INSERT INTO public.sales_orders(order_code,customer_id,sale_id,variant_id,color_id,purchase_type,sale_price,status) VALUES($1,$2,$3,$4,$5,'cash',900000000,'waiting_vehicle') RETURNING id", [`PMF-ORC-${randomUUID().slice(0, 8)}`, cust.id, user.id, oracleVariant.id, color.id])).rows[0];
+
+    const vehA = (await client.query("INSERT INTO public.vehicles(variant_id,color_id,vin,source_status,availability_status) VALUES($1,$2,$3,'Sẵn','available') RETURNING id", [oracleVariant.id, color.id, randomUUID()])).rows[0];
+    const vehB = (await client.query("INSERT INTO public.vehicles(variant_id,color_id,vin,source_status,availability_status) VALUES($1,$2,$3,'Sẵn','available') RETURNING id", [oracleVariant.id, color.id, randomUUID()])).rows[0];
+    const vehC = (await client.query("INSERT INTO public.vehicles(variant_id,color_id,vin,source_status,availability_status) VALUES($1,$2,$3,'Sẵn','available') RETURNING id", [oracleVariant.id, color.id, randomUUID()])).rows[0];
+    await client.query("INSERT INTO public.vehicles(variant_id,color_id,vin,source_status,availability_status) VALUES($1,$2,$3,'OK2S','incoming')", [oracleVariant.id, color.id, randomUUID()]);
+    await client.query("INSERT INTO public.vehicles(variant_id,color_id,vin,source_status,availability_status) VALUES($1,$2,$3,'Sẵn','delivered')", [oracleVariant.id, color.id, randomUUID()]);
+    const holdB = (await client.query("INSERT INTO public.vehicle_holds(vehicle_id,sale_id,started_at,expires_at) VALUES($1,$2,now(),now()+interval '30 minutes') RETURNING id", [vehB.id, user.id])).rows[0];
+    await client.query("INSERT INTO public.vehicle_proposals(vehicle_id,order_id,status) VALUES($1,$2,'pending')", [vehC.id, ordC.id]);
+
+    const sumBefore = await store.stockSummary({ variantId: oracleVariant.id });
+    assert.deepEqual(
+      { available: sumBefore.available, sourceReady: sumBefore.sourceReady, held: sumBefore.held, onHand: sumBefore.onHand, incoming: sumBefore.incoming, unknown: sumBefore.unknown },
+      { available: 1, sourceReady: 3, held: 2, onHand: 3, incoming: 1, unknown: 0 }
+    );
+
+    await client.query("UPDATE public.vehicle_holds SET ended_at=now(), end_reason='cancelled' WHERE id=$1", [holdB.id]);
+    const sumAfterRelease = await store.stockSummary({ variantId: oracleVariant.id });
+    assert.deepEqual(
+      { available: sumAfterRelease.available, sourceReady: sumAfterRelease.sourceReady, held: sumAfterRelease.held, onHand: sumAfterRelease.onHand, incoming: sumAfterRelease.incoming, unknown: sumAfterRelease.unknown },
+      { available: 2, sourceReady: 3, held: 1, onHand: 3, incoming: 1, unknown: 0 }
+    );
+    void vehA;
   } finally { await client.query('ROLLBACK'); await client.end(); }
 });

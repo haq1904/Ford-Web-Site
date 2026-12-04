@@ -36,7 +36,24 @@
   const totalPriceText = (order && order.salePrice) ? fmtMoneyPrint(order.salePrice) : placeholder;
   const loanBankText = (bankLoan && bankLoan.bankName) || placeholder;
   const loanAmountText = (bankLoan && bankLoan.expectedFinancedAmount) ? fmtMoneyPrint(bankLoan.expectedFinancedAmount) : placeholder;
-  const sellerRep = (pd && pd.sellerRepresentative) || placeholder;
+  const seller = (pd && pd.seller && typeof pd.seller === 'object')
+    ? pd.seller
+    : (typeof sellerProfile !== 'undefined' && sellerProfile && typeof sellerProfile === 'object' ? sellerProfile : null);
+  const sellerCompanyName = (seller && seller.companyName) || 'CÔNG TY CỔ PHẦN PHÚ MỸ FORD';
+  const sellerAddress = (seller && seller.address) || 'Lô B1, Đường C2, KCN Cát Lái 2, Phường Thạnh Mỹ Lợi, TP. Thủ Đức, TP. Hồ Chí Minh';
+  const sellerRepName = (seller && seller.representativeName) || (pd && pd.sellerRepresentative) || placeholder;
+  const sellerRepTitle = (seller && seller.representativeTitle) || '';
+  const sellerRepDisplay = (pd && pd.sellerRepresentative)
+    || (sellerRepTitle && sellerRepName !== placeholder ? `${sellerRepName} — ${sellerRepTitle}` : sellerRepName);
+  const sellerBankInfo = (pd && pd.sellerBankInfo)
+    || (seller
+      ? [
+          seller.accountNumber ? `STK: ${seller.accountNumber}` : '',
+          seller.accountHolder ? `Chủ TK: ${seller.accountHolder}` : '',
+          seller.bankName ? (seller.bankBranch ? `${seller.bankName} (${seller.bankBranch})` : seller.bankName) : ''
+        ].filter(Boolean).join(' — ')
+      : '')
+    || placeholder;
   const orderItems = (pd && Array.isArray(pd.items)) ? pd.items : [];
   const isLockedTemplate = Boolean(pd && (pd.lockedTemplate || (order && order.id)));
   const initialMode = (custType === 'company' ? 'COMPANY_' : 'INDIVIDUAL_') + ((order && order.purchaseType === 'bank_loan') ? 'LOAN' : 'CASH');
@@ -242,10 +259,10 @@
       <table class="doc-header-table">
         <tr>
           <td style="width: 50%;">
-            <div class="doc-brand-title">CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
+            <div class="doc-brand-title"><%= sellerCompanyName %></div>
             <div class="doc-brand-info">
               Đại lý ủy quyền chính thức của Ford Việt Nam<br>
-              Lô B1, Đường C2, KCN Cát Lái 2, TP. Thủ Đức, TP.HCM
+              <%= sellerAddress %>
             </div>
           </td>
           <td style="width: 50%; text-align: center;">
@@ -273,19 +290,19 @@
       </div>
 
       <!-- Bên A -->
-      <div class="doc-section-heading">BÊN BÁN (BÊN A): CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
+      <div class="doc-section-heading">BÊN BÁN (BÊN A): <%= sellerCompanyName %></div>
       <ul class="doc-info-list" style="font-size: 11.5pt;">
         <li class="doc-info-row">
           <span class="doc-info-label">Trụ sở chính:</span>
-          <span class="doc-info-value">Lô B1, Đường C2, KCN Cát Lái 2, Phường Thạnh Mỹ Lợi, TP. Thủ Đức, TP. Hồ Chí Minh</span>
+          <span class="doc-info-value"><%= sellerAddress %></span>
         </li>
         <li class="doc-info-row">
           <span class="doc-info-label">Đại diện pháp luật:</span>
-          <span class="doc-info-value"><strong><%= sellerRep %></strong></span>
+          <span class="doc-info-value"><strong><%= sellerRepDisplay %></strong></span>
         </li>
         <li class="doc-info-row">
           <span class="doc-info-label">Thông tin tài khoản:</span>
-          <span class="doc-info-value"><%= placeholder %></span>
+          <span class="doc-info-value"><%= sellerBankInfo %></span>
         </li>
       </ul>
 
@@ -468,10 +485,13 @@
 
         <div>
           <div class="doc-sign-role">ĐẠI DIỆN BÊN BÁN (BÊN A)</div>
-          <div class="doc-sign-role" style="font-size: 10pt; color: #475569;">CÔNG TY CỔ PHẦN PHÚ MỸ FORD</div>
+          <div class="doc-sign-role" style="font-size: 10pt; color: #475569;"><%= sellerCompanyName %></div>
           <div class="doc-sign-note">(Ký, ghi rõ họ tên và đóng dấu)</div>
           <div class="doc-sign-space" style="height: 95px;"></div>
-          <div class="doc-sign-name"><%= sellerRep %></div>
+          <div class="doc-sign-name"><%= sellerRepName %></div>
+          <% if (sellerRepTitle) { %>
+          <div style="font-size: 10pt; color: #475569; margin-top: 2px;"><%= sellerRepTitle %></div>
+          <% } %>
         </div>
       </div>
 

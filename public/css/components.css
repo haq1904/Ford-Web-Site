@@ -2041,3 +2041,356 @@ table.pmf-table-card {
   border-color: var(--pmf-ford-blue);
   color: #fff;
 }
+
+/* ==========================================================================
+   SMART VEHICLE SEARCH & SUGGESTIONS
+   ========================================================================== */
+.pmf-search-mark {
+  background: #fef08a;
+  color: #00095b;
+  font-weight: 800;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.pmf-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.55rem;
+}
+
+.pmf-quick-chip {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  border-radius: 9999px;
+  border: 1px solid var(--pmf-gray-300);
+  background: var(--pmf-surface);
+  color: var(--pmf-gray-700);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pmf-quick-chip:hover:not(:disabled) {
+    border-color: var(--pmf-ford-blue);
+    background: var(--pmf-ford-blue-50);
+    color: var(--pmf-ford-blue);
+  }
+}
+
+.pmf-quick-chip.is-active {
+  background: var(--pmf-ford-blue);
+  border-color: var(--pmf-ford-blue);
+  color: #ffffff;
+}
+
+.pmf-quick-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pmf-smart-search-wrap {
+  position: relative;
+}
+
+.pmf-smart-search-wrap input[type="search"],
+.pmf-smart-search-wrap input[type="text"] {
+  font-size: 16px;
+  min-height: 44px;
+}
+
+.pmf-smart-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 45;
+  max-height: 310px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  background: var(--pmf-surface);
+  border: 1px solid var(--pmf-gray-300);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.pmf-smart-option {
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--pmf-gray-800);
+  font-size: 0.9rem;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pmf-smart-option:hover {
+    background: var(--pmf-ford-blue-50);
+  }
+}
+
+.pmf-smart-option.is-active {
+  background: var(--pmf-ford-blue-50);
+  color: var(--pmf-ford-blue);
+  font-weight: 700;
+}
+
+.pmf-smart-option-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.pmf-smart-option-sub {
+  font-size: 0.76rem;
+  color: var(--pmf-gray-500);
+}
+
+.pmf-smart-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pmf-smart-badge-ready {
+  background: var(--pmf-success-bg);
+  color: #15803d;
+}
+
+.pmf-smart-badge-incoming {
+  background: var(--pmf-info-bg);
+  color: #0369a1;
+}
+
+.pmf-smart-badge-waiting {
+  background: var(--pmf-gray-100);
+  color: var(--pmf-gray-600);
+}
+
+.pmf-smart-fuzzy-note {
+  margin-bottom: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--pmf-ford-blue-50);
+  border: 1px solid #c9d6f2;
+  color: var(--pmf-ford-blue);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.pmf-smart-input-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pmf-smart-input-icon {
+  position: absolute;
+  left: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pmf-gray-400);
+  pointer-events: none;
+}
+
+.pmf-smart-input-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 2.75rem 0.55rem 2.5rem;
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--pmf-gray-900);
+  background: var(--pmf-surface);
+  border: 1px solid var(--pmf-gray-300);
+  border-radius: var(--radius-md);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pmf-smart-input-field:focus {
+  outline: none;
+  border-color: var(--pmf-ford-blue);
+  box-shadow: 0 0 0 3px rgba(0, 9, 91, 0.12);
+}
+
+.pmf-smart-input-clear {
+  position: absolute;
+  right: 0.25rem;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--pmf-gray-500);
+  border-radius: 8px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pmf-smart-input-clear:hover {
+    color: var(--pmf-ford-blue);
+    background: var(--pmf-gray-100);
+  }
+}
+
+/* Modal-scoped responsive grids (prevents min-width collision/overflow) */
+.pmf-form-grid-2,
+.pmf-form-grid-3 {
+  display: grid;
+  gap: 0.85rem;
+  width: 100%;
+}
+
+.pmf-form-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pmf-form-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pmf-form-grid-2 > *,
+.pmf-form-grid-3 > * {
+  min-width: 0;
+}
+
+.pmf-form-grid-2 input,
+.pmf-form-grid-2 select,
+.pmf-form-grid-3 input,
+.pmf-form-grid-3 select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-size: 16px;
+  min-height: 44px;
+}
+
+@media (max-width: 768px) {
+  .pmf-form-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .pmf-form-grid-2,
+  .pmf-form-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Stock overview 4-KPI banner */
+.pmf-stock-overview-section {
+  margin-bottom: 1.5rem;
+}
+
+.pmf-stock-overview-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.pmf-stock-aux-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.pmf-stock-aux-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid var(--pmf-gray-200);
+  background: var(--pmf-surface);
+  color: var(--pmf-gray-700);
+}
+
+/* Dealer Excel 5-step import stepper */
+.pmf-import-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.9rem;
+}
+
+.pmf-import-step {
+  flex: 1 1 130px;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--pmf-gray-200);
+  background: var(--pmf-gray-50);
+  color: var(--pmf-gray-600);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pmf-import-step.is-active {
+  border-color: var(--pmf-ford-blue);
+  background: var(--pmf-ford-blue-50);
+  color: var(--pmf-ford-blue);
+}
+
+.pmf-import-step.is-done {
+  border-color: var(--pmf-success-border);
+  background: var(--pmf-success-bg);
+  color: #15803d;
+}
+
+.pmf-import-step.is-error {
+  border-color: var(--pmf-error-border);
+  background: var(--pmf-error-bg);
+  color: var(--pmf-error);
+}
+
+.pmf-import-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 0.65rem 0;
+}
+
+.pmf-import-metric-pill {
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--pmf-gray-200);
+  background: var(--pmf-surface);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--pmf-gray-800);
+}

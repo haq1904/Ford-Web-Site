@@ -24,6 +24,11 @@ test('catalog PostgreSQL constraints, filtering and atomic revision', { skip: pr
     await service.create('variant-colors', {variantId:variant.data.id, colorId:color.data.id, isActive:true});
     const list = await service.list('vehicle-models', {q:'Catalog % test'});
     assert.ok(list.data.some(row => row.id === model.data.id));
+    const variantsByModel = await service.list('vehicle-variants', {q:'Catalog test', isActive:'true', pageSize:'30'}, false);
+    assert.ok(variantsByModel.data.some(row => row.id === variant.data.id), 'search must find a variant by its parent model name');
+    assert.equal(variantsByModel.data.find(row => row.id === variant.data.id).wsPrice, undefined);
+    const noMatch = await service.list('vehicle-variants', {q:'nonexistent-vehicle-938645218', isActive:'true'}, false);
+    assert.equal(noMatch.data.length, 0);
     const updated = await service.update('vehicle-models', model.data.id, {isActive:false}, model.etag);
     assert.notEqual(model.etag, updated.etag);
     await assert.rejects(service.update('vehicle-models', model.data.id, {isActive:true}, model.etag), { status:412 });

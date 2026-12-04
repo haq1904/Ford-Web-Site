@@ -819,32 +819,38 @@ function createInMemoryDbAndAuthStore(passwordHash) {
         });
       return { rows, rowCount: rows.length };
     }
-    if (/FROM public\.sales_orders o LEFT JOIN public\.handovers h/i.test(sql)) {
+    if (/FROM public\.sales_orders o/i.test(sql) && /o\.status = 'delivered'/i.test(sql)) {
       const saleMatch = /o\.sale_id = \$(\d+)::uuid/.exec(sql);
       const saleId = saleMatch ? params[Number(saleMatch[1]) - 1] : null;
-      const bySale = new Map();
-      for (const o of state.sales_orders) {
-        if (saleId && o.sale_id !== saleId) continue;
-        const entry = bySale.get(o.sale_id) || { sale_id: o.sale_id, order_count: 0, completed_vehicles: 0, cents: 0n };
-        entry.order_count += 1;
-        entry.cents += centsFromMoney(o.sale_price);
-        const delivered = state.vehicle_allocations.some(va => {
-          if (va.order_id !== o.id || va.released_at !== null) return false;
-          const v = state.vehicles.find(veh => veh.id === va.vehicle_id);
-          return v?.availability_status === 'delivered';
-        });
-        if (delivered) entry.completed_vehicles += 1;
-        bySale.set(o.sale_id, entry);
+      const delivered = state.sales_orders.filter(o => {
+        if (saleId && o.sale_id !== saleId) return false;
+        if (o.cancelled_at || o.deleted_at || o.status !== 'delivered' || !o.completed_at) return false;
+        return state.handovers?.some(h => h.order_id === o.id && h.status === 'delivered');
+      });
+      if (/AS missing_count/i.test(sql)) {
+        const missingCount = state.sales_orders.filter(o => (!saleId || o.sale_id === saleId) && !o.cancelled_at && !o.deleted_at && o.status === 'delivered' && !o.completed_at).length;
+        return { rows: [{ missing_count: missingCount }], rowCount: 1 };
       }
-      const rows = [...bySale.values()]
-        .sort((a, b) => a.sale_id.localeCompare(b.sale_id))
-        .map(e => ({
+      if (/GROUP BY o\.sale_id/i.test(sql)) {
+        const bySale = new Map();
+        for (const o of delivered) {
+          const u = state.users.find(x => x.id === o.sale_id);
+          const entry = bySale.get(o.sale_id) || { sale_id: o.sale_id, sale_name: u?.full_name || null, order_count: 0, completed_vehicles: 0, cents: 0n };
+          entry.order_count += 1;
+          entry.completed_vehicles += 1;
+          entry.cents += centsFromMoney(o.sale_price);
+          bySale.set(o.sale_id, entry);
+        }
+        const rows = [...bySale.values()].map(e => ({
           sale_id: e.sale_id,
+          sale_name: e.sale_name,
           order_count: e.order_count,
           completed_vehicles: e.completed_vehicles,
           sales_amount: moneyFromCents(e.cents),
         }));
-      return { rows, rowCount: rows.length };
+        return { rows, rowCount: rows.length };
+      }
+      return { rows: [], rowCount: 0 };
     }
 
     // 11. accounts (users list)
@@ -1393,10 +1399,12 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
 
       const saleOwnReport = await apiFetch(sale, 'GET', '/api/v1/reports/sales');
       assert.equal(saleOwnReport.status, 200);
-      assert.equal(saleOwnReport.body.data.rows.length, 1);
-      assert.equal(saleOwnReport.body.data.rows[0].saleId, IDS.sale);
-      assert.equal(saleOwnReport.body.data.rows[0].orderCount, 2);
-      assert.equal(saleOwnReport.body.data.rows[0].commissionAmount, null);
+      assert.equal(saleOwnReport.body.data.rows.length, 0);
+      assert.equal(saleOwnReport.body.data.summary.deliveredVehicles, 0);
+      assert.equal(saleOwnReport.body.data.summary.deliveredSalesAmount, '0.00');
+
+      const adminReport = await apiFetch(admin, 'GET', '/api/v1/reports/sales');
+      assert.equal(adminReport.status, 200);
 
       const adminNoManageUsers = await apiFetch(admin, 'GET', '/api/v1/users');
       assert.equal(adminNoManageUsers.status, 403);

@@ -259,7 +259,20 @@ test(
       assert.ok(scopedSearch.rows.every((r) => [order1, order2, cust1].includes(r.id)));
       assert.equal(scopedSearch.total, 3);
 
-      // salesReport: EXISTS on vehicle_allocations must NOT multiply salesAmount when historical released allocations exist
+      // Mark reportOrder + handover as delivered in Ho Chi Minh time window and verify non-multiplication
+      await client.query(
+        `UPDATE public.sales_orders
+         SET status = 'delivered',
+             completed_at = '2026-02-15T23:30:00+07:00',
+             locked_at = now()
+         WHERE id = $1`,
+        [reportOrder]
+      );
+      await client.query(
+        `INSERT INTO public.handovers (order_id, sale_id, vehicle_id, status, handover_at)
+         VALUES ($1, $2, $3, 'delivered', '2026-02-15T23:30:00+07:00')`,
+        [reportOrder, reportSaleUser, deliveredVehicle2]
+      );
       await client.query(
         `INSERT INTO public.vehicle_allocations (order_id, vehicle_id, status, allocated_by, allocated_at, released_at, release_reason)
          VALUES
@@ -269,19 +282,34 @@ test(
         [reportOrder, inStockVehicle, reportSaleUser, deliveredVehicle1, deliveredVehicle2]
       );
 
-      const reportRows = await store.salesReport(client, {
+      const reportRes = await store.salesReport(client, {
         scope: { kind: 'sale', userId: reportSaleUser },
+        from: '2026-02-15',
+        to: '2026-02-15',
       });
-      assert.deepEqual(reportRows, [
-        {
-          saleId: reportSaleUser,
-          orderCount: 1,
-          completedVehicles: 1,
-          salesAmount: '850000000.00',
-        },
-      ]);
+      assert.equal(reportRes.summary.deliveredVehicles, 1);
+      assert.equal(reportRes.summary.deliveredSalesAmount, '850000000.00');
+      assert.equal(reportRes.rows.length, 1);
+      assert.equal(reportRes.rows[0].saleId, reportSaleUser);
+      assert.equal(reportRes.rows[0].completedVehicles, 1);
+      assert.equal(reportRes.rows[0].salesAmount, '850000000.00');
+      assert.equal(reportRes.byModel.length, 1);
+      assert.equal(reportRes.byModel[0].modelId, modelId);
+      assert.equal(reportRes.byModel[0].deliveredCount, 1);
+      assert.equal(reportRes.byVariant.length, 1);
+      assert.equal(reportRes.byVariant[0].variantId, variantId);
+      assert.equal(reportRes.byVariant[0].colorId, colorId);
 
-      // Released allocation alone (without active delivered allocation or completed handover) must not count as completed
+      // Next day boundary (2026-02-16 ICT) must exclude 2026-02-15T23:30:00+07:00
+      const feb16Res = await store.salesReport(client, {
+        scope: { kind: 'sale', userId: reportSaleUser },
+        from: '2026-02-16',
+        to: '2026-02-16',
+      });
+      assert.equal(feb16Res.summary.deliveredVehicles, 0);
+      assert.equal(feb16Res.summary.deliveredSalesAmount, '0.00');
+
+      // Undelivered orders (order1 'new', order2 'allocated' with released allocation only) must NOT count
       await client.query(
         `INSERT INTO public.vehicle_allocations (order_id, vehicle_id, status, allocated_by, allocated_at, released_at, release_reason)
          VALUES ($1,$2,'released',$3,now() - interval '2 days',now() - interval '1 day','Released')`,
@@ -291,14 +319,9 @@ test(
         scope: { kind: 'all' },
         saleId: saleUser1,
       });
-      assert.deepEqual(sale1Report, [
-        {
-          saleId: saleUser1,
-          orderCount: 2,
-          completedVehicles: 0,
-          salesAmount: '1550000000.00',
-        },
-      ]);
+      assert.equal(sale1Report.summary.deliveredVehicles, 0);
+      assert.equal(sale1Report.summary.deliveredSalesAmount, '0.00');
+      assert.deepEqual(sale1Report.rows, []);
 
       // Personal receipts belong to the payment confirmation period, even when
       // the corresponding sales order was created in a different period.

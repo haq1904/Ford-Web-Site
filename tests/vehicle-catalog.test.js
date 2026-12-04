@@ -85,6 +85,95 @@ test('store parameterizes search and pagination', async () => {
   await createCatalogStore(db).list(definitions.colors, { query:{q:"x%_\\' OR true"}, sortColumn:'created_at', direction:'DESC', page:1, pageSize:20 });
   assert.equal(calls.length,2); assert.ok(!calls[1].sql.includes('OR true')); assert.equal(calls[1].params[1],20); assert.equal(calls[1].params[2],0);
 });
+test('vehicle-variants search queries parent vehicle_models, supports accent folding, and filters inactive models', async () => {
+  const calls = [];
+  const db = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (sql.startsWith('SELECT count')) return { rows: [{ total: 1 }] };
+      return {
+        rows: [{
+          id,
+          created_at: new Date(),
+          updated_at: new Date(),
+          version: '1',
+          model_id: id2,
+          model_code: 'RNG-WT',
+          name: 'Wildtrak 2.0L Bi-Turbo',
+          description: null,
+          ws_price: '900000000.00',
+          is_active: true,
+          model_name: 'Ford Ranger',
+          model_family_code: 'RANGER',
+        }],
+      };
+    },
+  };
+  const service = createCatalogService({ store: createCatalogStore(db) });
+  const res = await service.list('vehicle-variants', { isActive: 'true', q: 'Bản Đặc Biệt', pageSize: '30' }, false);
+  assert.equal(calls.length, 2);
+  const countIndexes = [...calls[0].sql.matchAll(/\$(\d+)/g)].map(match => Number(match[1]));
+  assert.deepEqual([...new Set(countIndexes)].sort((a,b) => a-b), calls[0].params.map((_,i) => i+1), 'COUNT must bind only parameters it actually uses');
+  assert.equal(calls[1].params.length, calls[0].params.length + 5, 'ranking and pagination parameters belong to the data query');
+  assert.match(calls[1].sql, /LEFT JOIN public\.vehicle_models vm ON vm\.id = t\.model_id/);
+  assert.match(calls[1].sql, /vm\.is_active = true/);
+  assert.match(calls[1].sql, /translate\(lower/);
+  assert.equal(calls[1].params.includes('%ban dac biet%'), true);
+  assert.equal(res.data[0].modelName, 'Ford Ranger');
+  assert.equal(res.data[0].modelFamilyCode, 'RANGER');
+  assert.equal(res.data[0].wsPrice, undefined, 'Public catalog search must never leak wsPrice');
+});
+test('vehicle-variants search expands shorthand abbreviations and uses bounded typo fallback when strict SQL returns 0', async () => {
+  const calls = [];
+  const db = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (sql.startsWith('SELECT count')) return { rows: [{ total: 0 }] };
+      return {
+        rows: [
+          {
+            id,
+            created_at: new Date(),
+            updated_at: new Date(),
+            version: '1',
+            model_id: id2,
+            model_code: 'RNG-WT',
+            name: 'Wildtrak 2.0L Bi-Turbo 4x4',
+            description: null,
+            ws_price: '900000000.00',
+            is_active: true,
+            model_name: 'Ford Ranger',
+            model_family_code: 'RANGER',
+          },
+          {
+            id: id2,
+            created_at: new Date(),
+            updated_at: new Date(),
+            version: '1',
+            model_id: id2,
+            model_code: 'EV-PLAT',
+            name: 'Platinum 2.0L Bi-Turbo 4x4',
+            description: null,
+            ws_price: '1200000000.00',
+            is_active: true,
+            model_name: 'Ford Everest',
+            model_family_code: 'EVEREST',
+          },
+        ],
+      };
+    },
+  };
+  const service = createCatalogService({ store: createCatalogStore(db) });
+  const wtRes = await service.list('vehicle-variants', { isActive: 'true', q: 'wt', pageSize: '30' }, false);
+  assert.ok(calls[0].params.includes('%wildtrak%'), 'wt abbreviation must expand to %wildtrak% in SQL params');
+  assert.equal(wtRes.data.length, 1);
+  assert.equal(wtRes.data[0].modelCode, 'RNG-WT');
+
+  const fuzzyRes = await service.list('vehicle-variants', { isActive: 'true', q: 'evrest', pageSize: '30' }, false);
+  assert.equal(fuzzyRes.data.length, 1);
+  assert.equal(fuzzyRes.data[0].modelName, 'Ford Everest');
+  assert.equal(fuzzyRes.data[0].wsPrice, undefined);
+});
 test('wholesale visibility and write checks are independently evaluated on each request', async () => {
   const app = express(); app.use(express.json()); const allow = (_req, _res, next) => next();
   let view = false, write = false;

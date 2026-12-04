@@ -332,9 +332,14 @@
       return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleString('vi-VN');
     }
 
-    function normalizeBlockerMessage(msg) {
-      if (!msg) return 'Chưa đạt';
-      const raw = String(msg).trim();
+    function normalizeBlockerMessage(blockerOrMsg) {
+      if (blockerOrMsg && typeof blockerOrMsg === 'object') {
+        if (blockerOrMsg.code === 'BUSINESS_RULE_UNCONFIGURED') return 'Chưa có thông tin điều kiện bàn giao';
+        if (blockerOrMsg.code === 'BUSINESS_RULE_UNMET') return blockerOrMsg.message ? normalizeBlockerMessage(blockerOrMsg.message) : 'Điều kiện bàn giao chưa đạt';
+        return normalizeBlockerMessage(blockerOrMsg.message);
+      }
+      if (!blockerOrMsg) return 'Chưa đạt';
+      const raw = String(blockerOrMsg).trim();
       const map = {
         'Dieu kien ban giao chua duoc cau hinh.': 'Chưa có thông tin điều kiện bàn giao',
         'Dieu kien ban giao chua duoc cau hinh': 'Chưa có thông tin điều kiện bàn giao',
@@ -613,7 +618,7 @@
           blockersEl.innerHTML = '<span class="pmf-badge badge-ok">Đủ cả 5 điều kiện bàn giao</span>';
         } else if (Array.isArray(blockers) && blockers.length > 0) {
           blockersEl.innerHTML = blockers.map(b =>
-            `<span class="pmf-badge badge-cho-coc">${escapeHtml(normalizeBlockerMessage(b.message))}</span>`
+            `<span class="pmf-badge badge-cho-coc">${escapeHtml(normalizeBlockerMessage(b))}</span>`
           ).join('');
         } else {
           blockersEl.innerHTML = '<span style="color: var(--pmf-gray-500); font-size: 0.825rem;">Chưa có dữ liệu điều kiện bàn giao.</span>';

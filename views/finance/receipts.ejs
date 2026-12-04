@@ -1590,6 +1590,15 @@
           }
         });
       }
+      if (window.pmfRealtime) {
+        window.pmfRealtime.register('finance-receipts', {
+          topics: ['payments', 'refunds', 'orders'],
+          isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+          refresh: async () => {
+            if (isAuthenticated) await loadAllTabs();
+          },
+        });
+      }
     });
   })();
 </script>

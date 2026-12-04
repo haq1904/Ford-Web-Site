@@ -140,6 +140,19 @@ function sanitizeFilename(name, fallback) {
   return cleaned || fallback;
 }
 
+function sumMoneyStrings(valuesList) {
+  let total = 0n;
+  for (const raw of valuesList) {
+    const match = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(String(raw ?? '0.00').trim());
+    if (!match) continue;
+    const sign = match[1] ? -1n : 1n;
+    total += sign * (BigInt(match[2]) * 100n + BigInt((match[3] || '').padEnd(2, '0')));
+  }
+  const neg = total < 0n;
+  const abs = neg ? -total : total;
+  return `${neg ? '-' : ''}${abs / 100n}.${String(abs % 100n).padStart(2, '0')}`;
+}
+
 function createReportingService({
   db,
   store,
@@ -283,17 +296,21 @@ function createReportingService({
       throw forbidden();
     }
 
-    const rawRows = await store.salesReport(db, {
+    const rawResult = await store.salesReport(db, {
       scope: effectiveScope,
       from,
       to,
       saleId: effectiveSaleId,
     });
+    const rawRows = Array.isArray(rawResult) ? rawResult : (Array.isArray(rawResult?.rows) ? rawResult.rows : []);
+    const byModel = !Array.isArray(rawResult) && Array.isArray(rawResult?.byModel) ? rawResult.byModel : [];
+    const byVariant = !Array.isArray(rawResult) && Array.isArray(rawResult?.byVariant) ? rawResult.byVariant : [];
 
     const rows = [];
     for (const row of rawRows) {
       const base = {
         saleId: row.saleId,
+        saleName: row.saleName ?? null,
         orderCount: row.orderCount,
         completedVehicles: row.completedVehicles,
         salesAmount: row.salesAmount,
@@ -304,8 +321,32 @@ function createReportingService({
       });
     }
 
+    const storeSummary = !Array.isArray(rawResult) && rawResult?.summary ? rawResult.summary : null;
+    const deliveredVehicles = storeSummary
+      ? Number(storeSummary.deliveredVehicles ?? 0)
+      : rows.reduce((sum, r) => sum + Number(r.completedVehicles || 0), 0);
+    const deliveredSalesAmount = storeSummary?.deliveredSalesAmount
+      ? String(storeSummary.deliveredSalesAmount)
+      : sumMoneyStrings(rows.map((r) => r.salesAmount));
+    const missingCompletedAtCount = Number(storeSummary?.missingCompletedAtCount ?? 0);
+
     return {
+      period: {
+        from: from ?? null,
+        to: to ?? null,
+        timeZone: 'Asia/Ho_Chi_Minh',
+      },
+      summary: {
+        deliveredVehicles,
+        deliveredSalesAmount,
+        missingCompletedAtCount,
+        metricLabel: 'Tổng giá bán xe đã bàn giao',
+        metricDisclaimer:
+          'Tổng sale_price của các xe đã được Sale xác nhận bàn giao trong kỳ (giờ Việt Nam); không phải tiền thực thu, doanh thu kế toán hay hoa hồng.',
+      },
       rows,
+      byModel,
+      byVariant,
       generatedAt: new Date().toISOString(),
     };
   }
@@ -376,6 +417,10 @@ function createReportingService({
   async function exportReport(actor, type, query = {}) {
     v.uuid(actor?.id, 'actor');
     v.requireExportReportType(type);
+
+    if (type === 'sales' && (await policy.salesReportScope(actor))?.kind !== 'all') {
+      throw forbidden('Chi Admin va Giam doc duoc xuat bao cao doanh so.');
+    }
 
     const data =
       type === 'sales' ? await salesReport(actor, query) : await operationsReport(actor, query);

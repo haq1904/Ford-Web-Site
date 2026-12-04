@@ -111,14 +111,311 @@
     </div>
 
     <% if (_invSsrAuth.authenticated && _invCaps.isAdmin) { %>
-    <details class="pmf-card" style="padding:1rem 1.2rem;margin-bottom:1.25rem;">
-      <summary style="cursor:pointer;min-height:44px;font-weight:700;">Xe tại showroom khác — dữ liệu minh họa</summary>
-      <p style="color:var(--pmf-gray-600);">Thông tin bên dưới là dữ liệu giả để minh họa giao diện, không phải tồn kho thực tế và không thể dùng để giữ xe hoặc tạo đơn.</p>
-      <div class="pmf-table-container"><table class="pmf-table-card"><thead><tr><th>Showroom mẫu</th><th>Dòng xe</th><th>Phiên bản</th><th>Màu</th><th>Số lượng minh họa</th></tr></thead><tbody>
-        <tr><td>Showroom mẫu A</td><td>Ranger</td><td>Wildtrak</td><td>Trắng</td><td>2</td></tr>
-        <tr><td>Showroom mẫu B</td><td>Everest</td><td>Titanium</td><td>Đen</td><td>1</td></tr>
-      </tbody></table></div>
-    </details>
+    <section class="pmf-card" id="other-showrooms-section" style="padding: 1.25rem; margin-bottom: 1.25rem;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+        <div>
+          <h2 style="font-size: 1.08rem; font-weight: 800; color: var(--pmf-ford-blue); margin: 0 0 0.25rem 0;">
+            Tra Cứu Xe Tại Showroom Ford Khác
+          </h2>
+          <p style="margin: 0; font-size: 0.85rem; color: var(--pmf-gray-600);">
+            Tìm kiếm tồn xe theo dòng xe, phiên bản hoặc tên showroom Ford đối tác.
+          </p>
+        </div>
+      </div>
+
+      <div class="pmf-quick-chips" id="other-showrooms-chips" aria-label="Lọc nhanh dòng xe">
+        <button type="button" class="pmf-quick-chip" data-showroom-chip="Ranger" aria-pressed="false">Ranger</button>
+        <button type="button" class="pmf-quick-chip" data-showroom-chip="Everest" aria-pressed="false">Everest</button>
+        <button type="button" class="pmf-quick-chip" data-showroom-chip="Territory" aria-pressed="false">Territory</button>
+        <button type="button" class="pmf-quick-chip" data-showroom-chip="Explorer" aria-pressed="false">Explorer</button>
+        <button type="button" class="pmf-quick-chip" data-showroom-chip="Transit" aria-pressed="false">Transit</button>
+      </div>
+
+      <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 0.85rem;">
+        <div class="pmf-smart-search-wrap" id="other-showrooms-wrap" style="flex: 1; min-width: 240px;">
+          <label for="other-showrooms-search" class="form-label" style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.35rem;">
+            Tìm dòng xe, phiên bản hoặc showroom
+          </label>
+          <div class="pmf-smart-input-box">
+            <span class="pmf-smart-input-icon" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            </span>
+            <input
+              type="search"
+              id="other-showrooms-search"
+              class="pmf-smart-input-field"
+              placeholder="Tìm dòng xe, phiên bản hoặc showroom"
+              autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="other-showrooms-suggestions"
+            />
+            <button type="button" class="pmf-smart-input-clear" id="other-showrooms-clear" aria-label="Xóa tìm kiếm" hidden>&times;</button>
+          </div>
+          <ul id="other-showrooms-suggestions" class="pmf-smart-dropdown" role="listbox" hidden></ul>
+        </div>
+      </div>
+
+      <div id="other-showrooms-summary" aria-live="polite" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 0.84rem; color: var(--pmf-gray-600);"></div>
+
+      <div id="other-showrooms-results" aria-live="polite"></div>
+    </section>
+    <script src="/js/other-showrooms-data.js"></script>
+    <script>
+      (function () {
+        const searchInput = document.getElementById('other-showrooms-search');
+        const clearBtn = document.getElementById('other-showrooms-clear');
+        const resultsEl = document.getElementById('other-showrooms-results');
+        const summaryEl = document.getElementById('other-showrooms-summary');
+        const dropdownEl = document.getElementById('other-showrooms-suggestions');
+        const wrapEl = document.getElementById('other-showrooms-wrap');
+        const chipsWrap = document.getElementById('other-showrooms-chips');
+        if (!searchInput || !resultsEl) return;
+
+        const DEFAULT_LIMIT = 20;
+        let showAllDefault = false;
+        let activeSuggestionIdx = -1;
+        let currentSuggestions = [];
+
+        function escText(val) {
+          return String(val == null ? '' : val)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function hl(text, query) {
+          if (!query) return escText(text);
+          const fn = window.pmfSmartVehicleSearch?.highlightSmartMatch;
+          return typeof fn === 'function' ? fn(text, query) : escText(text);
+        }
+
+        function closeSuggestions() {
+          if (dropdownEl) dropdownEl.hidden = true;
+          searchInput.setAttribute('aria-expanded', 'false');
+          activeSuggestionIdx = -1;
+        }
+
+        function updateChipState(query) {
+          if (!chipsWrap) return;
+          const fold = window.pmfSmartVehicleSearch?.foldVietnamese || (s => String(s || '').toLowerCase());
+          const qFold = fold(query).trim();
+          chipsWrap.querySelectorAll('[data-showroom-chip]').forEach(btn => {
+            const active = Boolean(qFold && fold(btn.dataset.showroomChip) === qFold);
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+        }
+
+        function buildDistinctSuggestions(matches) {
+          const map = new Map();
+          for (const item of matches) {
+            const key = `${item.model} ${item.variant}`.trim();
+            if (!map.has(key)) {
+              map.set(key, { key, model: item.model, variant: item.variant, totalQty: 0, showrooms: new Set() });
+            }
+            const entry = map.get(key);
+            entry.totalQty += Number(item.quantity) || 0;
+            entry.showrooms.add(item.showroom);
+          }
+          return Array.from(map.values()).slice(0, 8);
+        }
+
+        function renderSuggestions(matches, query, showDropdown) {
+          if (!dropdownEl) return;
+          if (!showDropdown || !query || matches.length === 0) {
+            currentSuggestions = [];
+            closeSuggestions();
+            return;
+          }
+          currentSuggestions = buildDistinctSuggestions(matches);
+          if (currentSuggestions.length === 0) {
+            closeSuggestions();
+            return;
+          }
+          activeSuggestionIdx = -1;
+          dropdownEl.innerHTML = '';
+          currentSuggestions.forEach((s) => {
+            const li = document.createElement('li');
+            li.className = 'pmf-smart-option';
+            li.setAttribute('role', 'option');
+            li.setAttribute('aria-selected', 'false');
+            li.innerHTML = `
+              <div class="pmf-smart-option-main">
+                <div>${hl(`${s.model} — ${s.variant}`, query)}</div>
+                <div class="pmf-smart-option-sub">${s.showrooms.size} showroom có xe</div>
+              </div>
+              <span class="pmf-smart-badge pmf-smart-badge-ready">${escText(s.totalQty)} xe</span>
+            `;
+            li.addEventListener('mousedown', function (ev) {
+              ev.preventDefault();
+              searchInput.value = s.key;
+              closeSuggestions();
+              renderOtherShowrooms(s.key, false);
+            });
+            dropdownEl.appendChild(li);
+          });
+          dropdownEl.hidden = false;
+          searchInput.setAttribute('aria-expanded', 'true');
+        }
+
+        function highlightSuggestion(nextIdx) {
+          if (!dropdownEl || currentSuggestions.length === 0) return;
+          if (nextIdx < 0) nextIdx = currentSuggestions.length - 1;
+          if (nextIdx >= currentSuggestions.length) nextIdx = 0;
+          activeSuggestionIdx = nextIdx;
+          dropdownEl.querySelectorAll('.pmf-smart-option').forEach((el, idx) => {
+            const active = idx === activeSuggestionIdx;
+            el.classList.toggle('is-active', active);
+            el.setAttribute('aria-selected', active ? 'true' : 'false');
+            if (active) el.scrollIntoView({ block: 'nearest' });
+          });
+        }
+
+        function renderOtherShowrooms(rawQuery, showDropdown = false) {
+          const query = String(rawQuery || '').trim();
+          updateChipState(query);
+          if (clearBtn) clearBtn.hidden = !query;
+          if (!query) {
+            closeSuggestions();
+          }
+
+          const searchMetaFn = typeof window.pmfSearchOtherShowroomsWithMeta === 'function' ? window.pmfSearchOtherShowroomsWithMeta : null;
+          const searchFn = typeof window.pmfSearchOtherShowrooms === 'function' ? window.pmfSearchOtherShowrooms : null;
+          const fallbackCatalog = Array.isArray(window.pmfOtherShowroomsCatalog) ? window.pmfOtherShowroomsCatalog : [];
+          const searchRes = query
+            ? (searchMetaFn ? searchMetaFn(query) : { items: (searchFn ? searchFn(query) : []), isFuzzy: false })
+            : { items: fallbackCatalog, isFuzzy: false, isDefault: true };
+          const matches = searchRes.items || [];
+          renderSuggestions(matches, query, showDropdown && Boolean(query));
+
+          if (!matches.length) {
+            if (summaryEl) summaryEl.innerHTML = '';
+            resultsEl.innerHTML = '<div style="padding: 1rem; border-radius: 10px; background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); color: var(--pmf-gray-700); font-weight: 600; font-size: 0.9rem;">Không tìm thấy kết quả phù hợp</div>';
+            return;
+          }
+
+          const visibleRows = (!query && !showAllDefault && matches.length > DEFAULT_LIMIT)
+            ? matches.slice(0, DEFAULT_LIMIT)
+            : matches;
+          const showroomCount = new Set(matches.map(m => m.showroom)).size;
+          const totalUnits = matches.reduce((sum, m) => sum + (Number(m.quantity) || 0), 0);
+
+          if (summaryEl) {
+            const scopeLabel = query
+              ? `Tìm thấy <strong>${matches.length}</strong> cấu hình (${totalUnits} xe) tại <strong>${showroomCount}</strong> showroom`
+              : `Hiển thị <strong>${visibleRows.length}/${matches.length}</strong> cấu hình (${totalUnits} xe tham chiếu) tại <strong>${showroomCount}</strong> showroom Ford khác`;
+            summaryEl.innerHTML = `<span>${scopeLabel}</span>`;
+          }
+
+          const fuzzyNoteHtml = searchRes.isFuzzy
+            ? `<div class="pmf-smart-fuzzy-note">Gợi ý gần đúng cho "${escText(query)}" (${matches.length} kết quả)</div>`
+            : '';
+          const rowsHtml = visibleRows.map(item => `
+            <tr>
+              <td data-label="Showroom" style="font-weight: 700; color: var(--pmf-gray-900);">${hl(item.showroom, query)}</td>
+              <td data-label="Dòng xe" style="font-weight: 600;">${hl(item.model, query)}</td>
+              <td data-label="Phiên bản">${hl(item.variant, query)}</td>
+              <td data-label="Màu">${hl(item.color, query)}</td>
+              <td data-label="Số lượng" style="text-align: center; font-weight: 800; color: var(--pmf-ford-blue); font-variant-numeric: tabular-nums;">${escText(item.quantity)}</td>
+            </tr>
+          `).join('');
+
+          const toggleBtnHtml = (!query && matches.length > DEFAULT_LIMIT)
+            ? `<div style="margin-top: 0.75rem; display: flex; justify-content: center;">
+                <button type="button" class="btn btn-outline" id="other-showrooms-toggle-all" style="min-height: 44px;">
+                  ${showAllDefault ? `Thu gọn về ${DEFAULT_LIMIT} cấu hình` : `Xem tất cả ${matches.length} cấu hình`}
+                </button>
+              </div>`
+            : '';
+
+          resultsEl.innerHTML = `
+            ${fuzzyNoteHtml}
+            <div class="pmf-table-container">
+              <table class="pmf-table-card" id="other-showrooms-table">
+                <thead>
+                  <tr>
+                    <th>Showroom</th>
+                    <th>Dòng xe</th>
+                    <th>Phiên bản</th>
+                    <th>Màu</th>
+                    <th style="width: 110px; text-align: center;">Số lượng</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+            ${toggleBtnHtml}
+          `;
+
+          document.getElementById('other-showrooms-toggle-all')?.addEventListener('click', function () {
+            showAllDefault = !showAllDefault;
+            renderOtherShowrooms('', false);
+          });
+        }
+
+        if (chipsWrap) {
+          chipsWrap.addEventListener('click', function (ev) {
+            const chip = ev.target.closest('[data-showroom-chip]');
+            if (!chip) return;
+            const val = chip.dataset.showroomChip || '';
+            const currentlySelected = chip.getAttribute('aria-pressed') === 'true';
+            searchInput.value = currentlySelected ? '' : val;
+            closeSuggestions();
+            renderOtherShowrooms(searchInput.value, false);
+          });
+        }
+
+        searchInput.addEventListener('input', function () {
+          renderOtherShowrooms(searchInput.value, true);
+        });
+        searchInput.addEventListener('focus', function () {
+          if (searchInput.value.trim()) {
+            renderOtherShowrooms(searchInput.value, true);
+          }
+        });
+        searchInput.addEventListener('keydown', function (ev) {
+          const isOpen = dropdownEl && !dropdownEl.hidden;
+          if (ev.key === 'ArrowDown' && isOpen) {
+            ev.preventDefault();
+            highlightSuggestion(activeSuggestionIdx + 1);
+          } else if (ev.key === 'ArrowUp' && isOpen) {
+            ev.preventDefault();
+            highlightSuggestion(activeSuggestionIdx - 1);
+          } else if (ev.key === 'Enter' && isOpen && activeSuggestionIdx >= 0 && currentSuggestions[activeSuggestionIdx]) {
+            ev.preventDefault();
+            const chosen = currentSuggestions[activeSuggestionIdx];
+            searchInput.value = chosen.key;
+            closeSuggestions();
+            renderOtherShowrooms(chosen.key, false);
+          } else if (ev.key === 'Escape') {
+            if (isOpen) {
+              closeSuggestions();
+            } else if (searchInput.value) {
+              searchInput.value = '';
+              renderOtherShowrooms('', false);
+            }
+          }
+        });
+        document.addEventListener('click', function (ev) {
+          if (wrapEl && !wrapEl.contains(ev.target)) closeSuggestions();
+        });
+        if (clearBtn) {
+          clearBtn.addEventListener('click', function () {
+            searchInput.value = '';
+            closeSuggestions();
+            renderOtherShowrooms('', false);
+            searchInput.focus();
+          });
+        }
+
+        // Render default showroom catalog immediately on open (keyboard suggestions stay closed)
+        renderOtherShowrooms('', false);
+      })();
+    </script>
     <% } %>
 
     <% if (!(_invSsrAuth.authenticated && _invCaps.isAdmin)) { %>
@@ -203,7 +500,27 @@
     <div id="panel-inventory">
       <section id="inventory-models" aria-labelledby="inventory-models-heading">
         <h2 id="inventory-models-heading" class="inventory-model-heading" tabindex="-1">Chọn dòng xe</h2>
-        <p class="inventory-model-intro">Chọn một dòng xe để xem các xe và số khung trong kho.</p>
+        <p class="inventory-model-intro">Chọn một dòng xe để xem các xe và số khung trong kho hoặc gõ tên xe để tìm nhanh.</p>
+        <div class="pmf-card" style="padding: 1rem; margin-bottom: 1.15rem;">
+          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;">
+            <div class="pmf-smart-search-wrap" id="inventory-smart-wrap" style="flex: 1; min-width: 240px;">
+              <input
+                type="search"
+                id="inventory-smart-model-search"
+                class="form-control"
+                style="width: 100%; min-height: 44px; font-size: 16px;"
+                placeholder="Tìm nhanh dòng xe, phiên bản (VD: wt, ev plat, ranger 4x4, biturbo)..."
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="inventory-smart-model-listbox"
+              />
+              <ul id="inventory-smart-model-listbox" class="pmf-smart-dropdown" role="listbox" hidden></ul>
+            </div>
+            <button type="button" class="btn btn-outline" id="inventory-smart-clear" style="min-height: 44px; display: none;">Xóa</button>
+          </div>
+        </div>
         <div id="inventory-model-grid" class="inventory-model-grid" aria-live="polite"><div class="inventory-model-state">Đang tải dòng xe...</div></div>
       </section>
       <section id="inventory-model-detail" hidden aria-labelledby="inventory-selected-title">
@@ -828,7 +1145,194 @@
         const fallback = '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 17H3v-5l2-5h13l3 5v5h-2M7 17h10"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>';
         return `<button type="button" class="inventory-model-card" data-model-id="${escapeHtml(model.id)}"><span class="inventory-model-image">${image ? `<img src="${escapeHtml(image)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false">` : ''}<span ${image ? 'hidden' : ''}>${fallback}</span></span><span class="inventory-model-copy"><span><strong>${escapeHtml(model.name)}</strong><small>Xem xe trong kho</small></span><span class="inventory-model-arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span></button>`;
       }).join('');
+      applyInventoryGridFilter(document.getElementById('inventory-smart-model-search')?.value || '');
     }
+
+    function openInventoryModel(model) {
+      if (!model) return;
+      selectedModelId = model.id;
+      currentPage = 1;
+      if (searchInput) searchInput.value = '';
+      if (internalCodeInput) internalCodeInput.value = '';
+      if (vinFilterInput) vinFilterInput.value = '';
+      if (colorSelect) colorSelect.value = '';
+      if (statusSelect) statusSelect.value = '';
+      if (sourceSelect) sourceSelect.value = '';
+      if (modelSelect) modelSelect.value = model.id;
+      document.getElementById('inventory-selected-title').textContent = model.name;
+      document.getElementById('inventory-models').hidden = true;
+      document.getElementById('inventory-model-detail').hidden = false;
+      if (isAuthenticated && tableBody) tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:2rem">Đang tải danh sách xe...</td></tr>';
+      if (isAuthenticated) loadApiVehicles(); else renderTable();
+    }
+
+    let invSmartResults = [];
+    let invSmartActiveIdx = -1;
+
+    function buildInventorySearchCandidates() {
+      const candidates = [];
+      const seenModels = new Set();
+      for (const vr of catalogVariants || []) {
+        const model = catalogModels.find(m => m.id === vr.modelId);
+        if (!model) continue;
+        seenModels.add(model.id);
+        candidates.push({
+          model,
+          label: `${model.name} — ${vr.name}`,
+          code: vr.modelCode || model.code || '',
+        });
+      }
+      for (const m of catalogModels || []) {
+        if (!seenModels.has(m.id)) {
+          candidates.push({ model: m, label: m.name, code: m.code || '' });
+        }
+      }
+      return candidates;
+    }
+
+    function applyInventoryGridFilter(rawQuery) {
+      const grid = document.getElementById('inventory-model-grid');
+      if (!grid) return;
+      const cards = Array.from(grid.querySelectorAll('[data-model-id]'));
+      if (!cards.length) return;
+      const q = String(rawQuery || '').trim();
+      if (!q) {
+        cards.forEach(c => { c.style.display = ''; });
+        grid.querySelector('#inv-smart-grid-empty')?.remove();
+        return;
+      }
+      const smart = window.pmfSmartVehicleSearch;
+      const candidates = buildInventorySearchCandidates();
+      const matchedModelIds = new Set();
+      if (smart && candidates.length) {
+        const ranked = smart.rankSmartVehicleMatches(candidates, q, c => ({ primary: c.label, code: c.code }));
+        ranked.items.forEach(c => matchedModelIds.add(c.model.id));
+      } else {
+        const fold = s => String(s || '').toLowerCase();
+        catalogModels.forEach(m => { if (fold(m.name).includes(fold(q))) matchedModelIds.add(m.id); });
+      }
+      let visible = 0;
+      cards.forEach(c => {
+        const show = matchedModelIds.has(c.dataset.modelId);
+        c.style.display = show ? '' : 'none';
+        if (show) visible++;
+      });
+      grid.querySelector('#inv-smart-grid-empty')?.remove();
+      if (visible === 0) {
+        const emptyEl = document.createElement('div');
+        emptyEl.id = 'inv-smart-grid-empty';
+        emptyEl.className = 'inventory-model-state';
+        emptyEl.style.gridColumn = '1 / -1';
+        emptyEl.textContent = 'Không tìm thấy dòng xe hoặc phiên bản phù hợp.';
+        grid.appendChild(emptyEl);
+      }
+    }
+
+    function closeInventorySmartDropdown() {
+      const lb = document.getElementById('inventory-smart-model-listbox');
+      const inp = document.getElementById('inventory-smart-model-search');
+      if (lb) lb.hidden = true;
+      if (inp) inp.setAttribute('aria-expanded', 'false');
+      invSmartActiveIdx = -1;
+    }
+
+    function runInventorySmartSearch(rawQuery, showDropdown = true) {
+      const q = String(rawQuery || '').trim();
+      const clearBtn = document.getElementById('inventory-smart-clear');
+      if (clearBtn) clearBtn.style.display = q ? 'inline-flex' : 'none';
+      applyInventoryGridFilter(q);
+
+      const lb = document.getElementById('inventory-smart-model-listbox');
+      const inp = document.getElementById('inventory-smart-model-search');
+      if (!lb || !inp) return;
+      if (!showDropdown || !q) {
+        invSmartResults = [];
+        closeInventorySmartDropdown();
+        return;
+      }
+
+      const smart = window.pmfSmartVehicleSearch;
+      const candidates = buildInventorySearchCandidates();
+      const ranked = smart
+        ? smart.rankSmartVehicleMatches(candidates, q, c => ({ primary: c.label, code: c.code }))
+        : { items: [], isFuzzy: false };
+      invSmartResults = ranked.items.slice(0, 12);
+      invSmartActiveIdx = invSmartResults.length > 0 ? 0 : -1;
+      lb.innerHTML = '';
+
+      if (invSmartResults.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'pmf-combobox-empty';
+        li.textContent = 'Không tìm thấy dòng xe hoặc phiên bản phù hợp.';
+        lb.appendChild(li);
+        lb.hidden = false;
+        inp.setAttribute('aria-expanded', 'true');
+        return;
+      }
+
+      const hl = smart?.highlightSmartMatch || (t => escapeHtml(t));
+      invSmartResults.forEach((cand, idx) => {
+        const li = document.createElement('li');
+        li.className = 'pmf-smart-option' + (idx === invSmartActiveIdx ? ' is-active' : '');
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', idx === invSmartActiveIdx ? 'true' : 'false');
+        li.innerHTML = `
+          <div class="pmf-smart-option-main">
+            <div>${hl(cand.label, q)}</div>
+            ${cand.code ? `<div class="pmf-smart-option-sub">Mã: ${hl(cand.code, q)}</div>` : ''}
+          </div>
+          <span class="pmf-smart-badge pmf-smart-badge-waiting">Xem VIN</span>
+        `;
+        li.addEventListener('mousedown', ev => {
+          ev.preventDefault();
+          closeInventorySmartDropdown();
+          openInventoryModel(cand.model);
+        });
+        lb.appendChild(li);
+      });
+      lb.hidden = false;
+      inp.setAttribute('aria-expanded', 'true');
+    }
+
+    (function bindInventorySmartSearch() {
+      const inp = document.getElementById('inventory-smart-model-search');
+      const wrap = document.getElementById('inventory-smart-wrap');
+      const lb = document.getElementById('inventory-smart-model-listbox');
+      const clearBtn = document.getElementById('inventory-smart-clear');
+      if (!inp) return;
+      inp.addEventListener('input', () => runInventorySmartSearch(inp.value, true));
+      inp.addEventListener('focus', () => {
+        if (inp.value.trim()) runInventorySmartSearch(inp.value, true);
+      });
+      inp.addEventListener('keydown', ev => {
+        const isOpen = lb && !lb.hidden;
+        if (ev.key === 'ArrowDown' && isOpen && invSmartResults.length) {
+          ev.preventDefault();
+          invSmartActiveIdx = (invSmartActiveIdx + 1) % invSmartResults.length;
+          lb.querySelectorAll('.pmf-smart-option').forEach((el, i) => el.classList.toggle('is-active', i === invSmartActiveIdx));
+        } else if (ev.key === 'ArrowUp' && isOpen && invSmartResults.length) {
+          ev.preventDefault();
+          invSmartActiveIdx = (invSmartActiveIdx - 1 + invSmartResults.length) % invSmartResults.length;
+          lb.querySelectorAll('.pmf-smart-option').forEach((el, i) => el.classList.toggle('is-active', i === invSmartActiveIdx));
+        } else if (ev.key === 'Enter' && isOpen && invSmartActiveIdx >= 0 && invSmartResults[invSmartActiveIdx]) {
+          ev.preventDefault();
+          const chosen = invSmartResults[invSmartActiveIdx];
+          closeInventorySmartDropdown();
+          openInventoryModel(chosen.model);
+        } else if (ev.key === 'Escape') {
+          if (isOpen) closeInventorySmartDropdown();
+          else if (inp.value) { inp.value = ''; runInventorySmartSearch('', false); }
+        }
+      });
+      document.addEventListener('click', ev => {
+        if (wrap && !wrap.contains(ev.target)) closeInventorySmartDropdown();
+      });
+      clearBtn?.addEventListener('click', () => {
+        inp.value = '';
+        runInventorySmartSearch('', false);
+        inp.focus();
+      });
+    })();
 
     function populateCatalogControls() {
       if (modelSelect && isAuthenticated) {
@@ -1140,23 +1644,12 @@
         return;
       }
 
-      const q = (searchInput?.value || '').toLowerCase().trim();
+      const qRaw = (searchInput?.value || '').trim();
       const modelVal = selectedModelId || '';
       const colorVal = colorSelect?.value || '';
       const statusVal = statusSelect?.value || '';
 
-      const filtered = allVehicles.filter(item => {
-        if (q) {
-          const matchInternal = (item.internalCode || '').toLowerCase().includes(q);
-          const matchVin = (item.vin || '').toLowerCase().includes(q);
-          const matchModel = (item.modelName || '').toLowerCase().includes(q);
-          const matchColor = (item.color || '').toLowerCase().includes(q);
-          const matchLoc = (item.location || '').toLowerCase().includes(q);
-          const matchEngine = (item.engineNo || '').toLowerCase().includes(q);
-          if (!matchInternal && !matchVin && !matchModel && !matchColor && !matchLoc && !matchEngine) {
-            return false;
-          }
-        }
+      let filtered = allVehicles.filter(item => {
         if (!isAuthenticated && modelVal && item.modelId !== modelVal) {
           return false;
         }
@@ -1172,6 +1665,27 @@
         }
         return true;
       });
+
+      if (qRaw) {
+        const smart = window.pmfSmartVehicleSearch;
+        if (smart && typeof smart.rankSmartVehicleMatches === 'function') {
+          filtered = smart.rankSmartVehicleMatches(filtered, qRaw, item => ({
+            primary: `${item.modelName || ''} ${item.modelCode || ''}`.trim(),
+            secondary: `${item.color || ''} ${item.location || ''}`.trim(),
+            code: `${item.internalCode || ''} ${item.vin || ''} ${item.engineNo || ''}`.trim(),
+          })).items;
+        } else {
+          const q = qRaw.toLowerCase();
+          filtered = filtered.filter(item =>
+            (item.internalCode || '').toLowerCase().includes(q) ||
+            (item.vin || '').toLowerCase().includes(q) ||
+            (item.modelName || '').toLowerCase().includes(q) ||
+            (item.color || '').toLowerCase().includes(q) ||
+            (item.location || '').toLowerCase().includes(q) ||
+            (item.engineNo || '').toLowerCase().includes(q)
+          );
+        }
+      }
 
       if (countVisibleEl) countVisibleEl.textContent = String(filtered.length);
       if (countTotalEl) countTotalEl.textContent = String(isAuthenticated ? currentMeta.total : allVehicles.filter(v => !selectedModelId || v.modelId === selectedModelId).length);
@@ -2327,21 +2841,7 @@
       const card = event.target.closest('[data-model-id]');
       if (!card) return;
       const model = catalogModels.find(item => item.id === card.dataset.modelId);
-      if (!model) return;
-      selectedModelId = model.id;
-      currentPage = 1;
-      if (searchInput) searchInput.value = '';
-      if (internalCodeInput) internalCodeInput.value = '';
-      if (vinFilterInput) vinFilterInput.value = '';
-      if (colorSelect) colorSelect.value = '';
-      if (statusSelect) statusSelect.value = '';
-      if (sourceSelect) sourceSelect.value = '';
-      if (modelSelect) modelSelect.value = model.id;
-      document.getElementById('inventory-selected-title').textContent = model.name;
-      document.getElementById('inventory-models').hidden = true;
-      document.getElementById('inventory-model-detail').hidden = false;
-      if (isAuthenticated && tableBody) tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:2rem">Đang tải danh sách xe...</td></tr>';
-      if (isAuthenticated) loadApiVehicles(); else renderTable();
+      openInventoryModel(model);
     });
     document.getElementById('inventory-back-models')?.addEventListener('click', () => {
       selectedModelId = null;
@@ -2403,6 +2903,20 @@
     });
 
     // Khởi chạy
+    if (window.pmfRealtime) {
+      window.pmfRealtime.register('inventory-page', {
+        topics: ['vehicles', 'proposals', 'holds', 'pricing'],
+        isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+        onConflict: () => showToast('Dữ liệu kho xe vừa thay đổi trên máy chủ; sẽ cập nhật sau khi bạn đóng hộp thoại.', 'warning'),
+        refresh: async () => {
+          if (!isAuthenticated) return;
+          await loadApiVehicles();
+          if (document.getElementById('tab-btn-proposals') && proposalsTbody) {
+            await loadVehicleProposals();
+          }
+        },
+      });
+    }
     initData();
   })();
 </script>

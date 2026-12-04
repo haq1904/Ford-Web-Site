@@ -244,8 +244,8 @@
       canAssignRegistration: isAdmin || isManager,
       canReadHandover: isSale || isAdmin || isManager,
       canWriteHandover: isSale,
-      canViewSalesReport: isManager || isSale,
-      canViewAllSalesReport: isManager,
+      canViewSalesReport: isManager || isAdmin || isSale,
+      canViewAllSalesReport: isManager || isAdmin,
       canViewPersonalSales: isSale,
       canViewDashboardStock: isManager || isAdmin || isSale,
       canViewDashboardPendingPayments: isManager || isAccountant || isSale,
@@ -437,11 +437,43 @@
     return formatDateParts(parsed, includeTime);
   }
 
+  function normalizeUnaccentedServerMessage(text) {
+    if (!text) return '';
+    const raw = String(text).trim();
+    const exactMap = {
+      'Can dang nhap.': 'Cần đăng nhập.',
+      'Khong du quyen.': 'Bạn không có quyền thực hiện thao tác này.',
+      'Khong tim thay.': 'Không tìm thấy bản ghi.',
+      'Du lieu JSON khong hop le.': 'Dữ liệu JSON không hợp lệ.',
+      'Du lieu gui len qua lon.': 'Dữ liệu gửi lên quá lớn.',
+      'Da xay ra loi may chu.': 'Đã xảy ra lỗi máy chủ.',
+      'Co so du lieu tam thoi qua tai, vui long thu lai.': 'Cơ sở dữ liệu tạm thời quá tải, vui lòng thử lại.',
+      'VIN da ton tai.': 'Số VIN đã tồn tại trong hệ thống.',
+      'Ma noi bo da ton tai.': 'Mã nội bộ đã tồn tại trong hệ thống.',
+      'So khung (VIN) bat buoc.': 'Số khung (VIN) là bắt buộc.',
+      'Trang thai nguon bat buoc.': 'Trạng thái nguồn là bắt buộc.',
+      'Trang thai nguon phai la San hoac OK2S.': 'Trạng thái nguồn phải là Sẵn hoặc OK2S.',
+      'Cau hinh xe va mau khong con hoat dong.': 'Cấu hình xe và màu sắc hiện không còn hoạt động.',
+      'Don chua co su kien can hoan tien.': 'Đơn hàng chưa có sự kiện cần hoàn tiền.',
+      'Dieu kien ban giao chua duoc cau hinh.': 'Chưa có thông tin điều kiện bàn giao.',
+      'Dieu kien ban giao chua dat.': 'Điều kiện bàn giao chưa đạt.',
+      'Chuoi khong hop le.': 'Giá trị văn bản không hợp lệ.',
+      'UUID khong hop le.': 'Mã định danh (UUID) không hợp lệ.',
+      'Truong bat buoc.': 'Trường dữ liệu bắt buộc.',
+      'Truong khong duoc ho tro.': 'Trường dữ liệu không được hỗ trợ.',
+    };
+    return exactMap[raw] || raw;
+  }
+
   function formatApiError(err) {
     if (!err) return 'Đã xảy ra lỗi không xác định.';
     const codeMap = {
       UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn hoặc chưa đăng nhập. Vui lòng đăng nhập lại.',
       FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+      NOT_FOUND: 'Không tìm thấy dữ liệu được yêu cầu.',
+      INTERNAL_ERROR: 'Đã xảy ra lỗi máy chủ. Vui lòng thử lại.',
+      INVALID_JSON: 'Dữ liệu JSON gửi lên không hợp lệ.',
+      BODY_TOO_LARGE: 'Dữ liệu hoặc tệp tải lên vượt quá dung lượng cho phép.',
       BUSINESS_RULE_UNCONFIGURED: 'Chưa có thông tin quy tắc nghiệp vụ cho thao tác này.',
       BUSINESS_RULE_UNMET: 'Chưa đủ điều kiện nghiệp vụ để thực hiện thao tác.',
       VERSION_CONFLICT: 'Dữ liệu đã được cập nhật bởi người khác. Vui lòng tải lại trước khi lưu.',
@@ -449,9 +481,14 @@
       VIN_ALREADY_ALLOCATED: 'Số VIN này đã được phân bổ cho đơn hàng khác.',
       DUPLICATE_VIN: 'Số VIN đã tồn tại trong hệ thống.',
       DUPLICATE_INTERNAL_CODE: 'Mã nội bộ xe đã tồn tại trong hệ thống.',
+      IMMUTABLE_VIN: 'Không được phép thu hồi hoặc thay đổi số VIN.',
+      PRICE_SUGGESTION_REQUIRED: 'Cần nhập giá sỉ trước khi duyệt giá bán.',
+      IMPORT_CHANGED: 'Dữ liệu hoặc giá trong bảng xem trước đã thay đổi. Vui lòng kiểm tra lại.',
+      IMPORT_CONFLICT: 'Danh mục hoặc số VIN vừa thay đổi. Vui lòng kiểm tra lại bảng xem trước.',
       VEHICLE_CLAIMED: 'Xe đang được giữ tạm, đề xuất hoặc phân bổ cho đơn khác.',
       VEHICLE_NOT_AVAILABLE: 'Xe chưa sẵn sàng để giữ tạm.',
       HOLD_EXPIRED: 'Thời gian giữ xe 30 phút đã hết hạn.',
+      HOLD_ENDED: 'Lượt giữ xe đã kết thúc.',
       HOLD_ALREADY_ATTACHED: 'Lượt giữ xe đã gắn với đơn hàng khác.',
       DEPOSIT_ALREADY_CONFIRMED: 'Đơn hàng đã có khoản cọc được xác nhận. Mỗi khách chỉ cọc một lần.',
       PAYMENT_EXCEEDS_BALANCE: 'Số tiền vượt quá công nợ còn lại có thể thu/yêu cầu của đơn hàng.',
@@ -465,24 +502,30 @@
       ORDER_NO_LONGER_ELIGIBLE: 'Đơn hàng không còn hợp lệ để phân bổ; xe vẫn đang được khóa.',
       QUEUE_CHANGED: 'Hàng chờ hoặc cấu hình đơn vừa thay đổi, vui lòng tải lại.',
       IDEMPOTENCY_CONFLICT: 'Yêu cầu bị trùng khóa giao dịch với nội dung khác.',
+      IDEMPOTENCY_IN_PROGRESS: 'Yêu cầu đang được xử lý, vui lòng chờ giây lát.',
       CONFLICT: 'Dữ liệu bị trùng hoặc xung đột trạng thái.',
       INVALID_TRANSITION: 'Trạng thái hiện tại không cho phép chuyển đổi này.',
       VALIDATION_ERROR: 'Dữ liệu đầu vào không hợp lệ.',
       TOO_MANY_REQUESTS: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
-      SERVICE_UNAVAILABLE: 'Dịch vụ tạm thời không khả dụng.',
+      SERVICE_UNAVAILABLE: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại.',
       NETWORK_ERROR: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng.',
     };
     const prefix = codeMap[err.code];
     if (err.details && err.details.length > 0) {
-      const detailText = err.details.map(d => d.message || d.field || '').filter(Boolean).join('; ');
-      return detailText ? `${prefix || err.message} (${detailText})` : (prefix || err.message);
+      const detailText = err.details
+        .map(d => normalizeUnaccentedServerMessage(d.message) || d.field || '')
+        .filter(Boolean)
+        .join('; ');
+      const head = prefix || normalizeUnaccentedServerMessage(err.message);
+      return detailText ? `${head} (${detailText})` : head;
     }
     if (err.code === 'BUSINESS_RULE_UNMET' && err.message && err.message !== 'raw') {
-      return err.message;
+      return normalizeUnaccentedServerMessage(err.message);
     }
-    return err.message && err.code && codeMap[err.code]
-      ? `${prefix}`
-      : (err.message || prefix || 'Yêu cầu không thành công.');
+    if (err.message && err.code && codeMap[err.code]) {
+      return prefix;
+    }
+    return normalizeUnaccentedServerMessage(err.message) || prefix || 'Yêu cầu không thành công.';
   }
 
   class AuthClient {
@@ -827,12 +870,18 @@
     getVariantColors: q => authClient.requestRaw(`/api/v1/variant-colors${buildQuery(q)}`),
     getVariantColor: id => authClient.requestRaw(`/api/v1/variant-colors/${encodeURIComponent(id)}`),
     previewDealerVehicleImport: body => authClient.requestRaw('/api/v1/dealer-vehicle-imports/preview',{method:'POST',body}),
+    getDealerVehicleImport: id => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}`),
     updateDealerVehicleImport: (id,rows,ifMatch) => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}/rows`,{method:'PUT',body:{rows},ifMatch}),
-    commitDealerVehicleImport: (id,ifMatch,idempotencyKey) => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}/commit`,{method:'POST',body:{},ifMatch,idempotencyKey}),
+    commitDealerVehicleImport: (id,ifMatch,idempotencyKey) => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}/commit`,{method:'POST',body:{},ifMatch,idempotent:true,idempotencyKey}),
     getVehicles: q => authClient.requestRaw(`/api/v1/vehicles${buildQuery(q)}`),
     getSalesStockVehicles: q => authClient.requestRaw(`/api/v1/sales-stock/vehicles${buildQuery(q)}`),
     getVehicle: id => authClient.requestRaw(`/api/v1/vehicles/${encodeURIComponent(id)}`),
-    createVehicle: body => authClient.requestRaw('/api/v1/vehicles', { method: 'POST', body }),
+    createVehicle: (body, idempotencyKey) => authClient.requestRaw('/api/v1/vehicles', {
+      method: 'POST',
+      body,
+      idempotent: Boolean(idempotencyKey),
+      idempotencyKey,
+    }),
     updateVehicle: (id, body, ifMatch) =>
       authClient.requestRaw(`/api/v1/vehicles/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
     getStock: q => authClient.requestRaw(`/api/v1/stock${buildQuery(q)}`),
@@ -1298,7 +1347,7 @@
     getFile: id => authClient.requestRaw(`/api/v1/files/${encodeURIComponent(id)}`),
     getFileDownloadUrl: id => `/api/v1/files/${encodeURIComponent(id)}/download`,
     getFilePreviewUrl: id => `/api/v1/files/${encodeURIComponent(id)}/preview`,
-    connectNotificationStream: ({ onNotification, onOpen, onError } = {}) => {
+    connectNotificationStream: ({ onNotification, onSync, onResync, onOpen, onError } = {}) => {
       if (typeof global.EventSource !== 'function') return null;
       const es = new global.EventSource('/api/v1/notifications/events', { withCredentials: true });
       if (typeof onOpen === 'function') es.addEventListener('open', onOpen);
@@ -1310,6 +1359,26 @@
             if (payload) onNotification(payload);
           } catch (_err) {
             // ignore malformed event payload
+          }
+        });
+      }
+      if (typeof onSync === 'function') {
+        es.addEventListener('sync', evt => {
+          try {
+            const payload = evt && evt.data ? JSON.parse(evt.data) : null;
+            if (payload) onSync(payload);
+          } catch (_err) {
+            // ignore malformed sync payload
+          }
+        });
+      }
+      if (typeof onResync === 'function') {
+        es.addEventListener('resync', evt => {
+          try {
+            const payload = evt && evt.data ? JSON.parse(evt.data) : {};
+            onResync(payload);
+          } catch (_err) {
+            onResync({});
           }
         });
       }

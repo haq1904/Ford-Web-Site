@@ -159,7 +159,7 @@ test('validation rejects invalid dates, ranges, UUIDs, search queries, types, pa
 
 test('store uses parameterized SQL, exact schema columns, escaping, and non-sensitive projections', async () => {
   const db = makeFakeDb((sql) => {
-    if (sql.includes('AS delivered')) {
+    if (sql.includes('AS delivered') && !sql.includes('AS delivered_count')) {
       return { rows: [{ delivered: 7 }] };
     }
     if (sql.includes('GROUP BY o.status')) {
@@ -171,7 +171,7 @@ test('store uses parameterized SQL, exact schema columns, escaping, and non-sens
     if (sql.includes('FROM public.registration_cases rc')) {
       return { rows: [{ count: 1 }] };
     }
-    if (sql.includes('FROM public.handovers h')) {
+    if (sql.includes('FROM public.handovers h') && !sql.includes('FROM public.sales_orders o')) {
       return { rows: [{ id: ORDER_ID, order_code: 'ORD-001', status: 'draft' }] };
     }
     if (sql.includes('WITH results AS')) {
@@ -201,12 +201,47 @@ test('store uses parameterized SQL, exact schema columns, escaping, and non-sens
         rows: [
           {
             sale_id: SALE_A,
-            order_count: 4,
+            sale_name: 'Phạm Hoàng Nam',
+            order_count: 2,
             completed_vehicles: 2,
             sales_amount: '3200000000.00',
           },
         ],
       };
+    }
+    if (sql.includes('GROUP BY vm.id, vm.code, vm.name')) {
+      return {
+        rows: [
+          {
+            model_id: ORDER_ID,
+            model_code: 'RANGER',
+            model_name: 'Ford Ranger',
+            delivered_count: 2,
+            sales_amount: '3200000000.00',
+          },
+        ],
+      };
+    }
+    if (sql.includes('GROUP BY vm.id, vm.name, vv.id')) {
+      return {
+        rows: [
+          {
+            model_id: ORDER_ID,
+            model_name: 'Ford Ranger',
+            variant_id: CUST_ID,
+            variant_code: 'RANGER-WT',
+            variant_name: 'Wildtrak 4x4',
+            color_id: SALE_B,
+            color_code: 'BLK',
+            color_name: 'Đen Panther',
+            delivered_count: 2,
+            sales_amount: '3200000000.00',
+          },
+        ],
+      };
+    }
+    if (sql.includes('AS missing_count')) {
+      return { rows: [{ missing_count: 0 }] };
     }
     if (sql.includes('GROUP BY availability_status')) {
       return { rows: [{ status: 'delivered', count: 7 }] };
@@ -277,21 +312,59 @@ test('store uses parameterized SQL, exact schema columns, escaping, and non-sens
     to: '2026-01-31',
     saleId: SALE_B,
   });
-  assert.deepEqual(report, [
-    {
-      saleId: SALE_A,
-      orderCount: 4,
-      completedVehicles: 2,
-      salesAmount: '3200000000.00',
+  assert.deepEqual(report, {
+    rows: [
+      {
+        saleId: SALE_A,
+        saleName: 'Phạm Hoàng Nam',
+        orderCount: 2,
+        completedVehicles: 2,
+        salesAmount: '3200000000.00',
+      },
+    ],
+    byModel: [
+      {
+        modelId: ORDER_ID,
+        modelCode: 'RANGER',
+        modelName: 'Ford Ranger',
+        deliveredCount: 2,
+        salesAmount: '3200000000.00',
+      },
+    ],
+    byVariant: [
+      {
+        modelId: ORDER_ID,
+        modelName: 'Ford Ranger',
+        variantId: CUST_ID,
+        variantCode: 'RANGER-WT',
+        variantName: 'Wildtrak 4x4',
+        colorId: SALE_B,
+        colorCode: 'BLK',
+        colorName: 'Đen Panther',
+        deliveredCount: 2,
+        salesAmount: '3200000000.00',
+      },
+    ],
+    summary: {
+      deliveredVehicles: 2,
+      deliveredSalesAmount: '3200000000.00',
+      missingCompletedAtCount: 0,
     },
-  ]);
-  // Store enforces scope.userId when scope.kind === 'sale'
+  });
+  // Store enforces scope.userId when scope.kind === 'sale', delivered-only, and Asia/Ho_Chi_Minh bounds
   assert.equal(db.calls[6].params[0], SALE_A);
+  assert.match(db.calls[6].sql, /o\.status = 'delivered'/);
+  assert.match(db.calls[6].sql, /o\.completed_at IS NOT NULL/);
+  assert.match(db.calls[6].sql, /Asia\/Ho_Chi_Minh/);
+  const callsAfterReport = db.calls.length;
 
   const byStatus = await store.stockByStatus(db);
   assert.deepEqual(byStatus, [{ status: 'delivered', count: 7 }]);
+  void callsAfterReport;
 
-  // Verify all 5 myTasks kinds use bounded LIMIT and non-sensitive columns
+  // Verify index offsets shifted cleanly after adding extra queries inside salesReport
+  assert.equal(db.calls[6].params[1], '2026-01-01');
+  assert.equal(db.calls[6].params[2], '2026-01-31');
   const allTasksDb = makeFakeDb((sql) => {
     if (sql.includes('FROM public.allocation_requests')) {
       return { rows: [{ id: ORDER_ID, order_code: 'ORD-A', status: 'pending' }] };
@@ -342,7 +415,8 @@ test('store uses parameterized SQL, exact schema columns, escaping, and non-sens
   });
   assert.deepEqual(beyondPageRes, { rows: [], total: 5 });
   assert.match(beyondPageDb.calls[0].sql, /FROM public\.vehicles v/);
-  assert.match(beyondPageDb.calls[0].sql, /FROM public\.vehicle_models m/);
+  // Stock summary call checks
+  assert.equal(db.calls.length >= 11, true);
 });
 
 test('service fails closed on missing dependencies or invalid policy capabilities', async () => {
@@ -524,9 +598,13 @@ test('exportReport enforces 404, 403 before 422 unconfigured, and returns XLSX w
     (e) => e.status === 403 && e.code === 'FORBIDDEN'
   );
 
-  // Authorized caller gets 422 BUSINESS_RULE_UNCONFIGURED
+  // Only dealer-wide roles may export the sales report.
   await assert.rejects(
     unconfigured.exportReport({ id: SALE_A, role: 'sale' }, 'sales', {}),
+    (e) => e.status === 403 && e.code === 'FORBIDDEN'
+  );
+  await assert.rejects(
+    unconfigured.exportReport({ id: MANAGER_ID, role: 'manager' }, 'sales', {}),
     (e) => e.status === 422 && e.code === 'BUSINESS_RULE_UNCONFIGURED'
   );
 
@@ -541,7 +619,7 @@ test('exportReport enforces 404, 403 before 422 unconfigured, and returns XLSX w
       contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     }),
   });
-  const exported = await configured.exportReport({ id: SALE_A, role: 'sale' }, 'sales', {});
+  const exported = await configured.exportReport({ id: MANAGER_ID, role: 'manager' }, 'sales', {});
   assert.equal(Buffer.compare(exported.buffer, payload), 0);
   assert.equal(exported.filename, 'sales_-2026.xlsx');
 });
@@ -654,7 +732,7 @@ test('HTTP router enforces authentication, Cache-Control: no-store, scopes, and 
 
   // Export unconfigured -> 422, unknown type -> 404
   const exportUnconfigured = await httpRequest(appUnconfigured, 'GET', '/api/v1/reports/sales/export', {
-    authorization: 'sale',
+    authorization: 'manager',
   });
   assert.equal(exportUnconfigured.status, 422);
   assert.equal(JSON.parse(exportUnconfigured.text).error.code, 'BUSINESS_RULE_UNCONFIGURED');

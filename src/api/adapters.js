@@ -146,11 +146,11 @@ function createMiddlewareIdempotencyAdapter({ db, secret }) {
     try {
       const actorId = req.auth?.user?.id;
       if (typeof actorId !== 'string' || !UUID_RE.test(actorId)) {
-        return next(new ApiError(401, 'UNAUTHENTICATED', 'Can dang nhap.'));
+        return next(new ApiError(401, 'UNAUTHENTICATED', 'Cần đăng nhập.'));
       }
       const key = req.get('Idempotency-Key');
       if (typeof key !== 'string' || !UUID_RE.test(key)) {
-        return next(invalid('Idempotency-Key', 'Can UUID hop le.'));
+        return next(invalid('Idempotency-Key', 'Cần UUID hợp lệ.'));
       }
 
       const input = canonicalJson({ method: req.method, path: req.originalUrl || req.path, body: req.body ?? null });
@@ -175,7 +175,7 @@ function createMiddlewareIdempotencyAdapter({ db, secret }) {
 
       if (!state.isNew && state.row) {
         if (state.row.request_hash !== hash) {
-          return next(new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'Khoa da duoc dung voi noi dung khac.'));
+          return next(new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'Khóa giao dịch đã được dùng với nội dung khác.'));
         }
         if (state.row.completed_at) {
           for (const [hName, hVal] of Object.entries(state.row.response_headers || {})) {
@@ -183,7 +183,7 @@ function createMiddlewareIdempotencyAdapter({ db, secret }) {
           }
           return res.status(state.row.response_status).json(state.row.response_body);
         }
-        return next(new ApiError(409, 'IDEMPOTENCY_IN_PROGRESS', 'Yeu cau dang duoc xu ly, vui long cho.'));
+        return next(new ApiError(409, 'IDEMPOTENCY_IN_PROGRESS', 'Yêu cầu đang được xử lý, vui lòng chờ.'));
       }
 
       if (state.isNew) {
@@ -226,7 +226,7 @@ function createMiddlewareIdempotencyAdapter({ db, secret }) {
 }
 
 function createFailClosedStorage() {
-  const unavailable = () => new ApiError(503, 'SERVICE_UNAVAILABLE', 'Chua cau hinh Supabase Storage.');
+  const unavailable = () => new ApiError(503, 'SERVICE_UNAVAILABLE', 'Chưa cấu hình Supabase Storage.');
   return {
     async upload() { throw unavailable(); },
     async download() { throw unavailable(); },
@@ -657,6 +657,51 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
     return null;
   }
 
+  function resolveSyncMeta(kind, event) {
+    const k = String(kind || '').toLowerCase();
+    const orderId = event?.orderId || event?.order?.id || event?.request?.order_id || event?.hold?.order_id || null;
+    if (k.startsWith('pricing.wholesale')) {
+      return { roles: ['admin'], resourceType: 'pricing', resourceId: event?.resourceId || event?.entityId || null };
+    }
+    if (k.startsWith('pricing.')) {
+      return { roles: ['sale', 'admin', 'manager'], resourceType: 'pricing', resourceId: event?.resourceId || event?.entityId || null };
+    }
+    if (k.startsWith('vehicles.') || k.startsWith('vehicle_batches.') || k.startsWith('dealer_import.') || k.startsWith('vehicle_imports.')) {
+      return { roles: ['sale', 'admin', 'manager'], resourceType: 'vehicle', resourceId: event?.resourceId || event?.entityId || null };
+    }
+    if (k.startsWith('vehicle_hold.') || k.startsWith('vehicle_proposal.') || k.startsWith('allocation')) {
+      return { roles: ['sale', 'admin', 'manager'], resourceType: orderId ? 'order' : 'vehicle', resourceId: orderId || event?.vehicle?.id || event?.hold?.vehicle_id || event?.entityId || null };
+    }
+    if (k.startsWith('ford_procurement.')) {
+      return { roles: ['admin', 'manager', 'ketoan'], resourceType: 'ford_order', resourceId: event?.requestId || event?.entityId || null };
+    }
+    if (k.startsWith('registration.')) {
+      return { roles: ['admin', 'manager', 'sale', 'dangky'], resourceType: orderId ? 'order' : 'registration', resourceId: orderId || event?.entityId || null };
+    }
+    if (k.startsWith('handover.')) {
+      return { roles: ['sale', 'admin', 'manager', 'dangky'], resourceType: orderId ? 'order' : 'handover', resourceId: orderId || event?.handoverId || event?.entityId || null };
+    }
+    if (k.startsWith('payment.') || k.startsWith('loan.') || k.startsWith('invoice.') || k.startsWith('refund.') || k.startsWith('order.') || k.startsWith('order_deletion.') || k.startsWith('approval.')) {
+      return { roles: ['sale', 'admin', 'manager', 'ketoan'], resourceType: orderId ? 'order' : 'approval', resourceId: orderId || event?.entityId || null };
+    }
+    return null;
+  }
+
+  const emitSync = async (client, { roles, eventType, resourceType = null, resourceId = null, id = null } = {}) => {
+    if (!notificationStream || typeof notificationStream.broadcastSync !== 'function' || !eventType) return;
+    const payload = {
+      id: id || randomUUID(),
+      eventType: String(eventType),
+      resourceType: resourceType || null,
+      resourceId: resourceId || null,
+      updatedAt: new Date().toISOString(),
+    };
+    const audience = Array.isArray(roles) && roles.length ? roles : ['sale', 'admin', 'manager'];
+    const emit = () => notificationStream.broadcastSync(audience, payload);
+    if (typeof client?.onCommit === 'function') client.onCommit(emit);
+    else emit();
+  };
+
   const recordEvents = async (client, event) => {
     if (!client || typeof client.query !== 'function') return;
     const entityId =
@@ -684,6 +729,16 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
     if (notif && Array.isArray(notif.recipients) && notif.recipients.length > 0) {
       await notificationService.publish(client, notif);
     }
+    const eventType = event?.type || event?.event || '';
+    const syncMeta = resolveSyncMeta(eventType, event);
+    if (syncMeta) {
+      await emitSync(client, {
+        roles: syncMeta.roles,
+        eventType,
+        resourceType: syncMeta.resourceType,
+        resourceId: syncMeta.resourceId,
+      });
+    }
   };
 
   const storage = config.storage?.url && config.storage?.key
@@ -699,6 +754,7 @@ function createSharedAdapters({ db, config, auditPolicy, notificationStream, ove
     auditService,
     recordAudit,
     recordEvents,
+    emitSync,
     storage,
   };
 }

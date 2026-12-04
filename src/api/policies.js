@@ -323,7 +323,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
               scope: { kind: 'all' },
               canViewPrice: true,
               canEditPrice: false,
-              sections: { items: true, allocation: true, paymentSummary: false, loan: false, documents: true, registration: false, handover: true, workflow: true },
+              sections: { items: true, allocation: true, paymentSummary: false, loan: false, documents: true, registration: true, handover: true, workflow: true },
             };
           }
           if (ctx.roleSet.has('sale')) {
@@ -766,7 +766,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
       },
       salesReportScope: async actor => {
         const ctx = await ctxLoader.forActor(actor);
-        if (hasAnyRole(ctx, ['manager'])) return { kind: 'all' };
+        if (hasAnyRole(ctx, ['manager', 'admin'])) return { kind: 'all' };
         if (ctx.roleSet.has('sale')) return { kind: 'sale', userId: ctx.userId };
         throw forbidden();
       },

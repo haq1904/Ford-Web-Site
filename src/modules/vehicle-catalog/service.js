@@ -56,6 +56,10 @@ function parseTag(def, id, header, showPrice) {
 function dto(def, row, showPrice) {
   const result = { id: row.id, createdAt: row.created_at, updatedAt: row.updated_at };
   for (const [key, [column]] of Object.entries(def.fields)) if (key !== 'wsPrice' || showPrice) result[key] = row[column];
+  if (def.table === 'vehicle_variants') {
+    if (Object.hasOwn(row, 'model_name')) result.modelName = row.model_name ?? null;
+    if (Object.hasOwn(row, 'model_family_code')) result.modelFamilyCode = row.model_family_code ?? null;
+  }
   if (def.table === 'variant_colors') {
     result.approvedRetailPrice = row.approved_retail_price ?? null;
     if (showPrice) {

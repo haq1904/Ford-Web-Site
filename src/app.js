@@ -6,6 +6,7 @@ const { createAuthService } = require('./modules/auth/service');
 const { createApiRouter } = require('./api');
 const { ApiError } = require('./shared/errors');
 const { normalizeUiRole, normalizeUiRoles, computeCapabilities } = require('./shared/ui-capabilities');
+const { getSellerProfile, formatSellerRepresentative, formatSellerBankInfo } = require('./modules/contracts/seller-profile');
 
 const PRINT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -136,10 +137,10 @@ function createOrderPrintLoader({ db }) {
         : Promise.resolve({ rows: [] }),
       db.query(
         `SELECT d.id, d.document_number, d.document_type, d.status,
-                dv.version_number, dv.template_code, dv.is_signed
+                dv.version_number, dv.template_code, dv.is_signed, dv.data_snapshot
          FROM public.documents d
          LEFT JOIN LATERAL (
-           SELECT version_number, template_code, is_signed
+           SELECT version_number, template_code, is_signed, data_snapshot
            FROM public.document_versions
            WHERE document_id = d.id
            ORDER BY version_number DESC
@@ -175,11 +176,18 @@ function createOrderPrintLoader({ db }) {
     const items = itemsRes.rows || [];
     const reg = regRes.rows[0] || null;
     const ho = hoRes.rows[0] || null;
+    const snapshotSeller = (doc && doc.data_snapshot && typeof doc.data_snapshot === 'object' && doc.data_snapshot.seller && typeof doc.data_snapshot.seller === 'object')
+      ? doc.data_snapshot.seller
+      : null;
+    const seller = snapshotSeller || getSellerProfile();
 
     return {
       status: 200,
       data: {
         lockedTemplate: Boolean(c && order),
+        seller,
+        sellerRepresentative: formatSellerRepresentative(seller),
+        sellerBankInfo: formatSellerBankInfo(seller),
         order: {
           id: order.id,
           orderCode: order.order_code,
@@ -329,12 +337,12 @@ function createApp({ config, store, db, apiRouter }) {
         return next(new ApiError(401, 'UNAUTHENTICATED', 'Can dang nhap.'));
       }
       if (res.locals.ssrAuth.mustChangePassword) {
-        return next(new ApiError(403, 'FORBIDDEN', 'Can doi mat khau truoc khi tiep tuc.'));
+        return next(new ApiError(403, 'FORBIDDEN', 'Cần đổi mật khẩu trước khi tiếp tục.'));
       }
       if (Array.isArray(allowedRoles)) {
         const roles = res.locals.ssrAuth.roles || [];
         if (!allowedRoles.some(r => roles.includes(r))) {
-          return next(new ApiError(403, 'FORBIDDEN', 'Khong du quyen xem bieu mau nay.'));
+          return next(new ApiError(403, 'FORBIDDEN', 'Không đủ quyền xem biểu mẫu này.'));
         }
       }
       return next();
@@ -394,17 +402,17 @@ function createApp({ config, store, db, apiRouter }) {
 
   // Phân hệ 6: Quản trị & Điều hành
   app.get('/approvals', requirePasswordChanged, (_req, res) => res.render('management/approvals', { title: 'Trung Tâm Duyệt Ngoại Lệ - Phú Mỹ Ford' }));
-  app.get('/reports/sales', requireUiCapability('canViewSalesReport'), (_req, res) => res.render('management/reports-sales', { title: 'Báo Cáo Doanh Số & Hoa Hồng - Phú Mỹ Ford' }));
+  app.get('/reports/sales', requireUiCapability('canViewSalesReport'), (_req, res) => res.render('management/reports-sales', { title: 'Báo Cáo Giá Bán Xe Đã Giao - Phú Mỹ Ford' }));
   app.get('/reports/personal-sales', (_req, res) => res.redirect('/admin/profile'));
   app.get('/reports/personal-sales/:userId', async (req, res, next) => {
     try {
-      if (!ssrAuthMw || !ssrAuthService) throw new ApiError(401, 'UNAUTHENTICATED', 'Can dang nhap.');
+      if (!ssrAuthMw || !ssrAuthService) throw new ApiError(401, 'UNAUTHENTICATED', 'Cần đăng nhập.');
       const auth = await ssrAuthService.authenticate(ssrAuthMw.readToken(req));
       if (String(auth.user.id).toLowerCase() !== req.params.userId.toLowerCase()) {
-        throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen xem bao cao.');
+        throw new ApiError(403, 'FORBIDDEN', 'Không đủ quyền xem báo cáo.');
       }
       const authz = await store.getRolesAndPermissions(auth.user.id);
-      if (!authz.roles.some(role => String(role).toLowerCase() === 'sale')) throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen xem bao cao.');
+      if (!authz.roles.some(role => String(role).toLowerCase() === 'sale')) throw new ApiError(403, 'FORBIDDEN', 'Không đủ quyền xem báo cáo.');
       res.set('Cache-Control', 'private, no-store');
       return res.redirect('/admin/profile');
     } catch (error) { return next(error); }
@@ -416,28 +424,33 @@ function createApp({ config, store, db, apiRouter }) {
   app.get(['/print/receipt', '/print/receipt/:id'], requirePrintAuth(), async (req, res, next) => {
     try {
       const loaded = await loadPrintData('receipt', req.params.id, res.locals.ssrAuth);
-      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Khong tim thay ho so in.'));
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Không tìm thấy hồ sơ in.'));
       return res.render('print/receipt', { title: 'In Biên Nhận Đặt Cọc - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
     } catch (err) { return next(err); }
   });
   app.get(['/print/contract', '/print/contract/:id'], requirePrintAuth(), async (req, res, next) => {
     try {
       const loaded = await loadPrintData('contract', req.params.id, res.locals.ssrAuth);
-      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Khong tim thay ho so in.'));
-      return res.render('print/contract', { title: 'In Hợp Đồng Mua Bán Xe - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Không tìm thấy hồ sơ in.'));
+      return res.render('print/contract', {
+        title: 'In Hợp Đồng Mua Bán Xe - Phú Mỹ Ford',
+        id: req.params.id || '',
+        printData: loaded.data,
+        sellerProfile: (loaded.data && loaded.data.seller) || getSellerProfile(),
+      });
     } catch (err) { return next(err); }
   });
   app.get(['/print/handover', '/print/handover/:id'], requirePrintAuth(), async (req, res, next) => {
     try {
       const loaded = await loadPrintData('handover', req.params.id, res.locals.ssrAuth);
-      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Khong tim thay ho so in.'));
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', 'Không tìm thấy hồ sơ in.'));
       return res.render('print/handover', { title: 'In Biên Bản Bàn Giao Xe - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
     } catch (err) { return next(err); }
   });
   app.get(['/print/ford-order', '/print/ford-order/:id'], requirePrintAuth(['admin']), async (req, res, next) => {
     try {
       const loaded = await loadPrintData('ford-order', req.params.id, res.locals.ssrAuth);
-      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 409 ? 'INVALID_TRANSITION' : loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', loaded.status === 409 ? 'Phieu chua duoc duyet day du.' : 'Khong tim thay phieu dat xe Ford.'));
+      if (loaded.status !== 200) return next(new ApiError(loaded.status, loaded.status === 409 ? 'INVALID_TRANSITION' : loaded.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', loaded.status === 409 ? 'Phiếu chưa được duyệt đầy đủ.' : 'Không tìm thấy phiếu đặt xe Ford.'));
       return res.render('print/ford-export', { title: 'Phiếu Đề Nghị Đặt Xe - Phú Mỹ Ford', id: req.params.id || '', printData: loaded.data });
     } catch (err) { return next(err); }
   });
@@ -452,19 +465,19 @@ function createApp({ config, store, db, apiRouter }) {
   }
 
   // 404 for APIs
-  app.use('/api', (_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'Khong tim thay API.')));
+  app.use('/api', (_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'Không tìm thấy đường dẫn API.')));
 
   // Fallback 404 for pages
   app.use((req, res, next) => {
     if (req.accepts('html')) return res.status(404).render('login', { title: '404 - Không tìm thấy trang' });
-    next(new ApiError(404, 'NOT_FOUND', 'Khong tim thay tai nguyen.'));
+    next(new ApiError(404, 'NOT_FOUND', 'Không tìm thấy tài nguyên.'));
   });
 
   // Error handler
   app.use((err, req, res, _next) => {
     let error = err;
-    if (err.type === 'entity.parse.failed') error = new ApiError(400, 'INVALID_JSON', 'Du lieu JSON khong hop le.');
-    else if (err.type === 'entity.too.large') error = new ApiError(413, 'BODY_TOO_LARGE', 'Du lieu gui len qua lon.');
+    if (err.type === 'entity.parse.failed') error = new ApiError(400, 'INVALID_JSON', 'Dữ liệu JSON không hợp lệ.');
+    else if (err.type === 'entity.too.large') error = new ApiError(413, 'BODY_TOO_LARGE', 'Dữ liệu gửi lên quá lớn.');
     else if (!(err instanceof ApiError)) {
       const transientPoolCodes = ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNRESET', '57P01', '57P03', '53300', '57014', '08001', '08006'];
       const isTimeoutMessage = typeof err.message === 'string' && /timeout exceeded when trying to connect|Connection terminated unexpectedly/i.test(err.message);
@@ -477,7 +490,7 @@ function createApp({ config, store, db, apiRouter }) {
       error = new ApiError(
         unavailable ? 503 : 500,
         unavailable ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_ERROR',
-        unavailable ? 'Co so du lieu tam thoi qua tai, vui long thu lai.' : 'Da xay ra loi may chu.'
+        unavailable ? 'Cơ sở dữ liệu tạm thời quá tải, vui lòng thử lại.' : 'Đã xảy ra lỗi máy chủ.'
       );
     }
     if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));

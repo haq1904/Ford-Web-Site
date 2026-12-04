@@ -1,9 +1,34 @@
+const { randomUUID } = require('node:crypto');
 const v = require('./validation');
 const { dto } = require('./service');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 const MAX_TRACKED_IDS = 500;
+const REPLAY_LIMIT = 100;
+
+const ROLE_CANON = {
+  accountant: ['accountant', 'ketoan'],
+  ketoan: ['accountant', 'ketoan'],
+  manager: ['manager', 'quanly'],
+  quanly: ['manager', 'quanly'],
+  registration: ['registration', 'dangky'],
+  dangky: ['registration', 'dangky'],
+  admin: ['admin'],
+  sale: ['sale'],
+};
+
+function expandRoles(roles) {
+  const set = new Set();
+  for (const r of Array.isArray(roles) ? roles : []) {
+    const key = String(r || '').trim().toLowerCase();
+    if (!key) continue;
+    const mapped = ROLE_CANON[key];
+    if (mapped) mapped.forEach(item => set.add(item));
+    else set.add(key);
+  }
+  return set;
+}
 
 function toNotificationDto(item) {
   if (item && item.event_type !== undefined) {
@@ -28,6 +53,11 @@ function formatSseEvent(notification) {
   return `${idLine}event: notification\ndata: ${JSON.stringify(safe)}\n\n`;
 }
 
+function formatSseNamed(eventName, payload, id = null) {
+  const idLine = id ? `id: ${id}\n` : '';
+  return `${idLine}event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
+}
+
 function getHeader(req, name) {
   if (typeof req.get === 'function') {
     return req.get(name);
@@ -37,7 +67,7 @@ function getHeader(req, name) {
 }
 
 /**
- * Creates an in-memory SSE notification stream with offline replay via `store.listSince`.
+ * Creates an in-memory SSE notification & sync stream with offline replay via `store.listSince`.
  */
 function createNotificationStream({ store, heartbeatMs = 25000 } = {}) {
   if (!Number.isFinite(heartbeatMs) || heartbeatMs <= 0) {
@@ -93,11 +123,14 @@ function createNotificationStream({ store, heartbeatMs = 25000 } = {}) {
 
     conn.replaying = true;
     try {
-      const missed = await store.listSince(conn.userId, { sinceId, sinceTimestamp, limit: 100 });
+      const missed = await store.listSince(conn.userId, { sinceId, sinceTimestamp, limit: REPLAY_LIMIT });
       if (!conn.closed && Array.isArray(missed)) {
         for (const item of missed) {
           if (conn.closed) break;
           writeNotification(conn, item);
+        }
+        if (missed.length >= REPLAY_LIMIT) {
+          safeWrite(conn, formatSseNamed('resync', { reason: 'replay_limit', limit: REPLAY_LIMIT }));
         }
       }
     } catch {
@@ -108,7 +141,11 @@ function createNotificationStream({ store, heartbeatMs = 25000 } = {}) {
         const queued = conn.pendingLive.splice(0, conn.pendingLive.length);
         for (const item of queued) {
           if (conn.closed) break;
-          writeNotification(conn, item);
+          if (item && item.__sseSync) {
+            safeWrite(conn, formatSseNamed('sync', item.payload, item.payload.id));
+          } else {
+            writeNotification(conn, item);
+          }
         }
       } else {
         conn.pendingLive.length = 0;
@@ -117,7 +154,7 @@ function createNotificationStream({ store, heartbeatMs = 25000 } = {}) {
   }
 
   return {
-    async subscribe(req, res, userId) {
+    async subscribe(req, res, userId, roles = []) {
       if (!req || !res) {
         throw new TypeError('Request and response required');
       }
@@ -134,6 +171,7 @@ function createNotificationStream({ store, heartbeatMs = 25000 } = {}) {
 
       const conn = {
         userId,
+        roles: expandRoles(roles),
         res,
         closed: false,
         replaying: false,
@@ -200,6 +238,48 @@ function createNotificationStream({ store, heartbeatMs = 25000 } = {}) {
             conn.pendingLive.push(safe);
           } else {
             writeNotification(conn, safe);
+          }
+        }
+      }
+    },
+
+    /**
+     * Broadcasts minimal invalidation metadata (`eventType`, `resourceType`, `resourceId`)
+     * strictly to connected clients whose role matches `allowedRoles`.
+     * No customer PII, prices, or financial values are included.
+     */
+    broadcastSync(allowedRoles, signal) {
+      if (!signal || !signal.eventType) return;
+      const allowAll = allowedRoles === '*';
+      const targetRoles = allowAll ? null : expandRoles(allowedRoles);
+      if (!allowAll && targetRoles.size === 0) return;
+
+      const safePayload = {
+        id: signal.id || randomUUID(),
+        eventType: String(signal.eventType).slice(0, 100),
+        resourceType: signal.resourceType ? String(signal.resourceType).slice(0, 60) : null,
+        resourceId: signal.resourceId ? String(signal.resourceId).slice(0, 80) : null,
+        updatedAt: signal.updatedAt || new Date().toISOString(),
+      };
+      const chunk = formatSseNamed('sync', safePayload, null);
+
+      for (const set of clients.values()) {
+        for (const conn of [...set]) {
+          if (conn.closed) continue;
+          if (!allowAll) {
+            let roleOk = false;
+            for (const r of conn.roles) {
+              if (targetRoles.has(r)) {
+                roleOk = true;
+                break;
+              }
+            }
+            if (!roleOk) continue;
+          }
+          if (conn.replaying) {
+            conn.pendingLive.push({ __sseSync: true, payload: safePayload });
+          } else {
+            safeWrite(conn, chunk);
           }
         }
       }

@@ -968,6 +968,15 @@
           if (typeof window.pmfToast === 'function') window.pmfToast('Đã làm mới hàng chờ bàn giao xe', 'info');
         });
       }
+      if (window.pmfRealtime) {
+        window.pmfRealtime.register('handover-list', {
+          topics: ['handover', 'registration', 'orders'],
+          isDirty: () => Boolean(document.querySelector('.pmf-modal-backdrop.is-open')),
+          refresh: async () => {
+            if (typeof loadHandovers === 'function') await loadHandovers();
+          },
+        });
+      }
     });
   })();
 </script>

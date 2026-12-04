@@ -80,3 +80,21 @@ test('session exposes coarse UI capabilities and suppresses them during mandator
   assert.equal(restricted.capabilities.canCreateOrder, false);
   assert.equal(restricted.capabilities.canManageUsers, false);
 });
+
+test('admin can read registration section in order summary while remaining blocked from registration cases queue', async () => {
+  const policy = makePolicy(['admin']);
+  const summaryPolicy = await policy.orders.resolvePolicy(request(), 'summary');
+  assert.equal(summaryPolicy.sections.registration, true);
+  assert.equal(summaryPolicy.sections.paymentSummary, false);
+  assert.equal(summaryPolicy.sections.loan, false);
+  assert.equal(await policy.registration.canRead(actor, { order_id: '33333333-3333-4333-8333-333333333333' }), false);
+  await assert.rejects(policy.registration.listScope(actor), { status: 403 });
+});
+
+test('reporting salesReportScope grants dealer-wide read to manager and admin while scoping sale and denying others', async () => {
+  assert.deepEqual(await makePolicy(['manager']).reporting.salesReportScope(actor), { kind: 'all' });
+  assert.deepEqual(await makePolicy(['admin']).reporting.salesReportScope(actor), { kind: 'all' });
+  assert.deepEqual(await makePolicy(['sale']).reporting.salesReportScope(actor), { kind: 'sale', userId: actor.id });
+  await assert.rejects(makePolicy(['accountant']).reporting.salesReportScope(actor), { status: 403 });
+  await assert.rejects(makePolicy(['registration']).reporting.salesReportScope(actor), { status: 403 });
+});

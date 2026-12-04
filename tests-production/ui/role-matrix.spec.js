@@ -31,7 +31,7 @@ for (const [role, aliases, viewsInventory, managesVehicles] of [
             continue;
           }
           if (role === 'ADMIN') {
-            await expect(page.getByText(/Xe tại showroom khác/i)).toBeVisible();
+            await expect(page.getByText(/Tra Cứu Xe Tại Showroom Ford Khác/i)).toBeVisible();
             await expect(page.locator('#inventory-kpi-grid')).toHaveCount(0);
           } else {
             await expect(page.locator('#inventory-models')).toBeVisible();

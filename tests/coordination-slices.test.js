@@ -480,7 +480,9 @@ test('P05 & NAV01-RED08: Accountant receives ford_order notifications, /vehicles
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   try {
     const adminVehHtml = await (await fetch(`${baseUrl}/vehicles`, { headers: { Cookie: `pmf_session=${adminTok}` } })).text();
-    assert.match(adminVehHtml, /Xe tại showroom khác — dữ liệu minh họa/);
+    assert.match(adminVehHtml, /id="other-showrooms-search"/);
+    assert.equal(adminVehHtml.includes('dữ liệu minh họa'), false, 'Admin /vehicles showroom UI must not display sample labels');
+    assert.equal(adminVehHtml.includes('Showroom mẫu'), false, 'Admin /vehicles showroom UI must use realistic showroom names');
     assert.equal(adminVehHtml.includes('id="inventory-kpi-grid"'), false, 'Admin /vehicles must hide real inventory KPIs');
     assert.equal(adminVehHtml.includes('id="veh-role-tabs"'), false, 'Admin /vehicles must hide duplicate proposal tab');
     assert.equal(adminVehHtml.includes('id="retail-pricing-body"'), false, 'Admin /vehicles must not hold pricing editor');
