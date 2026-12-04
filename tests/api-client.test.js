@@ -527,3 +527,54 @@ test('pmfApi uploads, convenience wrappers, notification stream, and explicit id
     assert.equal(call.options.headers['Idempotency-Key'], fixedKey);
   });
 });
+
+test('pmfApi mutating requests await in-flight getMe() so X-CSRF-Token is never omitted', async () => {
+  let resolveMe;
+  const meDeferred = new Promise(resolve => { resolveMe = resolve; });
+  const calls = [];
+  const win = loadClient({
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      if (url === '/api/v1/auth/me') {
+        await meDeferred;
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers([['content-type', 'application/json']]),
+          async text() {
+            return JSON.stringify({
+              data: {
+                user: { id: '11111111-1111-4111-8111-111111111111', username: 'admin' },
+                roles: ['admin'],
+                permissions: [],
+                csrfToken: 'hydrated-csrf-token',
+              },
+            });
+          },
+        };
+      }
+      return {
+        ok: true,
+        status: 201,
+        headers: new Headers([['content-type', 'application/json']]),
+        async text() {
+          return JSON.stringify({ data: { importId: 'imp-1', canCommit: true, rows: [] } });
+        },
+      };
+    },
+  });
+
+  const mePromise = win.authClient.getMe();
+  const previewPromise = win.pmfApi.previewDealerVehicleImport({ fake: true });
+  // previewDealerVehicleImport must wait for getMe before issuing fetch
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/v1/auth/me');
+
+  resolveMe();
+  const [, previewRes] = await Promise.all([mePromise, previewPromise]);
+  assert.equal(previewRes.status, 201);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, '/api/v1/dealer-vehicle-imports/preview');
+  assert.equal(calls[1].options.headers['X-CSRF-Token'], 'hydrated-csrf-token');
+});

@@ -64,7 +64,7 @@ for (const [role, aliases, viewsInventory, managesVehicles] of [
 const access = {
   SALE:         ['/orders/create', '/customers/check-deal', '/finance/receipts', '/finance/loans', '/finance/invoices', '/registration', '/registration/checklist', '/handover', '/handover/checklist', '/reports/sales'],
   ACCOUNTANT:   ['/ford-orders', '/finance/receipts', '/finance/loans', '/finance/invoices'],
-  ADMIN:        ['/ford-orders', '/customers/check-deal', '/handover', '/handover/checklist'],
+  ADMIN:        ['/ford-orders', '/customers/check-deal', '/handover', '/handover/checklist', '/reports/sales'],
   MANAGER:      ['/ford-orders', '/customers/check-deal', '/finance/receipts', '/finance/loans', '/finance/invoices', '/registration', '/registration/checklist', '/handover', '/handover/checklist', '/reports/sales'],
   REGISTRATION: ['/registration', '/registration/checklist'],
 };

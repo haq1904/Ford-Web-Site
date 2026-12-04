@@ -569,7 +569,12 @@
         fetchOptions.body = JSON.stringify(options.body);
       }
 
-      if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(fetchOptions.method) && this.csrfToken) {
+      const isMutating = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(fetchOptions.method);
+      if (isMutating && !this.csrfToken && this._mePromise && url !== '/api/v1/auth/login') {
+        await this._mePromise.catch(() => null);
+      }
+
+      if (isMutating && this.csrfToken) {
         headers['X-CSRF-Token'] = this.csrfToken;
       }
       if (options.ifMatch) {

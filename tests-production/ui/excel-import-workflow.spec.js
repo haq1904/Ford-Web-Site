@@ -42,7 +42,7 @@ test('B04: Admin xem trước rồi xác nhận nhập xe từ file đại lý t
     const preview = (await response.json()).data;
     expect(preview.canCommit).toBe(true);
     expect(preview.rows.length).toBeGreaterThanOrEqual(1);
-    await expect(page.locator('#dealer-import-rows')).toContainText(vin);
+    await expect(page.locator('#dealer-import-rows [data-dealer-field="vin"]').first()).toHaveValue(vin);
     expect(await lookupByVin(), 'preview must not persist vehicle in DB').toHaveLength(0);
 
     const commitPath = `/api/v1/dealer-vehicle-imports/${preview.importId}/commit`;
