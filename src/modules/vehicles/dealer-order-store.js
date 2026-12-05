@@ -3,12 +3,13 @@ const { lockQueues }=require('../../shared/vehicle-queue-lock');
 function createDealerOrderStore(db){
  return {
   async catalog(c,vins){
-   const models=(await c.query('SELECT id,code,name,is_active FROM public.vehicle_models')).rows;
-   const variants=(await c.query('SELECT id,model_id,model_code,name,is_active FROM public.vehicle_variants')).rows;
+   const models=(await c.query('SELECT id,code,name,is_active,catalog_status FROM public.vehicle_models')).rows;
+   const variants=(await c.query('SELECT id,model_id,model_code,name,is_active,catalog_status FROM public.vehicle_variants')).rows;
    const colors=(await c.query('SELECT id,code,name,is_active FROM public.colors')).rows;
-   const pairs=(await c.query('SELECT id,variant_id,color_id,is_active,ws_price,approved_retail_price FROM public.variant_colors')).rows;
+   const pairs=(await c.query('SELECT id,variant_id,color_id,is_active,catalog_status,ws_price,approved_retail_price FROM public.variant_colors')).rows;
+   const fordOrderItems=(await c.query(`SELECT i.variant_id,i.color_id,i.model_code_snapshot,i.color_code_snapshot,i.ws_price,i.quantity,r.id AS request_id,r.request_number,r.status FROM public.ford_order_request_items i JOIN public.ford_order_requests r ON r.id=i.request_id WHERE r.status <> 'rejected'`)).rows;
    const existingVins=vins.length?(await c.query('SELECT upper(vin) AS vin FROM public.vehicles WHERE upper(vin)=ANY($1::text[])',[vins])).rows.map(r=>r.vin):[];
-   return {models,variants,colors,pairs,existingVins};
+   return {models,variants,colors,pairs,fordOrderItems,existingVins};
   },
   async create(c,actor,source,sheet,metadata,rows){
    const imp=(await c.query('INSERT INTO public.dealer_vehicle_imports(uploaded_by,source_name,sheet_name,source_metadata) VALUES($1,$2,$3,$4::jsonb) RETURNING *',[actor,source,sheet,JSON.stringify(metadata||{})])).rows[0];
@@ -23,17 +24,31 @@ function createDealerOrderStore(db){
   async replaceRows(c,id,rows){await c.query('DELETE FROM public.dealer_vehicle_import_rows WHERE import_id=$1',[id]);await this.insertRows(c,id,rows);return (await c.query('UPDATE public.dealer_vehicle_imports SET revision=revision+1,updated_at=clock_timestamp() WHERE id=$1 RETURNING *',[id])).rows[0];},
   async lockCatalog(c){await c.query("SELECT pg_advisory_xact_lock(hashtextextended('pmf-dealer-catalog-import',0))");},
   async createCatalog(c,row){
+   const statusOf=(rec)=>rec.catalog_status||(rec.is_active===false?'discontinued':'active');
    let model=(await c.query('SELECT * FROM public.vehicle_models WHERE upper(code)=upper($1) FOR UPDATE',[row.familyCode])).rows[0];
-   if(!model)model=(await c.query('INSERT INTO public.vehicle_models(code,name,is_active) VALUES($1,$2,true) RETURNING *',[row.familyCode,row.familyName])).rows[0];
+   if(!model)model=(await c.query("INSERT INTO public.vehicle_models(code,name,is_active,catalog_status) VALUES($1,$2,true,'active') RETURNING *",[row.familyCode,row.familyName])).rows[0];
+   else {
+    const ms=statusOf(model);
+    if(ms==='discontinued')throw Object.assign(new Error('Model discontinued'),{code:'CATALOG_CHANGED'});
+    if(ms==='procurement_only')model=(await c.query("UPDATE public.vehicle_models SET is_active=true,catalog_status='active',updated_at=clock_timestamp() WHERE id=$1 RETURNING *",[model.id])).rows[0];
+   }
    let variant=(await c.query('SELECT * FROM public.vehicle_variants WHERE upper(model_code)=upper($1) FOR UPDATE',[row.variantCode])).rows[0];
-   if(!variant)variant=(await c.query('INSERT INTO public.vehicle_variants(model_id,model_code,name,description,is_active) VALUES($1,$2,$3,$4,true) RETURNING *',[model.id,row.variantCode,row.variantName,row.variantName])).rows[0];
-   if(variant.model_id!==model.id||!variant.is_active||!model.is_active)throw Object.assign(new Error('Catalog changed'),{code:'CATALOG_CHANGED'});
+   if(!variant)variant=(await c.query("INSERT INTO public.vehicle_variants(model_id,model_code,name,description,is_active,catalog_status) VALUES($1,$2,$3,$4,true,'active') RETURNING *",[model.id,row.variantCode,row.variantName,row.variantName])).rows[0];
+   else {
+    const vs=statusOf(variant);
+    if(variant.model_id!==model.id||vs==='discontinued')throw Object.assign(new Error('Variant discontinued or model mismatch'),{code:'CATALOG_CHANGED'});
+    if(vs==='procurement_only')variant=(await c.query("UPDATE public.vehicle_variants SET is_active=true,catalog_status='active',updated_at=clock_timestamp() WHERE id=$1 RETURNING *",[variant.id])).rows[0];
+   }
    let color=(await c.query('SELECT * FROM public.colors WHERE upper(code)=upper($1) FOR UPDATE',[row.colorCode])).rows[0];
    if(!color)color=(await c.query('INSERT INTO public.colors(code,name,is_active) VALUES($1,$2,true) RETURNING *',[row.colorCode,row.colorName])).rows[0];
    if(!color.is_active)throw Object.assign(new Error('Color inactive'),{code:'CATALOG_CHANGED'});
-   let pair=(await c.query('SELECT * FROM public.variant_colors WHERE variant_id=$1 AND color_id=$2',[variant.id,color.id])).rows[0];
-   if(!pair)pair=(await c.query('INSERT INTO public.variant_colors(variant_id,color_id,is_active) VALUES($1,$2,true) RETURNING *',[variant.id,color.id])).rows[0];
-   if(!pair.is_active)throw Object.assign(new Error('Pair inactive'),{code:'CATALOG_CHANGED'});
+   let pair=(await c.query('SELECT * FROM public.variant_colors WHERE variant_id=$1 AND color_id=$2 FOR UPDATE',[variant.id,color.id])).rows[0];
+   if(!pair)pair=(await c.query("INSERT INTO public.variant_colors(variant_id,color_id,is_active,catalog_status) VALUES($1,$2,true,'active') RETURNING *",[variant.id,color.id])).rows[0];
+   else {
+    const ps=statusOf(pair);
+    if(ps==='discontinued')throw Object.assign(new Error('Pair discontinued'),{code:'CATALOG_CHANGED'});
+    if(ps==='procurement_only')pair=(await c.query("UPDATE public.variant_colors SET is_active=true,catalog_status='active',updated_at=clock_timestamp() WHERE id=$1 RETURNING *",[pair.id])).rows[0];
+   }
    return {model,variant,color,pair};
   },
   async approvePrice(c,pair,variant,price,salePrice,actor){

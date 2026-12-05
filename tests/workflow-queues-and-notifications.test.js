@@ -272,9 +272,9 @@ test('GET /vehicle-holds/active is mounted before /:id, expires overdue holds, a
         const overdue = [...holds.values()].filter(h => h.sale_id === params[0] && !h.ended_at && h.expires_at <= serverNow);
         return { rows: overdue.map(h => ({ id: h.id })), rowCount: overdue.length };
       }
-      if (/SELECT id,vehicle_id,order_id FROM public\.vehicle_holds WHERE id=\$1/i.test(sql)) {
+      if (/FROM public\.vehicle_holds\b/i.test(sql) && /WHERE (?:h\.)?id=\$1/i.test(sql) && !/FOR UPDATE/i.test(sql) && !/checked_at/i.test(sql) && !/ends_at|ended_at/i.test(sql)) {
         const h = holds.get(params[0]);
-        return { rows: h ? [{ id: h.id, vehicle_id: h.vehicle_id, order_id: h.order_id }] : [], rowCount: h ? 1 : 0 };
+        return { rows: h ? [{ id: h.id, vehicle_id: h.vehicle_id, order_id: h.order_id, variant_id: VARIANT_1, color_id: COLOR_1 }] : [], rowCount: h ? 1 : 0 };
       }
       if (/FROM public\.sales_orders WHERE id=\$1/i.test(sql)) {
         return { rows: [{ id: ORDER_1, sale_id: SALE_1 }], rowCount: 1 };
@@ -490,6 +490,7 @@ test('GET /vehicle-proposals list & proposeForLockedVehicle behave cleanly', asy
       }
       if (/pg_advisory_xact_lock/i.test(sql)) return { rows: [], rowCount: 0 };
       if (/FROM public\.vehicles WHERE id=\$1/i.test(sql)) return { rows: vehicleRow ? [vehicleRow] : [], rowCount: vehicleRow ? 1 : 0 };
+      if (/FROM public\.sales_orders WHERE id=\$1 FOR UPDATE/i.test(sql)) return { rows: [{ id: params[0] }], rowCount: 1 };
       if (/FROM public\.vehicle_holds WHERE vehicle_id=\$1/i.test(sql)) return { rows: claimed ? [{ '?column?': 1 }] : [], rowCount: claimed ? 1 : 0 };
       if (/FROM public\.sales_orders o/i.test(sql) && /LIMIT 1/i.test(sql)) return { rows: candidateRow ? [candidateRow] : [], rowCount: candidateRow ? 1 : 0 };
       if (/INSERT INTO public\.vehicle_proposals/i.test(sql)) {

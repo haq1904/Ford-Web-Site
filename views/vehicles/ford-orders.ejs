@@ -29,6 +29,9 @@
         const _foCanManage = _foSsrAuth.authenticated && Boolean(_foCaps.canManageFordOrders);
       %>
       <div class="pmf-page-actions">
+        <button type="button" id="btn-open-catalog-lifecycle" class="btn btn-outline" style="min-height: 44px; <%= _foCanManage ? '' : 'display: none;' %>">
+          <span>Quản lý danh mục &amp; Ngừng dòng xe</span>
+        </button>
         <button type="button" id="btn-export-payment-form" class="btn btn-outline" style="<%= _foCanView ? '' : 'display: none;' %>">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -228,12 +231,66 @@
       </div>
 
       <div>
-        <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">
-          Số Lượng Đặt Theo Từng Dòng Xe:
-        </label>
-        
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+          <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--pmf-ford-blue); margin: 0;">
+            Số Lượng Đặt Theo Từng Dòng Xe:
+          </label>
+          <button type="button" id="btn-toggle-inline-procurement" class="btn btn-outline" style="min-height: 44px; font-size: 0.825rem;">
+            + Thêm loại xe mới để đặt nhà máy
+          </button>
+        </div>
+
+        <div id="inline-procurement-form" style="display: none; background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-300); border-radius: 12px; padding: 0.9rem; margin-bottom: 0.75rem;">
+          <div style="font-weight: 700; font-size: 0.875rem; color: var(--pmf-ford-blue); margin-bottom: 0.5rem;">
+            Tạo nhanh cấu hình mới (chỉ hiển thị để đặt nhà máy — Sale chưa thấy cho tới khi nhập file xe về)
+          </div>
+          <div id="inline-proc-error" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.8rem; margin-bottom: 0.65rem;"></div>
+          <div class="pmf-grid-2" style="gap: 0.65rem; margin-bottom: 0.65rem;">
+            <div>
+              <label for="proc-family-code" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Mã dòng xe *</label>
+              <input type="text" id="proc-family-code" class="pmf-search-input" list="proc-family-datalist" placeholder="VD: MUSTANG hoặc chọn sẵn" style="width: 100%; font-size: 16px;">
+              <datalist id="proc-family-datalist"></datalist>
+            </div>
+            <div>
+              <label for="proc-family-name" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Tên dòng xe *</label>
+              <input type="text" id="proc-family-name" class="pmf-search-input" placeholder="VD: Ford Mustang 2026" style="width: 100%; font-size: 16px;">
+            </div>
+            <div>
+              <label for="proc-variant-code" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Mã phiên bản (Model Code) *</label>
+              <input type="text" id="proc-variant-code" class="pmf-search-input" placeholder="VD: MST-GT-2026" style="width: 100%; font-size: 16px;">
+            </div>
+            <div>
+              <label for="proc-variant-name" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Tên phiên bản *</label>
+              <input type="text" id="proc-variant-name" class="pmf-search-input" placeholder="VD: Mustang GT 5.0L" style="width: 100%; font-size: 16px;">
+            </div>
+            <div>
+              <label for="proc-color-code" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Mã màu *</label>
+              <input type="text" id="proc-color-code" class="pmf-search-input" list="proc-color-datalist" placeholder="VD: PNZAT hoặc mã màu mới" style="width: 100%; font-size: 16px;">
+              <datalist id="proc-color-datalist"></datalist>
+            </div>
+            <div>
+              <label for="proc-color-name" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Tên màu *</label>
+              <input type="text" id="proc-color-name" class="pmf-search-input" placeholder="VD: Đen Huyền Bí" style="width: 100%; font-size: 16px;">
+            </div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 0.65rem; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 180px;">
+              <label for="proc-ws-price" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Giá sỉ dự kiến (VND, tùy chọn)</label>
+              <input type="text" id="proc-ws-price" class="pmf-search-input" placeholder="VD: 1200000000" style="width: 100%; font-size: 16px;">
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="button" id="btn-cancel-inline-procurement" class="btn btn-outline" style="min-height: 44px;">Đóng</button>
+              <button type="button" id="btn-save-inline-procurement" class="btn btn-primary" style="min-height: 44px;">Lưu &amp; Thêm Vào Phiếu</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 0.5rem;">
+          <input type="text" id="create-ford-item-filter" class="pmf-search-input" placeholder="Tìm nhanh theo mã phiên bản, tên xe, màu sắc..." style="width: 100%; font-size: 16px;">
+        </div>
+
         <div style="border: 1px solid var(--pmf-gray-200); border-radius: 12px; overflow: hidden;">
-          <div style="overflow-x: auto;">
+          <div style="overflow-x: auto; max-height: 320px; overflow-y: auto;">
           <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
             <thead style="background: var(--pmf-ford-blue-50); color: var(--pmf-ford-blue); border-bottom: 1px solid var(--pmf-gray-200);">
               <tr>
@@ -300,6 +357,49 @@
     <div class="pmf-modal-footer">
       <button type="button" class="btn btn-outline" id="btn-cancel-ford-reject" style="min-height: 44px;">Hủy</button>
       <button type="button" class="btn btn-primary" id="btn-confirm-ford-reject" style="min-height: 44px;">Xác Nhận Từ Chối</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Quản Lý Trạng Thái Danh Mục (Admin) -->
+<div class="pmf-modal-backdrop" id="modal-catalog-lifecycle" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="pmf-modal-dialog" style="max-width: 820px; width: 95%;">
+    <div class="pmf-modal-header">
+      <h3 class="pmf-modal-title">Quản Lý Trạng Thái Danh Mục &amp; Ngừng Kinh Doanh</h3>
+      <button type="button" class="pmf-modal-close" id="btn-close-catalog-lifecycle" aria-label="Đóng">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 0.85rem; max-height: calc(100dvh - 190px); overflow-y: auto;">
+      <div style="font-size: 0.85rem; color: var(--pmf-gray-700); background: var(--pmf-info-bg); border: 1px solid #bfdbfe; border-radius: 10px; padding: 0.7rem 0.9rem;">
+        <strong>Quy tắc ngừng dòng/loại xe:</strong> Cấu hình <em>Ngừng nhập mới</em> bị chặn tạo phiếu đặt Ford mới, chặn nhập file đại lý và chặn đơn chờ mới; xe đã tồn kho và đơn chờ/đề xuất cũ vẫn tiếp tục hoạt động bình thường.
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <input type="text" id="catalog-lifecycle-search" class="pmf-search-input" placeholder="Tìm mã hoặc tên dòng xe / phiên bản..." style="flex: 1; min-width: 220px; font-size: 16px;">
+        <select id="catalog-lifecycle-level" class="pmf-filter-select" style="font-size: 16px;">
+          <option value="variants">Phiên bản xe</option>
+          <option value="models">Dòng xe</option>
+          <option value="pairs">Cấu hình Phiên bản + Màu</option>
+        </select>
+      </div>
+      <div class="pmf-table-container">
+        <table class="pmf-table-card" style="width: 100%;">
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Tên / Cấu hình</th>
+              <th>Trạng thái</th>
+              <th style="text-align: right;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-lifecycle-tbody">
+            <tr><td colspan="4" style="text-align: center; padding: 1rem;">Đang tải danh mục...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="btn-cancel-catalog-lifecycle" style="min-height: 44px;">Đóng</button>
     </div>
   </div>
 </div>
@@ -403,9 +503,12 @@
     let isManager = false;
     let isAccountant = false;
     let batches = [];
+    let catalogModels = [];
     let catalogVariants = [];
     let catalogColors = [];
     let variantColors = [];
+    const draftQuantities = new Map();
+    const draftPrices = new Map();
     let listError = null;
     let pendingRejectBatch = null;
     let selectedBatchId = null;
@@ -589,12 +692,60 @@
       if (elExp) elExp.textContent = `${exportedCount}/${totalBatches} Đã xuất`;
     }
 
+    function pairStatus(vc, variant, model) {
+      const sPair = vc?.catalogStatus || (vc?.isActive === false ? 'discontinued' : 'active');
+      const sVar = variant?.catalogStatus || (variant?.isActive === false ? 'discontinued' : 'active');
+      const sMod = model?.catalogStatus || (model?.isActive === false ? 'discontinued' : 'active');
+      if (sPair === 'discontinued' || sVar === 'discontinued' || sMod === 'discontinued') return 'discontinued';
+      if (sPair === 'procurement_only' || sVar === 'procurement_only' || sMod === 'procurement_only') return 'procurement_only';
+      return 'active';
+    }
+
+    function captureDraftInputs() {
+      document.querySelectorAll('#create-ford-order-tbody .batch-qty-input').forEach(inp => {
+        const key = `${inp.getAttribute('data-variant-id')}|${inp.getAttribute('data-color-id')}`;
+        draftQuantities.set(key, inp.value);
+        const idx = inp.getAttribute('data-idx');
+        const pInp = document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`);
+        if (pInp) draftPrices.set(key, pInp.value);
+      });
+    }
+
+    function syncProcurementDatalists() {
+      const famList = document.getElementById('proc-family-datalist');
+      const colList = document.getElementById('proc-color-datalist');
+      if (famList) {
+        famList.innerHTML = catalogModels
+          .filter(m => (m.catalogStatus || (m.isActive === false ? 'discontinued' : 'active')) !== 'discontinued')
+          .map(m => `<option value="${escapeHtml(m.code)}">${escapeHtml(m.name)}</option>`).join('');
+      }
+      if (colList) {
+        colList.innerHTML = catalogColors
+          .filter(c => c.isActive !== false)
+          .map(c => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.name)}</option>`).join('');
+      }
+    }
+
     function renderCreateModalItems() {
       const modalTbody = document.getElementById('create-ford-order-tbody');
       if (!modalTbody || !isAuthenticated) return;
 
-      const activePairs = variantColors.filter(vc => vc.isActive !== false);
-      const pairList = activePairs.map(vc => ({ variantId: vc.variantId, colorId: vc.colorId, wsPrice: vc.wsPrice }));
+      const filterText = (document.getElementById('create-ford-item-filter')?.value || '').trim().toLowerCase();
+      const orderablePairs = variantColors.filter(vc => {
+        const variant = catalogVariants.find(v => v.id === vc.variantId);
+        const model = variant ? catalogModels.find(m => m.id === variant.modelId) : null;
+        return pairStatus(vc, variant, model) !== 'discontinued';
+      });
+      const pairList = orderablePairs.map(vc => {
+        const variant = catalogVariants.find(v => v.id === vc.variantId);
+        const model = variant ? catalogModels.find(m => m.id === variant.modelId) : null;
+        return {
+          variantId: vc.variantId,
+          colorId: vc.colorId,
+          wsPrice: vc.wsPrice,
+          catalogStatus: pairStatus(vc, variant, model),
+        };
+      });
 
       if (Array.isArray(editingItems)) {
         for (const it of editingItems) {
@@ -603,6 +754,8 @@
             pairList.push({
               variantId: it.variantId,
               colorId: it.colorId,
+              wsPrice: it.wsPrice,
+              catalogStatus: 'discontinued',
               fallbackVariantName: it.modelDescriptionSnapshot || it.modelCodeSnapshot || it.variantId,
               fallbackColorName: it.colorDescriptionSnapshot || it.colorCodeSnapshot || it.colorId
             });
@@ -610,11 +763,19 @@
         }
       }
 
-      if (pairList.length === 0) {
+      const filteredPairs = pairList.filter(vc => {
+        if (!filterText) return true;
+        const variant = catalogVariants.find(v => v.id === vc.variantId);
+        const color = catalogColors.find(c => c.id === vc.colorId);
+        const hay = `${variant?.name || vc.fallbackVariantName || ''} ${variant?.modelCode || ''} ${color?.name || vc.fallbackColorName || ''} ${color?.code || ''}`.toLowerCase();
+        return hay.includes(filterText);
+      });
+
+      if (filteredPairs.length === 0) {
         modalTbody.innerHTML = `
           <tr>
             <td colspan="4" style="padding: 1rem; text-align: center; color: var(--pmf-gray-500);">
-              Chưa có cấu hình Phiên bản &amp; Màu sắc hoạt động trong danh mục.
+              ${pairList.length === 0 ? 'Chưa có cấu hình Phiên bản &amp; Màu sắc hoạt động trong danh mục.' : 'Không tìm thấy cấu hình phù hợp với từ khóa lọc.'}
             </td>
           </tr>
         `;
@@ -622,24 +783,32 @@
         return;
       }
 
-      modalTbody.innerHTML = pairList.map((vc, idx) => {
+      modalTbody.innerHTML = filteredPairs.map((vc, idx) => {
         const variant = catalogVariants.find(v => v.id === vc.variantId);
         const color = catalogColors.find(c => c.id === vc.colorId);
+        const key = `${vc.variantId}|${vc.colorId}`;
         const variantName = variant
           ? `${variant.name} (${variant.modelCode || ''})`
           : (vc.fallbackVariantName || vc.variantId);
         const colorName = color ? color.name : (vc.fallbackColorName || vc.colorId);
+        const statusTag = vc.catalogStatus === 'procurement_only'
+          ? ' <span class="pmf-badge badge-dang-giu" style="font-size:0.7rem;">Chờ nhập (đặt nhà máy)</span>'
+          : (vc.catalogStatus === 'discontinued' ? ' <span class="pmf-badge badge-huy" style="font-size:0.7rem;">Đã ngừng</span>' : '');
         const existing = Array.isArray(editingItems)
           ? editingItems.find(it => it.variantId === vc.variantId && it.colorId === vc.colorId)
           : null;
-        const qtyVal = existing ? (parseInt(existing.quantity, 10) || 0) : (idx === 0 && !editingBatchId ? 1 : 0);
-        const defaultPrice = existing && existing.wsPrice !== undefined && existing.wsPrice !== null
-          ? String(existing.wsPrice)
-          : (vc.wsPrice !== undefined && vc.wsPrice !== null ? String(vc.wsPrice) : '');
+        const qtyVal = draftQuantities.has(key)
+          ? draftQuantities.get(key)
+          : (existing ? (parseInt(existing.quantity, 10) || 0) : (idx === 0 && !editingBatchId && !filterText ? 1 : 0));
+        const defaultPrice = draftPrices.has(key)
+          ? draftPrices.get(key)
+          : (existing && existing.wsPrice !== undefined && existing.wsPrice !== null
+            ? String(existing.wsPrice)
+            : (vc.wsPrice !== undefined && vc.wsPrice !== null ? String(vc.wsPrice) : ''));
 
         return `
           <tr style="border-bottom: 1px solid var(--pmf-gray-200);">
-            <td style="padding: 0.65rem 0.85rem; font-weight: 600;">${escapeHtml(variantName)}</td>
+            <td style="padding: 0.65rem 0.85rem; font-weight: 600;">${escapeHtml(variantName)}${statusTag}</td>
             <td style="padding: 0.65rem 0.85rem;">${escapeHtml(colorName)}</td>
             <td style="padding: 0.65rem 0.85rem; text-align: center;">
               <input type="number" class="pmf-search-input batch-qty-input" data-variant-id="${escapeHtml(vc.variantId)}" data-color-id="${escapeHtml(vc.colorId)}" data-idx="${idx}" min="0" value="${escapeHtml(qtyVal)}" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
@@ -652,7 +821,10 @@
       }).join('');
 
       modalTbody.querySelectorAll('.batch-qty-input, .batch-wsprice-input').forEach(inp => {
-        inp.addEventListener('input', calculateTotals);
+        inp.addEventListener('input', () => {
+          captureDraftInputs();
+          calculateTotals();
+        });
       });
       calculateTotals();
     }
@@ -691,28 +863,42 @@
       };
     }
 
-    async function loadFordOrders() {
+    async function loadAllCatalogPages(fetchFn) {
+      const first = await fetchFn({ page: 1, pageSize: 100 });
+      const rows = [...(first?.data || [])];
+      const pages = Math.max(1, Number(first?.meta?.totalPages) || 1);
+      for (let p = 2; p <= pages; p++) {
+        const next = await fetchFn({ page: p, pageSize: 100 });
+        rows.push(...(next?.data || []));
+      }
+      return { data: rows };
+    }
+
+    async function loadFordOrders(forceCatalogReload = false) {
       listError = null;
       const statusParam = statusFilter?.value || '';
       const query = { page: currentPage, pageSize: PAGE_SIZE };
       if (statusParam) query.status = statusParam;
 
-      const needCatalog = catalogVariants.length === 0 || catalogColors.length === 0 || variantColors.length === 0;
+      const needCatalog = forceCatalogReload || catalogModels.length === 0 || catalogVariants.length === 0 || catalogColors.length === 0 || variantColors.length === 0;
       const calls = [window.pmfApi.getFordOrderRequests(query)];
       if (needCatalog) {
         calls.push(
-          window.pmfApi.getVehicleVariants({ pageSize: 100 }),
-          window.pmfApi.getColors({ pageSize: 100 }),
-          window.pmfApi.getVariantColors({ pageSize: 100 })
+          loadAllCatalogPages(window.pmfApi.getVehicleModels),
+          loadAllCatalogPages(window.pmfApi.getVehicleVariants),
+          loadAllCatalogPages(window.pmfApi.getColors),
+          loadAllCatalogPages(window.pmfApi.getVariantColors)
         );
       }
 
-      const [ordersRes, variantsRes, colorsRes, vcRes] = await Promise.allSettled(calls);
+      const [ordersRes, modelsRes, variantsRes, colorsRes, vcRes] = await Promise.allSettled(calls);
 
       if (needCatalog) {
+        if (modelsRes && modelsRes.status === 'fulfilled') catalogModels = modelsRes.value?.data || [];
         if (variantsRes && variantsRes.status === 'fulfilled') catalogVariants = variantsRes.value?.data || [];
         if (colorsRes && colorsRes.status === 'fulfilled') catalogColors = colorsRes.value?.data || [];
         if (vcRes && vcRes.status === 'fulfilled') variantColors = vcRes.value?.data || [];
+        syncProcurementDatalists();
       }
 
       if (ordersRes.status === 'rejected') {
@@ -1295,7 +1481,213 @@
       editingBatchId = null;
       editingBatchEtag = null;
       editingItems = null;
+      draftQuantities.clear();
+      draftPrices.clear();
+      const procBox = document.getElementById('inline-procurement-form');
+      if (procBox) procBox.style.display = 'none';
+      const filterEl = document.getElementById('create-ford-item-filter');
+      if (filterEl) filterEl.value = '';
     }
+
+    document.getElementById('create-ford-item-filter')?.addEventListener('input', () => {
+      captureDraftInputs();
+      renderCreateModalItems();
+    });
+
+    document.getElementById('btn-toggle-inline-procurement')?.addEventListener('click', () => {
+      const box = document.getElementById('inline-procurement-form');
+      if (!box) return;
+      const open = box.style.display === 'none';
+      box.style.display = open ? 'block' : 'none';
+      if (open) syncProcurementDatalists();
+    });
+
+    document.getElementById('btn-cancel-inline-procurement')?.addEventListener('click', () => {
+      const box = document.getElementById('inline-procurement-form');
+      if (box) box.style.display = 'none';
+    });
+
+    document.getElementById('proc-family-code')?.addEventListener('input', function () {
+      const matched = catalogModels.find(m => String(m.code || '').toUpperCase() === this.value.trim().toUpperCase());
+      const nameEl = document.getElementById('proc-family-name');
+      if (matched && nameEl && !nameEl.value.trim()) nameEl.value = matched.name || '';
+    });
+
+    document.getElementById('proc-color-code')?.addEventListener('input', function () {
+      const matched = catalogColors.find(c => String(c.code || '').toUpperCase() === this.value.trim().toUpperCase());
+      const nameEl = document.getElementById('proc-color-name');
+      if (matched && nameEl && !nameEl.value.trim()) nameEl.value = matched.name || '';
+    });
+
+    document.getElementById('btn-save-inline-procurement')?.addEventListener('click', async function () {
+      const errEl = document.getElementById('inline-proc-error');
+      if (errEl) errEl.style.display = 'none';
+      const familyCode = document.getElementById('proc-family-code')?.value.trim();
+      const familyName = document.getElementById('proc-family-name')?.value.trim();
+      const variantCode = document.getElementById('proc-variant-code')?.value.trim();
+      const variantName = document.getElementById('proc-variant-name')?.value.trim();
+      const colorCode = document.getElementById('proc-color-code')?.value.trim();
+      const colorName = document.getElementById('proc-color-name')?.value.trim();
+      const wsPrice = document.getElementById('proc-ws-price')?.value.trim();
+
+      if (!familyCode || !familyName || !variantCode || !variantName || !colorCode || !colorName) {
+        const msg = 'Vui lòng nhập đầy đủ mã và tên Dòng xe, Phiên bản, Màu sắc.';
+        if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+        return;
+      }
+      if (wsPrice && !/^\d{1,16}(?:\.\d{1,2})?$/.test(wsPrice)) {
+        const msg = 'Giá sỉ dự kiến không hợp lệ (chỉ nhập số dương, tối đa 2 chữ số thập phân).';
+        if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+        return;
+      }
+
+      this.disabled = true;
+      try {
+        captureDraftInputs();
+        const payload = { familyCode, familyName, variantCode, variantName, colorCode, colorName };
+        if (wsPrice) payload.wsPrice = wsPrice;
+        const res = await window.pmfApi.createProcurementConfig(payload);
+        const created = res?.data;
+        if (created) {
+          if (created.model && !catalogModels.some(m => m.id === created.model.id)) catalogModels.push(created.model);
+          if (created.variant && !catalogVariants.some(v => v.id === created.variant.id)) catalogVariants.push(created.variant);
+          if (created.color && !catalogColors.some(c => c.id === created.color.id)) catalogColors.push(created.color);
+          if (created.pair && !variantColors.some(p => p.id === created.pair.id)) variantColors.push(created.pair);
+          if (created.variant && created.color) {
+            const key = `${created.variant.id}|${created.color.id}`;
+            draftQuantities.set(key, '1');
+            if (wsPrice) draftPrices.set(key, wsPrice);
+          }
+          syncProcurementDatalists();
+          ['proc-family-code', 'proc-family-name', 'proc-variant-code', 'proc-variant-name', 'proc-color-code', 'proc-color-name', 'proc-ws-price'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+          });
+          document.getElementById('inline-procurement-form').style.display = 'none';
+          renderCreateModalItems();
+          showToast('Đã tạo cấu hình chờ nhập nhà máy và thêm vào phiếu đặt xe.', 'success');
+        }
+      } catch (err) {
+        const msg = window.pmfApi.formatApiError(err);
+        if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+        showToast(msg, 'error', 'Không tạo được cấu hình');
+      } finally {
+        this.disabled = false;
+      }
+    });
+
+    const catalogModal = document.getElementById('modal-catalog-lifecycle');
+    function statusBadgeHtml(st) {
+      if (st === 'discontinued') return '<span class="pmf-badge badge-huy">Ngừng nhập mới</span>';
+      if (st === 'procurement_only') return '<span class="pmf-badge badge-dang-giu">Chờ nhập (đặt nhà máy)</span>';
+      return '<span class="pmf-badge badge-ok">Đang kinh doanh</span>';
+    }
+    function renderCatalogLifecycleTable() {
+      const tbodyEl = document.getElementById('catalog-lifecycle-tbody');
+      if (!tbodyEl) return;
+      const level = document.getElementById('catalog-lifecycle-level')?.value || 'variants';
+      const q = (document.getElementById('catalog-lifecycle-search')?.value || '').trim().toLowerCase();
+      let rows = [];
+      if (level === 'models') {
+        rows = catalogModels.map(m => ({
+          kind: 'model',
+          id: m.id,
+          code: m.code || '—',
+          name: m.name || '—',
+          status: m.catalogStatus || (m.isActive === false ? 'discontinued' : 'active'),
+        }));
+      } else if (level === 'pairs') {
+        rows = variantColors.map(vc => {
+          const v = catalogVariants.find(x => x.id === vc.variantId);
+          const m = v ? catalogModels.find(x => x.id === v.modelId) : null;
+          const c = catalogColors.find(x => x.id === vc.colorId);
+          return {
+            kind: 'pair',
+            id: vc.id,
+            code: `${v?.modelCode || ''} / ${c?.code || ''}`,
+            name: `${m?.name || ''} — ${v?.name || vc.variantId} (${c?.name || vc.colorId})`,
+            status: vc.catalogStatus || (vc.isActive === false ? 'discontinued' : 'active'),
+          };
+        });
+      } else {
+        rows = catalogVariants.map(v => {
+          const m = catalogModels.find(x => x.id === v.modelId);
+          return {
+            kind: 'variant',
+            id: v.id,
+            code: v.modelCode || '—',
+            name: `${m?.name || ''} — ${v.name || '—'}`,
+            status: v.catalogStatus || (v.isActive === false ? 'discontinued' : 'active'),
+          };
+        });
+      }
+      if (q) {
+        rows = rows.filter(r => r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q));
+      }
+      if (!rows.length) {
+        tbodyEl.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 1rem;">Không có mục danh mục phù hợp.</td></tr>';
+        return;
+      }
+      tbodyEl.innerHTML = rows.map(r => {
+        const nextStatus = r.status === 'discontinued' ? 'active' : 'discontinued';
+        const btnLabel = r.status === 'discontinued' ? 'Kích hoạt lại' : 'Ngừng nhập mới';
+        return `
+          <tr>
+            <td data-label="Mã"><strong>${escapeHtml(r.code)}</strong></td>
+            <td data-label="Tên">${escapeHtml(r.name)}</td>
+            <td data-label="Trạng thái">${statusBadgeHtml(r.status)}</td>
+            <td data-label="Thao tác" style="text-align: right;">
+              <button type="button" class="btn ${r.status === 'discontinued' ? 'btn-primary' : 'btn-outline'} btn-toggle-catalog-status" data-kind="${escapeHtml(r.kind)}" data-id="${escapeHtml(r.id)}" data-next="${escapeHtml(nextStatus)}" style="min-height: 44px; font-size: 0.825rem;">${btnLabel}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      tbodyEl.querySelectorAll('.btn-toggle-catalog-status').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          const kind = this.getAttribute('data-kind');
+          const id = this.getAttribute('data-id');
+          const next = this.getAttribute('data-next');
+          this.disabled = true;
+          try {
+            if (kind === 'model') {
+              const cur = await window.pmfApi.getVehicleModel(id);
+              await window.pmfApi.updateVehicleModel(id, { catalogStatus: next }, cur.etag);
+            } else if (kind === 'pair') {
+              const cur = await window.pmfApi.getVariantColor(id);
+              await window.pmfApi.updateVariantColor(id, { catalogStatus: next }, cur.etag);
+            } else {
+              const cur = await window.pmfApi.getVehicleVariant(id);
+              await window.pmfApi.updateVehicleVariant(id, { catalogStatus: next }, cur.etag);
+            }
+            showToast(next === 'discontinued' ? 'Đã chuyển cấu hình sang Ngừng nhập mới.' : 'Đã kích hoạt lại cấu hình.', 'success');
+            await loadFordOrders(true);
+            renderCatalogLifecycleTable();
+          } catch (err) {
+            showToast(window.pmfApi.formatApiError(err), 'error', 'Không cập nhật được danh mục');
+          } finally {
+            this.disabled = false;
+          }
+        });
+      });
+    }
+    document.getElementById('btn-open-catalog-lifecycle')?.addEventListener('click', async () => {
+      if (!isAuthenticated || !isAdmin || !catalogModal) return;
+      catalogModal.classList.add('is-open');
+      catalogModal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      await loadFordOrders(true);
+      renderCatalogLifecycleTable();
+    });
+    const closeCatalogModal = () => {
+      if (!catalogModal) return;
+      catalogModal.classList.remove('is-open');
+      catalogModal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    };
+    document.getElementById('btn-close-catalog-lifecycle')?.addEventListener('click', closeCatalogModal);
+    document.getElementById('btn-cancel-catalog-lifecycle')?.addEventListener('click', closeCatalogModal);
+    document.getElementById('catalog-lifecycle-search')?.addEventListener('input', renderCatalogLifecycleTable);
+    document.getElementById('catalog-lifecycle-level')?.addEventListener('change', renderCatalogLifecycleTable);
 
     document.getElementById('btn-close-create-modal')?.addEventListener('click', closeCreateModal);
     document.getElementById('btn-cancel-create-modal')?.addEventListener('click', closeCreateModal);
@@ -1538,6 +1930,10 @@
         }
         if (createBtn) {
           createBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+        }
+        const catalogBtn = document.getElementById('btn-open-catalog-lifecycle');
+        if (catalogBtn) {
+          catalogBtn.style.display = isAdmin ? 'inline-flex' : 'none';
         }
         if (exportBtn) {
           exportBtn.style.display = (isAdmin || isManager) ? 'inline-flex' : 'none';

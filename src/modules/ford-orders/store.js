@@ -158,9 +158,9 @@ function createFordOrderStore(db) {
          JOIN public.colors c ON c.id = vc.color_id
          WHERE vc.variant_id = $1
            AND vc.color_id = $2
-           AND vc.is_active = true
-           AND vv.is_active = true
-           AND vm.is_active = true
+           AND vc.catalog_status IN ('active', 'procurement_only')
+           AND vv.catalog_status IN ('active', 'procurement_only')
+           AND vm.catalog_status IN ('active', 'procurement_only')
            AND c.is_active = true`,
         [variantId, colorId]
       );

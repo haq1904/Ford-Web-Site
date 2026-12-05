@@ -1,5 +1,6 @@
 'use strict';
 const { ApiError, invalid } = require('../../shared/errors');
+const { lockQueue } = require('../vehicle-proposals/queue-lock');
 
 const uuid = v => typeof v==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 function requireId(v, field='id') { if (!uuid(v)) throw invalid(field,'UUID khong hop le.'); }
@@ -13,7 +14,7 @@ function holdDto(h) { return { id:h.id,vehicleId:h.vehicle_id,orderId:h.order_id
  * Lock order: order (when present), vehicle, hold. Workers do not claim rows
  * with FOR UPDATE before acquiring the parent order and vehicle locks.
  */
-function createHoldService({ db, store, authorize, executeIdempotent, recordEvent }) {
+function createHoldService({ db, store, authorize, executeIdempotent, recordEvent, onVehicleReleased }) {
   if (!db || typeof db.transaction!=='function' || !store || [authorize,executeIdempotent,recordEvent].some(x=>typeof x!=='function')) throw new TypeError('Hold dependencies required');
   async function auth(actor, action) { requireId(actor,'actor'); if(await authorize(actor,action)!==true) throw new ApiError(403,'FORBIDDEN','Khong du quyen.'); }
   async function expireOne(holdId) {
@@ -21,6 +22,7 @@ function createHoldService({ db, store, authorize, executeIdempotent, recordEven
     return db.transaction(async client => {
       const ref=await store.reference(client,holdId);
       if(!ref) return false;
+      if(ref.variant_id && ref.color_id) await lockQueue(client,ref.variant_id,ref.color_id);
       const order=ref.order_id ? await store.lockOrder(client,ref.order_id) : null;
       if(ref.order_id && !order) return false;
       if(!await store.lockVehicle(client,ref.vehicle_id)) return false;
@@ -33,6 +35,9 @@ function createHoldService({ db, store, authorize, executeIdempotent, recordEven
       const ended=await store.endExpired(client,hold.id);
       if(!ended) throw new Error('Expired hold changed while locked');
       await recordEvent(client,{type:'vehicle_hold.expired',actor:null,entityType:'vehicle_hold',entityId:ended.id,hold:ended,orderId:hold.order_id,saleId:hold.sale_id});
+      if(typeof onVehicleReleased==='function' && ref.variant_id && ref.color_id) {
+        await onVehicleReleased(client,{variantId:ref.variant_id,colorId:ref.color_id,vehicleId:ref.vehicle_id,actor:null});
+      }
       return true;
     });
   }
@@ -78,6 +83,7 @@ function createHoldService({ db, store, authorize, executeIdempotent, recordEven
       const result=await executeIdempotent({actor,key,operation:`vehicle-holds.${holdId}.cancel`,payload:{holdId},run:async client=>{
         const ref=await store.reference(client,holdId);
         if(!ref) throw new ApiError(404,'NOT_FOUND','Khong tim thay luot giu xe.');
+        if(ref.variant_id && ref.color_id) await lockQueue(client,ref.variant_id,ref.color_id);
         // No order is modified. Lock vehicle then hold; never acquire an order
         // lock after the vehicle lock, even if another transaction attached it.
         const vehicle=await store.lockVehicle(client,ref.vehicle_id);
@@ -89,6 +95,9 @@ function createHoldService({ db, store, authorize, executeIdempotent, recordEven
         const ended=await store.endCancelled(client,holdId,actor);
         if(!ended) throw new ApiError(409,'HOLD_EXPIRED','Luot giu xe da het han hoac da thay doi.');
         await recordEvent(client,{type:'vehicle_hold.cancelled',actor,entityType:'vehicle_hold',entityId:ended.id,hold:ended,saleId:actor});
+        if(typeof onVehicleReleased==='function' && ref.variant_id && ref.color_id) {
+          await onVehicleReleased(client,{variantId:ref.variant_id,colorId:ref.color_id,vehicleId:ref.vehicle_id,actor});
+        }
         return {data:holdDto(ended)};
       }});
       await auth(actor,'cancel');

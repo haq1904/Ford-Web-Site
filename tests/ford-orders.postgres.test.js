@@ -119,7 +119,14 @@ test(
         { status: 412, code: 'VERSION_CONFLICT' }
       );
 
-      const exported = await service.exportXlsx(actor, randomUUID(), created.data.id, updated.etag);
+      await assert.rejects(
+        service.exportXlsx(actor, randomUUID(), created.data.id, updated.etag),
+        { status: 409, code: 'INVALID_TRANSITION' }
+      );
+
+      await client.query("UPDATE public.ford_order_requests SET status = 'approved' WHERE id = $1", [created.data.id]);
+      const approved = await service.get(actor, created.data.id);
+      const exported = await service.exportXlsx(actor, randomUUID(), created.data.id, approved.etag);
       assert.equal(exported.contentType, XLSX_CONTENT_TYPE);
       assert.equal(exported.buffer.toString(), 'PG-XLSX');
       assert.equal(audits.at(-1).action, 'ford_orders.export');

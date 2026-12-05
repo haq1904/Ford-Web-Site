@@ -1557,7 +1557,52 @@
       </div>
     ` : '';
 
+    const waitingQueue = summary.waitingQueue || null;
+    const activeProposal = summary.activeProposal || null;
+    let fifoStatusHtml = '';
+    if (!summary.allocation && !summary.activeHold && isOpen) {
+      if (activeProposal) {
+        const s1Ok = activeProposal.step1Status === 'approved';
+        const vinLabel = `${activeProposal.vehicleInternalCode || '—'}${activeProposal.vin ? ` · VIN ${activeProposal.vin}` : ''}`;
+        fifoStatusHtml = `
+          <div class="pmf-alert-box ${s1Ok ? 'pmf-alert-success' : 'pmf-alert-info'}" id="order-fifo-status-banner" style="margin-bottom:0.85rem;">
+            <div style="font-weight:700;margin-bottom:0.25rem;">Đề xuất giữ/khóa xe theo FIFO: ${esc(vinLabel)}</div>
+            <div style="font-size:0.825rem;">
+              ${s1Ok
+                ? 'Kế toán đã duyệt Bước 1 — chờ Admin chấp nhận phân bổ &amp; duyệt Bước 2 để cấp xe chính thức.'
+                : 'Xe phù hợp đã được khóa tạm theo thứ tự FIFO cho đơn hàng này. Cần hoàn tất ký hợp đồng, gửi duyệt và Kế toán duyệt Bước 1 trước khi Admin chấp nhận phân bổ.'}
+            </div>
+          </div>
+        `;
+      } else if (waitingQueue) {
+        if (waitingQueue.inQueue) {
+          const s1Text = waitingQueue.step1Status === 'approved'
+            ? 'Đã duyệt Bước 1'
+            : (waitingQueue.step1Status === 'pending' ? 'Chờ Kế toán duyệt Bước 1' : 'Chưa gửi duyệt đơn');
+          fifoStatusHtml = `
+            <div class="pmf-alert-box pmf-alert-info" id="order-fifo-status-banner" style="margin-bottom:0.85rem;">
+              <div style="font-weight:700;margin-bottom:0.25rem;">Hàng chờ phân bổ FIFO: Vị trí #${esc(waitingQueue.position)} / ${esc(waitingQueue.totalInQueue)}</div>
+              <div style="font-size:0.825rem;">
+                Mốc ưu tiên FIFO (<code>priority_at</code>): <strong>${esc(formatDateTime(waitingQueue.priorityAt))}</strong> &bull;
+                Tiến độ Bước 1: <strong>${esc(s1Text)}</strong>. Khi có xe phù hợp về kho, hệ thống tự động đề xuất ghép theo thứ tự FIFO.
+              </div>
+            </div>
+          `;
+        } else if (!waitingQueue.hasConfirmedDeposit) {
+          fifoStatusHtml = `
+            <div class="pmf-alert-box pmf-alert-warning" id="order-fifo-status-banner" style="margin-bottom:0.85rem;">
+              <div style="font-weight:700;margin-bottom:0.25rem;">Đơn chờ xe — Chưa vào hàng chờ FIFO</div>
+              <div style="font-size:0.825rem;">
+                Cần tạo phiếu thu Cọc (hoặc Thanh toán 100%) và được <strong>Kế toán xác nhận thu</strong> để ghi nhận mốc ưu tiên <code>priority_at</code> vào hàng chờ FIFO (hiện có ${esc(waitingQueue.totalInQueue)} đơn đang chờ cùng cấu hình).
+              </div>
+            </div>
+          `;
+        }
+      }
+    }
+
     body.innerHTML = `
+      ${fifoStatusHtml}
       ${!steps.length && isOpen ? `
         <div class="pmf-alert-box pmf-alert-info">
           Đơn hàng đang ở trạng thái nháp/chưa gửi duyệt. Hãy gắn <strong>ảnh/PDF bản cứng hợp đồng đã ký</strong> trước khi bấm <strong>Gửi duyệt đơn</strong>.
@@ -1914,6 +1959,7 @@
     }
 
     // Allocation block
+    const activeProp = summary.activeProposal || null;
     const allocHtml = `
       <div class="pmf-sub-box" style="margin-bottom:0.85rem;">
         <div style="font-weight:700;font-size:0.875rem;margin-bottom:0.35rem;">Phân bổ xe &amp; VIN hiện tại</div>
@@ -1923,7 +1969,13 @@
             VIN: <code>${esc(veh ? (veh.vin || '—') : alloc.vehicleId)}</code> &bull;
             Trạng thái: <strong>${esc(translateStatusVi(alloc.status))}</strong>
           </div>
-        ` : `<div style="font-size:0.85rem;color:var(--pmf-gray-600);">Đơn hàng chưa có phân bổ xe chính thức (Admin sẽ phân bổ tại màn hình Duyệt / Kho xe).</div>`}
+        ` : (activeProp ? `
+          <div style="font-size:0.85rem;color:var(--pmf-ford-blue);font-weight:600;">
+            Đang khóa tạm theo đề xuất FIFO: Mã nội bộ <strong>${esc(activeProp.vehicleInternalCode || '—')}</strong> &bull;
+            VIN: <code>${esc(activeProp.vin || activeProp.vehicleId)}</code>
+            (${activeProp.step1Status === 'approved' ? 'Chờ Admin chấp nhận phân bổ' : 'Chờ Kế toán duyệt Bước 1 trước khi Admin phân bổ'})
+          </div>
+        ` : `<div style="font-size:0.85rem;color:var(--pmf-gray-600);">Đơn hàng chưa có phân bổ xe chính thức (Admin sẽ phân bổ tại màn hình Duyệt / Kho xe).</div>`)}
       </div>
     `;
 

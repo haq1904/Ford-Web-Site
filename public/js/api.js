@@ -101,6 +101,19 @@
     refunded: 'Đã hoàn tiền',
     not_prepared: 'Chưa chuẩn bị bàn giao',
     missing: 'Chưa nộp',
+    following: 'Đang theo dõi',
+    quoting: 'Đang báo giá',
+    interested: 'Có nhu cầu',
+    insufficient_finance: 'Chưa đủ tài chính',
+    other: 'Khác',
+    procurement_only: 'Chờ nhập (đặt nhà máy)',
+    discontinued: 'Ngừng nhập mới',
+    existing_active: 'Cấu hình sẵn có',
+    procurement_config: 'Khớp cấu hình đặt nhà máy',
+    new_config: 'Cấu hình mới',
+    ambiguous_match: 'Cần đối chiếu mã gần giống',
+    discontinued_blocked: 'Đã ngừng kinh doanh',
+    step1_approval_required: 'Chưa duyệt Bước 1 (Kế toán)',
   };
 
   function escapeHtml(value) {
@@ -500,6 +513,11 @@
       PAYMENT_RECONCILIATION_REQUIRED: 'Cần Kế toán xác minh khoản tiền chờ trước khi hoàn.',
       NO_ELIGIBLE_ORDER: 'Không có đơn chờ phù hợp với xe này.',
       ORDER_NO_LONGER_ELIGIBLE: 'Đơn hàng không còn hợp lệ để phân bổ; xe vẫn đang được khóa.',
+      STEP1_APPROVAL_REQUIRED: 'Đơn hàng chưa được Kế toán duyệt Bước 1; xe vẫn được giữ khóa theo thứ tự FIFO.',
+      FIFO_ORDER_CHANGED: 'Thứ tự FIFO đã thay đổi; cần tải lại hàng chờ trước khi phân bổ.',
+      CATALOG_DISCONTINUED: 'Cấu hình hoặc dòng xe đã ngừng kinh doanh.',
+      AMBIGUOUS_MATCH: 'Phát hiện mã xe hoặc màu gần giống sẵn có; vui lòng đối chiếu.',
+      DISCONTINUED_BLOCKED: 'Không thể nhập xe thuộc cấu hình đã ngừng kinh doanh.',
       QUEUE_CHANGED: 'Hàng chờ hoặc cấu hình đơn vừa thay đổi, vui lòng tải lại.',
       IDEMPOTENCY_CONFLICT: 'Yêu cầu bị trùng khóa giao dịch với nội dung khác.',
       IDEMPOTENCY_IN_PROGRESS: 'Yêu cầu đang được xử lý, vui lòng chờ giây lát.',
@@ -874,6 +892,10 @@
     getColors: q => authClient.requestRaw(`/api/v1/colors${buildQuery(q)}`),
     getVariantColors: q => authClient.requestRaw(`/api/v1/variant-colors${buildQuery(q)}`),
     getVariantColor: id => authClient.requestRaw(`/api/v1/variant-colors/${encodeURIComponent(id)}`),
+    updateVariantColor: (id, body, ifMatch) =>
+      authClient.requestRaw(`/api/v1/variant-colors/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
+    createProcurementConfig: body =>
+      authClient.requestRaw('/api/v1/vehicle-catalog/procurement-configs', { method: 'POST', body }),
     previewDealerVehicleImport: body => authClient.requestRaw('/api/v1/dealer-vehicle-imports/preview',{method:'POST',body}),
     getDealerVehicleImport: id => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}`),
     updateDealerVehicleImport: (id,rows,ifMatch) => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}/rows`,{method:'PUT',body:{rows},ifMatch}),

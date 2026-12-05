@@ -35,10 +35,31 @@ test('proposal updates reject stale ETag and require rejection reason',async()=>
  await assert.rejects(f.service.reject(actor,key,proposalId,row.etag,' '),{status:422});
  assert.equal((await f.service.reject(actor,key,proposalId,row.etag,'Ly do')).data.status,'rejected');
 });
-test('queue query uses confirmation time and deterministic order, not request creation time',async()=>{
+test('queue query includes confirmed-payment orders before Step 1 and sorts by min(decided_at)',async()=>{
  let query;const store=createProposalStore({query:async(sql,args)=>{query={sql,args};return {rows:[]}}});
  await store.queue('variant','color',20,0);
- assert.match(query.sql,/min\(c\.decided_at\)/);assert.match(query.sql,/ORDER BY priority_at,o\.id/);assert.match(query.sql,/accounting\.status='approved'/);assert.deepEqual(query.args,['variant','color',null,20,0]);
+ assert.match(query.sql,/min\(c\.decided_at\)/);assert.match(query.sql,/ORDER BY priority_at,o\.id/);assert.match(query.sql,/LEFT JOIN public\.order_approval_steps accounting/);assert.match(query.sql,/ready_for_allocation/);assert.deepEqual(query.args,['variant','color',null,20,0]);
+});
+test('approve blocks allocation with 422 STEP1_APPROVAL_REQUIRED when Step 1 pending and 409 FIFO_ORDER_CHANGED on jump attempt',async()=>{
+ const f=setup();
+ const initial=await f.service.create(actor,key,vehicleId);
+ f.store.eligible=async()=>({id:orderId,step1_status:'pending',ready_for_allocation:false});
+ await assert.rejects(f.service.approve(actor,key,proposalId,initial.etag),e=>e.status===422&&e.code==='STEP1_APPROVAL_REQUIRED');
+ assert.equal(f.allocation,null);
+ f.store.candidate=async()=>({id:target});
+ f.store.eligible=async()=>({id:orderId,step1_status:'approved',ready_for_allocation:true});
+ await assert.rejects(f.service.approve(actor,key,proposalId,initial.etag),e=>e.status===409&&e.code==='FIFO_ORDER_CHANGED');
+});
+test('rejected exception cancels stale proposal and reconciles config when original FIFO order is no longer eligible',async()=>{
+ const f=setup();
+ const initial=await f.service.create(actor,key,vehicleId);
+ const req=await f.service.requestException(actor,key,proposalId,initial.etag,target,'Ly do');
+ let reconciled=false;
+ f.store.findAvailableVehicles=async()=>{reconciled=true;return []};
+ f.store.eligible=async()=>null;
+ const res=await f.service.decideException(actor,key,proposalId,exceptionId,req.etag,'rejected','Khong dong y');
+ assert.equal(res.data.proposal.status,'cancelled');
+ assert.equal(reconciled,true);
 });
 test('proposal creation takes queue lock before selecting candidate and locking rows',async()=>{
  const f=setup(), calls=[];

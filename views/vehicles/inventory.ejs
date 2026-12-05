@@ -2581,12 +2581,17 @@
         }
 
         const actions = [];
+        const effCode = p.effectiveOrderCode || ((p.exceptionStatus === 'approved' && p.targetOrderCode) ? p.targetOrderCode : (p.orderCode || p.orderId));
+        const step1Blocked = p.status === 'pending' && (p.blockerCode === 'STEP1_APPROVAL_REQUIRED' || p.readyForAllocation === false || (p.step1Status && p.step1Status !== 'approved'));
+        const s1Label = p.step1Status === 'approved' ? 'Đã duyệt Bước 1' : (p.step1Status === 'pending' ? 'Chờ Kế toán duyệt B1' : (p.step1Status ? 'Chưa gửi duyệt' : ''));
         if (isAdmin && p.status === 'pending') {
-          const approveTargetNote = (p.exceptionStatus === 'approved' && p.targetOrderCode)
-            ? `Phân bổ cho đơn ngoại lệ ${p.targetOrderCode} & duyệt bước 2`
-            : 'Phân bổ FIFO & duyệt bước 2';
+          const approveTargetNote = step1Blocked
+            ? 'Đơn hàng chưa được Kế toán duyệt Bước 1; xe vẫn được giữ khóa theo thứ tự FIFO.'
+            : ((p.exceptionStatus === 'approved' && p.targetOrderCode)
+              ? `Phân bổ cho đơn ngoại lệ ${p.targetOrderCode} & duyệt bước 2`
+              : 'Phân bổ FIFO & duyệt bước 2');
           actions.push(`
-            <button type="button" class="btn btn-primary btn-proposal-approve" data-id="${escapeHtml(p.id)}" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.8rem;" title="${escapeHtml(approveTargetNote)}">
+            <button type="button" class="btn btn-primary btn-proposal-approve" data-id="${escapeHtml(p.id)}" ${step1Blocked ? 'disabled' : ''} style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.8rem;" title="${escapeHtml(approveTargetNote)}">
               Duyệt phân bổ
             </button>
           `);
@@ -2601,6 +2606,9 @@
                 Xin ngoại lệ
               </button>
             `);
+          }
+          if (step1Blocked) {
+            actions.push(`<div style="width:100%;font-size:0.74rem;color:var(--pmf-warning);font-weight:600;">Cần Kế toán duyệt Bước 1 trước khi phân bổ.</div>`);
           }
         }
         if (isManager && p.status === 'exception_pending' && p.exceptionId) {
@@ -2624,11 +2632,13 @@
               <div style="font-size: 0.75rem; color: var(--pmf-gray-500);">${escapeHtml(variant ? variant.name : '')}${color ? ` · ${escapeHtml(color.name)}` : ''}</div>
             </td>
             <td data-label="Đơn Chờ FIFO">
-              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; color: var(--pmf-ford-midnight);">${escapeHtml(p.orderCode || p.orderId)}</strong>
-              ${p.exceptionStatus === 'approved' && p.targetOrderCode
-                ? `<div style="font-size: 0.75rem; color: var(--pmf-success); font-weight: 600; margin-top: 0.2rem;">Đơn đích đã duyệt ngoại lệ: ${escapeHtml(p.targetOrderCode)}</div>`
+              <strong style="font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; color: var(--pmf-ford-midnight);">${escapeHtml(effCode)}</strong>
+              ${p.exceptionStatus === 'approved' && effCode !== (p.orderCode || p.orderId)
+                ? `<div style="font-size: 0.75rem; color: var(--pmf-success); font-weight: 600; margin-top: 0.2rem;">Ngoại lệ từ FIFO gốc: ${escapeHtml(p.orderCode || p.orderId)}</div>`
                 : ''
               }
+              ${p.priorityAt && window.pmfApi?.formatDateVi ? `<div style="font-size: 0.72rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">FIFO: ${escapeHtml(window.pmfApi.formatDateVi(p.priorityAt, true))}</div>` : ''}
+              ${s1Label ? `<div style="margin-top: 0.2rem;"><span class="pmf-badge ${p.step1Status === 'approved' ? 'badge-ok' : 'badge-cho-duyet'}" style="font-size: 0.7rem;">${escapeHtml(s1Label)}</span></div>` : ''}
             </td>
             <td data-label="Trạng Thái">
               <span class="pmf-badge ${escapeHtml(st.class)}">${escapeHtml(st.label)}</span>
@@ -2656,9 +2666,7 @@
           try {
             const etag = await fetchFreshProposalEtag(p.id, p.etag);
             await window.pmfApi.approveVehicleProposal(p.id, etag);
-            const targetNote = (p.exceptionStatus === 'approved' && p.targetOrderCode)
-              ? `cho đơn ngoại lệ ${p.targetOrderCode}`
-              : `cho đơn ${p.orderCode || p.orderId}`;
+            const targetNote = `cho đơn ${p.effectiveOrderCode || ((p.exceptionStatus === 'approved' && p.targetOrderCode) ? p.targetOrderCode : (p.orderCode || p.orderId))}`;
             showToast(`Đã duyệt phân bổ xe ${targetNote} và tự động duyệt bước 2 (Admin)!`, 'success');
             await Promise.all([loadVehicleProposals(), loadApiVehicles()]);
           } catch (err) {

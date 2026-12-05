@@ -3,7 +3,7 @@
 function createHoldStore(db) {
   return {
     async reference(client, holdId) {
-      return (await client.query('SELECT id,vehicle_id,order_id FROM public.vehicle_holds WHERE id=$1', [holdId])).rows[0] || null;
+      return (await client.query('SELECT h.id,h.vehicle_id,h.order_id,v.variant_id,v.color_id FROM public.vehicle_holds h JOIN public.vehicles v ON v.id=h.vehicle_id WHERE h.id=$1', [holdId])).rows[0] || null;
     },
     async openForVehicle(client, vehicleId) {
       return (await client.query('SELECT id,vehicle_id,order_id FROM public.vehicle_holds WHERE vehicle_id=$1 AND ended_at IS NULL', [vehicleId])).rows[0] || null;

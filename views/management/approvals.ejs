@@ -887,11 +887,15 @@
             const code = pick(row, ['order_code', 'orderCode'], oid.slice(0, 8));
             const priorityAt = pick(row, ['priority_at', 'priorityAt'], '');
             const cust = pick(row, ['customer_name', 'customerName'], '');
+            const s1 = pick(row, ['step1_status', 'step1Status'], 'not_submitted');
+            const s1Label = s1 === 'approved' ? 'Đã duyệt B1' : (s1 === 'pending' ? 'Chờ Kế toán duyệt B1' : 'Chưa gửi duyệt');
+            const s1Class = s1 === 'approved' ? 'badge-ok' : (s1 === 'pending' ? 'badge-cho-duyet' : 'badge-dang-giu');
             return `
-              <div style="padding: 0.5rem 0; border-bottom: 1px solid var(--pmf-gray-100); display: flex; justify-content: space-between; gap: 0.75rem; align-items: center;">
+              <div style="padding: 0.5rem 0; border-bottom: 1px solid var(--pmf-gray-100); display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
                 <div>
                   <strong>#${idx + 1}</strong> &bull; <a href="/orders/${encodeURIComponent(oid)}" style="color: var(--pmf-ford-blue); font-weight: 700;">${esc(code)}</a>
                   ${cust ? `<span style="color: var(--pmf-gray-600);"> (${esc(cust)})</span>` : ''}
+                  <span class="pmf-badge ${s1Class}" style="font-size: 0.7rem; margin-left: 0.35rem;">${esc(s1Label)}</span>
                 </div>
                 <div style="font-size: 0.78rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">
                   Priority: ${esc(formatDateVi(priorityAt, true))}
@@ -1012,14 +1016,28 @@
         const targetOrderCode = pick(p, ['targetOrderCode', 'target_order_code'], targetOrderId ? targetOrderId.slice(0, 8) : '');
         const excStatus = pick(p, ['exceptionStatus', 'exception_status'], '');
         const excReason = pick(p, ['exceptionReason', 'exception_reason'], '');
+        const effectiveOrderId = pick(p, ['effectiveOrderId', 'effective_order_id'], excStatus === 'approved' && targetOrderId ? targetOrderId : orderId);
+        const effectiveOrderCode = pick(p, ['effectiveOrderCode', 'effective_order_code'], excStatus === 'approved' && targetOrderCode ? targetOrderCode : orderCode);
+        const step1Status = pick(p, ['step1Status', 'step1_status'], '');
+        const readyForAllocation = pick(p, ['readyForAllocation', 'ready_for_allocation'], null);
+        const blockerCode = pick(p, ['blockerCode', 'blocker_code'], '');
+        const priorityAt = pick(p, ['priorityAt', 'priority_at'], '');
+        const step1Blocked = status === 'pending' && (blockerCode === 'STEP1_APPROVAL_REQUIRED' || readyForAllocation === false || (step1Status && step1Status !== 'approved'));
+        const step1Label = step1Status === 'approved' ? 'Đã duyệt Bước 1' : (step1Status === 'pending' ? 'Chờ Kế toán duyệt Bước 1' : (step1Status ? 'Chưa gửi duyệt' : ''));
+        const step1Badge = step1Label
+          ? `<div style="margin-top: 0.25rem;"><span class="pmf-badge ${step1Status === 'approved' ? 'badge-ok' : 'badge-cho-duyet'}" style="font-size: 0.7rem;">${esc(step1Label)}</span></div>`
+          : '';
         const variantId = pick(p, ['variantId', 'variant_id'], '');
         const colorId = pick(p, ['colorId', 'color_id'], '');
 
         let statusBadge = `<span class="pmf-badge badge-cho-duyet">${esc(status)}</span>`;
-        if (status === 'pending') statusBadge = '<span class="pmf-badge badge-cho-duyet">Chờ Admin xử lý</span>';
+        if (status === 'pending') statusBadge = step1Blocked
+          ? '<span class="pmf-badge badge-cho-duyet">Khóa xe chờ Kế toán B1</span>'
+          : '<span class="pmf-badge badge-cho-duyet">Chờ Admin xử lý</span>';
         else if (status === 'exception_pending') statusBadge = '<span class="pmf-badge badge-cho-coc">Chờ GĐ duyệt ngoại lệ</span>';
         else if (status === 'approved') statusBadge = '<span class="pmf-badge badge-ok">Admin đã phân bổ</span>';
         else if (status === 'rejected') statusBadge = '<span class="pmf-badge badge-huy">Đã từ chối</span>';
+        else if (status === 'cancelled') statusBadge = '<span class="pmf-badge badge-huy">Đã hủy đề xuất</span>';
 
         const excInfo = (excId || targetOrderCode || excReason)
           ? `
@@ -1033,11 +1051,17 @@
 
         let actionsHtml = `<button type="button" class="btn btn-outline btn-prop-fifo" data-variant="${esc(variantId)}" data-color="${esc(colorId)}" style="min-height: 44px; font-size: 0.78rem;">Xem FIFO</button>`;
         if (status === 'pending' && isAdmin) {
+          const approveTooltip = step1Blocked
+            ? 'Đơn hàng chưa được Kế toán duyệt Bước 1; xe vẫn được giữ khóa theo thứ tự FIFO.'
+            : `Chấp nhận phân bổ xe cho đơn ${effectiveOrderCode} & hoàn tất Bước 2`;
           actionsHtml += `
-            <button type="button" class="btn btn-primary btn-prop-approve" data-id="${esc(pid)}" style="min-height: 44px; font-size: 0.78rem;">Chấp nhận đề xuất (Phân bổ &amp; Duyệt Admin)</button>
+            <button type="button" class="btn btn-primary btn-prop-approve" data-id="${esc(pid)}" ${step1Blocked ? 'disabled' : ''} title="${esc(approveTooltip)}" style="min-height: 44px; font-size: 0.78rem;">Chấp nhận đề xuất (Phân bổ &amp; Duyệt Admin)</button>
             <button type="button" class="btn btn-outline btn-prop-reject" data-id="${esc(pid)}" style="min-height: 44px; font-size: 0.78rem; color: var(--pmf-error); border-color: var(--pmf-error-border);">Từ chối đề xuất bình thường</button>
             <button type="button" class="btn btn-outline btn-prop-exception" data-id="${esc(pid)}" style="min-height: 44px; font-size: 0.78rem;">Xin ngoại lệ ngoài thứ tự</button>
           `;
+          if (step1Blocked) {
+            actionsHtml += `<div style="width: 100%; text-align: right; font-size: 0.75rem; color: var(--pmf-warning); font-weight: 600;">Cần Kế toán duyệt Bước 1 trước khi phân bổ (xe vẫn đang giữ khóa).</div>`;
+          }
         } else if (status === 'exception_pending' && isManager && excId) {
           actionsHtml += `
             <button type="button" class="btn btn-primary btn-exc-approve" data-id="${esc(pid)}" style="min-height: 44px; font-size: 0.78rem;">Duyệt ngoại lệ</button>
@@ -1052,7 +1076,10 @@
             <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-variant-numeric: tabular-nums;">${esc(vin)}</div>
           </td>
           <td data-label="Đơn FIFO" style="font-weight: 700; font-family: var(--pmf-font-display);">
-            <a href="/orders/${encodeURIComponent(orderId)}" style="color: var(--pmf-ford-blue); text-decoration: underline;">${esc(orderCode)}</a>
+            <a href="/orders/${encodeURIComponent(effectiveOrderId)}" style="color: var(--pmf-ford-blue); text-decoration: underline;">${esc(effectiveOrderCode)}</a>
+            ${excStatus === 'approved' && effectiveOrderCode !== orderCode ? `<div style="font-size: 0.72rem; color: var(--pmf-gray-500); font-weight: 500;">Đơn FIFO gốc: ${esc(orderCode)}</div>` : ''}
+            ${priorityAt ? `<div style="font-size: 0.72rem; color: var(--pmf-gray-500); font-weight: 500; font-variant-numeric: tabular-nums;">FIFO: ${esc(formatDateVi(priorityAt, true))}</div>` : ''}
+            ${step1Badge}
           </td>
           <td data-label="Ngoại Lệ">${excInfo}</td>
           <td data-label="Trạng Thái">${statusBadge}</td>
@@ -1072,7 +1099,9 @@
         btn.addEventListener('click', () => {
           const p = state.data.proposals.find(x => pick(x, ['id'], '') === btn.getAttribute('data-id'));
           if (!p) return;
-          const orderCode = pick(p, ['orderCode', 'order_code'], '');
+          const excStatus = pick(p, ['exceptionStatus', 'exception_status'], '');
+          const targetCode = pick(p, ['targetOrderCode', 'target_order_code'], '');
+          const orderCode = pick(p, ['effectiveOrderCode', 'effective_order_code'], '') || (excStatus === 'approved' && targetCode ? targetCode : pick(p, ['orderCode', 'order_code'], ''));
           const vCode = pick(p, ['vehicleInternalCode', 'vehicle_internal_code'], '');
           const etag = pick(p, ['etag'], '');
           window.pmfModal({

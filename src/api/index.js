@@ -144,10 +144,20 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     notificationStream,
     overrides,
   });
+  let proposalServiceRef = null;
+  const reconcileConfig = (client, { variantId, colorId, actor = null }) =>
+    proposalServiceRef ? proposalServiceRef.reconcileForConfig(client, { variantId, colorId, actor }) : [];
+  const reconcileOrderConfig = async (client, orderId, actor = null) => {
+    if (!proposalServiceRef) return [];
+    const row = (await client.query('SELECT variant_id,color_id FROM public.sales_orders WHERE id=$1', [orderId])).rows[0];
+    if (!row) return [];
+    return proposalServiceRef.reconcileForConfig(client, { variantId: row.variant_id, colorId: row.color_id, actor });
+  };
   const holdService = createHoldService({
     db, store: createHoldStore(db), executeIdempotent: adapters.executeIdempotent,
     recordEvent: adapters.recordEvents,
     authorize: async actor => (await policies.ctxLoader.forActor(actor)).roleSet.has('sale'),
+    onVehicleReleased: (client, ctx) => reconcileConfig(client, ctx),
   });
   const holdRouter = createHoldRouter({ service: holdService, authenticate, verifyCsrf });
   const approvalHooks = createApprovalHooks();
@@ -155,6 +165,12 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     store: createOrderApprovalStore(db), ...approvalHooks,
     beforeSubmit: async (client, context) => { await assertCurrentSignedContract(client, context.order); return approvalHooks.beforeSubmit(client, context); },
     beforeApprove: async (client, context) => { if (context.stepNo === 1) await assertCurrentSignedContract(client, context.order); return approvalHooks.beforeApprove(client, context); },
+    onAfterSubmit: (client, { actor, order }) => reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor }),
+    onAfterDecision: async (client, { actor, order, stepNo, decision }) => {
+      if (decision === 'reject' || stepNo === 1) {
+        await reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor });
+      }
+    },
     executeIdempotent: adapters.executeIdempotent, recordEvent: adapters.recordEvents,
     assertOrderVersion: policies.handovers.assertOrderVersion,
     authorizeAction: async (actor, action, step) => {
@@ -180,6 +196,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   const deletionService = createOrderDeletionService({ store: createOrderDeletionStore(db),
     executeIdempotent: adapters.executeIdempotent, recordEvents: adapters.recordEvents,
     assertOrderVersion: policies.handovers.assertOrderVersion, releaseClaims: approvalHooks.beforeReject,
+    onOrderDeleted: (client, { actor, order }) => reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor }),
     authorize: async (actor, action, order) => {
       const roles = (await policies.ctxLoader.forActor(actor)).roleSet;
       if (action === 'listQueue') return roles.has('manager') ? 'all' : (roles.has('sale') ? 'own' : false);
@@ -218,6 +235,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       if (['queue','read'].includes(action)) return roles.has('admin') || roles.has('manager');
       return roles.has('admin');
     } });
+  proposalServiceRef = proposalService;
   const proposalRouter = createProposalRouter({ service: proposalService, authenticate, verifyCsrf });
 
   // 1. Accounts (requires separate user.manage permission; path-guarded so authorize doesn't block sibling modules)
@@ -254,7 +272,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     verifyCsrf,
   });
   const catalogRouter = createCatalogRouter({
-    service: createCatalogService({ store: createCatalogStore(db) }),
+    service: createCatalogService({ store: createCatalogStore(db, adapters.recordAudit) }),
     authenticate,
     authorizeRead: policies.catalog.authorizeRead,
     authorizeWrite: policies.catalog.authorizeWrite,
@@ -367,6 +385,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       recordEvent: adapters.recordEvents,
       canViewEvidence: policies.payments.canViewEvidence,
       applyDisbursement: policies.payments.applyDisbursement,
+      onPaymentConfirmed: (client, { orderId, actor }) => reconcileOrderConfig(client, orderId, actor),
     }),
     authenticate,
     verifyCsrf,
@@ -387,6 +406,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       invoiceTransition: policies.finance.invoiceTransition,
       loanTransition: policies.finance.loanTransition,
       beforeLoanRejected,
+      onAfterLoanRejected: (client, { actor, order }) => reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor }),
     }),
     authenticate,
     verifyCsrf,

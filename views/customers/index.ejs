@@ -128,11 +128,14 @@
           <option value="COMPANY">Khách hàng Doanh nghiệp</option>
         </select>
 
-        <select id="cust-filter-status" class="pmf-filter-select" aria-label="Lọc theo trạng thái">
+        <select id="cust-filter-status" class="pmf-filter-select" aria-label="Lọc theo trạng thái chăm sóc" style="min-height: 44px; font-size: 16px;">
           <option value="">Tất cả trạng thái</option>
-          <option value="ACTIVE_DEAL">Đang có cơ hội mở</option>
-          <option value="PROSPECT">Khách tiềm năng</option>
-          <option value="CLOSED_WON">Đã bàn giao xe</option>
+          <option value="following">Đang theo dõi</option>
+          <option value="quoting">Đang báo giá</option>
+          <option value="interested">Có nhu cầu</option>
+          <option value="insufficient_finance">Chưa đủ tài chính</option>
+          <option value="other">Khác</option>
+          <option value="unset">Chưa cập nhật</option>
         </select>
       </div>
 
@@ -149,12 +152,12 @@
       <table class="pmf-table-card" id="customers-table">
         <thead>
           <tr>
-            <th style="width: 220px;">Tên Khách Hàng / Đơn Vị</th>
-            <th style="width: 140px;">Loại Khách</th>
-            <th style="width: 150px;">Số Điện Thoại</th>
+            <th style="width: 210px;">Tên Khách Hàng / Đơn Vị</th>
+            <th style="width: 120px;">Loại Khách</th>
+            <th style="width: 140px;">Số Điện Thoại</th>
             <th>Địa Chỉ Liên Hệ</th>
-            <th style="width: 150px;">Nhân Viên Phụ Trách</th>
-            <th style="width: 130px; text-align: center;">Trạng Thái</th>
+            <th style="width: 140px;">Nhân Viên Phụ Trách</th>
+            <th style="min-width: 240px;">Trạng Thái Chăm Sóc</th>
             <th style="width: 150px; text-align: center;">Thao Tác</th>
           </tr>
         </thead>
@@ -169,6 +172,13 @@
           </tr>
         </tbody>
       </table>
+    </div>
+    <div id="cust-pagination-bar" style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem;">
+      <span id="cust-pagination-info" style="font-size: 0.85rem; color: var(--pmf-gray-600);">Hiển thị 0 khách hàng</span>
+      <div style="display: flex; gap: 0.5rem;">
+        <button type="button" id="btn-cust-prev" class="btn btn-outline" style="min-height: 44px;" disabled>Trang trước</button>
+        <button type="button" id="btn-cust-next" class="btn btn-outline" style="min-height: 44px;" disabled>Trang sau</button>
+      </div>
     </div>
   </main>
 </div>
@@ -250,6 +260,24 @@
         <input type="text" id="new-cust-address" class="pmf-search-input" placeholder="Số nhà, đường, phường, quận..." style="width: 100%; padding: 0 1.1rem; font-size: 16px; min-height: 44px;">
       </div>
 
+      <div id="new-cust-care-wrap" style="display: none; flex-direction: column; gap: 0.5rem;">
+        <div>
+          <label for="new-cust-care-status" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Trạng Thái Chăm Sóc</label>
+          <select id="new-cust-care-status" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">
+            <option value="">-- Chưa cập nhật --</option>
+            <option value="following">Đang theo dõi</option>
+            <option value="quoting">Đang báo giá</option>
+            <option value="interested">Có nhu cầu</option>
+            <option value="insufficient_finance">Chưa đủ tài chính</option>
+            <option value="other">Khác (Nhập mô tả)</option>
+          </select>
+        </div>
+        <div id="new-cust-care-note-wrap" style="display: none;">
+          <label for="new-cust-care-note" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Nội Dung Trạng Thái Khác *</label>
+          <input type="text" id="new-cust-care-note" maxlength="300" class="pmf-search-input" placeholder="Nhập lý do / trạng thái chăm sóc (tối đa 300 ký tự)..." style="width: 100%; padding: 0 1.1rem; font-size: 16px; min-height: 44px;">
+        </div>
+      </div>
+
       <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: 10px; padding: 0.65rem 0.9rem; font-size: 0.825rem; color: var(--pmf-gray-600);">
         <strong>Nhân viên phụ trách:</strong> Tự động gán theo tài khoản đang đăng nhập tạo hồ sơ.
       </div>
@@ -283,6 +311,16 @@
     let currentCustomerEtag = null;
     let listError = null;
     let totalCustomersMeta = 0;
+    let currentPage = 1;
+    let totalPagesMeta = 1;
+    const rowEtags = new Map();
+    const CARE_STATUS_META = {
+      following: { label: 'Đang theo dõi', class: 'badge-ok-xe' },
+      quoting: { label: 'Đang báo giá', class: 'badge-dang-giu' },
+      interested: { label: 'Có nhu cầu', class: 'badge-ok' },
+      insufficient_finance: { label: 'Chưa đủ tài chính', class: 'badge-cho-coc' },
+      other: { label: 'Khác', class: 'badge-admin' },
+    };
 
     const tbody = document.getElementById('customers-tbody');
     const searchInput = document.getElementById('cust-search-input');
@@ -356,9 +394,35 @@
         representativeTitle: hasField('representativeTitle') ? (c.representativeTitle || '') : null,
         assignedSale: c.createdBy || '---',
         createdBy: c.createdBy || null,
-        status: 'CRM_ACTIVE',
+        careStatus: c.careStatus ?? null,
+        careStatusNote: c.careStatusNote ?? null,
+        status: c.careStatus ?? null,
         isApi: true
       };
+    }
+
+    function canSaleEditCareStatus(customer) {
+      return Boolean(
+        isAuthenticated &&
+        currentCaps &&
+        currentCaps.isSale &&
+        customer &&
+        window.pmfApi &&
+        typeof window.pmfApi.isOwner === 'function' &&
+        window.pmfApi.isOwner(customer.createdBy)
+      );
+    }
+
+    function renderCareBadgeHtml(c) {
+      const code = c.careStatus || '';
+      if (!code) {
+        return `<span class="pmf-badge badge-da-giao">Chưa cập nhật</span>`;
+      }
+      const meta = CARE_STATUS_META[code] || { label: translateStatusVi(code), class: 'badge-ok-xe' };
+      const noteLine = code === 'other' && c.careStatusNote
+        ? `<div class="cust-care-note-display" style="margin-top: 0.25rem; font-size: 0.78rem; color: var(--pmf-gray-700); word-break: break-word;">${escapeHtml(c.careStatusNote)}</div>`
+        : '';
+      return `<span class="pmf-badge ${escapeHtml(meta.class)}"><span class="pmf-badge-dot"></span>${escapeHtml(meta.label)}</span>${noteLine}`;
     }
 
     function updateKpis() {
@@ -389,24 +453,49 @@
       listError = null;
       const qVal = (searchInput?.value || '').trim();
       const typeVal = typeFilter?.value || '';
-      const query = { pageSize: 100 };
+      const careVal = statusFilter?.value || '';
+      const query = { page: currentPage, pageSize: 20 };
       if (qVal) query.q = qVal;
       if (typeVal === 'INDIVIDUAL') query.customerType = 'individual';
       if (typeVal === 'COMPANY') query.customerType = 'company';
+      if (careVal) query.careStatus = careVal;
 
       try {
         const res = await window.pmfApi.getCustomers(query);
         const rows = res?.data || [];
         totalCustomersMeta = res?.meta?.total ?? rows.length;
+        totalPagesMeta = Math.max(1, Number(res?.meta?.totalPages || 1));
+        if (currentPage > totalPagesMeta) {
+          currentPage = totalPagesMeta;
+        }
         customers = rows.map(mapApiCustomer);
+        rowEtags.clear();
       } catch (err) {
         customers = [];
         totalCustomersMeta = 0;
+        totalPagesMeta = 1;
         listError = err;
         showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể tải danh sách khách hàng');
       }
       updateKpis();
       renderTable();
+      updatePaginationBar();
+    }
+
+    function updatePaginationBar() {
+      const infoEl = document.getElementById('cust-pagination-info');
+      const prevBtn = document.getElementById('btn-cust-prev');
+      const nextBtn = document.getElementById('btn-cust-next');
+      if (!infoEl || !prevBtn || !nextBtn) return;
+      if (!isAuthenticated) {
+        infoEl.textContent = `Hiển thị ${customers.length} khách hàng (chế độ xem trước)`;
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        return;
+      }
+      infoEl.textContent = `Trang ${currentPage} / ${totalPagesMeta} • Tổng ${totalCustomersMeta} khách hàng`;
+      prevBtn.disabled = currentPage <= 1;
+      nextBtn.disabled = currentPage >= totalPagesMeta;
     }
 
     async function init() {
@@ -444,6 +533,8 @@
         if (checkDealBtn) checkDealBtn.style.display = canCheckDeal ? 'inline-flex' : 'none';
         if (openCreateBtn) openCreateBtn.style.display = canWriteCustomers ? 'inline-flex' : 'none';
         if (createOrderFooterBtn) createOrderFooterBtn.style.display = canCreateOrder ? 'inline-flex' : 'none';
+        const newCareWrap = document.getElementById('new-cust-care-wrap');
+        if (newCareWrap) newCareWrap.style.display = currentCaps.isSale ? 'flex' : 'none';
 
         await loadCustomers();
         return;
@@ -483,7 +574,7 @@
       const typeVal = typeFilter?.value || '';
       const statusVal = statusFilter?.value || '';
 
-      const filtered = customers.filter(c => {
+      const filtered = isAuthenticated ? customers : customers.filter(c => {
         if (q) {
           const matchName = (c.name || '').toLowerCase().includes(q);
           const matchPhone = (c.phone || '').toLowerCase().includes(q);
@@ -495,7 +586,7 @@
           }
         }
         if (typeVal && c.type !== typeVal) return false;
-        if (!isAuthenticated && statusVal && c.status !== statusVal) return false;
+        if (statusVal && (c.careStatus || c.status) !== statusVal) return false;
         return true;
       });
 
@@ -512,13 +603,35 @@
 
       tbody.innerHTML = filtered.map(c => {
         const isCompany = c.type === 'COMPANY';
-        const st = STATUS_MAP[c.status] || { label: translateStatusVi(c.status), class: 'badge-ok' };
         const idNumDisplay = isCompany
           ? (c.taxCode === null ? 'Ẩn theo quyền' : (c.taxCode || '---'))
           : (c.idCard === null ? 'Ẩn theo quyền' : (c.idCard || '---'));
         const phoneDisplay = c.phone === null ? 'Ẩn theo quyền' : (c.phone || '---');
         const emailDisplay = c.email === null ? '' : (c.email || '');
         const addressDisplay = c.address === null ? 'Ẩn theo quyền' : (c.address || (isAuthenticated ? 'Chưa cập nhật' : 'Quận 7, TP.HCM'));
+        const canEditCare = canSaleEditCareStatus(c);
+        const careCellHtml = canEditCare
+          ? `
+            <div class="cust-inline-care" data-id="${escapeHtml(c.id)}" style="display: flex; flex-direction: column; gap: 0.4rem; align-items: stretch;">
+              <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                <select class="pmf-filter-select cust-inline-care-select" data-id="${escapeHtml(c.id)}" aria-label="Trạng thái chăm sóc khách ${escapeHtml(c.name)}" style="min-height: 44px; font-size: 16px; flex: 1; min-width: 145px;">
+                  <option value="" ${!c.careStatus ? 'selected' : ''}>Chưa cập nhật</option>
+                  <option value="following" ${c.careStatus === 'following' ? 'selected' : ''}>Đang theo dõi</option>
+                  <option value="quoting" ${c.careStatus === 'quoting' ? 'selected' : ''}>Đang báo giá</option>
+                  <option value="interested" ${c.careStatus === 'interested' ? 'selected' : ''}>Có nhu cầu</option>
+                  <option value="insufficient_finance" ${c.careStatus === 'insufficient_finance' ? 'selected' : ''}>Chưa đủ tài chính</option>
+                  <option value="other" ${c.careStatus === 'other' ? 'selected' : ''}>Khác</option>
+                </select>
+                <button type="button" class="btn btn-outline cust-inline-care-save" data-id="${escapeHtml(c.id)}" style="min-height: 44px; padding: 0.35rem 0.75rem; font-size: 0.825rem;">Lưu</button>
+              </div>
+              <input type="text" class="pmf-search-input cust-inline-care-note" data-id="${escapeHtml(c.id)}" maxlength="300" value="${escapeHtml(c.careStatus === 'other' ? (c.careStatusNote || '') : '')}" placeholder="Nhập trạng thái chăm sóc khác..." style="min-height: 44px; font-size: 16px; width: 100%; padding: 0 0.75rem; ${c.careStatus === 'other' ? '' : 'display: none;'}">
+              <div class="cust-inline-care-status-msg" data-id="${escapeHtml(c.id)}" style="font-size: 0.75rem; color: var(--pmf-gray-600); display: none;"></div>
+            </div>
+          `
+          : (isAuthenticated ? renderCareBadgeHtml(c) : (() => {
+              const st = STATUS_MAP[c.status] || { label: translateStatusVi(c.status), class: 'badge-ok' };
+              return `<span class="pmf-badge ${escapeHtml(st.class)}"><span class="pmf-badge-dot"></span>${escapeHtml(st.label)}</span>`;
+            })());
 
         return `
           <tr>
@@ -555,11 +668,8 @@
               <div style="font-size: 0.725rem; color: var(--pmf-gray-500);">Tư vấn bán hàng</div>
             </td>
 
-            <td data-label="Trạng Thái" style="text-align: center;">
-              <span class="pmf-badge ${escapeHtml(st.class)}">
-                <span class="pmf-badge-dot"></span>
-                ${escapeHtml(st.label)}
-              </span>
+            <td data-label="Trạng Thái Chăm Sóc">
+              ${careCellHtml}
             </td>
 
             <td data-label="Thao Tác" style="text-align: center;">
@@ -584,6 +694,90 @@
           openDetailModal(id);
         });
       });
+
+      tbody.querySelectorAll('.cust-inline-care-select').forEach(sel => {
+        const cid = sel.getAttribute('data-id');
+        const ensureBaselineEtag = async () => {
+          if (!cid || rowEtags.has(cid) || !isAuthenticated) return;
+          try {
+            const res = await window.pmfApi.getCustomer(cid);
+            if (res?.etag) rowEtags.set(cid, res.etag);
+          } catch (_err) {}
+        };
+        sel.addEventListener('focus', ensureBaselineEtag);
+        sel.addEventListener('change', () => {
+          ensureBaselineEtag();
+          const noteInput = tbody.querySelector(`.cust-inline-care-note[data-id="${cid}"]`);
+          const msgEl = tbody.querySelector(`.cust-inline-care-status-msg[data-id="${cid}"]`);
+          if (msgEl) { msgEl.style.display = 'none'; msgEl.textContent = ''; }
+          if (noteInput) {
+            if (sel.value === 'other') {
+              noteInput.style.display = '';
+              noteInput.focus();
+            } else {
+              noteInput.style.display = 'none';
+              noteInput.value = '';
+            }
+          }
+        });
+      });
+
+      tbody.querySelectorAll('.cust-inline-care-save').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const cid = btn.getAttribute('data-id');
+          const sel = tbody.querySelector(`.cust-inline-care-select[data-id="${cid}"]`);
+          const noteInput = tbody.querySelector(`.cust-inline-care-note[data-id="${cid}"]`);
+          const msgEl = tbody.querySelector(`.cust-inline-care-status-msg[data-id="${cid}"]`);
+          if (!cid || !sel) return;
+          const nextCare = sel.value || null;
+          const nextNote = noteInput ? noteInput.value.trim() : '';
+          if (nextCare === 'other' && !nextNote) {
+            const warn = 'Vui lòng nhập nội dung khi chọn trạng thái Khác.';
+            if (msgEl) { msgEl.textContent = warn; msgEl.style.color = 'var(--pmf-error)'; msgEl.style.display = 'block'; }
+            showToast(warn, 'warning');
+            noteInput?.focus();
+            return;
+          }
+
+          btn.disabled = true;
+          const prevLabel = btn.textContent;
+          btn.textContent = 'Đang lưu...';
+          if (msgEl) { msgEl.textContent = 'Đang lưu...'; msgEl.style.color = 'var(--pmf-ford-blue)'; msgEl.style.display = 'block'; }
+
+          try {
+            let etag = rowEtags.get(cid);
+            if (!etag) {
+              const latest = await window.pmfApi.getCustomer(cid);
+              etag = latest?.etag || null;
+              if (etag) rowEtags.set(cid, etag);
+            }
+            const patch = {
+              careStatus: nextCare,
+              careStatusNote: nextCare === 'other' ? nextNote : null,
+            };
+            const updated = await window.pmfApi.updateCustomer(cid, patch, etag);
+            if (updated?.etag) rowEtags.set(cid, updated.etag);
+            if (updated?.data) {
+              const idx = customers.findIndex(x => x.id === cid);
+              if (idx >= 0) customers[idx] = mapApiCustomer(updated.data);
+            }
+            if (msgEl) { msgEl.textContent = 'Đã lưu'; msgEl.style.color = '#15803d'; msgEl.style.display = 'block'; }
+            showToast('Đã cập nhật trạng thái chăm sóc khách hàng!', 'success');
+            if (statusFilter?.value) {
+              await loadCustomers();
+            }
+          } catch (err) {
+            const msg = err?.status === 412
+              ? 'Hồ sơ khách hàng vừa thay đổi bởi phiên khác. Hãy tải lại trước khi lưu.'
+              : window.pmfApi.formatApiError(err);
+            if (msgEl) { msgEl.textContent = msg; msgEl.style.color = 'var(--pmf-error)'; msgEl.style.display = 'block'; }
+            showToast(msg, 'error', 'Không thể lưu trạng thái');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = prevLabel;
+          }
+        });
+      });
     }
 
     async function openDetailModal(id) {
@@ -606,6 +800,7 @@
 
       currentCustomer = c;
 
+      const canEditCareThisCustomer = canSaleEditCareStatus(c);
       const canEditThisCustomer = Boolean(
         isAuthenticated &&
         canWriteCustomers &&
@@ -658,6 +853,10 @@
               <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Tư Vấn Bán Hàng Phụ Trách / Người Tạo:</span>
               <strong style="color: var(--pmf-ford-blue);">${escapeHtml(c.assignedSale)}</strong>
             </div>
+            <div style="grid-column: 1 / -1;">
+              <span style="color: var(--pmf-gray-500); display: block; font-size: 0.775rem;">Trạng Thái Chăm Sóc Khách Hàng:</span>
+              <div style="margin-top: 0.25rem;">${renderCareBadgeHtml(c)}</div>
+            </div>
           </div>
         </div>
 
@@ -686,6 +885,23 @@
                 <label for="edit-cust-address" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Địa Chỉ</label>
                 <input type="text" id="edit-cust-address" class="pmf-search-input" value="${escapeHtml(c.address || '')}" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
               </div>
+              ${canEditCareThisCustomer ? `
+                <div>
+                  <label for="edit-cust-care-status" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Trạng Thái Chăm Sóc (Chỉ Sale)</label>
+                  <select id="edit-cust-care-status" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;">
+                    <option value="" ${!c.careStatus ? 'selected' : ''}>Chưa cập nhật</option>
+                    <option value="following" ${c.careStatus === 'following' ? 'selected' : ''}>Đang theo dõi</option>
+                    <option value="quoting" ${c.careStatus === 'quoting' ? 'selected' : ''}>Đang báo giá</option>
+                    <option value="interested" ${c.careStatus === 'interested' ? 'selected' : ''}>Có nhu cầu</option>
+                    <option value="insufficient_finance" ${c.careStatus === 'insufficient_finance' ? 'selected' : ''}>Chưa đủ tài chính</option>
+                    <option value="other" ${c.careStatus === 'other' ? 'selected' : ''}>Khác</option>
+                  </select>
+                </div>
+                <div id="edit-cust-care-note-wrap" style="grid-column: 1 / -1; ${c.careStatus === 'other' ? '' : 'display: none;'}">
+                  <label for="edit-cust-care-note" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Nội Dung Trạng Thái Khác *</label>
+                  <input type="text" id="edit-cust-care-note" maxlength="300" class="pmf-search-input" value="${escapeHtml(c.careStatus === 'other' ? (c.careStatusNote || '') : '')}" placeholder="Nhập mô tả chi tiết..." style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+                </div>
+              ` : ''}
             </div>
             <button type="button" id="btn-update-customer" class="btn btn-outline" style="min-height: 44px; font-size: 0.85rem;">
               Lưu Cập Nhật Hồ Sơ
@@ -708,6 +924,14 @@
           </div>
         `}
       `;
+
+      const editCareSel = document.getElementById('edit-cust-care-status');
+      const editCareNoteWrap = document.getElementById('edit-cust-care-note-wrap');
+      const editCareNoteInp = document.getElementById('edit-cust-care-note');
+      editCareSel?.addEventListener('change', () => {
+        if (editCareNoteWrap) editCareNoteWrap.style.display = editCareSel.value === 'other' ? '' : 'none';
+        if (editCareSel.value !== 'other' && editCareNoteInp) editCareNoteInp.value = '';
+      });
 
       const updateBtn = document.getElementById('btn-update-customer');
       updateBtn?.addEventListener('click', async () => {
@@ -738,6 +962,19 @@
         } else {
           if (currentCustomer.idCard !== null || nextIdNum) {
             if (nextIdNum !== (currentCustomer.idCard || '')) patchBody.identityNumber = nextIdNum || null;
+          }
+        }
+        if (canEditCareThisCustomer && editCareSel) {
+          const nextCare = editCareSel.value || null;
+          const nextCareNote = nextCare === 'other' ? (editCareNoteInp?.value.trim() || '') : null;
+          if (nextCare === 'other' && !nextCareNote) {
+            showToast('Vui lòng nhập nội dung trạng thái chăm sóc Khác.', 'warning');
+            editCareNoteInp?.focus();
+            return;
+          }
+          if (nextCare !== (currentCustomer.careStatus || null) || nextCareNote !== (currentCustomer.careStatusNote || null)) {
+            patchBody.careStatus = nextCare;
+            patchBody.careStatusNote = nextCareNote;
           }
         }
 
@@ -864,6 +1101,13 @@
       const errBanner = document.getElementById('create-cust-error-banner');
       if (errBanner) errBanner.style.display = 'none';
 
+      const newCareStatus = document.getElementById('new-cust-care-status')?.value || '';
+      const newCareNote = document.getElementById('new-cust-care-note')?.value.trim() || '';
+      if (currentCaps?.isSale && newCareStatus === 'other' && !newCareNote) {
+        showToast('Vui lòng nhập nội dung trạng thái chăm sóc Khác.', 'warning');
+        return;
+      }
+
       const payload = {
         customerType: type === 'COMPANY' ? 'company' : 'individual',
         legalName: name
@@ -875,6 +1119,10 @@
         if (type === 'COMPANY') payload.taxCode = idcard;
         else payload.identityNumber = idcard;
       }
+      if (currentCaps?.isSale && newCareStatus) {
+        payload.careStatus = newCareStatus;
+        if (newCareStatus === 'other') payload.careStatusNote = newCareNote;
+      }
 
       this.disabled = true;
       try {
@@ -885,6 +1133,9 @@
         document.getElementById('new-cust-idcard').value = '';
         document.getElementById('new-cust-email').value = '';
         document.getElementById('new-cust-address').value = '';
+        if (document.getElementById('new-cust-care-status')) document.getElementById('new-cust-care-status').value = '';
+        if (document.getElementById('new-cust-care-note')) document.getElementById('new-cust-care-note').value = '';
+        if (document.getElementById('new-cust-care-note-wrap')) document.getElementById('new-cust-care-note-wrap').style.display = 'none';
         showToast(`Đã thêm khách hàng "${name}".`, 'success');
         await loadCustomers();
       } catch (err) {
@@ -899,6 +1150,13 @@
       }
     });
 
+    document.getElementById('new-cust-care-status')?.addEventListener('change', function () {
+      const wrap = document.getElementById('new-cust-care-note-wrap');
+      const note = document.getElementById('new-cust-care-note');
+      if (wrap) wrap.style.display = this.value === 'other' ? '' : 'none';
+      if (this.value !== 'other' && note) note.value = '';
+    });
+
     let searchTimer = null;
     searchInput?.addEventListener('input', () => {
       if (!isAuthenticated) {
@@ -906,14 +1164,33 @@
         return;
       }
       clearTimeout(searchTimer);
+      currentPage = 1;
       searchTimer = setTimeout(loadCustomers, 250);
     });
     typeFilter?.addEventListener('change', () => {
+      currentPage = 1;
       if (isAuthenticated) loadCustomers();
       else renderTable();
     });
-    statusFilter?.addEventListener('change', renderTable);
+    statusFilter?.addEventListener('change', () => {
+      currentPage = 1;
+      if (isAuthenticated) loadCustomers();
+      else renderTable();
+    });
+    document.getElementById('btn-cust-prev')?.addEventListener('click', () => {
+      if (isAuthenticated && currentPage > 1) {
+        currentPage--;
+        loadCustomers();
+      }
+    });
+    document.getElementById('btn-cust-next')?.addEventListener('click', () => {
+      if (isAuthenticated && currentPage < totalPagesMeta) {
+        currentPage++;
+        loadCustomers();
+      }
+    });
     resetBtn?.addEventListener('click', async () => {
+      currentPage = 1;
       if (searchInput) searchInput.value = '';
       if (typeFilter) typeFilter.value = '';
       if (statusFilter) statusFilter.value = '';

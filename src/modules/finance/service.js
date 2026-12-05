@@ -16,7 +16,7 @@ async function invoiceDto(actor,r,view){const out={id:r.id,createdAt:r.created_a
 function meta(p,n){return {page:p.page,pageSize:p.pageSize,total:n,totalPages:Math.ceil(n/p.pageSize)};}
 
 /** Mutating callbacks run on the idempotency transaction client; authorization and policies fail closed. */
-function createFinanceService({store,authorize,authorizeOrder,verifyFile,canViewField,idempotency,recordAudit,recordEvent,invoiceInitialStatus,invoiceTransition,loanTransition,beforeLoanRejected}){
+function createFinanceService({store,authorize,authorizeOrder,verifyFile,canViewField,idempotency,recordAudit,recordEvent,invoiceInitialStatus,invoiceTransition,loanTransition,beforeLoanRejected,onAfterLoanRejected}){
  if(!store||[authorize,authorizeOrder,verifyFile,canViewField,recordAudit,recordEvent].some(f=>typeof f!=='function')||typeof idempotency?.run!=='function')throw new Error('Finance requires security, audit, event, and atomic idempotency dependencies');
  async function scope(actor,action){id(actor,'actor');const s=await authorize(actor,action);if(!['own','all'].includes(s))throw new ApiError(403,'FORBIDDEN','Khong du quyen.');return s;}
  async function check(tx,actor,action,orderId){if(await authorizeOrder(tx,actor,action,orderId)!==true)throw missing();}
@@ -44,7 +44,9 @@ function createFinanceService({store,authorize,authorizeOrder,verifyFile,canView
     }
     const changed=old?await store.updateLoan(tx,orderId,d):await store.createLoan(tx,orderId,d);
     if(!changed)throw new ApiError(412,'VERSION_CONFLICT','Ho so vay da thay doi.');
-    await events(tx,actor,d.status==='rejected'?'loan.rejected':old?'loan.updated':'loan.created',changed.id,orderId,d.status==='rejected'?d.note:null);return changed;
+    await events(tx,actor,d.status==='rejected'?'loan.rejected':old?'loan.updated':'loan.created',changed.id,orderId,d.status==='rejected'?d.note:null);
+    if(d.status==='rejected'&&typeof onAfterLoanRejected==='function'){await onAfterLoanRejected(tx,{actor,order});}
+    return changed;
    });await check(null,actor,'loan.read',orderId);return {data:await loanDto(actor,row,canViewField),etag:tag(row)};
   },
   async listRequests(actor,q){const s=await scope(actor,'invoice.read');const p=page(q,['orderId','status']);if(q.orderId!==undefined)id(q.orderId,'orderId');if(q.status!==undefined)text(q.status,'status',40);const result=await store.listRequests(actor,s,{...p,orderId:q.orderId,status:q.status});return {data:result.rows.map(reqDto),meta:meta(p,result.total)};},

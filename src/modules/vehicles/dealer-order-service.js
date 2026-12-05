@@ -7,13 +7,53 @@ const upper=x=>String(x??'').trim().toUpperCase();
 function money(value,field){const raw=String(value??'').trim();const clean=/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(raw)?raw.replace(/,/g,''):raw;return normalize(clean,field,16,true)}
 function suggested(value){const cents=BigInt(value.replace('.',''));const sum=(cents*11n+5n)/10n;if(sum>=1000000000000000000n)throw invalid('wsPrice','Giá đề xuất vượt giới hạn.');return `${sum/100n}.${String(sum%100n).padStart(2,'0')}`}
 function familyHint(s){const m=/(?:^|[^A-Z])(EVEREST|RANGER|TERRITORY|EXPLORER|TRANSIT)(?:[^A-Z]|$)/i.exec(s||'');return m?upper(m[1]):''}
+const catalogStatusOf = rec => rec?.catalog_status ?? (rec?.is_active === false ? 'discontinued' : 'active');
+const compactCode = x => upper(x).replace(/[^A-Z0-9]/g, '');
+const normText = x => String(x ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toUpperCase();
+function findNearVariantMatches(d, catalog) {
+ const cc = compactCode(d.variantCode);
+ const nn = normText(d.variantName);
+ const out = [];
+ for (const v of catalog.variants || []) {
+  if (catalogStatusOf(v) === 'discontinued') continue;
+  const vc = upper(v.model_code);
+  if (vc === upper(d.variantCode)) continue;
+  if (cc && compactCode(vc) === cc) {
+   out.push({ id: v.id, modelCode: v.model_code, name: v.name, modelId: v.model_id, catalogStatus: catalogStatusOf(v), reason: 'code_spacing' });
+   continue;
+  }
+  if (nn && nn.length >= 6 && normText(v.name) === nn) {
+   out.push({ id: v.id, modelCode: v.model_code, name: v.name, modelId: v.model_id, catalogStatus: catalogStatusOf(v), reason: 'exact_name' });
+  }
+ }
+ return out;
+}
+function findNearColorMatches(d, catalog) {
+ const cc = compactCode(d.colorCode);
+ const nn = normText(d.colorName);
+ const out = [];
+ for (const c of catalog.colors || []) {
+  if (!c.is_active) continue;
+  const existingCode = upper(c.code);
+  if (existingCode === upper(d.colorCode)) continue;
+  if (cc && compactCode(existingCode) === cc) {
+   out.push({ id: c.id, code: c.code, name: c.name, reason: 'code_spacing' });
+   continue;
+  }
+  if (nn && nn.length >= 3 && normText(c.name) === nn) {
+   out.push({ id: c.id, code: c.code, name: c.name, reason: 'exact_name' });
+  }
+ }
+ return out;
+}
 function validateRows(raw,catalog){
  const byCode=(array,key,code)=>array.filter(r=>upper(r[key])===upper(code));
  const vins=new Set(catalog.existingVins.map(upper)),seenVins=new Set(),groups=new Map(),variantGroups=new Map(),colorGroups=new Map();
+ const fordItems=Array.isArray(catalog.fordOrderItems)?catalog.fordOrderItems:[];
  const out=raw.map((item,i)=>{
   const d={rowNumber:Number(item.rowNumber),variantCode:String(item.variantCode??'').trim(),variantName:String(item.variantName??'').trim(),vin:upper(item.vin),colorCode:String(item.colorCode??'').trim(),colorName:String(item.colorName??'').trim(),quantity:String(item.quantity??'').trim(),wsPrice:String(item.wsPrice??'').trim(),approvedPrice:String(item.approvedPrice??'').trim(),familyCode:String(item.familyCode??'').trim(),familyName:String(item.familyName??'').trim()};
   const errors=Array.isArray(item.cellErrors)?item.cellErrors.map(x=>({field:String(x.field),code:'UNSAFE_CELL',message:'Ô có công thức hoặc lỗi; hãy nhập giá trị trực tiếp.'})):[];
-  const err=(field,message)=>errors.push({field,code:'INVALID',message});
+  const err=(field,message,code='INVALID')=>errors.push({field,code,message});
   for(const k of ['lineTotal','shipTo','documentSendTo','offsetAmount','deductAmount','actualPaid','fromBank','toBank','note']){d[k]=String(item[k]??'').trim();if(d[k].length>1000||d[k].includes('\0'))err(k,'Nội dung tối đa 1000 ký tự.');}
   if(!Number.isSafeInteger(d.rowNumber)||d.rowNumber<=0)err('rowNumber','Số dòng không hợp lệ.');
   for(const [field,max] of [['variantCode',80],['variantName',200],['colorCode',50],['colorName',100]])if(!d[field]||d[field].length>max||d[field].includes('\0'))err(field,'Bắt buộc và phải đúng độ dài.');
@@ -29,16 +69,54 @@ function validateRows(raw,catalog){
   if(variants.length>1)err('variantCode','Mã phiên bản không phân biệt hoa thường bị trùng trong danh mục.');
   if(colors.length>1)err('colorCode','Mã màu không phân biệt hoa thường bị trùng trong danh mục.');
   const variant=variants[0],color=colors[0];
-  if(variant){const m=catalog.models.find(x=>x.id===variant.model_id);if(!variant.is_active||!m?.is_active)err('variantCode','Phiên bản hoặc dòng xe đang ngừng hoạt động.');if(m){d.familyCode=m.code;d.familyName=m.name}}
-  else {if(!d.familyCode)d.familyCode=familyHint(d.variantName);const ms=byCode(catalog.models,'code',d.familyCode);if(ms.length>1)err('familyCode','Mã dòng xe bị trùng.');if(ms[0]){d.familyCode=ms[0].code;d.familyName=ms[0].name;if(!ms[0].is_active)err('familyCode','Dòng xe đang ngừng hoạt động.')}if(!d.familyCode||!d.familyName||d.familyCode.length>50||d.familyName.length>150)err('familyCode','Chọn hoặc nhập mã và tên dòng xe cho phiên bản mới.')}
-  if(color&&!color.is_active)err('colorCode','Màu xe đang ngừng hoạt động.');
+  let modelObj=null;
+  let discontinuedBlocked=false;
+  let hasProcurementOnly=false;
+  if(variant){
+   modelObj=catalog.models.find(x=>x.id===variant.model_id)||null;
+   const vStatus=catalogStatusOf(variant),mStatus=catalogStatusOf(modelObj);
+   if(vStatus==='discontinued'||mStatus==='discontinued'){discontinuedBlocked=true;err('variantCode','Phiên bản hoặc dòng xe đã ngừng kinh doanh (discontinued).','DISCONTINUED_BLOCKED');}
+   if(vStatus==='procurement_only'||mStatus==='procurement_only')hasProcurementOnly=true;
+   if(modelObj){d.familyCode=modelObj.code;d.familyName=modelObj.name;}
+  }else{
+   if(!d.familyCode)d.familyCode=familyHint(d.variantName);
+   const ms=byCode(catalog.models,'code',d.familyCode);
+   if(ms.length>1)err('familyCode','Mã dòng xe bị trùng.');
+   if(ms[0]){
+    modelObj=ms[0];
+    d.familyCode=ms[0].code;d.familyName=ms[0].name;
+    const mStatus=catalogStatusOf(ms[0]);
+    if(mStatus==='discontinued'){discontinuedBlocked=true;err('familyCode','Dòng xe đã ngừng kinh doanh (discontinued).','DISCONTINUED_BLOCKED');}
+    if(mStatus==='procurement_only')hasProcurementOnly=true;
+   }
+   if(!d.familyCode||!d.familyName||d.familyCode.length>50||d.familyName.length>150)err('familyCode','Chọn hoặc nhập mã và tên dòng xe cho phiên bản mới.');
+  }
+  if(color&&!color.is_active){discontinuedBlocked=true;err('colorCode','Màu xe đã ngừng hoạt động.','DISCONTINUED_BLOCKED');}
   const pair=variant&&color?catalog.pairs.find(p=>p.variant_id===variant.id&&p.color_id===color.id):null;
-  if(pair&&!pair.is_active)err('colorCode','Cấu hình phiên bản và màu đang ngừng hoạt động.');
+  if(pair){
+   const pStatus=catalogStatusOf(pair);
+   if(pStatus==='discontinued'){discontinuedBlocked=true;err('colorCode','Cấu hình phiên bản và màu đã ngừng kinh doanh (discontinued).','DISCONTINUED_BLOCKED');}
+   if(pStatus==='procurement_only')hasProcurementOnly=true;
+  }
+  const nearVariants=!variant?findNearVariantMatches(d,catalog):[];
+  const nearColors=!color?findNearColorMatches(d,catalog):[];
+  if(nearVariants.length){
+   err('variantCode',`Phát hiện mã phiên bản gần giống sẵn có: ${nearVariants.map(x=>x.modelCode).join(', ')}. Hãy chọn cấu hình sẵn có hoặc kiểm tra lại mã.`,'AMBIGUOUS_MATCH');
+  }
+  if(nearColors.length){
+   err('colorCode',`Phát hiện mã/tên màu gần giống sẵn có: ${nearColors.map(x=>`${x.code} (${x.name})`).join(', ')}. Hãy chọn màu sẵn có hoặc kiểm tra lại mã.`,'AMBIGUOUS_MATCH');
+  }
   const codeKey=upper(d.variantCode),colorKey=upper(d.colorCode),key=codeKey+'|'+colorKey;
   const seen=groups.get(key);if(seen&&ws&&approved&&(seen.ws!==ws||seen.approved!==approved))err('wsPrice','Các xe cùng phiên bản và màu phải có cùng giá sỉ và giá duyệt trong một lần nhập.');else if(ws&&approved)groups.set(key,{ws,approved});
   if(variantGroups.has(codeKey)&&variantGroups.get(codeKey)!==upper(d.familyCode))err('familyCode','Cùng mã phiên bản phải thuộc cùng dòng xe.');else variantGroups.set(codeKey,upper(d.familyCode));
   if(!color&&colorGroups.has(colorKey)&&colorGroups.get(colorKey)!==upper(d.colorName))err('colorName','Cùng mã màu phải có cùng tên màu.');else colorGroups.set(colorKey,upper(d.colorName));
-  return {rowNumber:d.rowNumber||i+1,data:{...d,suggestedPrice:proposed,matchedVariantId:variant?.id??null,matchedVariantName:variant?.name??null,matchedColorId:color?.id??null,matchedColorName:color?.name??null,matchedPairId:pair?.id??null,currentWholesale:pair?.ws_price??null,currentApprovedPrice:pair?.approved_retail_price??null},errors};
+  const matchedFordOrders=fordItems.filter(fi=>(pair&&fi.variant_id===pair.variant_id&&fi.color_id===pair.color_id)||(upper(fi.model_code_snapshot)===codeKey&&upper(fi.color_code_snapshot)===colorKey)).map(fi=>({requestId:fi.request_id,requestNumber:fi.request_number,status:fi.status,quantity:fi.quantity,wsPrice:fi.ws_price}));
+  let matchStatus='new_config';
+  if(discontinuedBlocked)matchStatus='discontinued_blocked';
+  else if(nearVariants.length||nearColors.length)matchStatus='ambiguous_match';
+  else if(hasProcurementOnly)matchStatus='procurement_config';
+  else if(pair)matchStatus='existing_active';
+  return {rowNumber:d.rowNumber||i+1,data:{...d,suggestedPrice:proposed,matchStatus,ambiguousVariantMatches:nearVariants,ambiguousColorMatches:nearColors,matchedFordOrders,matchedVariantId:variant?.id??null,matchedVariantName:variant?.name??null,matchedVariantStatus:variant?catalogStatusOf(variant):null,matchedColorId:color?.id??null,matchedColorName:color?.name??null,matchedPairId:pair?.id??null,matchedPairStatus:pair?catalogStatusOf(pair):null,currentWholesale:pair?.ws_price??null,currentApprovedPrice:pair?.approved_retail_price??null},errors};
  });
  const numbers=new Set();for(const row of out){if(numbers.has(row.rowNumber))row.errors.push({field:'rowNumber',code:'DUPLICATE',message:'Số dòng bị trùng.'});numbers.add(row.rowNumber)}
  return out;

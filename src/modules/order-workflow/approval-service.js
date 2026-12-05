@@ -29,7 +29,7 @@ function parsePageValue(value,fallback,max,field){
  * cross-module actions transactionally, returning true or failing closed.
  * Hooks and events receive the same client as the idempotency transaction.
  */
-function createOrderApprovalWorkflow({store,authorizeAction,authorizeOrder,authorizeRead,authorizeQueue,assertOrderVersion,executeIdempotent,beforeSubmit,beforeApprove,beforeReject,recordEvent}){
+function createOrderApprovalWorkflow({store,authorizeAction,authorizeOrder,authorizeRead,authorizeQueue,assertOrderVersion,executeIdempotent,beforeSubmit,beforeApprove,beforeReject,onAfterSubmit,onAfterDecision,recordEvent}){
  if(!store||[authorizeAction,authorizeOrder,assertOrderVersion,executeIdempotent,beforeSubmit,beforeApprove,beforeReject,recordEvent].some(f=>typeof f!=='function'))throw new TypeError('Order approval dependencies required');
  async function action(actor,name,step){id(actor,'actor');if(await authorizeAction(actor,name,step)!==true)throw new ApiError(403,'FORBIDDEN','Khong du quyen.');}
  async function access(client,actor,name,order){if(!order||await authorizeOrder(client,actor,name,order)!==true)throw missing();}
@@ -115,6 +115,7 @@ function createOrderApprovalWorkflow({store,authorizeAction,authorizeOrder,autho
     if(order.sale_id!==actor||order.submitted_at||(await store.steps(client,orderId)).length)throw conflict();
     if(await beforeSubmit(client,{actor,order})!==true)throw unconfigured();
     const steps=await store.createSteps(client,orderId), updated=await store.submitOrder(client,orderId);if(!updated||!stepsValid(steps))throw conflict();
+    if(typeof onAfterSubmit==='function') await onAfterSubmit(client,{actor,order:updated});
     await recordEvent(client,{type:'order.submitted',actor,entityType:'sales_order',entityId:orderId,orderId,order:updated});
     return {data:dto(updated,steps),etag:`"${updated.id}:${updated.version}:price"`};
    }});
@@ -130,6 +131,7 @@ function createOrderApprovalWorkflow({store,authorizeAction,authorizeOrder,autho
     const context={actor,order,stepNo,reason};const ok=decision==='approve'?await beforeApprove(client,context):await beforeReject(client,context);if(ok!==true)throw unconfigured();
     const step=await store.decideStep(client,orderId,stepNo,actor,decision==='approve'?'approved':'rejected',reason);if(!step)throw conflict();
     const updated=decision==='reject'?await store.cancelOrder(client,orderId,reason):await store.touchOrder(client,orderId);if(!updated)throw conflict();
+    if(typeof onAfterDecision==='function') await onAfterDecision(client,{actor,order:updated,stepNo,decision,reason});
     const after=await store.steps(client,orderId);
     await recordEvent(client,{type:`order.approval.${decision}`,actor,entityType:'sales_order',entityId:orderId,orderId,order:updated,stepNo,reason});
     return {data:dto(updated,after),etag:`"${updated.id}:${updated.version}:price"`};

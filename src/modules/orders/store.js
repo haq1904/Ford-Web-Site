@@ -28,7 +28,7 @@ function createOrderStore(db) {
       if(row&&(row.variant_id!==snapshot.variant_id||row.color_id!==snapshot.color_id))throw new ApiError(409,'QUEUE_CHANGED','Cau hinh don da thay doi, vui long thu lai.');
       return row;
     },
-    async retailPrice(client,variantId,colorId) {return (await client.query('SELECT id,approved_retail_price,retail_price_approved_by,retail_price_approved_at FROM public.variant_colors WHERE variant_id=$1 AND color_id=$2 AND is_active FOR SHARE',[variantId,colorId])).rows[0];},
+    async retailPrice(client,variantId,colorId) {return (await client.query(`SELECT vc.id,vc.approved_retail_price,vc.retail_price_approved_by,vc.retail_price_approved_at,vc.catalog_status AS pair_catalog_status,vv.catalog_status AS variant_catalog_status,vm.catalog_status AS model_catalog_status FROM public.variant_colors vc JOIN public.vehicle_variants vv ON vv.id=vc.variant_id JOIN public.vehicle_models vm ON vm.id=vv.model_id JOIN public.colors c ON c.id=vc.color_id WHERE vc.variant_id=$1 AND vc.color_id=$2 AND vc.catalog_status IN ('active','discontinued') AND vv.catalog_status IN ('active','discontinued') AND vm.catalog_status IN ('active','discontinued') AND c.is_active FOR SHARE OF vc`,[variantId,colorId])).rows[0];},
     async insert(client,data) {return (await client.query(`INSERT INTO public.sales_orders (order_code,customer_id,deal_id,sale_id,purchase_type,variant_id,color_id,sale_price,status,estimated_delivery_date,note,approved_retail_price_snapshot,retail_price_approved_by_snapshot,retail_price_approved_at_snapshot,sale_price_adjusted_at,sale_price_adjusted_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'new',$9,$10,$11,$12,$13,CASE WHEN $14 THEN clock_timestamp() END,CASE WHEN $14 THEN $4::uuid END) RETURNING *`,[data.orderCode,data.customerId,data.dealId??null,data.saleId,data.purchaseType,data.variantId,data.colorId,data.salePrice,data.estimatedDeliveryDate??null,data.note??null,data.retailPrice.approved_retail_price,data.retailPrice.retail_price_approved_by,data.retailPrice.retail_price_approved_at,data.adjusted])).rows[0];},
     async insertItem(client,orderId,item) {return (await client.query('INSERT INTO public.order_items (order_id,item_type,description,quantity,unit_price,amount,note) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',[orderId,item.itemType,item.description,item.quantity,item.unitPrice,item.amount,item.note??null])).rows[0];},
     async update(client,scope,id,version,data,pricing={}) {const fields={purchaseType:'purchase_type',variantId:'variant_id',colorId:'color_id',salePrice:'sale_price',estimatedDeliveryDate:'estimated_delivery_date',note:'note'};const v=[id,version],clause=whereScope(scope,v); const sets=Object.keys(data).map(k=>{v.push(data[k]);return `${fields[k]} = $${v.length}`});if(pricing.adjustedBy){v.push(pricing.adjustedBy);sets.push(`sale_price_adjusted_at=clock_timestamp(), sale_price_adjusted_by=$${v.length}`);}if(pricing.retailPrice){v.push(pricing.retailPrice.approved_retail_price,pricing.retailPrice.retail_price_approved_by,pricing.retailPrice.retail_price_approved_at);sets.push(`approved_retail_price_snapshot=$${v.length-2}, retail_price_approved_by_snapshot=$${v.length-1}, retail_price_approved_at_snapshot=$${v.length}`);}return (await client.query(`UPDATE public.sales_orders o SET ${sets.join(', ')} WHERE o.id=$1 AND o.version=$2 AND ${clause} RETURNING o.*`,v)).rows[0];},
@@ -114,6 +114,81 @@ function createOrderStore(db) {
         out.approvalSteps=(await client.query(`SELECT s.* FROM public.order_approval_steps s JOIN public.sales_orders o ON o.id=s.order_id WHERE s.order_id=$1 AND ${scopeSql} ORDER BY s.step_no`,v)).rows;
         out.activeHold=(await client.query(`SELECT h.*, v.internal_code AS vehicle_internal_code, clock_timestamp() AS server_time FROM public.vehicle_holds h JOIN public.sales_orders o ON o.id=h.order_id LEFT JOIN public.vehicles v ON v.id=h.vehicle_id WHERE h.order_id=$1 AND ${scopeSql} AND h.ended_at IS NULL ORDER BY h.started_at DESC, h.id DESC LIMIT 1`,v)).rows[0]??null;
         out.deletionRequests=(await client.query(`SELECT a.*, a.version::text AS version FROM public.approval_requests a JOIN public.sales_orders o ON o.id=a.order_id WHERE a.order_id=$1 AND ${scopeSql} AND a.request_type='order_deletion' ORDER BY a.created_at DESC, a.id DESC`,v)).rows;
+        out.activeProposal=(await client.query(
+          `SELECT vp.id, vp.vehicle_id, vp.order_id, vp.status, vp.proposed_at,
+             v.internal_code AS vehicle_internal_code, v.vin AS vehicle_vin,
+             ex.id AS exception_id, ex.target_order_id, ex.status AS exception_status,
+             COALESCE(s1.status,'not_submitted') AS step1_status
+           FROM public.vehicle_proposals vp
+           JOIN public.vehicles v ON v.id=vp.vehicle_id
+           LEFT JOIN public.vehicle_proposal_exceptions ex ON ex.proposal_id=vp.id AND ex.status IN ('pending','approved')
+           LEFT JOIN public.order_approval_steps s1 ON s1.order_id=$1 AND s1.step_no=1
+           WHERE vp.status IN ('pending','exception_pending')
+             AND (vp.order_id=$1 OR (ex.target_order_id=$1 AND ex.status IN ('pending','approved')))
+             AND EXISTS (SELECT 1 FROM public.sales_orders o WHERE o.id=$1 AND ${scopeSql})
+           ORDER BY vp.proposed_at DESC, vp.id DESC LIMIT 1`,
+          v
+        )).rows[0]??null;
+        const ordMeta=(await client.query(
+          `SELECT o.id, o.variant_id, o.color_id, o.status, o.cancelled_at, o.deleted_at, o.completed_at, o.locked_at,
+             COALESCE(s1.status,'not_submitted') AS step1_status,
+             COALESCE(s2.status,'not_submitted') AS step2_status,
+             EXISTS (SELECT 1 FROM public.order_approval_steps rej WHERE rej.order_id=o.id AND rej.status='rejected') AS has_rejected_step,
+             EXISTS (SELECT 1 FROM public.vehicle_allocations va WHERE va.order_id=o.id AND va.released_at IS NULL) AS has_allocation,
+             EXISTS (SELECT 1 FROM public.vehicle_holds vh WHERE vh.order_id=o.id AND vh.ended_at IS NULL) AS has_hold,
+             (
+               SELECT min(pc.decided_at)
+               FROM public.payment_requests pr
+               JOIN public.payment_confirmations pc ON pc.payment_request_id=pr.id AND pc.decision='confirmed'
+               WHERE pr.order_id=o.id AND pr.payment_type IN ('deposit','full') AND pr.status='confirmed'
+                 AND pc.confirmed_amount=pr.amount AND pc.confirmed_amount>0
+                 AND (SELECT count(*) FROM public.payment_confirmations x WHERE x.payment_request_id=pr.id AND x.decision='confirmed')=1
+             ) AS priority_at
+           FROM public.sales_orders o
+           LEFT JOIN public.order_approval_steps s1 ON s1.order_id=o.id AND s1.step_no=1
+           LEFT JOIN public.order_approval_steps s2 ON s2.order_id=o.id AND s2.step_no=2
+           WHERE o.id=$1 AND ${scopeSql}`,
+          v
+        )).rows[0]??null;
+        if(!ordMeta || ordMeta.cancelled_at || ordMeta.deleted_at || ordMeta.completed_at || ordMeta.locked_at || ['cancelled','closed','completed','delivered'].includes(ordMeta.status) || ordMeta.has_allocation || ordMeta.has_hold) {
+          out.waitingQueue=null;
+        } else {
+          const queueStats=(await client.query(
+            `WITH eligible AS (
+               SELECT o2.id, min(pc.decided_at) AS priority_at
+               FROM public.sales_orders o2
+               LEFT JOIN public.order_approval_steps a1 ON a1.order_id=o2.id AND a1.step_no=1
+               LEFT JOIN public.order_approval_steps a2 ON a2.order_id=o2.id AND a2.step_no=2
+               JOIN public.payment_requests p2 ON p2.order_id=o2.id AND p2.payment_type IN ('deposit','full') AND p2.status='confirmed'
+               JOIN public.payment_confirmations pc ON pc.payment_request_id=p2.id AND pc.decision='confirmed' AND pc.confirmed_amount=p2.amount AND pc.confirmed_amount>0
+               WHERE o2.variant_id=$1 AND o2.color_id=$2
+                 AND o2.cancelled_at IS NULL AND o2.deleted_at IS NULL AND o2.completed_at IS NULL AND o2.locked_at IS NULL
+                 AND o2.status NOT IN ('cancelled','closed','completed','delivered')
+                 AND (a1.status IS NULL OR a1.status IN ('pending','approved'))
+                 AND (a2.status IS NULL OR a2.status='pending')
+                 AND NOT EXISTS (SELECT 1 FROM public.order_approval_steps r2 WHERE r2.order_id=o2.id AND r2.status='rejected')
+                 AND (SELECT count(*) FROM public.payment_confirmations x2 WHERE x2.payment_request_id=p2.id AND x2.decision='confirmed')=1
+                 AND NOT EXISTS (SELECT 1 FROM public.vehicle_allocations al2 WHERE al2.order_id=o2.id AND al2.released_at IS NULL)
+                 AND NOT EXISTS (SELECT 1 FROM public.vehicle_holds vh2 WHERE vh2.order_id=o2.id AND vh2.ended_at IS NULL)
+               GROUP BY o2.id
+             )
+             SELECT count(*)::int AS total_in_queue,
+               count(*) FILTER (WHERE $3::timestamptz IS NOT NULL AND EXISTS (SELECT 1 FROM eligible e WHERE e.id=$4::uuid) AND (priority_at < (SELECT e.priority_at FROM eligible e WHERE e.id=$4::uuid) OR (priority_at = (SELECT e.priority_at FROM eligible e WHERE e.id=$4::uuid) AND id <= $4::uuid)))::int AS position,
+               EXISTS (SELECT 1 FROM eligible WHERE id=$4::uuid) AS self_eligible
+             FROM eligible`,
+            [ordMeta.variant_id, ordMeta.color_id, ordMeta.priority_at, ordMeta.id]
+          )).rows[0];
+          const inQueue=Boolean(queueStats?.self_eligible && ordMeta.priority_at && !ordMeta.has_rejected_step);
+          out.waitingQueue={
+            inQueue,
+            hasConfirmedDeposit:Boolean(ordMeta.priority_at),
+            position:inQueue?Number(queueStats.position):null,
+            totalInQueue:Number(queueStats?.total_in_queue??0),
+            priorityAt:ordMeta.priority_at??null,
+            step1Status:ordMeta.step1_status,
+            step2Status:ordMeta.step2_status,
+          };
+        }
       }
       if(sections.paymentSummary) {
         const v=[orderId],scopeSql=whereScope(scope,v);

@@ -506,7 +506,7 @@
       <div class="pmf-form-grid-3">
         <div>
           <label for="create-veh-internal-code" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Mã Nội Bộ</label>
-          <input type="text" id="create-veh-internal-code" class="pmf-search-input" placeholder="Ví dụ: PMF-2026-001">
+          <input type="text" id="create-veh-internal-code" class="pmf-search-input" placeholder="Để trống để tự sinh mã PMF-...">
         </div>
         <div>
           <label for="create-veh-vin" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Số Khung (VIN) *</label>
@@ -707,24 +707,55 @@
 
       body.innerHTML=preview.rows.map(row=>{const d=row.parsedData||{};const field=(key)=>`<input type="text" data-dealer-row="${row.rowNumber}" data-dealer-field="${key}" value="${escapeHtml(d[key]??'')}" aria-label="${escapeHtml(key)} dòng ${row.rowNumber}" style="min-height:44px;min-width:${key==='variantName'?'240':'125'}px;font-size:16px;">`;
         const errs=(row.validationErrors||[]).map(e=>e.message).join('; ');
+        const statusLabels={existing_active:'Cấu hình sẵn có',procurement_config:'Khớp cấu hình đặt nhà máy',new_config:'Cấu hình mới',ambiguous_match:'Cần đối chiếu mã gần giống',discontinued_blocked:'Đã ngừng kinh doanh'};
+        const statusColors={existing_active:'#15803d',procurement_config:'#1d4ed8',new_config:'#0369a1',ambiguous_match:'#b45309',discontinued_blocked:'#dc2626'};
+        const ms=d.matchStatus||(d.matchedPairId?'existing_active':'new_config');
+        const statusBadge=`<span style="display:inline-block;padding:0.15rem 0.45rem;border-radius:9999px;font-size:0.72rem;font-weight:700;background:#f8fafc;border:1px solid ${statusColors[ms]||'#cbd5e1'};color:${statusColors[ms]||'#334155'};">${escapeHtml(statusLabels[ms]||ms)}</span>`;
         const match=d.matchedVariantId?`Đã có: ${escapeHtml(d.matchedVariantName||d.variantCode)}`:'Tạo phiên bản mới';
         const color=d.matchedColorId?`Màu có sẵn: ${escapeHtml(d.matchedColorName||d.colorCode)}`:'Tạo màu mới';
-        return `<tr class="${errs?'pmf-import-preview-row-error':'pmf-import-preview-row-ok'}"><td>${row.rowNumber}</td>${dealerFields.slice(0,9).map(k=>`<td>${field(k)}</td>`).join('')}<td>${d.suggestedPrice?escapeHtml(window.pmfApi.formatMoney(d.suggestedPrice)):'—'}</td><td>${field('approvedPrice')}</td><td><strong>${errs?escapeHtml(errs):'Hợp lệ'}</strong><br>${match}<br>${color}<details><summary>Thông tin khác trong file</summary>${dealerExtras.map(k=>`<label>${escapeHtml(dealerExtraLabels[k])}${field(k)}</label>`).join('')}</details></td></tr>`;
+        const fordNote=Array.isArray(d.matchedFordOrders)&&d.matchedFordOrders.length?`<div style="font-size:0.75rem;color:var(--pmf-ford-blue);margin-top:0.2rem;">Đặt hãng: ${d.matchedFordOrders.map(f=>escapeHtml(f.requestNumber)).join(', ')}</div>`:'';
+        const quickPickVar=Array.isArray(d.ambiguousVariantMatches)?d.ambiguousVariantMatches.map(m=>`<button type="button" class="btn btn-outline btn-dealer-pick-variant" data-row="${row.rowNumber}" data-code="${escapeHtml(m.modelCode)}" data-name="${escapeHtml(m.name)}" data-model-id="${escapeHtml(m.modelId||'')}" style="min-height:44px;font-size:0.75rem;padding:0.2rem 0.5rem;margin-top:0.25rem;">Dùng phiên bản ${escapeHtml(m.modelCode)}</button>`).join(' '):'';
+        const quickPickCol=Array.isArray(d.ambiguousColorMatches)?d.ambiguousColorMatches.map(m=>`<button type="button" class="btn btn-outline btn-dealer-pick-color" data-row="${row.rowNumber}" data-code="${escapeHtml(m.code)}" data-name="${escapeHtml(m.name)}" style="min-height:44px;font-size:0.75rem;padding:0.2rem 0.5rem;margin-top:0.25rem;">Dùng màu ${escapeHtml(m.code)}</button>`).join(' '):'';
+        return `<tr class="${errs?'pmf-import-preview-row-error':'pmf-import-preview-row-ok'}"><td>${row.rowNumber}</td>${dealerFields.slice(0,9).map(k=>`<td>${field(k)}</td>`).join('')}<td>${d.suggestedPrice?escapeHtml(window.pmfApi.formatMoney(d.suggestedPrice)):'—'}</td><td>${field('approvedPrice')}</td><td>${statusBadge}<br><strong>${errs?escapeHtml(errs):'Hợp lệ'}</strong><br>${match}<br>${color}${fordNote}${quickPickVar||quickPickCol?`<div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.25rem;">${quickPickVar}${quickPickCol}</div>`:''}<details><summary>Thông tin khác trong file</summary>${dealerExtras.map(k=>`<label>${escapeHtml(dealerExtraLabels[k])}${field(k)}</label>`).join('')}</details></td></tr>`;
       }).join('');
 
       dealerState = 'preview_ready';
       setDealerStep(preview.canCommit ? 3 : 2, errCount > 0);
       syncDealerButtons();
 
+      const markDirty = () => {
+        dealerState = 'dirty';
+        setDealerStep(2);
+        setDealerMessage('Có thay đổi chưa kiểm tra. Bấm "Lưu sửa & kiểm tra" để xác nhận và nhận ETag mới trước khi duyệt nhập.', 'warning');
+        syncDealerButtons();
+      };
+      body.querySelectorAll('.btn-dealer-pick-variant').forEach(btn=>btn.addEventListener('click',()=>{
+        const rn=btn.dataset.row;
+        const vcInp=body.querySelector(`[data-dealer-row="${rn}"][data-dealer-field="variantCode"]`);
+        const vnInp=body.querySelector(`[data-dealer-row="${rn}"][data-dealer-field="variantName"]`);
+        const fcInp=body.querySelector(`[data-dealer-row="${rn}"][data-dealer-field="familyCode"]`);
+        const fnInp=body.querySelector(`[data-dealer-row="${rn}"][data-dealer-field="familyName"]`);
+        if(vcInp)vcInp.value=btn.dataset.code||'';
+        if(vnInp)vnInp.value=btn.dataset.name||'';
+        const mod=apiModels.find(m=>m.id===btn.dataset.modelId);
+        if(mod){if(fcInp)fcInp.value=mod.code||'';if(fnInp)fnInp.value=mod.name||'';}
+        markDirty();
+      }));
+      body.querySelectorAll('.btn-dealer-pick-color').forEach(btn=>btn.addEventListener('click',()=>{
+        const rn=btn.dataset.row;
+        const ccInp=body.querySelector(`[data-dealer-row="${rn}"][data-dealer-field="colorCode"]`);
+        const cnInp=body.querySelector(`[data-dealer-row="${rn}"][data-dealer-field="colorName"]`);
+        if(ccInp)ccInp.value=btn.dataset.code||'';
+        if(cnInp)cnInp.value=btn.dataset.name||'';
+        markDirty();
+      }));
+
       body.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{
         if(el.dataset.dealerField==='wsPrice'){
           const approved=body.querySelector(`[data-dealer-row="${el.dataset.dealerRow}"][data-dealer-field="approvedPrice"]`);
           if(approved)approved.value='';
         }
-        dealerState = 'dirty';
-        setDealerStep(2);
-        setDealerMessage('Có thay đổi chưa kiểm tra. Bấm "Lưu sửa & kiểm tra" để xác nhận và nhận ETag mới trước khi duyệt nhập.', 'warning');
-        syncDealerButtons();
+        markDirty();
       }));
     }
 
@@ -987,9 +1018,18 @@
     }
 
     function buildApiModels() {
+      const visibleVariants = apiVariants.filter(vr => {
+        const vs = vr.catalogStatus || (vr.isActive === false ? 'discontinued' : 'active');
+        if (vs === 'procurement_only') return false;
+        const pm = apiModels.find(m => m.id === vr.modelId);
+        const ms = pm ? (pm.catalogStatus || (pm.isActive === false ? 'discontinued' : 'active')) : 'active';
+        if (ms === 'procurement_only') return false;
+        if (vs === 'active' && ms === 'active') return true;
+        return stockItems.some(it => it.variantId === vr.id && ((Number(it.available)||0)+(Number(it.incoming)||0)+(Number(it.held)||0)+(Number(it.unknown)||0) > 0));
+      });
       // Group variants as selectable cards (with fallback to models if no variants)
-      if (apiVariants.length > 0) {
-        return apiVariants.map(vr => {
+      if (visibleVariants.length > 0) {
+        return visibleVariants.map(vr => {
           const parentModel = apiModels.find(m => m.id === vr.modelId);
           const matchingRows = stockItems.filter(it => it.variantId === vr.id);
           const colorIds = [...new Set(matchingRows.map(r => r.colorId))];
@@ -1014,7 +1054,7 @@
           };
         });
       }
-      return apiModels.map(m => ({
+      return apiModels.filter(m => (m.catalogStatus || (m.isActive === false ? 'discontinued' : 'active')) !== 'procurement_only').map(m => ({
         id: m.id,
         modelId: m.id,
         code: m.code,
@@ -2068,8 +2108,19 @@
     document.getElementById('sales-refresh-holds')?.addEventListener('click', loadActiveSalesHolds);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && canHoldVehicle) loadActiveSalesHolds(); });
 
+    function hasRemainingStockForLine(modelId) {
+      return (stockItems || []).some(it => it.modelId === modelId && ((Number(it.available)||0)+(Number(it.incoming)||0)+(Number(it.held)||0)+(Number(it.unknown)||0) > 0));
+    }
+
     function saleLines() {
-      return isAuthenticated ? apiModels : models;
+      if (!isAuthenticated) return models;
+      return apiModels.filter(line => {
+        const st = line.catalogStatus || (line.isActive === false ? 'discontinued' : 'active');
+        if (st === 'procurement_only') return false;
+        if (st === 'active') return true;
+        if (stockError) return false;
+        return hasRemainingStockForLine(line.id);
+      });
     }
 
     function renderSalesLines() {
@@ -2085,7 +2136,9 @@
       grid.innerHTML = lines.map(line => {
         const variant = apiVariants.find(v => v.modelId === line.id && (v.imageUrl || v.imageFileId));
         const image = resolveVehicleImageUrl(line) || resolveVehicleImageUrl(variant);
-        return `<button type="button" class="sales-model-tile" data-line-id="${escapeHtml(line.id)}"><span class="sales-model-img">${renderVehicleThumbInner(image, line.name)}</span><span class="sales-model-body"><span><strong>${escapeHtml(line.name)}</strong><small>Xem xe trong kho</small></span><span class="sales-model-arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span></button>`;
+        const st = line.catalogStatus || (line.isActive === false ? 'discontinued' : 'active');
+        const subText = st === 'discontinued' ? 'Ngừng nhập mới — còn xe tồn' : 'Xem xe trong kho';
+        return `<button type="button" class="sales-model-tile" data-line-id="${escapeHtml(line.id)}"><span class="sales-model-img">${renderVehicleThumbInner(image, line.name)}</span><span class="sales-model-body"><span><strong>${escapeHtml(line.name)}</strong><small>${escapeHtml(subText)}</small></span><span class="sales-model-arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span></button>`;
       }).join('');
       renderSalesSmartChips();
       applySalesGridFilter(document.getElementById('sales-smart-vehicle-search')?.value || '');
@@ -2489,15 +2542,30 @@
       const body = document.getElementById('retail-pricing-body');
       if (!body || !isAdmin) return;
       const formatDisp = val => window.pmfApi ? window.pmfApi.formatMoney(String(val)) : String(val);
-      const pairs = apiVariantColors.filter(pair => pair.isActive !== false && apiVariants.some(v => v.id === pair.variantId && (!selectedLineId || v.modelId === selectedLineId)));
-      body.innerHTML = pairs.map(v => `<tr>
-        <td>${escapeHtml(apiVariants.find(x => x.id === v.variantId)?.name || '')}<br>${escapeHtml(apiColors.find(x => x.id === v.colorId)?.name || '')}</td>
+      const pairs = apiVariantColors.filter(pair => {
+        const v = apiVariants.find(x => x.id === pair.variantId);
+        if (!v || (selectedLineId && v.modelId !== selectedLineId)) return false;
+        const pm = apiModels.find(m => m.id === v.modelId);
+        const ps = pair.catalogStatus || (pair.isActive === false ? 'discontinued' : 'active');
+        const vs = v.catalogStatus || (v.isActive === false ? 'discontinued' : 'active');
+        const ms = pm ? (pm.catalogStatus || (pm.isActive === false ? 'discontinued' : 'active')) : 'active';
+        if (ps === 'procurement_only' || vs === 'procurement_only' || ms === 'procurement_only') return false;
+        if (ps === 'active' && vs === 'active' && ms === 'active') return true;
+        return (stockItems || []).some(it => it.variantId === pair.variantId && it.colorId === pair.colorId && ((Number(it.available)||0)+(Number(it.incoming)||0)+(Number(it.held)||0)+(Number(it.unknown)||0) > 0));
+      });
+      body.innerHTML = pairs.map(v => {
+        const varObj = apiVariants.find(x => x.id === v.variantId);
+        const isDisc = (v.catalogStatus || (v.isActive === false ? 'discontinued' : 'active')) === 'discontinued' || (varObj?.catalogStatus || (varObj?.isActive === false ? 'discontinued' : 'active')) === 'discontinued';
+        const discBadge = isDisc ? ' <span class="pmf-badge badge-dang-giu" style="font-size:0.7rem;">Ngừng nhập mới — còn xe tồn</span>' : '';
+        return `<tr>
+        <td>${escapeHtml(varObj?.name || '')}${discBadge}<br>${escapeHtml(apiColors.find(x => x.id === v.colorId)?.name || '')}</td>
         <td><input type="text" inputmode="decimal" data-wholesale-price="${escapeHtml(v.id)}" value="${escapeHtml(String(v.wsPrice || ''))}" aria-label="Giá sỉ theo màu" style="min-height:44px;width:150px;"><button type="button" class="btn btn-outline" data-save-wholesale="${escapeHtml(v.id)}">Lưu giá sỉ</button></td>
         <td>${v.marketReferencePrice ? escapeHtml(formatDisp(v.marketReferencePrice)) : 'Chưa có'}${/^https:\/\//i.test(v.marketReferenceSource || '') ? ` <a href="${escapeHtml(v.marketReferenceSource)}" target="_blank" rel="noopener noreferrer">Nguồn</a>` : ''}</td>
         <td>${v.suggestedRetailPrice ? escapeHtml(formatDisp(v.suggestedRetailPrice)) : 'Chưa có'}</td>
         <td>${v.approvedRetailPrice ? escapeHtml(formatDisp(v.approvedRetailPrice)) : 'Chưa duyệt'}</td>
         <td><input type="text" inputmode="decimal" data-retail-price="${escapeHtml(v.id)}" value="${escapeHtml(String(v.approvedRetailPrice || v.suggestedRetailPrice || ''))}" aria-label="Giá duyệt theo màu" style="min-height:44px;width:160px;"></td>
-        <td><button type="button" class="btn btn-primary" data-approve-retail="${escapeHtml(v.id)}" ${v.suggestedRetailPrice ? '' : 'disabled'}>Duyệt giá</button></td></tr>`).join('') || '<tr><td colspan="7">Chưa có phiên bản xe.</td></tr>';
+        <td><button type="button" class="btn btn-primary" data-approve-retail="${escapeHtml(v.id)}" ${v.suggestedRetailPrice ? '' : 'disabled'}>Duyệt giá</button></td></tr>`;
+      }).join('') || '<tr><td colspan="7">Chưa có phiên bản xe.</td></tr>';
       body.querySelectorAll('[data-save-wholesale]').forEach(button => button.addEventListener('click', () => {
         const id = button.dataset.saveWholesale;
         const price = String(body.querySelector(`[data-wholesale-price="${id}"]`)?.value || '').trim();
@@ -2557,8 +2625,9 @@
       const populateModalSelects = () => {
         const vSel = document.getElementById('create-veh-variant');
         const cSel = document.getElementById('create-veh-color');
-        if (vSel) vSel.innerHTML = apiVariants.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name || v.modelCode || v.id)}</option>`).join('');
-        if (cSel) cSel.innerHTML = apiColors.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || c.code || c.id)}</option>`).join('');
+        const activeVars = apiVariants.filter(v => (v.catalogStatus || (v.isActive === false ? 'discontinued' : 'active')) === 'active');
+        if (vSel) vSel.innerHTML = activeVars.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name || v.modelCode || v.id)}</option>`).join('');
+        if (cSel) cSel.innerHTML = apiColors.filter(c => c.isActive !== false).map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || c.code || c.id)}</option>`).join('');
       };
 
       const setCreateStatus = (msg = '') => {

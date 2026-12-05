@@ -32,9 +32,8 @@ test('B01: Kế toán xác nhận cọc trên UI, đơn chưa xe vào hàng ch�
   const confirm=accountant.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/payment-requests/${paymentId}/confirm`&&r.request().method()==='POST');
   await accountant.locator('#pmf-modal-confirm-btn').click();expect((await confirm).status()).toBe(200);
   // Word requires queue eligibility as soon as money is confirmed, even before
-  // the separate approval action. A soft assertion preserves the discrepancy
-  // while allowing the next step to be examined on the same test fixture.
-  expect.soft((await queue()).map(x=>x.id),'confirmed payment must put the order in queue before step 1 approval').toEqual([orderId]);
+  // the separate approval action.
+  expect((await queue()).map(x=>x.id),'confirmed payment must put the order in queue before step 1 approval').toEqual([orderId]);
   await openOrder(accountant,orderId);
   const step=accountant.locator('#approvals-section-body .pmf-step-card').nth(0);
   await step.getByRole('button',{name:'Duyệt',exact:true}).click();

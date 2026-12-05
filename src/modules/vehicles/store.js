@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const { ApiError, invalid } = require('../../shared/errors');
 const { STOCK_SOURCE, NON_SELLABLE_AVAILABILITY_STATUSES, NON_HELD_AVAILABILITY_STATUSES, saleAvailableSql } = require('./stock-rules');
 
@@ -24,7 +25,11 @@ function createVehicleStore(db, audit) {
        JOIN public.vehicle_variants v ON v.id=vc.variant_id
        JOIN public.vehicle_models m ON m.id=v.model_id
        JOIN public.colors c ON c.id=vc.color_id
-       WHERE vc.variant_id=$1 AND vc.color_id=$2 AND vc.is_active AND v.is_active AND m.is_active AND c.is_active
+       WHERE vc.variant_id=$1 AND vc.color_id=$2
+         AND vc.catalog_status = 'active'
+         AND v.catalog_status = 'active'
+         AND m.catalog_status = 'active'
+         AND c.is_active
        FOR SHARE OF vc,v,m,c`,
       [variant, color]
     );
@@ -34,10 +39,13 @@ function createVehicleStore(db, audit) {
   async function createWithClient(client, resource, input, actor) {
     await activePair(client, input.variantId, input.colorId);
     const map = columns[resource];
-    const keys = Object.keys(input);
+    const normalizedInput = resource === 'vehicles' && (!input.internalCode || !String(input.internalCode).trim())
+      ? { ...input, internalCode: `PMF-${randomUUID().replace(/-/g, '').slice(0, 20).toUpperCase()}` }
+      : input;
+    const keys = Object.keys(normalizedInput);
     const result = await client.query(
       `INSERT INTO public.${table(resource)} (${keys.map(k => map[k]).join(',')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(',')}) RETURNING *`,
-      keys.map(k => input[k])
+      keys.map(k => normalizedInput[k])
     );
     const row = result.rows[0];
     if (resource === 'vehicles') {
@@ -63,7 +71,7 @@ function createVehicleStore(db, audit) {
         `((v.source_status=$1 AND v.availability_status='available') OR ${claim})`,
         `v.availability_status NOT IN ('sold','delivered','locked','unavailable')`,
         `v.vin IS NOT NULL AND btrim(v.vin) <> ''`,
-        `EXISTS (SELECT 1 FROM public.variant_colors vc JOIN public.vehicle_variants vv ON vv.id=vc.variant_id JOIN public.vehicle_models vm ON vm.id=vv.model_id JOIN public.colors c ON c.id=vc.color_id WHERE vc.variant_id=v.variant_id AND vc.color_id=v.color_id AND vc.is_active AND vv.is_active AND vm.is_active AND c.is_active)`,
+        `EXISTS (SELECT 1 FROM public.variant_colors vc JOIN public.vehicle_variants vv ON vv.id=vc.variant_id JOIN public.vehicle_models vm ON vm.id=vv.model_id JOIN public.colors c ON c.id=vc.color_id WHERE vc.variant_id=v.variant_id AND vc.color_id=v.color_id AND vc.catalog_status IN ('active','discontinued') AND vv.catalog_status IN ('active','discontinued') AND vm.catalog_status IN ('active','discontinued') AND c.is_active)`,
       ];
       for (const [key, col] of [['variantId', 'v.variant_id'], ['colorId', 'v.color_id'], ['internalCode', 'v.internal_code'], ['vin', 'v.vin']]) {
         if (params[key] !== undefined) {
@@ -208,7 +216,12 @@ function createVehicleStore(db, audit) {
     },
     async stock(params) {
       const args = [];
-      const where = ['vc.is_active', 'v.is_active', 'm.is_active', 'c.is_active'];
+      const where = [
+        "vc.catalog_status IN ('active', 'discontinued')",
+        "v.catalog_status IN ('active', 'discontinued')",
+        "m.catalog_status IN ('active', 'discontinued')",
+        'c.is_active',
+      ];
       for (const [key, col] of [['modelId', 'm.id'], ['variantId', 'v.id'], ['colorId', 'c.id']]) {
         if (params[key]) {
           args.push(params[key]);
@@ -268,6 +281,12 @@ function createVehicleStore(db, audit) {
           ON proposal.vehicle_id=vehicle.id AND proposal.status IN ('pending','exception_pending')
         WHERE ${where.join(' AND ')}
         GROUP BY m.id,v.id,c.id
+        HAVING (
+          bool_and(vc.catalog_status = 'active' AND v.catalog_status = 'active' AND m.catalog_status = 'active')
+          OR count(DISTINCT vehicle.id) FILTER (
+            WHERE vehicle.id IS NOT NULL AND vehicle.availability_status <> ALL($${excludedStatusIndex}::text[])
+          ) > 0
+        )
         ORDER BY m.id,v.id,c.id`, args)).rows.map(row => ({
           ...row,
           // An unmapped, sellable vehicle might be either Sẵn or OK2S. Do not
@@ -303,7 +322,10 @@ function createVehicleStore(db, audit) {
         JOIN public.vehicle_models vm ON vm.id = vv.model_id
         JOIN public.colors c ON c.id = vc.color_id
         WHERE vc.variant_id = v.variant_id AND vc.color_id = v.color_id
-          AND vc.is_active AND vv.is_active AND vm.is_active AND c.is_active
+          AND vc.catalog_status IN ('active', 'discontinued')
+          AND vv.catalog_status IN ('active', 'discontinued')
+          AND vm.catalog_status IN ('active', 'discontinued')
+          AND c.is_active
       )`;
       const activeClaim = `(
         v.availability_status IN ('held', 'allocated')

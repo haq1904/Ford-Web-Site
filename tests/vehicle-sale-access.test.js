@@ -34,7 +34,8 @@ test('sale availability filters count and rows before pagination, and honors the
     assert.match(sql, /model_variant\.model_id = \$1/);
     assert.match(sql, /v\.source_status = \$2/);
     assert.match(sql, /v\.availability_status = 'available'/);
-    assert.match(sql, /vc\.is_active AND vv\.is_active AND vm\.is_active AND c\.is_active/);
+    assert.match(sql, /vc\.catalog_status IN \('active', 'discontinued'\)/);
+    assert.match(sql, /c\.is_active/);
     assert.match(sql, /NOT EXISTS \(SELECT 1 FROM public\.vehicle_holds/);
     assert.match(sql, /NOT EXISTS \(SELECT 1 FROM public\.vehicle_allocations/);
     assert.match(sql, /NOT EXISTS \(SELECT 1 FROM public\.vehicle_proposals/);

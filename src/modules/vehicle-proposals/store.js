@@ -1,18 +1,25 @@
 const {lockQueue}=require('./queue-lock');
 function createProposalStore(db) {
-  const candidateSql = `SELECT o.id, o.variant_id, o.color_id, min(c.decided_at) AS priority_at
+  const candidateSql = `SELECT o.id, o.order_code, o.variant_id, o.color_id, o.submitted_at,
+      COALESCE(accounting.status,'not_submitted') AS step1_status,
+      COALESCE(admin.status,'not_submitted') AS step2_status,
+      COALESCE(accounting.status='approved' AND admin.status='pending',false) AS ready_for_allocation,
+      min(c.decided_at) AS priority_at
     FROM public.sales_orders o
-    JOIN public.order_approval_steps accounting ON accounting.order_id=o.id AND accounting.step_no=1 AND accounting.status='approved'
-    JOIN public.order_approval_steps admin ON admin.order_id=o.id AND admin.step_no=2 AND admin.status='pending'
+    LEFT JOIN public.order_approval_steps accounting ON accounting.order_id=o.id AND accounting.step_no=1
+    LEFT JOIN public.order_approval_steps admin ON admin.order_id=o.id AND admin.step_no=2
     JOIN public.payment_requests p ON p.order_id=o.id AND p.payment_type IN ('deposit','full') AND p.status='confirmed'
     JOIN public.payment_confirmations c ON c.payment_request_id=p.id AND c.decision='confirmed' AND c.confirmed_amount=p.amount AND c.confirmed_amount>0
     WHERE o.variant_id=$1 AND o.color_id=$2 AND o.cancelled_at IS NULL AND o.deleted_at IS NULL AND o.completed_at IS NULL AND o.locked_at IS NULL
       AND o.status NOT IN ('cancelled','closed','completed','delivered')
+      AND (accounting.status IS NULL OR accounting.status IN ('pending','approved'))
+      AND (admin.status IS NULL OR admin.status='pending')
+      AND NOT EXISTS (SELECT 1 FROM public.order_approval_steps rej WHERE rej.order_id=o.id AND rej.status='rejected')
       AND (SELECT count(*) FROM public.payment_confirmations x WHERE x.payment_request_id=p.id AND x.decision='confirmed')=1
       AND NOT EXISTS (SELECT 1 FROM public.vehicle_allocations a WHERE a.order_id=o.id AND a.released_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM public.vehicle_holds h WHERE h.order_id=o.id AND h.ended_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM public.vehicle_proposals vp WHERE vp.order_id=o.id AND vp.status IN ('pending','exception_pending') AND ($3::uuid IS NULL OR vp.id<>$3))
-    GROUP BY o.id ORDER BY priority_at,o.id`;
+    GROUP BY o.id, o.order_code, o.variant_id, o.color_id, o.submitted_at, accounting.status, admin.status ORDER BY priority_at,o.id`;
   return {
     lockQueue,
     async candidate(client,variant,color,proposalId=null){return (await client.query(candidateSql+' LIMIT 1',[variant,color,proposalId])).rows[0]||null},
@@ -31,6 +38,7 @@ function createProposalStore(db) {
     async allocate(client,orderId,vehicleId,actor){return (await client.query("INSERT INTO public.vehicle_allocations(order_id,vehicle_id,status,allocated_by,allocated_at) VALUES($1,$2,'held',$3,clock_timestamp()) RETURNING *",[orderId,vehicleId,actor])).rows[0]},
     async approveAdmin(client,orderId,actor){return (await client.query("UPDATE public.order_approval_steps SET status='approved',decided_by=$2,decided_at=clock_timestamp() WHERE order_id=$1 AND step_no=2 AND status='pending' RETURNING *",[orderId,actor])).rows[0]},
     async markVehicle(client,id,actor,old){await client.query("UPDATE public.vehicles SET availability_status='held' WHERE id=$1",[id]);await client.query("INSERT INTO public.vehicle_status_history(vehicle_id,old_status,new_status,changed_by,reason,changed_at) VALUES($1,$2,'held',$3,'Phan bo theo de xuat',clock_timestamp())",[id,old,actor])},
+    async findAvailableVehicles(client,variantId,colorId){return (await client.query(`SELECT v.id FROM public.vehicles v WHERE v.variant_id=$1 AND v.color_id=$2 AND v.source_status='Sẵn' AND v.availability_status='available' AND v.vin IS NOT NULL AND btrim(v.vin) <> '' AND NOT EXISTS (SELECT 1 FROM public.vehicle_holds h WHERE h.vehicle_id=v.id AND h.ended_at IS NULL) AND NOT EXISTS (SELECT 1 FROM public.vehicle_allocations a WHERE a.vehicle_id=v.id AND a.released_at IS NULL) AND NOT EXISTS (SELECT 1 FROM public.vehicle_proposals vp WHERE vp.vehicle_id=v.id AND vp.status IN ('pending','exception_pending')) ORDER BY v.created_at ASC, v.id ASC FOR UPDATE OF v`,[variantId,colorId])).rows},
     async queue(variant,color,limit,offset){return (await db.query(candidateSql+' LIMIT $4 OFFSET $5',[variant,color,null,limit,offset])).rows},
     async list({status=null,limit=20,offset=0}={}){
       const count=await db.query(
@@ -50,7 +58,13 @@ function createProposalStore(db) {
            ex.target_order_id AS exception_target_order_id,
            to_ord.order_code AS exception_target_order_code,
            ex.status AS exception_status,
-           ex.reason AS exception_reason
+           ex.reason AS exception_reason,
+           eff_ord.id AS effective_order_id,
+           eff_ord.order_code AS effective_order_code,
+           COALESCE(s1.status,'not_submitted') AS step1_status,
+           COALESCE(s2.status,'not_submitted') AS step2_status,
+           COALESCE(s1.status='approved' AND s2.status='pending',false) AS ready_for_allocation,
+           pay_meta.priority_at AS priority_at
          FROM public.vehicle_proposals vp
          JOIN public.vehicles v ON v.id=vp.vehicle_id
          JOIN public.sales_orders o ON o.id=vp.order_id
@@ -62,6 +76,19 @@ function createProposalStore(db) {
            LIMIT 1
          ) ex ON true
          LEFT JOIN public.sales_orders to_ord ON to_ord.id=ex.target_order_id
+         LEFT JOIN public.sales_orders eff_ord ON eff_ord.id=COALESCE(CASE WHEN ex.status='approved' THEN ex.target_order_id END, vp.order_id)
+         LEFT JOIN public.order_approval_steps s1 ON s1.order_id=eff_ord.id AND s1.step_no=1
+         LEFT JOIN public.order_approval_steps s2 ON s2.order_id=eff_ord.id AND s2.step_no=2
+         LEFT JOIN LATERAL (
+           SELECT min(pc.decided_at) AS priority_at
+           FROM public.payment_requests pr
+           JOIN public.payment_confirmations pc ON pc.payment_request_id=pr.id AND pc.decision='confirmed'
+           WHERE pr.order_id=eff_ord.id
+             AND pr.payment_type IN ('deposit','full')
+             AND pr.status='confirmed'
+             AND pc.confirmed_amount=pr.amount
+             AND pc.confirmed_amount>0
+         ) pay_meta ON true
          WHERE ($1::text IS NULL OR vp.status=$1::text)
          ORDER BY vp.proposed_at DESC, vp.id DESC
          LIMIT $2 OFFSET $3`,

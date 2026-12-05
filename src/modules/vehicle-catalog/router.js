@@ -11,13 +11,43 @@ function createCatalogRouter({ service, authenticate, authorizeRead, authorizeWr
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   router.use(authenticate);
   const visibility = async req => canViewWholesale ? (await canViewWholesale(req)) === true : false;
-  const priceWrite = async req => { if (Object.hasOwn(req.body || {}, 'wsPrice')) { if (!authorizeWholesaleWrite) throw new ApiError(422, 'BUSINESS_RULE_UNCONFIGURED', 'Quyen cap nhat gia si chua duoc cau hinh.'); if (await authorizeWholesaleWrite(req) !== true) throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen cap nhat gia si.'); } };
+  const priceWrite = async req => {
+    if (Object.hasOwn(req.body || {}, 'wsPrice') && req.body.wsPrice !== null && req.body.wsPrice !== '') {
+      if (!authorizeWholesaleWrite) throw new ApiError(422, 'BUSINESS_RULE_UNCONFIGURED', 'Quyen cap nhat gia si chua duoc cau hinh.');
+      if (await authorizeWholesaleWrite(req) !== true) throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen cap nhat gia si.');
+    }
+  };
+
+  router.post('/vehicle-catalog/procurement-configs', authorizeWrite, verifyCsrf, async (req, res) => {
+    await priceWrite(req);
+    const data = await service.createProcurementConfig(req.auth?.user, req.body, await visibility(req));
+    res.status(201).json({ data });
+  });
+
   for (const resource of Object.keys(definitions)) {
-    router.get(`/${resource}`, authorizeRead, async (req, res) => res.json(await service.list(resource, req.query, await visibility(req))));
-    router.get(`/${resource}/:id`, authorizeRead, async (req, res) => { const result = await service.get(resource, req.params.id, await visibility(req)); res.set('ETag', result.etag).json({ data: result.data }); });
-    router.post(`/${resource}`, authorizeWrite, verifyCsrf, async (req, res) => { await priceWrite(req); const result = await service.create(resource, req.body, await visibility(req)); res.set('ETag', result.etag).location(`/api/v1/${resource}/${result.data.id}`).status(201).json({ data: result.data }); });
-    router.patch(`/${resource}/:id`, authorizeWrite, verifyCsrf, async (req, res) => { await priceWrite(req); const result = await service.update(resource, req.params.id, req.body, req.get('If-Match'), await visibility(req)); res.set('ETag', result.etag).json({ data: result.data }); });
+    router.get(`/${resource}`, authorizeRead, async (req, res) => {
+      const showPrice = await visibility(req);
+      const excludeProcurementOnly = Boolean(canViewWholesale && !showPrice);
+      res.json(await service.list(resource, req.query, showPrice, { excludeProcurementOnly }));
+    });
+    router.get(`/${resource}/:id`, authorizeRead, async (req, res) => {
+      const showPrice = await visibility(req);
+      const excludeProcurementOnly = Boolean(canViewWholesale && !showPrice);
+      const result = await service.get(resource, req.params.id, showPrice, { excludeProcurementOnly });
+      res.set('ETag', result.etag).json({ data: result.data });
+    });
+    router.post(`/${resource}`, authorizeWrite, verifyCsrf, async (req, res) => {
+      await priceWrite(req);
+      const result = await service.create(resource, req.body, await visibility(req));
+      res.set('ETag', result.etag).location(`/api/v1/${resource}/${result.data.id}`).status(201).json({ data: result.data });
+    });
+    router.patch(`/${resource}/:id`, authorizeWrite, verifyCsrf, async (req, res) => {
+      await priceWrite(req);
+      const result = await service.update(resource, req.params.id, req.body, req.get('If-Match'), await visibility(req));
+      res.set('ETag', result.etag).json({ data: result.data });
+    });
   }
   return router;
 }
+
 module.exports = { createCatalogRouter };

@@ -289,7 +289,7 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 4. sales_orders & order_items
-    if (/^SELECT id,approved_retail_price,retail_price_approved_by,retail_price_approved_at FROM public\.variant_colors WHERE variant_id=\$1 AND color_id=\$2 AND is_active FOR SHARE/i.test(sql)) {
+    if (/^SELECT (?:vc\.)?id,(?:vc\.)?approved_retail_price,(?:vc\.)?retail_price_approved_by,(?:vc\.)?retail_price_approved_at/i.test(sql)) {
       const pair=state.variant_colors.find(v=>v.variant_id===params[0] && v.color_id===params[1] && v.is_active);
       const variant=state.vehicle_variants.find(v=>v.id===params[0]);
       const row=pair && variant ? {...variant,...pair} : null;
@@ -487,6 +487,10 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     if (/^SELECT 1 FROM public\.vehicle_holds WHERE order_id=\$1 AND ended_at IS NULL AND expires_at<=clock_timestamp\(\) LIMIT 1$/i.test(sql)) {
       const exists = state.vehicle_holds.some(h => h.order_id === params[0] && h.ended_at === null && new Date(h.expires_at) <= new Date());
       return { rows: exists ? [{ '?column?': 1 }] : [], rowCount: exists ? 1 : 0 };
+    }
+    if (/^SELECT variant_id,color_id FROM public\.sales_orders WHERE id=\$1$/i.test(sql)) {
+      const o = state.sales_orders.find(x => x.id === params[0]);
+      return { rows: o ? [{ variant_id: o.variant_id, color_id: o.color_id }] : [], rowCount: o ? 1 : 0 };
     }
     if (/^SELECT id(?:,variant_id,color_id)? FROM public\.sales_orders WHERE id=\$1(?: FOR UPDATE)?$/i.test(sql)) {
       const order = state.sales_orders.find(o => o.id === params[0]);
@@ -889,6 +893,16 @@ function createInMemoryDbAndAuthStore(passwordHash) {
         };
       });
       return { rows, rowCount: rows.length };
+    }
+
+    if (/^SELECT vp\.id, vp\.vehicle_id, vp\.order_id, vp\.status/i.test(sql)) {
+      return { rows: [], rowCount: 0 };
+    }
+    if (/^SELECT v\.id FROM public\.vehicles v WHERE v\.variant_id=\$1 AND v\.color_id=\$2 AND v\.source_status='Sẵn'/i.test(sql)) {
+      return { rows: [], rowCount: 0 };
+    }
+    if (/^WITH eligible AS/i.test(sql)) {
+      return { rows: [{ total_in_queue: 0, position: 0, self_eligible: false }], rowCount: 1 };
     }
 
     throw new Error(`Unhandled in-memory SQL query: ${sql}`);

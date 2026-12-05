@@ -29,7 +29,7 @@ function dto(row,showEvidence){const out={id:row.id,createdAt:isoDateTime(row.cr
 function confirmation(row){return {id:row.id,createdAt:isoDateTime(row.created_at),paymentRequestId:row.payment_request_id,decision:row.decision,confirmedAmount:row.confirmed_amount,actorId:row.actor_id,reason:row.reason,evidenceNote:row.evidence_note,decidedAt:isoDateTime(row.decided_at)};}
 function adjustmentDto(row){return workflowAdjustmentDto({...row,created_at:isoDateTime(row.created_at),updated_at:isoDateTime(row.updated_at),decided_at:isoDateTime(row.decided_at),settled_at:isoDateTime(row.settled_at)});}
 /** idempotency.run(context, callback) must invoke callback(tx) and persist its result atomically in that same tx. */
-function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempotency,recordAudit,recordEvent,canViewEvidence,applyDisbursement,enableRefundWorkflow=false}){
+function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempotency,recordAudit,recordEvent,canViewEvidence,applyDisbursement,enableRefundWorkflow=false,onPaymentConfirmed}){
  if(!store||[authorize,authorizeOrder,verifyFile,recordAudit,recordEvent,canViewEvidence].some(x=>typeof x!=='function')||typeof idempotency?.run!=='function')throw new Error('Payments require authorization, reference, audit, event and atomic idempotency dependencies');
  async function scope(actor,action){id(actor,'actor');const s=await authorize(actor,action);if(!['own','all'].includes(s))throw new ApiError(403,'FORBIDDEN','Khong du quyen.');return s;}
  async function evidence(actor,row){return await canViewEvidence(actor,row)===true;}
@@ -106,6 +106,9 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
      throw error;
     }
     await recordAudit(tx,{actorId:actor,action:`payment.${decision}`,entityId:paymentId});await recordEvent(tx,{actorId:actor,event:`payment.${decision}`,paymentId,orderId:row.order_id});
+    if(decision==='confirm'&&['deposit','full'].includes(row.payment_type)&&typeof onPaymentConfirmed==='function'){
+     await onPaymentConfirmed(tx,{orderId:row.order_id,paymentType:row.payment_type,actor});
+    }
     return result;
    });
    await orderCheck(null,actor,'read',stored.request.order_id);

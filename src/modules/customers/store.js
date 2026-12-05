@@ -1,5 +1,18 @@
 // Scopes are closed enums; only values, never SQL fragments, cross this boundary.
-const columns = { customerType:'customer_type', legalName:'legal_name', phone:'phone', email:'email', address:'address', identityNumber:'identity_number', taxCode:'tax_code', representativeName:'representative_name', representativeTitle:'representative_title' };
+const columns = {
+  customerType: 'customer_type',
+  legalName: 'legal_name',
+  phone: 'phone',
+  email: 'email',
+  address: 'address',
+  identityNumber: 'identity_number',
+  taxCode: 'tax_code',
+  representativeName: 'representative_name',
+  representativeTitle: 'representative_title',
+  careStatus: 'care_status',
+  careStatusNote: 'care_status_note',
+};
+
 function scopeClause(scope, values, alias = 'c') {
   if (scope.kind === 'all') return 'TRUE';
   if (scope.kind === 'createdBy') {
@@ -13,30 +26,80 @@ function scopeClause(scope, values, alias = 'c') {
   }
   throw new Error('Invalid customer scope');
 }
+
 function createCustomerStore(db) {
   return {
     async list(scope, options) {
-      const values = []; const parts = [scopeClause(scope, values)];
-      if (options.q) { values.push(options.q); parts.push(`position(lower($${values.length}) in lower(c.legal_name)) > 0`); }
-      if (options.customerType) { values.push(options.customerType); parts.push(`c.customer_type = $${values.length}`); }
+      const values = [];
+      const parts = [scopeClause(scope, values)];
+      if (options.q) {
+        values.push(options.q);
+        parts.push(`position(lower($${values.length}) in lower(c.legal_name)) > 0`);
+      }
+      if (options.customerType) {
+        values.push(options.customerType);
+        parts.push(`c.customer_type = $${values.length}`);
+      }
+      if (options.careStatus) {
+        if (options.careStatus === 'unset') {
+          parts.push('c.care_status IS NULL');
+        } else {
+          values.push(options.careStatus);
+          parts.push(`c.care_status = $${values.length}`);
+        }
+      }
       const where = parts.join(' AND ');
-      const sort = { createdAt:'c.created_at', legalName:'c.legal_name', customerType:'c.customer_type' }[options.sort];
+      const sort = { createdAt: 'c.created_at', legalName: 'c.legal_name', customerType: 'c.customer_type' }[options.sort];
       if (!sort) throw new Error('Invalid customer sort');
       const count = await db.query(`SELECT count(*)::int AS total FROM public.customers c WHERE ${where}`, values);
-      const result = await db.query(`SELECT c.* FROM public.customers c WHERE ${where} ORDER BY ${sort} ${options.desc ? 'DESC' : 'ASC'}, c.id ASC LIMIT $${values.length+1} OFFSET $${values.length+2}`, [...values,options.pageSize,(options.page-1)*options.pageSize]);
-      return { rows: result.rows, total:count.rows[0].total };
+      const result = await db.query(
+        `SELECT c.* FROM public.customers c WHERE ${where} ORDER BY ${sort} ${options.desc ? 'DESC' : 'ASC'}, c.id ASC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+        [...values, options.pageSize, (options.page - 1) * options.pageSize]
+      );
+      return { rows: result.rows, total: count.rows[0].total };
     },
-    async get(scope, id) { const values = [id]; const clause = scopeClause(scope, values); return (await db.query(`SELECT c.* FROM public.customers c WHERE c.id = $1 AND ${clause}`, values)).rows[0]; },
-    async create(actor, body) { const keys = Object.keys(body); const names = keys.map(x => columns[x]); return (await db.query(`INSERT INTO public.customers (created_by, ${names.join(', ')}) VALUES ($1, ${keys.map((_,i)=>`$${i+2}`).join(', ')}) RETURNING *`,[actor,...keys.map(x=>body[x])])).rows[0]; },
-    async update(scope, id, version, body) { const values = [id,version]; const clause = scopeClause(scope, values); const sets = Object.keys(body).map(key => { values.push(body[key]); return `${columns[key]} = $${values.length}`; }); return (await db.query(`UPDATE public.customers c SET ${sets.join(', ')} WHERE c.id = $1 AND c.version = $2 AND ${clause} RETURNING c.*`,values)).rows[0]; },
+    async get(scope, id) {
+      const values = [id];
+      const clause = scopeClause(scope, values);
+      return (await db.query(`SELECT c.* FROM public.customers c WHERE c.id = $1 AND ${clause}`, values)).rows[0];
+    },
+    async create(actor, body) {
+      const keys = Object.keys(body);
+      const names = keys.map(x => columns[x]);
+      return (await db.query(
+        `INSERT INTO public.customers (created_by, ${names.join(', ')}) VALUES ($1, ${keys.map((_, i) => `$${i + 2}`).join(', ')}) RETURNING *`,
+        [actor, ...keys.map(x => body[x])]
+      )).rows[0];
+    },
+    async update(scope, id, version, body) {
+      const values = [id, version];
+      const clause = scopeClause(scope, values);
+      const sets = Object.keys(body).map(key => {
+        values.push(body[key]);
+        return `${columns[key]} = $${values.length}`;
+      });
+      return (await db.query(
+        `UPDATE public.customers c SET ${sets.join(', ')} WHERE c.id = $1 AND c.version = $2 AND ${clause} RETURNING c.*`,
+        values
+      )).rows[0];
+    },
     async duplicates(scope, fields) {
-      const values = []; const checks = [];
-      for (const [key,value] of Object.entries(fields)) { values.push(value); checks.push({ key, sql:`c.${columns[key]} = $${values.length}` }); }
-      const unrestricted = checks.map(c=>`EXISTS (SELECT 1 FROM public.customers c WHERE ${c.sql}) AS "${c.key}"`).join(', ');
-      const scopeValues = values.slice(); const scopeSql = scopeClause(scope, scopeValues);
-      const row = (await db.query(`SELECT ${unrestricted}, (SELECT c.id FROM public.customers c WHERE (${checks.map(c=>c.sql).join(' OR ')}) AND ${scopeSql} ORDER BY c.created_at, c.id LIMIT 1) AS visible_id`,scopeValues)).rows[0];
+      const values = [];
+      const checks = [];
+      for (const [key, value] of Object.entries(fields)) {
+        values.push(value);
+        checks.push({ key, sql: `c.${columns[key]} = $${values.length}` });
+      }
+      const unrestricted = checks.map(c => `EXISTS (SELECT 1 FROM public.customers c WHERE ${c.sql}) AS "${c.key}"`).join(', ');
+      const scopeValues = values.slice();
+      const scopeSql = scopeClause(scope, scopeValues);
+      const row = (await db.query(
+        `SELECT ${unrestricted}, (SELECT c.id FROM public.customers c WHERE (${checks.map(c => c.sql).join(' OR ')}) AND ${scopeSql} ORDER BY c.created_at, c.id LIMIT 1) AS visible_id`,
+        scopeValues
+      )).rows[0];
       return row;
     },
   };
 }
+
 module.exports = { createCustomerStore };

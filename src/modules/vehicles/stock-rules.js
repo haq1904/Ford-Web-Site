@@ -45,7 +45,10 @@ function saleAvailableSql(alias, sourceParam) {
       JOIN public.vehicle_models vm ON vm.id = vv.model_id
       JOIN public.colors c ON c.id = vc.color_id
       WHERE vc.variant_id = ${alias}.variant_id AND vc.color_id = ${alias}.color_id
-        AND vc.is_active AND vv.is_active AND vm.is_active AND c.is_active)
+        AND vc.catalog_status IN ('active', 'discontinued')
+        AND vv.catalog_status IN ('active', 'discontinued')
+        AND vm.catalog_status IN ('active', 'discontinued')
+        AND c.is_active)
     AND NOT EXISTS (SELECT 1 FROM public.vehicle_allocations va WHERE va.vehicle_id = ${alias}.id AND va.released_at IS NULL)
     AND NOT EXISTS (SELECT 1 FROM public.vehicle_holds vh WHERE vh.vehicle_id = ${alias}.id AND vh.ended_at IS NULL)
     AND NOT EXISTS (SELECT 1 FROM public.vehicle_proposals vp WHERE vp.vehicle_id = ${alias}.id AND vp.status IN ('pending', 'exception_pending')))`;

@@ -1394,9 +1394,9 @@
     const reqId = ++vehicleLookupReqId;
     const vcReqId = ++variantColorsReqId;
     try {
-      const vcRes = await window.pmfApi.getVariantColors({ variantId, isActive: 'true', pageSize: 100 });
+      const res = await window.pmfApi.getVariantColors({ variantId, pageSize: 100 });
       if (vcReqId !== variantColorsReqId) return;
-      const vcRows = vcRes && Array.isArray(vcRes.data) ? vcRes.data : [];
+      const vcRows = (res && Array.isArray(res.data) ? res.data : []).filter(vc => vc.catalogStatus !== 'procurement_only');
       mergeVariantColors(vcRows);
       fetchedColorPairVariants.add(variantId);
 
@@ -1427,7 +1427,8 @@
     colorSelect.innerHTML = '<option value="">-- Chọn màu ngoại thất --</option>';
     if (!variantId) return;
 
-    const allowedPairs = apiVariantColors.filter(vc => vc.variantId === variantId && vc.isActive !== false);
+    const isHoldMode = creationBranch === 'HOLD';
+    const allowedPairs = apiVariantColors.filter(vc => vc.variantId === variantId && (isHoldMode ? vc.catalogStatus !== 'procurement_only' : (vc.catalogStatus === 'active' || (vc.catalogStatus === undefined && vc.isActive !== false))));
     const allowedColorIds = new Set(allowedPairs.map(vc => vc.colorId));
     let colorList = allowedColorIds.size > 0
       ? apiColors.filter(c => allowedColorIds.has(c.id))
@@ -1491,7 +1492,7 @@
     }
 
     const lockColor = creationBranch === 'HOLD' && heldVehicle ? heldVehicle.colorId : preferredColorId;
-    const hasCachedColors = apiVariantColors.some(vc => vc.variantId === variant.id && vc.isActive !== false);
+    const hasCachedColors = apiVariantColors.some(vc => vc.variantId === variant.id && (creationBranch === 'HOLD' ? vc.catalogStatus !== 'procurement_only' : (vc.catalogStatus === 'active' || (vc.catalogStatus === undefined && vc.isActive !== false))));
     if (hasCachedColors || creationBranch === 'HOLD') {
       populateColorsForVariant(variant.id, lockColor);
       onColorSelected();
@@ -1618,7 +1619,7 @@
     const pairKey = `${selectedVariantId}:${selectedColorId}`;
     if (pairKey !== lastPricedPair) {
       lastPricedPair = pairKey;
-      const pair = apiVariantColors.find(p => p.variantId === selectedVariantId && p.colorId === selectedColorId && p.isActive !== false);
+      const pair = apiVariantColors.find(p => p.variantId === selectedVariantId && p.colorId === selectedColorId && (creationBranch === 'HOLD' ? p.catalogStatus !== 'procurement_only' : (p.catalogStatus === 'active' || (p.catalogStatus === undefined && p.isActive !== false))));
       const display = document.getElementById('display-list-price');
       const input = document.getElementById('order-sale-price');
       if (display) display.textContent = pair?.approvedRetailPrice ? formatMoney(pair.approvedRetailPrice) : 'Chưa được Admin duyệt';
@@ -2398,6 +2399,17 @@
     countdownTimer = setInterval(tick, 1000);
   }
 
+  async function loadAllPages(fetchFn, baseParams = {}) {
+    const first = await fetchFn({ ...baseParams, page: 1, pageSize: 100 });
+    const rows = [...(first?.data || [])];
+    const pages = Math.max(1, Number(first?.meta?.totalPages) || 1);
+    for (let p = 2; p <= pages; p++) {
+      const next = await fetchFn({ ...baseParams, page: p, pageSize: 100 });
+      rows.push(...(next?.data || []));
+    }
+    return { data: rows };
+  }
+
   async function initAuthenticatedCreate() {
     const urlParams = new URLSearchParams(window.location.search);
     const paramHoldId = urlParams.get('holdId');
@@ -2409,11 +2421,11 @@
     const errBanner = document.getElementById('creation-error-banner');
 
     const [custSettled, modSettled, varSettled, colSettled, vcSettled, stockSettled] = await Promise.allSettled([
-      window.pmfApi.getCustomers({ pageSize: 100 }),
-      window.pmfApi.getVehicleModels({ pageSize: 100, isActive: 'true' }),
-      window.pmfApi.getVehicleVariants({ pageSize: 100, isActive: 'true' }),
-      window.pmfApi.getColors({ pageSize: 100, isActive: 'true' }),
-      window.pmfApi.getVariantColors({ pageSize: 100, isActive: 'true' }),
+      loadAllPages(window.pmfApi.getCustomers),
+      loadAllPages(window.pmfApi.getVehicleModels),
+      loadAllPages(window.pmfApi.getVehicleVariants),
+      loadAllPages(window.pmfApi.getColors, { isActive: 'true' }),
+      loadAllPages(window.pmfApi.getVariantColors),
       window.pmfApi.getStock()
     ]);
 
@@ -2528,7 +2540,10 @@
     const searchInput = document.getElementById('vehicle-variant-search');
     if (modelSelect) {
       modelSelect.innerHTML = '<option value="">-- Chọn dòng xe / phiên bản muốn đặt --</option>';
-      apiVariants.forEach(v => {
+      const waitingVariants = creationBranch === 'HOLD'
+        ? apiVariants
+        : apiVariants.filter(v => (v.catalogStatus === 'active' || (v.catalogStatus === undefined && v.isActive !== false)));
+      waitingVariants.forEach(v => {
         ensureVariantOptionInSelect(v);
       });
 

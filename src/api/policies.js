@@ -25,6 +25,7 @@ const CUSTOMER_SENSITIVE_FIELDS = [
   'representativeTitle',
 ];
 
+const CUSTOMER_CARE_FIELDS = ['careStatus', 'careStatusNote'];
 const CUSTOMER_WRITE_FIELDS = ['customerType', 'legalName', ...CUSTOMER_SENSITIVE_FIELDS];
 
 const ALL_TASK_KINDS = [
@@ -245,21 +246,29 @@ function createPolicies({ db, authStore, overrides = {} }) {
       resolvePolicy: async (req, action) => {
         const ctx = await ctxLoader.forRequest(req);
         if (hasAnyRole(ctx, ['manager', 'accountant', 'admin'])) {
-          const canWrite = hasAnyRole(ctx, ['admin']) && ['create', 'update'].includes(action);
+          const isAdminWrite = hasAnyRole(ctx, ['admin']) && ['create', 'update'].includes(action);
+          const isSale = ctx.roleSet.has('sale');
           const visibleFields = ctx.permSet.has('customers.view_sensitive')
             ? CUSTOMER_SENSITIVE_FIELDS
             : ['phone', 'email', 'address', 'representativeName', 'representativeTitle'];
+          const writeFields = isAdminWrite
+            ? (isSale ? [...CUSTOMER_WRITE_FIELDS, ...CUSTOMER_CARE_FIELDS] : CUSTOMER_WRITE_FIELDS)
+            : [];
           return {
             scope: { kind: 'all' },
             visibleFields,
-            writeFields: canWrite ? CUSTOMER_WRITE_FIELDS : [],
+            writeFields,
+            canWriteCareStatus: isSale && isAdminWrite,
+            careStatusOwnerId: isSale ? ctx.userId : null,
           };
         }
         if (ctx.roleSet.has('sale')) {
           return {
             scope: { kind: 'createdBy', userId: ctx.userId },
             visibleFields: CUSTOMER_SENSITIVE_FIELDS,
-            writeFields: CUSTOMER_WRITE_FIELDS,
+            writeFields: [...CUSTOMER_WRITE_FIELDS, ...CUSTOMER_CARE_FIELDS],
+            canWriteCareStatus: true,
+            careStatusOwnerId: ctx.userId,
           };
         }
         if (ctx.roleSet.has('registration') && ['list', 'get', 'duplicate'].includes(action)) {
@@ -267,6 +276,8 @@ function createPolicies({ db, authStore, overrides = {} }) {
             scope: { kind: 'assignedRegistration', userId: ctx.userId },
             visibleFields: ['phone', 'address'],
             writeFields: [],
+            canWriteCareStatus: false,
+            careStatusOwnerId: null,
           };
         }
         throw forbidden();
@@ -369,7 +380,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
         }
         throw forbidden();
       },
-      assertDependencies: async (client, { actor, customerId, dealId, variantId, colorId }) => {
+      assertDependencies: async (client, { actor, customerId, dealId, variantId, colorId, allowDiscontinued = false }) => {
         const cust = await client.query('SELECT id, created_by FROM public.customers WHERE id = $1', [customerId]);
         if (!cust.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Khong tim thay khach hang.');
         const ctx = await ctxLoader.forActor(actor);
@@ -380,16 +391,26 @@ function createPolicies({ db, authStore, overrides = {} }) {
           const deal = await client.query('SELECT id, assigned_sale_id FROM public.deals WHERE id = $1', [dealId]);
           if (!deal.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Khong tim thay giao dich.');
         }
+        const allowedStatuses = allowDiscontinued ? ['active', 'discontinued'] : ['active'];
         const pair = await client.query(
           `SELECT 1 FROM public.variant_colors vc
            JOIN public.vehicle_variants vv ON vv.id = vc.variant_id
            JOIN public.vehicle_models vm ON vm.id = vv.model_id
            JOIN public.colors c ON c.id = vc.color_id
            WHERE vc.variant_id = $1 AND vc.color_id = $2
-             AND vc.is_active AND vv.is_active AND vm.is_active AND c.is_active`,
-          [variantId, colorId]
+             AND vc.catalog_status = ANY($3::text[])
+             AND vv.catalog_status = ANY($3::text[])
+             AND vm.catalog_status = ANY($3::text[])
+             AND c.is_active`,
+          [variantId, colorId, allowedStatuses]
         );
-        if (!pair.rowCount) throw new ApiError(422, 'VALIDATION_ERROR', 'Cau hinh xe khong con hoat dong.');
+        if (!pair.rowCount) {
+          throw new ApiError(
+            422,
+            'VALIDATION_ERROR',
+            allowDiscontinued ? 'Cau hinh xe khong hop le hoac chi danh cho dat nha may.' : 'Cau hinh xe da ngung nhap hoac khong con hoat dong.'
+          );
+        }
       },
       assertOrderChange: async (client, context) => {
         const { order } = context;

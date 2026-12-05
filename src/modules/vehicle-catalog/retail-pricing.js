@@ -42,7 +42,8 @@ function createRetailPricingService({ db, recordAudit, onInventoryChanged }) {
         const current = (await client.query('SELECT * FROM public.variant_colors WHERE id=$1 FOR UPDATE', [variantId])).rows[0];
         if (!current) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy màu của phiên bản xe.');
         if (String(current.version) !== tag[2]) throw new ApiError(412, 'VERSION_CONFLICT', 'Phiên bản đã thay đổi.');
-        if (!current.is_active || !current.ws_price || !current.suggested_retail_price) throw new ApiError(409, 'PRICE_SUGGESTION_REQUIRED', 'Admin cần nhập giá sỉ trước khi duyệt giá bán.');
+        const catalogStatus = current.catalog_status || (current.is_active ? 'active' : 'discontinued');
+        if (catalogStatus === 'procurement_only' || !current.ws_price || !current.suggested_retail_price) throw new ApiError(409, 'PRICE_SUGGESTION_REQUIRED', 'Admin cần nhập giá sỉ và đưa cấu hình vào bán trước khi duyệt giá bán.');
         const next = (await client.query(`UPDATE public.variant_colors SET approved_retail_price=$2,retail_price_approved_by=$3,retail_price_approved_at=clock_timestamp() WHERE id=$1 RETURNING *`, [variantId, price, actor.id])).rows[0];
         await client.query(`INSERT INTO public.vehicle_retail_price_approvals (variant_id,variant_color_id,suggested_price,approved_price,wholesale_price,markup_percent,approved_by,approved_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [current.variant_id, variantId, current.suggested_retail_price, price, current.ws_price, current.retail_markup_percent, actor.id, next.retail_price_approved_at]);
         await recordAudit(client, {actorId:actor.id, action:'vehicle.retail_price.approved', entityType:'variant_color', entityId:variantId, beforeData:{approvedRetailPrice:current.approved_retail_price}, afterData:{approvedRetailPrice:price, suggestedRetailPrice:current.suggested_retail_price}});
