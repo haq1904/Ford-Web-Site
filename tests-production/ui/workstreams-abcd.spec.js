@@ -144,8 +144,8 @@ test('UI-C & UI-A: /ford-orders tạo cấu hình đặt mới + lifecycle modal
     expect(procBody.variant.catalogStatus).toBe('procurement_only');
 
     await Promise.all([
-      admin.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/vehicles' && r.status() === 200, { timeout: 30000 }),
-      admin.goto(`${baseUrl()}/vehicles`, { waitUntil: 'domcontentloaded' }),
+      admin.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/stock' && r.status() === 200, { timeout: 30000 }),
+      admin.goto(`${baseUrl()}/stock`, { waitUntil: 'domcontentloaded' }),
     ]);
     await expect(admin.locator('#btn-open-create-vehicle')).toBeVisible({ timeout: 30000 });
     await admin.locator('#btn-open-create-vehicle').click();
@@ -269,20 +269,13 @@ test('UI-D: /orders/:id, /approvals & /vehicles hiển thị FIFO vị trí #1, 
     await openOrder(saleSess.page, orderId);
     await expect(saleSess.page.locator('#approvals-section-body')).toContainText(vin1, { timeout: 30000 });
 
-    // 3. /approvals & /vehicles block Admin proposal approval until Step 1 approved
+    // 3. /approvals#proposals blocks Admin proposal approval until Step 1 approved
     await adminSess.page.goto(`${baseUrl()}/approvals#proposals`, { waitUntil: 'domcontentloaded' });
     await expect(adminSess.page.locator('#tab-proposals')).toBeVisible({ timeout: 30000 });
     await adminSess.page.locator('#tab-proposals').click({ timeout: 30000 });
     const approveHubBtn = adminSess.page.locator(`.btn-prop-approve[data-id="${prop.id}"]`);
     await expect(approveHubBtn).toBeVisible({ timeout: 30000 });
     await expect(approveHubBtn).toBeDisabled({ timeout: 30000 });
-
-    await adminSess.page.goto(`${baseUrl()}/vehicles`, { waitUntil: 'domcontentloaded' });
-    await expect(adminSess.page.locator('#tab-btn-proposals')).toBeVisible({ timeout: 30000 });
-    await adminSess.page.locator('#tab-btn-proposals').click({ timeout: 30000 });
-    const approveInvBtn = adminSess.page.locator(`.btn-proposal-approve[data-id="${prop.id}"]`);
-    await expect(approveInvBtn).toBeVisible({ timeout: 30000 });
-    await expect(approveInvBtn).toBeDisabled({ timeout: 30000 });
 
     // 4. Submit order + Accountant approves Step 1 -> Admin approves proposal via /approvals UI
     const ordFresh = await saleApi('GET', `/orders/${orderId}`);
