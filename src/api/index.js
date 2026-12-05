@@ -543,7 +543,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   api.use(profileRouter);
   api.use(retailPricingRouter);
   api.use(dealerOrderRouter);
-  api.use((req, res, next) => (/^\/(vehicle-models|vehicle-variants|colors|variant-colors)(\/|$)/.test(req.path) ? catalogRouter(req, res, next) : next()));
+  api.use((req, res, next) => (/^\/(vehicle-models|vehicle-variants|colors|variant-colors|vehicle-catalog)(\/|$)/.test(req.path) ? catalogRouter(req, res, next) : next()));
 
   api.use(reportingRouter);
   api.use(vehiclesRouter);

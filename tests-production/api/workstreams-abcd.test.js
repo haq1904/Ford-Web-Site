@@ -347,8 +347,10 @@ activeTest('Workstreams A-D Production API: internalCode, careStatus, 3-state ca
     const filtered = ok(await call('SALE', 'GET', `/customers?careStatus=quoting&q=${encodeURIComponent(runId)}&pageSize=50`), 200, 'filter customers by careStatus=quoting');
     assert.ok(filtered.data.some(x => x.id === cid), 'filtered list must include updated customer');
 
-    // Other Sale, Admin, Manager, Accountant MUST receive 403 when editing careStatus
-    for (const otherRole of ['SALE2', 'ADMIN', 'MANAGER', 'ACCOUNTANT']) {
+    // Another Sale cannot even access or mutate owning Sale's customer (404), while global roles get 403 on careStatus
+    const sale2Denied = await call('SALE2', 'PATCH', `/customers/${cid}`, { careStatus: 'following' }, { ifMatch: cEtag });
+    assert.ok([403, 404].includes(sale2Denied.status), `SALE2 must be blocked from editing careStatus, got ${sale2Denied.status}`);
+    for (const otherRole of ['ADMIN', 'MANAGER', 'ACCOUNTANT']) {
       const denied = await call(otherRole, 'PATCH', `/customers/${cid}`, { careStatus: 'following' }, { ifMatch: cEtag });
       assert.equal(denied.status, 403, `${otherRole} must be forbidden from editing careStatus`);
     }
