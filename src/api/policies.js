@@ -152,7 +152,10 @@ function createPolicies({ db, authStore, overrides = {} }) {
         const ctx = await ctxLoader.forRequest(req);
         return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
       },
-      authorizeWholesaleWrite: overrides.authorizeWholesaleWrite,
+      authorizeWholesaleWrite: overrides.authorizeWholesaleWrite || (async req => {
+        const ctx = await ctxLoader.forRequest(req);
+        return hasAnyRole(ctx, ['admin']);
+      }),
     },
 
     vehicles: {

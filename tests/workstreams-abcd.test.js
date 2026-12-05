@@ -263,3 +263,46 @@ test('Workstream D: reconciliation triggers on payment confirmation, hold cancel
   assert.equal(Object.hasOwn(summary.activeProposal, 'wsPrice'), false);
   assert.equal(Object.hasOwn(summary.activeProposal, 'ws_price'), false);
 });
+
+test('Workstream C API routing & policy: authorizeWholesaleWrite permits admin only and dispatches /vehicle-catalog/procurement-configs', async () => {
+  const { createPolicies } = require('../src/api/policies');
+  const { createApiRouter } = require('../src/api');
+  const { loadConfig } = require('../src/config');
+  const express = require('express');
+  const rolesMap = { admin: ['admin'], sale: ['sale'], accountant: ['accountant'], manager: ['manager'] };
+  const authStore = {
+    async getRolesAndPermissions(userId) { return { roles: rolesMap[userId] || [], permissions: [] }; },
+    async getSession() { return null; },
+  };
+  const db = { query: async () => ({ rows: [], rowCount: 0 }), transaction: async fn => fn(db) };
+  const policies = createPolicies({ db, authStore });
+  assert.equal(typeof policies.catalog.authorizeWholesaleWrite, 'function');
+  assert.equal(await policies.catalog.authorizeWholesaleWrite({ auth: { user: { id: 'admin' } } }), true);
+  for (const r of ['sale', 'accountant', 'manager']) {
+    assert.equal(await policies.catalog.authorizeWholesaleWrite({ auth: { user: { id: r } } }), false);
+  }
+
+  const config = loadConfig({
+    DATABASE_URL: 'postgres://localhost:5432/test',
+    CSRF_SECRET: 'c'.repeat(32),
+    ALLOWED_ORIGINS: 'http://localhost:3000',
+    COOKIE_SECURE: 'false',
+  });
+  const app = express();
+  const api = createApiRouter({ db, authStore, config });
+  app.use('/api/v1', api);
+  app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: { code: err.code } }));
+  const srv = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => srv.once('listening', resolve));
+  try {
+    const res = await fetch(`http://127.0.0.1:${srv.address().port}/api/v1/vehicle-catalog/procurement-configs`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(res.status, 401);
+  } finally {
+    if (typeof api.close === 'function') api.close();
+    await new Promise(resolve => srv.close(resolve));
+  }
+});
