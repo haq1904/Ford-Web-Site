@@ -1544,7 +1544,7 @@
       this.disabled = true;
       try {
         captureDraftInputs();
-        const payload = { familyCode, familyName, variantCode, variantName, colorCode, colorName };
+        const payload = { modelCode: familyCode, modelName: familyName, variantCode, variantName, colorCode, colorName };
         if (wsPrice) payload.wsPrice = wsPrice;
         const res = await window.pmfApi.createProcurementConfig(payload);
         const created = res?.data;
@@ -1552,7 +1552,8 @@
           if (created.model && !catalogModels.some(m => m.id === created.model.id)) catalogModels.push(created.model);
           if (created.variant && !catalogVariants.some(v => v.id === created.variant.id)) catalogVariants.push(created.variant);
           if (created.color && !catalogColors.some(c => c.id === created.color.id)) catalogColors.push(created.color);
-          if (created.pair && !variantColors.some(p => p.id === created.pair.id)) variantColors.push(created.pair);
+          const createdPair = created.variantColor || created.pair;
+          if (createdPair && !variantColors.some(p => p.id === createdPair.id)) variantColors.push(createdPair);
           if (created.variant && created.color) {
             const key = `${created.variant.id}|${created.color.id}`;
             draftQuantities.set(key, '1');

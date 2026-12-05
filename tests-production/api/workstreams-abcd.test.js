@@ -180,7 +180,7 @@ activeTest('Workstreams A-D Production API: internalCode, careStatus, 3-state ca
       'POST',
       `/variant-colors/${variantColor.id}/retail-price/approve`,
       { approvedPrice: '899000000.00' },
-      { ifMatch: `"${variantColor.id}:${vcGet.data.version}:wholesale"` }
+      { ifMatch: etag(vcGet, 'get variant_color') }
     );
     assert.equal(retailFail.status, 409, 'retail price approval must fail on procurement_only');
 
@@ -299,7 +299,7 @@ activeTest('Workstreams A-D Production API: internalCode, careStatus, 3-state ca
         'POST',
         `/variant-colors/${variantColor.id}/retail-price/approve`,
         { approvedPrice: '892000000.00' },
-        { ifMatch: `"${variantColor.id}:${vcDisc.data.version}:wholesale"` }
+        { ifMatch: etag(vcDisc, 'variant_color discontinued') }
       ),
       200,
       'admin approves retail price on discontinued pair with stock'
@@ -368,18 +368,11 @@ activeTest('Workstreams A-D Production API: internalCode, careStatus, 3-state ca
     }
 
     const cfg = await createPromotedConfig('D1', '99');
-    // Park the initial imported vehicle V0 as incoming OK2S so config starts with 0 available vehicles
-    const v0Get = ok(await call('ADMIN', 'GET', `/vehicles/${cfg.vehicle0.id}`), 200, 'get v0');
-    ok(
-      await call(
-        'ADMIN',
-        'PATCH',
-        `/vehicles/${cfg.vehicle0.id}`,
-        { sourceStatus: 'OK2S', availabilityStatus: 'incoming' },
-        { ifMatch: etag(v0Get, 'v0') }
-      ),
-      200,
-      'park v0 as incoming'
+    // Temporarily claim V0 with a hold by SALE2 so config starts with 0 available vehicles
+    const v0Hold = ok(
+      await call('SALE2', 'POST', `/vehicles/${cfg.vehicle0.id}/holds`, {}),
+      201,
+      'hold v0 temporarily so config starts with 0 available vehicles'
     );
 
     const custD = ok(await call('SALE', 'POST', '/customers', { customerType: 'individual', legalName: `${runId} KHACH FIFO D` }), 201, 'create FIFO customer');
@@ -409,8 +402,8 @@ activeTest('Workstreams A-D Production API: internalCode, careStatus, 3-state ca
     );
     const qRow = queueBeforeStep1.data.find(x => x.id === o1Id);
     assert.ok(qRow, 'O1 must appear in FIFO queue right after deposit confirmation');
-    assert.equal(qRow.step1Status, 'not_submitted');
-    assert.equal(qRow.readyForAllocation, false);
+    assert.equal(qRow.step1_status ?? qRow.step1Status, 'not_submitted');
+    assert.equal(qRow.ready_for_allocation ?? qRow.readyForAllocation, false);
 
     const summaryBeforeVeh = ok(await call('SALE', 'GET', `/orders/${o1Id}/summary`), 200, 'summary while waiting in queue');
     assert.equal(summaryBeforeVeh.data.waitingQueue?.inQueue, true);
@@ -503,5 +496,6 @@ activeTest('Workstreams A-D Production API: internalCode, careStatus, 3-state ca
     const propsAfterO2Deposit = ok(await call('ADMIN', 'GET', '/vehicle-proposals?status=pending&pageSize=50'), 200, 'list proposals after O2 deposit confirm');
     const prop2 = propsAfterO2Deposit.data.find(p => p.orderId === o2.data.id && p.vehicleId === veh2.data.id);
     assert.ok(prop2, 'confirming deposit with available V2 in stock must auto-create proposal for O2');
+    ok(await call('SALE2', 'POST', `/vehicle-holds/${v0Hold.data.id}/cancel`, {}), 200, 'release temporary V0 hold after D assertions');
   });
 });

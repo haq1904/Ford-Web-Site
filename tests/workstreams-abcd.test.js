@@ -305,4 +305,11 @@ test('Workstream C API routing & policy: authorizeWholesaleWrite permits admin o
     if (typeof api.close === 'function') api.close();
     await new Promise(resolve => srv.close(resolve));
   }
+
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const fordOrdersEjs = fs.readFileSync(path.join(__dirname, '../views/vehicles/ford-orders.ejs'), 'utf8');
+  assert.match(fordOrdersEjs, /modelCode:\s*familyCode,\s*modelName:\s*familyName/);
+  assert.match(fordOrdersEjs, /created\.variantColor/);
+  assert.doesNotMatch(fordOrdersEjs, /const payload = \{\s*familyCode,\s*familyName/);
 });

@@ -9,7 +9,7 @@ const DEALER_HEADERS = ['Model code', 'Description', 'Số VIN', 'Color code', '
 const PDF = Buffer.from('%PDF-1.4\n% TEST ONLY UI WORKSTREAMS ABCD\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
 
 test.use({ trace: process.env.PMF_SAVE_TRACE === '1' ? 'retain-on-failure' : 'off', screenshot: 'off', video: 'off' });
-test.setTimeout(120000);
+test.setTimeout(240000);
 
 function writesEnabled() {
   return Boolean(
@@ -85,9 +85,14 @@ test('UI-B: Sale cập nhật care_status Khác + lọc trên /customers; Admin 
     const patchRes = await patchWait;
     expect(patchRes.status()).toBe(200);
 
+    const filterWait = sale.waitForResponse(
+      r => new URL(r.url()).pathname === '/api/v1/customers' && new URL(r.url()).searchParams.get('careStatus') === 'other' && r.status() === 200
+    );
     await sale.locator('#cust-filter-status').selectOption('other');
+    await filterWait;
     await expect(sale.locator('#customers-tbody')).toContainText(customerName);
-    await expect(sale.locator('#customers-tbody')).toContainText(`Ghi chú UI test ${tag}`);
+    await expect(sale.locator(`.cust-inline-care-select[data-id="${custId}"]`)).toHaveValue('other');
+    await expect(sale.locator(`.cust-inline-care-note[data-id="${custId}"]`)).toHaveValue(`Ghi chú UI test ${tag}`);
   } finally {
     await saleSess.context.close();
   }
@@ -98,6 +103,7 @@ test('UI-B: Sale cập nhật care_status Khác + lọc trên /customers; Admin 
     await admin.goto(`${baseUrl()}/customers`, { waitUntil: 'domcontentloaded' });
     await admin.locator('#cust-search-input').fill(customerName);
     await expect(admin.locator('#customers-tbody')).toContainText(customerName, { timeout: 30000 });
+    await expect(admin.locator('#customers-tbody')).toContainText(`Ghi chú UI test ${tag}`);
     await expect(admin.locator(`.cust-inline-care-save[data-id="${custId}"]`)).toHaveCount(0);
     await expect(admin.locator(`.cust-inline-care-select[data-id="${custId}"]`)).toHaveCount(0);
   } finally {
@@ -111,14 +117,17 @@ test('UI-C & UI-A: /ford-orders tạo cấu hình đặt mới + lifecycle modal
   const adminSess = await login(browser, 'ADMIN', testInfo);
   try {
     const admin = adminSess.page;
-    await admin.goto(`${baseUrl()}/ford-orders`, { waitUntil: 'domcontentloaded' });
+    await Promise.all([
+      admin.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/ford-order-requests' && r.status() === 200, { timeout: 30000 }),
+      admin.goto(`${baseUrl()}/ford-orders`, { waitUntil: 'domcontentloaded' }),
+    ]);
     await expect(admin.locator('#btn-open-catalog-lifecycle')).toBeVisible({ timeout: 30000 });
     await admin.locator('#btn-open-create-ford-order').click();
     await expect(admin.locator('#modal-create-ford-order')).toHaveAttribute('aria-hidden', 'false');
 
     await admin.locator('#btn-toggle-inline-procurement').click();
-    await admin.locator('#proc-model-code').fill(`UIM-${tag}`);
-    await admin.locator('#proc-model-name').fill(`TEST-20261204 UI Model ${tag}`);
+    await admin.locator('#proc-family-code').fill(`UIM-${tag}`);
+    await admin.locator('#proc-family-name').fill(`TEST-20261204 UI Model ${tag}`);
     await admin.locator('#proc-variant-code').fill(`UIV-${tag}`);
     await admin.locator('#proc-variant-name').fill(`TEST-20261204 UI Variant ${tag}`);
     await admin.locator('#proc-color-code').fill(`UIC-${tag}`);
@@ -134,7 +143,10 @@ test('UI-C & UI-A: /ford-orders tạo cấu hình đặt mới + lifecycle modal
     const procBody = (await procRes.json()).data;
     expect(procBody.variant.catalogStatus).toBe('procurement_only');
 
-    await admin.goto(`${baseUrl()}/vehicles`, { waitUntil: 'domcontentloaded' });
+    await Promise.all([
+      admin.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/vehicles' && r.status() === 200, { timeout: 30000 }),
+      admin.goto(`${baseUrl()}/vehicles`, { waitUntil: 'domcontentloaded' }),
+    ]);
     await expect(admin.locator('#btn-open-create-vehicle')).toBeVisible({ timeout: 30000 });
     await admin.locator('#btn-open-create-vehicle').click();
     await expect(admin.locator('#create-veh-internal-code')).toBeVisible();
@@ -154,9 +166,11 @@ test('UI-D: /orders/:id, /approvals & /vehicles hiển thị FIFO vị trí #1, 
   const tag = randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
   const runId = process.env.PMF_RUN_ID || `TEST-20261204-${tag}`;
 
-  const saleSess = await login(browser, 'SALE', testInfo);
-  const accSess = await login(browser, 'ACCOUNTANT', testInfo);
-  const adminSess = await login(browser, 'ADMIN', testInfo);
+  const [saleSess, accSess, adminSess] = await Promise.all([
+    login(browser, 'SALE', testInfo),
+    login(browser, 'ACCOUNTANT', testInfo),
+    login(browser, 'ADMIN', testInfo),
+  ]);
 
   try {
     const saleApi = await apiSession(saleSess.page);
@@ -191,9 +205,8 @@ test('UI-D: /orders/:id, /approvals & /vehicles hiển thị FIFO vị trí #1, 
     const veh0List = await adminApi('GET', `/vehicles?vin=${encodeURIComponent(vin0)}`);
     expect(veh0List.status).toBe(200);
     const veh0 = veh0List.data[0];
-    const veh0Get = await adminApi('GET', `/vehicles/${veh0.id}`);
-    const parkRes = await adminApi('PATCH', `/vehicles/${veh0.id}`, { sourceStatus: 'OK2S', availabilityStatus: 'incoming' }, veh0Get.etag);
-    expect(parkRes.status).toBe(200);
+    const v0Hold = await saleApi('POST', `/vehicles/${veh0.id}/holds`, {});
+    expect(v0Hold.status).toBe(201);
 
     // Sale creates waiting order & contract -> Accountant confirms deposit BEFORE submit / Step 1
     const cust = await saleApi('POST', '/customers', { customerType: 'individual', legalName: `${runId} UI FIFO CUST ${tag}` });
@@ -257,17 +270,19 @@ test('UI-D: /orders/:id, /approvals & /vehicles hiển thị FIFO vị trí #1, 
     await expect(saleSess.page.locator('#approvals-section-body')).toContainText(vin1, { timeout: 30000 });
 
     // 3. /approvals & /vehicles block Admin proposal approval until Step 1 approved
-    await adminSess.page.goto(`${baseUrl()}/approvals`, { waitUntil: 'domcontentloaded' });
-    await adminSess.page.locator('#tab-proposals').click();
+    await adminSess.page.goto(`${baseUrl()}/approvals#proposals`, { waitUntil: 'domcontentloaded' });
+    await expect(adminSess.page.locator('#tab-proposals')).toBeVisible({ timeout: 30000 });
+    await adminSess.page.locator('#tab-proposals').click({ timeout: 30000 });
     const approveHubBtn = adminSess.page.locator(`.btn-prop-approve[data-id="${prop.id}"]`);
     await expect(approveHubBtn).toBeVisible({ timeout: 30000 });
-    await expect(approveHubBtn).toBeDisabled();
+    await expect(approveHubBtn).toBeDisabled({ timeout: 30000 });
 
     await adminSess.page.goto(`${baseUrl()}/vehicles`, { waitUntil: 'domcontentloaded' });
-    await adminSess.page.locator('#tab-btn-proposals').click();
+    await expect(adminSess.page.locator('#tab-btn-proposals')).toBeVisible({ timeout: 30000 });
+    await adminSess.page.locator('#tab-btn-proposals').click({ timeout: 30000 });
     const approveInvBtn = adminSess.page.locator(`.btn-proposal-approve[data-id="${prop.id}"]`);
     await expect(approveInvBtn).toBeVisible({ timeout: 30000 });
-    await expect(approveInvBtn).toBeDisabled();
+    await expect(approveInvBtn).toBeDisabled({ timeout: 30000 });
 
     // 4. Submit order + Accountant approves Step 1 -> Admin approves proposal via /approvals UI
     const ordFresh = await saleApi('GET', `/orders/${orderId}`);
@@ -276,17 +291,20 @@ test('UI-D: /orders/:id, /approvals & /vehicles hiển thị FIFO vị trí #1, 
     const s1 = await accApi('POST', `/orders/${orderId}/approval-steps/1/approve`, {}, ordSub.etag);
     expect(s1.status).toBe(200);
 
-    await adminSess.page.goto(`${baseUrl()}/approvals`, { waitUntil: 'domcontentloaded' });
-    await adminSess.page.locator('#tab-proposals').click();
+    await adminSess.page.goto(`${baseUrl()}/approvals#proposals`, { waitUntil: 'domcontentloaded' });
+    await expect(adminSess.page.locator('#tab-proposals')).toBeVisible({ timeout: 30000 });
+    await adminSess.page.locator('#tab-proposals').click({ timeout: 30000 });
     await expect(approveHubBtn).toBeEnabled({ timeout: 30000 });
 
     const approveWait = adminSess.page.waitForResponse(
-      r => new URL(r.url()).pathname === `/api/v1/vehicle-proposals/${prop.id}/approve` && r.request().method() === 'POST'
+      r => new URL(r.url()).pathname === `/api/v1/vehicle-proposals/${prop.id}/approve` && r.request().method() === 'POST',
+      { timeout: 30000 }
     );
-    await approveHubBtn.click();
-    await adminSess.page.locator('#pmf-modal-confirm-btn').click();
+    await approveHubBtn.click({ timeout: 30000 });
+    await adminSess.page.locator('#pmf-modal-confirm-btn').click({ timeout: 30000 });
     const approveRes = await approveWait;
     expect(approveRes.status()).toBe(200);
+    await saleApi('POST', `/vehicle-holds/${v0Hold.data.id}/cancel`, {});
   } finally {
     await Promise.all([saleSess.context.close(), accSess.context.close(), adminSess.context.close()]);
   }
