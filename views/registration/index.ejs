@@ -191,6 +191,9 @@
           </tbody>
         </table>
       </div>
+      <nav id="reg-pagination" aria-label="Phân trang danh sách" style="display:none;align-items:center;justify-content:flex-end;gap:.65rem;flex-wrap:wrap;padding:1rem;">
+        <span id="reg-page-info" aria-live="polite"></span><button type="button" id="reg-page-prev" class="btn btn-outline" style="min-height:44px;">&larr; Trước</button><button type="button" id="reg-page-next" class="btn btn-outline" style="min-height:44px;">Sau &rarr;</button>
+      </nav>
     </div>
 
     <!-- 3.2. GIAO DIỆN KANBAN 4 BƯỚC TIẾN ĐỘ -->
@@ -245,6 +248,33 @@
 <script>
   (function () {
     let regData = [];
+    const REG_TABLE_PAGE_SIZE = 10;
+    let regTablePage = 1;
+    let registrationLoadSequence = 0;
+    function paginateRegRows(rows) {
+      const pages = Math.max(1, Math.ceil(rows.length / REG_TABLE_PAGE_SIZE));
+      regTablePage = Math.min(Math.max(regTablePage, 1), pages);
+      const nav = document.getElementById('reg-pagination');
+      const prev = document.getElementById('reg-page-prev');
+      const next = document.getElementById('reg-page-next');
+      const info = document.getElementById('reg-page-info');
+      if (nav) nav.style.display = rows.length ? 'flex' : 'none';
+      if (info) info.textContent = `Trang ${regTablePage} / ${pages} · Tổng ${rows.length} dòng`;
+      if (prev) prev.disabled = regTablePage <= 1;
+      if (next) next.disabled = regTablePage >= pages;
+      return rows.slice((regTablePage - 1) * REG_TABLE_PAGE_SIZE, regTablePage * REG_TABLE_PAGE_SIZE);
+    }
+    async function loadAllRegPages(fetcher) {
+      const first = await fetcher({page:1,pageSize:100});
+      const rows = [...(Array.isArray(first?.data) ? first.data : [])];
+      const pages = Math.max(1, Number(first?.meta?.totalPages) || 1);
+      for (let page=2; page<=pages; page++) {
+        const result = await fetcher({page,pageSize:100});
+        if (!Array.isArray(result?.data)) throw new Error('Không tải đủ dữ liệu danh sách.');
+        rows.push(...result.data);
+      }
+      return {data:rows};
+    }
     let allOrders = [];
     let isKanbanView = false;
     let currentSession = null;
@@ -369,15 +399,17 @@
     function normalizeApiCase(row, ordersMap) {
       const order = ordersMap[row.orderId] || null;
       const mapped = mapStatusToStep(row.status, row.licensePlate);
+      const orderCode = row.orderCode || (order ? order.orderCode : (row.orderId ? row.orderId.slice(0, 8) : '-'));
       return {
         id: row.id,
         isApi: true,
         orderId: row.orderId,
-        orderNumber: order ? order.orderCode : (row.orderId ? row.orderId.slice(0, 8) : '-'),
-        customerName: order && order.customerName ? order.customerName : ('Đơn ' + (order ? order.orderCode : (row.orderId || '').slice(0, 8))),
-        phone: order && order.phone ? order.phone : '—',
+        orderNumber: orderCode,
+        customerName: row.customerName || (order && order.customerName) || ('Đơn ' + orderCode),
+        phone: row.customerPhone || (order && order.phone) || '—',
         vehicle: row.note || (order ? ('Loại: ' + (order.purchaseType === 'bank_loan' ? 'Trả góp NH' : 'Tiền mặt')) : 'Hồ sơ đăng ký xe'),
-        vin: row.orderId ? row.orderId.slice(0, 12).toUpperCase() : '—',
+        vin: row.vin || (order && order.vin) || row.vehicleInternalCode || 'Chưa gắn VIN',
+        vehicleInternalCode: row.vehicleInternalCode || '',
         step: mapped.step,
         stepLabel: mapped.label,
         rawStatus: row.status,
@@ -445,6 +477,7 @@
     }
 
     async function loadRegistrations() {
+      const sequence = ++registrationLoadSequence;
       showBanner('');
       regForbidden = false;
       regError = null;
@@ -492,9 +525,10 @@
 
       try {
         const [casesRes, ordersRes] = await Promise.allSettled([
-          window.pmfApi.getRegistrationCases({ pageSize: 100 }),
-          caps.canReadOrders ? window.pmfApi.getOrders({ pageSize: 100 }) : Promise.resolve({ data: [] }),
+          loadAllRegPages(window.pmfApi.getRegistrationCases),
+          caps.canReadOrders ? loadAllRegPages(window.pmfApi.getOrders) : Promise.resolve({ data: [] }),
         ]);
+        if (sequence !== registrationLoadSequence) return;
 
         if (casesRes.status === 'rejected') {
           regData = [];
@@ -539,9 +573,12 @@
           }
         }
 
+        if (sequence !== registrationLoadSequence) return;
+
         updateKpis();
         renderViews();
       } catch (err) {
+        if (sequence !== registrationLoadSequence) return;
         notifyError(err, 'Không thể tải hồ sơ đăng ký');
       }
     }
@@ -551,20 +588,32 @@
       renderKanbanView();
     }
 
+    function foldText(str) {
+      if (window.pmfSmartVehicleSearch && typeof window.pmfSmartVehicleSearch.foldVietnamese === 'function') {
+        return window.pmfSmartVehicleSearch.foldVietnamese(str);
+      }
+      return String(str || '').toLowerCase();
+    }
+
     function getFilteredList() {
-      const q = (document.getElementById('reg-search').value || '').trim().toLowerCase();
+      const qRaw = (document.getElementById('reg-search').value || '').trim();
+      const q = foldText(qRaw);
+      const qDigits = qRaw.replace(/\D/g, '');
       const stepFilter = document.getElementById('filter-reg-step').value;
 
       return regData.filter(item => {
         if (stepFilter && item.step !== parseInt(stepFilter, 10)) return false;
         if (q) {
-          const match = (item.customerName || '').toLowerCase().includes(q) ||
-                        (item.phone || '').includes(q) ||
-                        (item.orderNumber || '').toLowerCase().includes(q) ||
-                        (item.vin || '').toLowerCase().includes(q) ||
-                        (item.plate && item.plate.toLowerCase().includes(q)) ||
-                        (item.vehicle || '').toLowerCase().includes(q) ||
-                        (item.assignedStaff || '').toLowerCase().includes(q) ||
+          const itemPhoneDigits = String(item.phone || '').replace(/\D/g, '');
+          const match = foldText(item.customerName || '').includes(q) ||
+                        (item.phone || '').toLowerCase().includes(q) ||
+                        (qDigits && itemPhoneDigits.includes(qDigits)) ||
+                        foldText(item.orderNumber || '').includes(q) ||
+                        foldText(item.vin || '').includes(q) ||
+                        foldText(item.vehicleInternalCode || '').includes(q) ||
+                        (item.plate && foldText(item.plate).includes(q)) ||
+                        foldText(item.vehicle || '').includes(q) ||
+                        foldText(item.assignedStaff || '').includes(q) ||
                         String(item.id || '').toLowerCase().includes(q);
           if (!match) return false;
         }
@@ -575,6 +624,7 @@
     function renderTableView() {
       const tbody = document.getElementById('registrations-table-body');
       if (!tbody) return;
+      if (!isAuthenticatedMode || regForbidden || regError) document.getElementById('reg-pagination').style.display = 'none';
 
       if (!isAuthenticatedMode) {
         tbody.innerHTML = `
@@ -608,6 +658,7 @@
       }
 
       const list = getFilteredList();
+      if (!list.length) paginateRegRows([]);
       tbody.innerHTML = '';
 
       if (list.length === 0) {
@@ -621,7 +672,7 @@
         return;
       }
 
-      list.forEach(item => {
+      paginateRegRows(list).forEach(item => {
         const tr = document.createElement('tr');
 
         let stepBadgeClass = 'badge-cho-coc';
@@ -729,12 +780,13 @@
     }
 
     function renderKanbanView() {
+      const filteredList = getFilteredList();
       for (let s = 1; s <= 4; s++) {
         const col = document.getElementById(`kanban-col-${s}`);
         const countEl = document.getElementById(`kanban-count-step-${s}`);
         if (!col) continue;
 
-        const cards = regData.filter(r => r.step === s);
+        const cards = filteredList.filter(r => r.step === s);
         if (countEl) countEl.textContent = cards.length;
         col.innerHTML = '';
 
@@ -1064,6 +1116,9 @@
       });
     }
 
+    document.getElementById('reg-page-prev')?.addEventListener('click', () => { if (regTablePage > 1) { regTablePage--; renderTableView(); } });
+    document.getElementById('reg-page-next')?.addEventListener('click', () => { regTablePage++; renderTableView(); });
+
     document.addEventListener('DOMContentLoaded', function () {
       loadRegistrations();
 
@@ -1071,14 +1126,15 @@
       if (createBtn) createBtn.addEventListener('click', openCreateRegistrationModal);
 
       const searchInput = document.getElementById('reg-search');
-      if (searchInput) searchInput.addEventListener('input', renderViews);
+      if (searchInput) searchInput.addEventListener('input', () => { regTablePage = 1; renderViews(); });
 
       const stepSelect = document.getElementById('filter-reg-step');
-      if (stepSelect) stepSelect.addEventListener('change', renderViews);
+      if (stepSelect) stepSelect.addEventListener('change', () => { regTablePage = 1; renderViews(); });
 
       const refreshBtn = document.getElementById('btn-refresh-reg');
       if (refreshBtn) {
         refreshBtn.addEventListener('click', function () {
+          regTablePage = 1;
           if (searchInput) searchInput.value = '';
           if (stepSelect) stepSelect.value = '';
           loadRegistrations();

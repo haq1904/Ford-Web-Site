@@ -1114,6 +1114,7 @@ table.pmf-table-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
 }
 
 .pmf-modal-title {
@@ -1145,10 +1146,24 @@ table.pmf-table-card {
 
 .pmf-modal-body {
   padding: 1.5rem;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   font-size: 0.95rem;
   color: var(--pmf-gray-700);
   line-height: 1.6;
+}
+
+.pmf-modal-body .pmf-table-container {
+  flex-shrink: 0;
+  overflow-y: visible;
+}
+
+.pmf-table-container .pmf-table-local-pager {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--pmf-gray-200);
 }
 
 .pmf-modal-footer {
@@ -1158,6 +1173,44 @@ table.pmf-table-card {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .pmf-modal-body .pmf-table-card tbody td:last-child {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .pmf-modal-body .pmf-table-card tbody td:last-child .btn {
+    white-space: normal;
+    text-align: center;
+    padding: 0.5rem 0.9rem;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .pmf-modal-backdrop {
+    padding: 0.5rem;
+  }
+
+  .pmf-modal-dialog {
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
+
+  .pmf-modal-header {
+    padding: 0.95rem 1rem;
+  }
+
+  .pmf-modal-body {
+    padding: 1rem;
+  }
+
+  .pmf-modal-footer {
+    padding: 0.85rem 1rem;
+  }
 }
 
 /* ==========================================================================

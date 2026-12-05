@@ -91,7 +91,7 @@ function createVehicleService({
 
   return {
     async list(actor, resource, query) {
-      const params = v.list(query, resource === 'vehicles' ? ['modelId', 'variantId', 'colorId', 'internalCode', 'vin', 'availabilityStatus', 'sourceStatus', 'from', 'to'] : ['variantId', 'colorId', 'sourceStatus']);
+      const params = v.list(query, resource === 'vehicles' ? ['modelId', 'variantId', 'colorId', 'internalCode', 'vin', 'availabilityStatus', 'sourceStatus', 'from', 'to', 'q'] : ['variantId', 'colorId', 'sourceStatus']);
       let scope = null;
       if (typeof policy.listScope === 'function') {
         const resolved = await policy.listScope(actor, resource);

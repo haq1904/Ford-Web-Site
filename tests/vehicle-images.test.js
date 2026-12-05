@@ -175,10 +175,155 @@ test('files router serves /files/:id/preview inline for images and rejects non-i
 test('vehicle views wire vehicle image thumbnails and admin photo update modal', () => {
   const stockView = fs.readFileSync(path.join(__dirname, '..', 'views', 'vehicles', 'stock.ejs'), 'utf8');
   const invView = fs.readFileSync(path.join(__dirname, '..', 'views', 'vehicles', 'inventory.ejs'), 'utf8');
+  const modalPartial = fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'catalog-config-modal.ejs'), 'utf8');
+  const orderCreateView = fs.readFileSync(path.join(__dirname, '..', 'views', 'orders', 'create.ejs'), 'utf8');
+  const orderDetailView = fs.readFileSync(path.join(__dirname, '..', 'views', 'orders', 'detail.ejs'), 'utf8');
+
   assert.match(stockView, /pmf-vehicle-thumb/);
   assert.match(stockView, /btn-change-vehicle-image/);
+  assert.match(stockView, /btn-change-model-image/);
+  assert.match(stockView, /admin-vehicle-images-card/);
+  assert.match(stockView, /btn-clear-veh-img-modal/);
   assert.match(stockView, /uploadFile/);
   assert.match(stockView, /updateVehicleVariant/);
+  assert.match(stockView, /updateVariantColor/);
+  assert.match(stockView, /pmfVehicleImages/);
+
   assert.match(invView, /pmf-vehicle-mini-thumb/);
   assert.match(invView, /pmf-vehicle-thumb/);
+
+  assert.match(modalPartial, /cat-cfg-image-level/);
+  assert.match(modalPartial, /cat-cfg-img-file/);
+  assert.match(modalPartial, /cat-cfg-img-url/);
+  assert.match(modalPartial, /cat-cfg-img-clear/);
+  assert.match(modalPartial, /Thử gắn lại ảnh/);
+
+  assert.match(orderCreateView, /create-step2-vehicle-thumb/);
+  assert.match(orderCreateView, /create-step4-vehicle-thumb/);
+  assert.match(orderCreateView, /pmfVehicleImages/);
+
+  assert.match(orderDetailView, /order-detail-vehicle-thumb/);
+  assert.match(orderDetailView, /getVariantColors/);
+  assert.match(orderDetailView, /getVehicleModel/);
+  assert.match(orderDetailView, /pmfVehicleImages/);
+});
+
+test('public/js/vehicle-images.js enforces variantColor -> variant -> model -> null hierarchy without sibling bleed', () => {
+  const helper = require('../public/js/vehicle-images');
+
+  const model = { id: 'm1', imageUrl: '/images/vehicles/ranger-model.jpg' };
+  const variant = { id: 'v1', imageUrl: '/images/vehicles/wildtrak.jpg' };
+  const colorRed = { id: 'vc-red', imageUrl: '/images/vehicles/wildtrak-red.jpg' };
+  const colorWhite = { id: 'vc-white', imageUrl: null, imageFileId: null };
+
+  // 1. Color has own image -> picks color, fallbacks are variant -> model
+  const resRed = helper.resolveVehicleImage({ variantColor: colorRed, variant, model });
+  assert.equal(resRed.url, '/images/vehicles/wildtrak-red.jpg');
+  assert.equal(resRed.sourceLevel, 'variant_color');
+  assert.deepEqual(resRed.fallbackUrls, ['/images/vehicles/wildtrak.jpg', '/images/vehicles/ranger-model.jpg']);
+
+  // 2. Sibling color has no image -> falls back to variant, NEVER sibling colorRed
+  const resWhite = helper.resolveVehicleImage({ variantColor: colorWhite, variant, model });
+  assert.equal(resWhite.url, '/images/vehicles/wildtrak.jpg');
+  assert.equal(resWhite.sourceLevel, 'variant');
+  assert.deepEqual(resWhite.fallbackUrls, ['/images/vehicles/ranger-model.jpg']);
+
+  // 3. Variant also has no image -> falls back to model
+  const resModelOnly = helper.resolveVehicleImage({ variantColor: colorWhite, variant: { id: 'v2' }, model });
+  assert.equal(resModelOnly.url, '/images/vehicles/ranger-model.jpg');
+  assert.equal(resModelOnly.sourceLevel, 'model');
+  assert.deepEqual(resModelOnly.fallbackUrls, []);
+
+  // 4. None has image -> null placeholder
+  const resNone = helper.resolveVehicleImage({ variantColor: colorWhite, variant: { id: 'v2' }, model: { id: 'm2' } });
+  assert.equal(resNone.url, null);
+  assert.equal(resNone.sourceLevel, 'none');
+  assert.deepEqual(resNone.fallbackUrls, []);
+
+  // 5. inspectVehicleImageSource labels
+  const inspColorInheritedVar = helper.inspectVehicleImageSource({ level: 'variant-color', variantColor: colorWhite, variant, model });
+  assert.equal(inspColorInheritedVar.hasOwn, false);
+  assert.equal(inspColorInheritedVar.isInherited, true);
+  assert.equal(inspColorInheritedVar.inheritedFromLabel, 'Kế thừa từ phiên bản');
+
+  const inspColorInheritedModel = helper.inspectVehicleImageSource({ level: 'variant-color', variantColor: colorWhite, variant: { id: 'v2' }, model });
+  assert.equal(inspColorInheritedModel.inheritedFromLabel, 'Kế thừa từ dòng xe');
+
+  const htmlNone = helper.renderVehicleImageHtml(resNone, 'Ranger');
+  assert.match(htmlNone, /pmf-vehicle-placeholder/);
+  assert.doesNotMatch(htmlNone, /<img /);
+
+  const htmlRed = helper.renderVehicleImageHtml(resRed, 'Ranger "Red"');
+  assert.match(htmlRed, /data-fallbacks=/);
+  assert.match(htmlRed, /Ranger &quot;Red&quot;/);
+});
+
+test('variant-colors validates image consistency, stored_files scope/mime, and clean clearing', async () => {
+  const fileIdValid = '33333333-3333-4333-8333-333333333333';
+  const fileIdWrongScope = '44444444-4444-4444-8444-444444444444';
+  const fileIdWrongMime = '55555555-5555-4555-8555-555555555555';
+  const fileIdMissing = '66666666-6666-4666-8666-666666666666';
+
+  const files = new Map([
+    [fileIdValid, { id: fileIdValid, access_scope: 'vehicle-image', mime_type: 'image/jpeg', uploaded_by: actor.id }],
+    [fileIdWrongScope, { id: fileIdWrongScope, access_scope: 'customer', mime_type: 'image/png', uploaded_by: actor.id }],
+    [fileIdWrongMime, { id: fileIdWrongMime, access_scope: 'vehicle-image', mime_type: 'application/pdf', uploaded_by: actor.id }],
+  ]);
+
+  const baseStore = fakeCatalogStore();
+  const store = {
+    ...baseStore,
+    async getStoredFile(fid) {
+      return files.get(fid) || null;
+    },
+  };
+  const service = createCatalogService({ store });
+  const created = await service.create('variant-colors', {
+    variantId: id2,
+    colorId: '77777777-7777-4777-8777-777777777777',
+    isActive: true,
+  }, true);
+
+  // Reject /download path or mismatched fileId
+  await assert.rejects(
+    service.update('variant-colors', id, { imageUrl: `/api/v1/files/${fileIdValid}/download` }, created.etag, true, actor),
+    { status: 422 }
+  );
+  await assert.rejects(
+    service.update('variant-colors', id, { imageUrl: `/api/v1/files/${fileIdValid}/preview`, imageFileId: id2 }, created.etag, true, actor),
+    { status: 422 }
+  );
+  // Reject external URL + non-null imageFileId
+  await assert.rejects(
+    service.update('variant-colors', id, { imageUrl: 'https://cdn.example.com/car.jpg', imageFileId: fileIdValid }, created.etag, true, actor),
+    { status: 422 }
+  );
+  // Reject missing / wrong-scope / wrong-mime stored_files
+  await assert.rejects(
+    service.update('variant-colors', id, { imageFileId: fileIdMissing }, created.etag, true, actor),
+    { status: 422 }
+  );
+  await assert.rejects(
+    service.update('variant-colors', id, { imageFileId: fileIdWrongScope }, created.etag, true, actor),
+    { status: 422 }
+  );
+  await assert.rejects(
+    service.update('variant-colors', id, { imageFileId: fileIdWrongMime }, created.etag, true, actor),
+    { status: 422 }
+  );
+
+  // Valid internal preview URL (auto-fills imageFileId)
+  const upFile = await service.update('variant-colors', id, { imageUrl: `/api/v1/files/${fileIdValid}/preview` }, created.etag, true, actor);
+  assert.equal(upFile.data.imageUrl, `/api/v1/files/${fileIdValid}/preview`);
+  assert.equal(upFile.data.imageFileId, fileIdValid);
+
+  // External URL with omitted imageFileId clears stale imageFileId
+  const upExt = await service.update('variant-colors', id, { imageUrl: 'https://cdn.example.com/ranger.png' }, upFile.etag, true, actor);
+  assert.equal(upExt.data.imageUrl, 'https://cdn.example.com/ranger.png');
+  assert.equal(upExt.data.imageFileId, null);
+
+  // Explicit clear via null normalizes both to null
+  const upCleared = await service.update('variant-colors', id, { imageUrl: null }, upExt.etag, true, actor);
+  assert.equal(upCleared.data.imageUrl, null);
+  assert.equal(upCleared.data.imageFileId, null);
 });

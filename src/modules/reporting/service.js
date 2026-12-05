@@ -128,6 +128,19 @@ function normalizeSearchScopes(actorId, requestedTypes, policyScopes) {
       scopes[type] = { kind: 'createdBy', userId: actorId };
       continue;
     }
+    if (
+      type === 'vehicle' &&
+      (entry === 'saleAvailable' || entry === 'assignedRegistration'
+        || (isPlainObject(entry) && ['saleAvailable', 'assignedRegistration'].includes(entry.kind)))
+    ) {
+      const kind = typeof entry === 'string' ? entry : entry.kind;
+      if (isPlainObject(entry) && entry.userId !== undefined && entry.userId !== actorId) {
+        throw forbidden();
+      }
+      allowedTypes.push(type);
+      scopes[type] = { kind, userId: actorId };
+      continue;
+    }
     throw forbidden();
   }
 

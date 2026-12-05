@@ -1,4 +1,5 @@
 const {lockQueue}=require('./queue-lock');
+const { escapeLike, foldSearchText, foldVietnameseSql } = require('../../shared/search-helpers');
 function createProposalStore(db) {
   const candidateSql = `SELECT o.id, o.order_code, o.variant_id, o.color_id, o.submitted_at,
       COALESCE(accounting.status,'not_submitted') AS step1_status,
@@ -40,13 +41,55 @@ function createProposalStore(db) {
     async markVehicle(client,id,actor,old){await client.query("UPDATE public.vehicles SET availability_status='held' WHERE id=$1",[id]);await client.query("INSERT INTO public.vehicle_status_history(vehicle_id,old_status,new_status,changed_by,reason,changed_at) VALUES($1,$2,'held',$3,'Phan bo theo de xuat',clock_timestamp())",[id,old,actor])},
     async findAvailableVehicles(client,variantId,colorId){return (await client.query(`SELECT v.id FROM public.vehicles v WHERE v.variant_id=$1 AND v.color_id=$2 AND v.source_status='Sẵn' AND v.availability_status='available' AND v.vin IS NOT NULL AND btrim(v.vin) <> '' AND NOT EXISTS (SELECT 1 FROM public.vehicle_holds h WHERE h.vehicle_id=v.id AND h.ended_at IS NULL) AND NOT EXISTS (SELECT 1 FROM public.vehicle_allocations a WHERE a.vehicle_id=v.id AND a.released_at IS NULL) AND NOT EXISTS (SELECT 1 FROM public.vehicle_proposals vp WHERE vp.vehicle_id=v.id AND vp.status IN ('pending','exception_pending')) ORDER BY v.created_at ASC, v.id ASC FOR UPDATE OF v`,[variantId,colorId])).rows},
     async queue(variant,color,limit,offset){return (await db.query(candidateSql+' LIMIT $4 OFFSET $5',[variant,color,null,limit,offset])).rows},
-    async list({status=null,limit=20,offset=0}={}){
+    async list({status=null,q=null,limit=20,offset=0}={}){
+      const values=[status];
+      let qClause='';
+      const cleanQ=typeof q==='string'?q.trim():'';
+      if(cleanQ){
+        const escapedPat=`%${escapeLike(cleanQ)}%`;
+        values.push(escapedPat);
+        const rawIdx=values.length;
+        const foldedQ=foldSearchText(cleanQ);
+        const foldedPat=`%${escapeLike(foldedQ)}%`;
+        let foldedIdx=rawIdx;
+        if(foldedPat!==escapedPat){
+          values.push(foldedPat);
+          foldedIdx=values.length;
+        }
+        qClause=` AND (
+          o.order_code ILIKE $${rawIdx} ESCAPE '\\'
+          OR to_ord.order_code ILIKE $${rawIdx} ESCAPE '\\'
+          OR eff_ord.order_code ILIKE $${rawIdx} ESCAPE '\\'
+          OR v.vin ILIKE $${rawIdx} ESCAPE '\\'
+          OR v.internal_code ILIKE $${rawIdx} ESCAPE '\\'
+          OR ${foldVietnameseSql('c.legal_name')} LIKE $${foldedIdx} ESCAPE '\\'
+          OR ${foldVietnameseSql('eff_c.legal_name')} LIKE $${foldedIdx} ESCAPE '\\'
+          OR ${foldVietnameseSql('vp.reason')} LIKE $${foldedIdx} ESCAPE '\\'
+          OR ${foldVietnameseSql('ex.reason')} LIKE $${foldedIdx} ESCAPE '\\'
+        )`;
+      }
+      const fromAndJoins=`FROM public.vehicle_proposals vp
+         JOIN public.vehicles v ON v.id=vp.vehicle_id
+         JOIN public.sales_orders o ON o.id=vp.order_id
+         LEFT JOIN public.customers c ON c.id=o.customer_id
+         LEFT JOIN LATERAL (
+           SELECT e.*
+           FROM public.vehicle_proposal_exceptions e
+           WHERE e.proposal_id=vp.id
+           ORDER BY e.created_at DESC, e.id DESC
+           LIMIT 1
+         ) ex ON true
+         LEFT JOIN public.sales_orders to_ord ON to_ord.id=ex.target_order_id
+         LEFT JOIN public.sales_orders eff_ord ON eff_ord.id=COALESCE(CASE WHEN ex.status='approved' THEN ex.target_order_id END, vp.order_id)
+         LEFT JOIN public.customers eff_c ON eff_c.id=eff_ord.customer_id`;
       const count=await db.query(
         `SELECT COUNT(*)::int AS total
-         FROM public.vehicle_proposals vp
-         WHERE ($1::text IS NULL OR vp.status=$1::text)`,
-        [status]
+         ${fromAndJoins}
+         WHERE ($1::text IS NULL OR vp.status=$1::text)${qClause}`,
+        values
       );
+      const limitIdx=values.length+1;
+      const offsetIdx=values.length+2;
       const rows=await db.query(
         `SELECT vp.*,
            v.internal_code AS vehicle_internal_code,
@@ -65,18 +108,7 @@ function createProposalStore(db) {
            COALESCE(s2.status,'not_submitted') AS step2_status,
            COALESCE(s1.status='approved' AND s2.status='pending',false) AS ready_for_allocation,
            pay_meta.priority_at AS priority_at
-         FROM public.vehicle_proposals vp
-         JOIN public.vehicles v ON v.id=vp.vehicle_id
-         JOIN public.sales_orders o ON o.id=vp.order_id
-         LEFT JOIN LATERAL (
-           SELECT e.*
-           FROM public.vehicle_proposal_exceptions e
-           WHERE e.proposal_id=vp.id
-           ORDER BY e.created_at DESC, e.id DESC
-           LIMIT 1
-         ) ex ON true
-         LEFT JOIN public.sales_orders to_ord ON to_ord.id=ex.target_order_id
-         LEFT JOIN public.sales_orders eff_ord ON eff_ord.id=COALESCE(CASE WHEN ex.status='approved' THEN ex.target_order_id END, vp.order_id)
+         ${fromAndJoins}
          LEFT JOIN public.order_approval_steps s1 ON s1.order_id=eff_ord.id AND s1.step_no=1
          LEFT JOIN public.order_approval_steps s2 ON s2.order_id=eff_ord.id AND s2.step_no=2
          LEFT JOIN LATERAL (
@@ -89,10 +121,10 @@ function createProposalStore(db) {
              AND pc.confirmed_amount=pr.amount
              AND pc.confirmed_amount>0
          ) pay_meta ON true
-         WHERE ($1::text IS NULL OR vp.status=$1::text)
+         WHERE ($1::text IS NULL OR vp.status=$1::text)${qClause}
          ORDER BY vp.proposed_at DESC, vp.id DESC
-         LIMIT $2 OFFSET $3`,
-        [status,limit,offset]
+         LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        [...values,limit,offset]
       );
       return {rows:rows.rows,total:count.rows[0].total};
     },

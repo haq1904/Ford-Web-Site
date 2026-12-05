@@ -264,11 +264,14 @@
               </div>
             </div>
 
-            <!-- Thẻ tóm tắt giá niêm yết -->
+            <!-- Thẻ tóm tắt giá niêm yết & ảnh xem trước xe -->
             <div style="grid-column: span 2; background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-              <div>
-                <span style="font-size: 0.8rem; color: var(--pmf-gray-500); text-transform: uppercase;">Giá bán đã được Admin duyệt:</span>
-                <div style="font-size: 1.4rem; font-weight: 800; color: var(--pmf-ford-blue);" id="display-list-price">0 ₫</div>
+              <div style="display: flex; align-items: center; gap: 0.9rem; min-width: 0;">
+                <div id="create-step2-vehicle-thumb" class="pmf-vehicle-hero-thumb"></div>
+                <div>
+                  <span style="font-size: 0.8rem; color: var(--pmf-gray-500); text-transform: uppercase;">Giá bán đã được Admin duyệt:</span>
+                  <div style="font-size: 1.4rem; font-weight: 800; color: var(--pmf-ford-blue);" id="display-list-price">0 ₫</div>
+                </div>
               </div>
               <div style="text-align: right;">
                 <span class="pmf-badge badge-ok" id="badge-stock-status">Đang kiểm tra trạng thái</span>
@@ -467,12 +470,15 @@
             <!-- Tóm tắt Xe & Hình thức giữ -->
             <div style="background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md); padding: 1.25rem;">
               <h3 style="font-size: 0.85rem; font-weight: 700; color: var(--pmf-gray-500); text-transform: uppercase; margin: 0 0 0.75rem 0;">II. Thông Tin Cấu Hình Xe</h3>
-              <div style="font-size: 0.9rem; line-height: 1.6;">
-                <div>Nhánh tạo đơn: <strong id="sum-branch-mode">-</strong></div>
-                <div>Phiên bản xe: <strong id="sum-vehicle-name">-</strong></div>
-                <div>Màu sắc: <strong id="sum-vehicle-color">-</strong></div>
-                <div>Số VIN / Mã xe: <span style="font-family: monospace; font-weight: 700; color: var(--pmf-ford-blue);" id="sum-vehicle-vin">-</span></div>
-                <div>Vị trí / Hàng chờ: <span id="sum-vehicle-location">-</span></div>
+              <div style="display: flex; align-items: flex-start; gap: 0.9rem; flex-wrap: wrap;">
+                <div id="create-step4-vehicle-thumb" class="pmf-vehicle-hero-thumb"></div>
+                <div style="font-size: 0.9rem; line-height: 1.6; min-width: 0; flex: 1;">
+                  <div>Nhánh tạo đơn: <strong id="sum-branch-mode">-</strong></div>
+                  <div>Phiên bản xe: <strong id="sum-vehicle-name">-</strong></div>
+                  <div>Màu sắc: <strong id="sum-vehicle-color">-</strong></div>
+                  <div>Số VIN / Mã xe: <span style="font-family: monospace; font-weight: 700; color: var(--pmf-ford-blue);" id="sum-vehicle-vin">-</span></div>
+                  <div>Vị trí / Hàng chờ: <span id="sum-vehicle-location">-</span></div>
+                </div>
               </div>
             </div>
 
@@ -1613,6 +1619,34 @@
     }
   }
 
+  function resolveSelectedVehicleImage(variantId, colorId) {
+    const variant = apiVariants.find(v => v.id === variantId) || null;
+    const model = variant ? (apiModels.find(m => m.id === variant.modelId) || null) : null;
+    const variantColor = (variantId && colorId)
+      ? (apiVariantColors.find(vc => vc.variantId === variantId && vc.colorId === colorId) || null)
+      : null;
+    if (window.pmfVehicleImages && typeof window.pmfVehicleImages.resolveVehicleImage === 'function') {
+      return {
+        resolved: window.pmfVehicleImages.resolveVehicleImage({ variantColor, variant, model }),
+        alt: [model?.name, variant?.name].filter(Boolean).join(' — ') || 'Xe Ford',
+      };
+    }
+    return { resolved: { url: null, fallbackUrls: [] }, alt: 'Xe Ford' };
+  }
+
+  function updateCreateVehiclePreview() {
+    const variantId = document.getElementById('vehicle-model-select')?.value || selectedVariantId || '';
+    const colorId = document.getElementById('vehicle-color-select')?.value || '';
+    const { resolved, alt } = resolveSelectedVehicleImage(variantId, colorId);
+    const html = window.pmfVehicleImages
+      ? window.pmfVehicleImages.renderVehicleImageHtml(resolved, alt)
+      : '';
+    const step2Thumb = document.getElementById('create-step2-vehicle-thumb');
+    if (step2Thumb) step2Thumb.innerHTML = html;
+    const step4Thumb = document.getElementById('create-step4-vehicle-thumb');
+    if (step4Thumb) step4Thumb.innerHTML = html;
+  }
+
   async function onColorSelected() {
     const selectedVariantId = document.getElementById('vehicle-model-select')?.value || '';
     const selectedColorId = document.getElementById('vehicle-color-select')?.value || '';
@@ -1626,6 +1660,7 @@
       if (input) input.value = pair?.approvedRetailPrice ? formatDecimalForInput(pair.approvedRetailPrice) : '';
       calculateFinancials();
     }
+    updateCreateVehiclePreview();
     const vinSelect = document.getElementById('vehicle-vin-select');
     const stockBadge = document.getElementById('badge-stock-status');
     const box = document.getElementById('vin-info-box');
@@ -1942,6 +1977,7 @@
 
     const modelSelect = document.getElementById('vehicle-model-select');
     const colorSelect = document.getElementById('vehicle-color-select');
+    updateCreateVehiclePreview();
     document.getElementById('sum-branch-mode').textContent = creationBranch === 'HOLD'
       ? 'Giữ xe tạm 30 phút'
       : 'Đơn chờ xe — chưa gán xe cụ thể';

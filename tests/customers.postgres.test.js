@@ -26,5 +26,13 @@ test('PostgreSQL customer scope, duplicate warning and version conflict', {skip:
     await assert.rejects(service.update(makePolicy(user1),first.data.id,{legalName:'Old'},first.etag),{status:412});
     const list=await service.list(makePolicy(user1),{q:'New'});
     assert.equal(list.data.some(row=>row.id===first.data.id),true);
+    const partialPhone=phone.slice(0,8);
+    const byPhone=await service.list(makePolicy(user1),{q:partialPhone});
+    assert.equal(byPhone.data.some(row=>row.id===first.data.id),true);
+    const hiddenPhone={...makePolicy(user1),visibleFields:[]};
+    const hiddenSearch=await service.list(hiddenPhone,{q:partialPhone});
+    assert.equal(hiddenSearch.data.some(row=>row.id===first.data.id),false);
+    const otherSearch=await service.list(makePolicy(user2),{q:partialPhone});
+    assert.equal(otherSearch.data.some(row=>row.id===first.data.id),false);
   } finally { await client.query('ROLLBACK'); await client.end(); }
 });

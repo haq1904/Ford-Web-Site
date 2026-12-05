@@ -1,3 +1,9 @@
+const {
+  normalizeVnPhoneCanonical,
+  phoneCanonicalSql,
+  phoneDigitsSql,
+} = require('../../shared/search-helpers');
+
 const cols = `d.id,d.created_at,d.updated_at,d.customer_id,d.contact_phone,d.assigned_sale_id,d.status,d.interested_variant_id,d.closed_reason,d.created_by,d.version`;
 
 /** db supplies parameterized query and transaction; tx is passed to other module checks. */
@@ -5,8 +11,9 @@ function createDealStore(db) {
   function scopeSql(scope, userParam) { return scope === 'own' ? ` AND d.assigned_sale_id = ${userParam}` : ''; }
   return {
     async list({ actorId, scope, pageSize, offset, status, assignedSaleId, q, from, to }) {
-      const args = [actorId, status ?? null, assignedSaleId ?? null, q ?? null, from ?? null, to ?? null];
-      const where = `WHERE $1::uuid IS NOT NULL AND ($2::text IS NULL OR d.status=$2) AND ($3::uuid IS NULL OR d.assigned_sale_id=$3) AND ($4::text IS NULL OR position($4 in d.contact_phone)>0) AND ($5::date IS NULL OR d.created_at >= ($5::date::timestamp AT TIME ZONE 'UTC')) AND ($6::date IS NULL OR d.created_at < (($6::date + 1)::timestamp AT TIME ZONE 'UTC'))${scopeSql(scope, '$1')}`;
+      const cleanQ = typeof q === 'string' ? q.trim() : null;
+      const args = [actorId, status ?? null, assignedSaleId ?? null, cleanQ || null, from ?? null, to ?? null];
+      const where = `WHERE $1::uuid IS NOT NULL AND ($2::text IS NULL OR d.status=$2) AND ($3::uuid IS NULL OR d.assigned_sale_id=$3) AND ($4::text IS NULL OR position($4 in d.contact_phone)>0 OR (regexp_replace($4, '\\D', '', 'g') <> '' AND (position(regexp_replace($4, '\\D', '', 'g') in ${phoneDigitsSql('d.contact_phone')}) > 0 OR position(regexp_replace($4, '\\D', '', 'g') in ${phoneCanonicalSql('d.contact_phone')}) > 0)))${scopeSql(scope, '$1').length ? '' : ''} AND ($5::date IS NULL OR d.created_at >= ($5::date::timestamp AT TIME ZONE 'UTC')) AND ($6::date IS NULL OR d.created_at < (($6::date + 1)::timestamp AT TIME ZONE 'UTC'))${scopeSql(scope, '$1')}`;
       const total = await db.query(`SELECT count(*)::int AS total FROM public.deals d ${where}`, args);
       const rows = await db.query(`SELECT ${cols} FROM public.deals d ${where} ORDER BY d.created_at DESC,d.id LIMIT $7 OFFSET $8`, [...args,pageSize,offset]);
       return { rows: rows.rows, total: total.rows[0].total };
@@ -16,10 +23,19 @@ function createDealStore(db) {
       return result.rows[0] || null;
     },
     async duplicate(phone, actorId, statuses) {
+      const canonical = normalizeVnPhoneCanonical(phone);
+      let phoneSql = 'd.contact_phone = $1';
+      const params = [phone, actorId, statuses];
+      if (canonical && canonical !== phone) {
+        params.push(canonical);
+        phoneSql = `(d.contact_phone = $1 OR (${phoneCanonicalSql('d.contact_phone')} <> '' AND ${phoneCanonicalSql('d.contact_phone')} = $4))`;
+      } else if (canonical) {
+        phoneSql = `(d.contact_phone = $1 OR (${phoneCanonicalSql('d.contact_phone')} <> '' AND ${phoneCanonicalSql('d.contact_phone')} = $1))`;
+      }
       const { rows } = await db.query(`
         SELECT count(*)::int AS count,coalesce(bool_or(d.assigned_sale_id=$2),false) AS own
         FROM public.deals d
-        WHERE d.contact_phone=$1
+        WHERE ${phoneSql}
           AND d.status = ANY($3::text[])
           AND (NOT EXISTS (
             SELECT 1 FROM public.sales_orders o
@@ -27,7 +43,7 @@ function createDealStore(db) {
           ) OR EXISTS (
             SELECT 1 FROM public.sales_orders o
             WHERE o.deal_id=d.id AND (o.status IS NULL OR o.status NOT IN ('completed','delivered','cancelled','closed'))
-          ))`, [phone,actorId,statuses]);
+          ))`, params);
       return rows[0];
     },
     async history(id, actorId, scope, limit, offset) {

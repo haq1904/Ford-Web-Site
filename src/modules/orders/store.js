@@ -9,7 +9,7 @@ function whereScope(scope,values,alias='o') {
 function createOrderStore(db) {
   return {
     async list(scope,opt) { const v=[]; const where=[whereScope(scope,v)];
-      for(const [key,column] of [['status','status'],['saleId','sale_id'],['variantId','variant_id']]) if(opt[key]) {v.push(opt[key]);where.push(`o.${column} = $${v.length}`);}
+      for(const [key,column] of [['status','status'],['saleId','sale_id'],['variantId','variant_id'],['purchaseType','purchase_type']]) if(opt[key]) {v.push(opt[key]);where.push(`o.${column} = $${v.length}`);}
       if(opt.q){v.push(opt.q);where.push(`position(lower($${v.length}) in lower(o.order_code)) > 0`)}
       for(const [key,op] of [['from','>='],['to','<=']]) if(opt[key]) {v.push(opt[key]);where.push(`o.created_at ${op} $${v.length}::date${key==='to'?" + interval '1 day' - interval '1 microsecond'":''}`);}
       const clause=where.join(' AND ');const sort={createdAt:'o.created_at',orderCode:'o.order_code',status:'o.status'}[opt.sort]; if(!sort)throw new Error('Invalid sort');

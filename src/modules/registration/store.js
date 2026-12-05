@@ -1,4 +1,5 @@
 const {ApiError}=require('../../shared/errors');
+const {escapeLike,foldSearchText,foldVietnameseSql}=require('../../shared/search-helpers');
 function createRegistrationStore(db){
  if(!db||typeof db.query!=='function'||typeof db.transaction!=='function')throw new TypeError('Database required');
  return {
@@ -11,10 +12,42 @@ function createRegistrationStore(db){
    if(scope.kind==='assigned')bind('rc.assigned_to=?',scope.userId);
    if(scope.kind==='sale')bind('o.sale_id=?',scope.userId);
    for(const [k,col] of [['status','rc.status'],['assignedTo','rc.assigned_to'],['orderId','rc.order_id']])if(query[k]!==undefined)bind(`${col}=?`,query[k]);
+   if(typeof query.q==='string'&&query.q.trim()){
+    const cleanQ=query.q.trim();
+    const escapedPat=`%${escapeLike(cleanQ)}%`;
+    args.push(escapedPat);
+    const rawIdx=args.length;
+    const foldedQ=foldSearchText(cleanQ);
+    const foldedPat=`%${escapeLike(foldedQ)}%`;
+    let foldedIdx=rawIdx;
+    if(foldedPat!==escapedPat){
+     args.push(foldedPat);
+     foldedIdx=args.length;
+    }
+    where.push(`(
+     rc.id::text ILIKE $${rawIdx} ESCAPE '\\'
+     OR o.order_code ILIKE $${rawIdx} ESCAPE '\\'
+     OR ${foldVietnameseSql('c.legal_name')} LIKE $${foldedIdx} ESCAPE '\\'
+     OR alloc.vin ILIKE $${rawIdx} ESCAPE '\\'
+     OR alloc.internal_code ILIKE $${rawIdx} ESCAPE '\\'
+     OR rc.license_plate ILIKE $${rawIdx} ESCAPE '\\'
+     OR ${foldVietnameseSql('rc.note')} LIKE $${foldedIdx} ESCAPE '\\'
+    )`);
+   }
    const filter=where.length?`WHERE ${where.join(' AND ')}`:'';
-   const from=`FROM public.registration_cases rc JOIN public.sales_orders o ON o.id=rc.order_id ${filter}`;
+   const from=`FROM public.registration_cases rc
+    JOIN public.sales_orders o ON o.id=rc.order_id
+    LEFT JOIN public.customers c ON c.id=o.customer_id
+    LEFT JOIN LATERAL (
+     SELECT va.vehicle_id, v.vin, v.internal_code
+     FROM public.vehicle_allocations va
+     JOIN public.vehicles v ON v.id=va.vehicle_id
+     WHERE va.order_id=o.id AND va.released_at IS NULL
+     ORDER BY va.allocated_at DESC NULLS LAST, va.id DESC
+     LIMIT 1
+    ) alloc ON true ${filter}`;
    const total=(await db.query(`SELECT count(*)::integer AS total ${from}`,args)).rows[0].total;
-   const rows=(await db.query(`SELECT rc.* ${from} ORDER BY rc.created_at ${query.sort.startsWith('-')?'DESC':'ASC'},rc.id LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,query.pageSize,query.offset])).rows;
+   const rows=(await db.query(`SELECT rc.*, o.order_code, c.legal_name AS customer_name, c.phone AS customer_phone, alloc.vin AS vehicle_vin, alloc.internal_code AS vehicle_internal_code ${from} ORDER BY rc.created_at ${query.sort.startsWith('-')?'DESC':'ASC'},rc.id LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,query.pageSize,query.offset])).rows;
    return {total,rows};
   },
   async listAssignees(client=db){

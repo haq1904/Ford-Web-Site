@@ -272,7 +272,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     verifyCsrf,
   });
   const catalogRouter = createCatalogRouter({
-    service: createCatalogService({ store: createCatalogStore(db, adapters.recordAudit) }),
+    service: createCatalogService({ store: createCatalogStore(db, adapters.recordAudit, onInventoryChanged) }),
     authenticate,
     authorizeRead: policies.catalog.authorizeRead,
     authorizeWrite: policies.catalog.authorizeWrite,

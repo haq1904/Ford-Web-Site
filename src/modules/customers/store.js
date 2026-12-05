@@ -1,3 +1,13 @@
+const {
+  escapeLike,
+  foldSearchText,
+  foldVietnameseSql,
+  phoneDigitsSql,
+  phoneCanonicalSql,
+  normalizeVnPhoneCanonical,
+  extractPhoneSearchPatterns,
+} = require('../../shared/search-helpers');
+
 // Scopes are closed enums; only values, never SQL fragments, cross this boundary.
 const columns = {
   customerType: 'customer_type',
@@ -32,9 +42,48 @@ function createCustomerStore(db) {
     async list(scope, options) {
       const values = [];
       const parts = [scopeClause(scope, values)];
-      if (options.q) {
-        values.push(options.q);
-        parts.push(`position(lower($${values.length}) in lower(c.legal_name)) > 0`);
+      const rawQ = typeof options.q === 'string' ? options.q.trim() : '';
+      if (rawQ) {
+        const visibleSet = Array.isArray(options.visibleFields)
+          ? new Set(options.visibleFields)
+          : new Set(['phone', 'email', 'identityNumber', 'taxCode', 'representativeName']);
+        const escapedPat = `%${escapeLike(rawQ)}%`;
+        values.push(escapedPat);
+        const rawIdx = values.length;
+        const foldedQ = foldSearchText(rawQ);
+        const foldedPat = `%${escapeLike(foldedQ)}%`;
+        let foldedIdx = rawIdx;
+        if (foldedPat !== escapedPat) {
+          values.push(foldedPat);
+          foldedIdx = values.length;
+        }
+        const orClauses = [
+          `c.legal_name ILIKE $${rawIdx} ESCAPE '\\'`,
+          `${foldVietnameseSql('c.legal_name')} LIKE $${foldedIdx} ESCAPE '\\'`,
+        ];
+        if (visibleSet.has('phone')) {
+          orClauses.push(`c.phone ILIKE $${rawIdx} ESCAPE '\\'`);
+          for (const phonePat of extractPhoneSearchPatterns(rawQ)) {
+            values.push(phonePat);
+            const phoneIdx = values.length;
+            orClauses.push(`${phoneDigitsSql('c.phone')} LIKE $${phoneIdx} ESCAPE '\\'`);
+            orClauses.push(`${phoneCanonicalSql('c.phone')} LIKE $${phoneIdx} ESCAPE '\\'`);
+          }
+        }
+        if (visibleSet.has('identityNumber')) {
+          orClauses.push(`c.identity_number ILIKE $${rawIdx} ESCAPE '\\'`);
+        }
+        if (visibleSet.has('taxCode')) {
+          orClauses.push(`c.tax_code ILIKE $${rawIdx} ESCAPE '\\'`);
+        }
+        if (visibleSet.has('email')) {
+          orClauses.push(`c.email ILIKE $${rawIdx} ESCAPE '\\'`);
+        }
+        if (visibleSet.has('representativeName')) {
+          orClauses.push(`c.representative_name ILIKE $${rawIdx} ESCAPE '\\'`);
+          orClauses.push(`${foldVietnameseSql('c.representative_name')} LIKE $${foldedIdx} ESCAPE '\\'`);
+        }
+        parts.push(`(${orClauses.join(' OR ')})`);
       }
       if (options.customerType) {
         values.push(options.customerType);

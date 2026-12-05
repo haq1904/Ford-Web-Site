@@ -170,6 +170,9 @@
           </tbody>
         </table>
       </div>
+      <nav id="users-pagination" aria-label="Phân trang danh sách" style="display:none;align-items:center;justify-content:flex-end;gap:.65rem;flex-wrap:wrap;padding:1rem;">
+        <span id="users-page-info" aria-live="polite"></span><button type="button" id="users-page-prev" class="btn btn-outline" style="min-height:44px;">&larr; Trước</button><button type="button" id="users-page-next" class="btn btn-outline" style="min-height:44px;">Sau &rarr;</button>
+      </nav>
     </div>
 
     <!-- 4. DANH MỤC VAI TRÒ & QUYỀN HỆ THỐNG -->
@@ -197,6 +200,24 @@
 <script>
   (function () {
     let usersData = [];
+    const USERS_TABLE_PAGE_SIZE = 10;
+    let usersTablePage = 1;
+    let usersTotal = 0;
+    let usersKpis = { total: null, active: null, locked: null };
+    let usersLoadSequence = 0;
+    let usersSearchTimer = null;
+    function paginateUsersRows(rows) {
+      const pages = Math.max(1, Math.ceil(usersTotal / USERS_TABLE_PAGE_SIZE));
+      const nav = document.getElementById('users-pagination');
+      const prev = document.getElementById('users-page-prev');
+      const next = document.getElementById('users-page-next');
+      const info = document.getElementById('users-page-info');
+      if (nav) nav.style.display = usersTotal ? 'flex' : 'none';
+      if (info) info.textContent = `Trang ${usersTablePage} / ${pages} · Tổng ${usersTotal} dòng`;
+      if (prev) prev.disabled = usersTablePage <= 1;
+      if (next) next.disabled = usersTablePage >= pages;
+      return rows;
+    }
     let rolesCatalog = [];
     let permissionsCatalog = [];
     let currentSession = null;
@@ -260,9 +281,14 @@
         return;
       }
 
-      const total = usersData.length;
-      const active = usersData.filter(u => u.status === 'ACTIVE').length;
-      const locked = usersData.filter(u => u.status === 'LOCKED').length;
+      const { total, active, locked } = usersKpis;
+      if (total === null || active === null || locked === null) {
+        if (totalEl) totalEl.textContent = '---';
+        if (activeEl) activeEl.textContent = '---';
+        if (lockedEl) lockedEl.textContent = '---';
+        if (pwdSecEl) pwdSecEl.textContent = '---';
+        return;
+      }
 
       if (totalEl) totalEl.textContent = `${total} Users`;
       if (activeEl) activeEl.textContent = `${active} Users`;
@@ -328,6 +354,7 @@
     }
 
     async function loadUsers() {
+      const requestSequence = ++usersLoadSequence;
       showBanner('');
       isForbidden = false;
 
@@ -371,12 +398,24 @@
         return;
       }
       try {
-        const [usersRes, rolesRes, permsRes] = await Promise.all([
-          window.pmfApi.getUsers({ pageSize: 100 }),
-          window.pmfApi.getRoles(),
-          window.pmfApi.getPermissions(),
+        const query = { page: usersTablePage, pageSize: USERS_TABLE_PAGE_SIZE };
+        const q = (document.getElementById('user-search').value || '').trim();
+        const role = document.getElementById('filter-user-role').value;
+        const status = document.getElementById('filter-user-status').value;
+        if (q) query.q = q;
+        if (role) query.role = role;
+        if (status) query.isActive = status === 'ACTIVE';
+        const [usersRes, rolesRes, permsRes, totalRes, activeRes, lockedRes] = await Promise.all([
+          window.pmfApi.getUsers(query), window.pmfApi.getRoles(), window.pmfApi.getPermissions(),
+          window.pmfApi.getUsers({page:1,pageSize:1}),
+          window.pmfApi.getUsers({page:1,pageSize:1,isActive:true}),
+          window.pmfApi.getUsers({page:1,pageSize:1,isActive:false}),
         ]);
-
+        if (requestSequence !== usersLoadSequence) return;
+        usersTotal = Number(usersRes?.meta?.total ?? 0);
+        const lastPage = Math.max(1, Math.ceil(usersTotal / USERS_TABLE_PAGE_SIZE));
+        if (usersTablePage > lastPage) { usersTablePage = lastPage; return loadUsers(); }
+        usersKpis = {total:Number(totalRes?.meta?.total ?? 0),active:Number(activeRes?.meta?.total ?? 0),locked:Number(lockedRes?.meta?.total ?? 0)};
         const rows = Array.isArray(usersRes?.data) ? usersRes.data : [];
         rolesCatalog = Array.isArray(rolesRes?.data) ? rolesRes.data : [];
         permissionsCatalog = Array.isArray(permsRes?.data) ? permsRes.data : [];
@@ -387,6 +426,8 @@
         renderCatalogSummary();
         renderTable();
       } catch (err) {
+        if (requestSequence !== usersLoadSequence) return;
+        usersTotal = 0; usersKpis = { total:null, active:null, locked:null };
         usersData = [];
         rolesCatalog = [];
         permissionsCatalog = [];
@@ -407,6 +448,7 @@
     function renderTable() {
       const tbody = document.getElementById('users-table-body');
       if (!tbody) return;
+      if (!isAuthenticatedMode || isForbidden) document.getElementById('users-pagination').style.display = 'none';
 
       if (!isAuthenticatedMode) {
         tbody.innerHTML = `
@@ -430,29 +472,9 @@
         return;
       }
 
-      const q = (document.getElementById('user-search').value || '').trim().toLowerCase();
-      const roleFilter = document.getElementById('filter-user-role').value;
-      const statusFilter = document.getElementById('filter-user-status').value;
+      const list = usersData;
 
-      const list = usersData.filter(item => {
-        if (roleFilter) {
-          const hasRole = Array.isArray(item.roles)
-            ? item.roles.includes(roleFilter)
-            : item.role === roleFilter;
-          if (!hasRole) return false;
-        }
-        if (statusFilter && item.status !== statusFilter) return false;
-        if (q) {
-          const match = (item.fullName || '').toLowerCase().includes(q) ||
-                        (item.username || '').toLowerCase().includes(q) ||
-                        (item.email || '').toLowerCase().includes(q) ||
-                        (item.phone || '').includes(q) ||
-                        String(item.id || '').toLowerCase().includes(q);
-          if (!match) return false;
-        }
-        return true;
-      });
-
+      if (!list.length) paginateUsersRows([]);
       tbody.innerHTML = '';
 
       if (list.length === 0) {
@@ -466,7 +488,7 @@
         return;
       }
 
-      list.forEach(item => {
+      paginateUsersRows(list).forEach(item => {
         const tr = document.createElement('tr');
 
         const roleBadgesHtml = Array.isArray(item.roles) && item.roles.length > 0
@@ -671,17 +693,20 @@
       });
     }
 
+    document.getElementById('users-page-prev')?.addEventListener('click', () => { if (usersTablePage > 1) { usersTablePage--; loadUsers(); } });
+    document.getElementById('users-page-next')?.addEventListener('click', () => { usersTablePage++; loadUsers(); });
+
     document.addEventListener('DOMContentLoaded', function () {
       loadUsers();
 
       const searchInput = document.getElementById('user-search');
-      if (searchInput) searchInput.addEventListener('input', renderTable);
+      if (searchInput) searchInput.addEventListener('input', () => { usersTablePage = 1; clearTimeout(usersSearchTimer); usersLoadSequence++; usersSearchTimer = setTimeout(loadUsers, 250); });
 
       const roleSelect = document.getElementById('filter-user-role');
-      if (roleSelect) roleSelect.addEventListener('change', renderTable);
+      if (roleSelect) roleSelect.addEventListener('change', () => { usersTablePage = 1; loadUsers(); });
 
       const statusSelect = document.getElementById('filter-user-status');
-      if (statusSelect) statusSelect.addEventListener('change', renderTable);
+      if (statusSelect) statusSelect.addEventListener('change', () => { usersTablePage = 1; loadUsers(); });
 
       const refreshBtn = document.getElementById('btn-refresh-users');
       if (refreshBtn) {
@@ -689,6 +714,7 @@
           if (searchInput) searchInput.value = '';
           if (roleSelect) roleSelect.value = '';
           if (statusSelect) statusSelect.value = '';
+          usersTablePage = 1;
           loadUsers();
           if (typeof window.pmfToast === 'function') window.pmfToast('Đã làm mới danh sách tài khoản nhân sự', 'info');
         });

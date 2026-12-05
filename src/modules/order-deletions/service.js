@@ -43,12 +43,18 @@ function createOrderDeletionService({store,authorize,assertOrderVersion,releaseC
  return {
   async listQueue(actor,query={}){
    id(actor,'actor');
-   body(query,['status','page','pageSize']);
+   body(query,['status','page','pageSize','q']);
    if(query.status!==undefined&&!['pending','approved','rejected'].includes(query.status))throw invalid('status','Trang thai yeu cau khong hop le.');
+   let cleanQ=null;
+   if(query.q!==undefined){
+    if(typeof query.q!=='string'||query.q.includes('\0'))throw invalid('q','Tu khoa khong hop le.');
+    cleanQ=query.q.trim();
+    if(!cleanQ||[...cleanQ].length>200)throw invalid('q','Tu khoa khong hop le.');
+   }
    const page=parsePage(query.page,1,1000000,'page');
    const pageSize=parsePage(query.pageSize,20,100,'pageSize');
    const scope=await resolveQueueScope(actor);
-   const result=await store.listQueue({saleId:scope==='own'?actor:null,status:query.status??null,limit:pageSize,offset:(page-1)*pageSize});
+   const result=await store.listQueue({saleId:scope==='own'?actor:null,status:query.status??null,...(cleanQ!==null?{q:cleanQ}:{}),limit:pageSize,offset:(page-1)*pageSize});
    return {data:result.rows.map(queueDto),meta:{page,pageSize,total:result.total,totalPages:Math.ceil(result.total/pageSize)}};
   },
   async list(actor,orderId){id(actor,'actor');id(orderId,'orderId');await allowed(actor,'read',await store.order(null,orderId));return {data:(await store.list(null,orderId)).map(dto)};},

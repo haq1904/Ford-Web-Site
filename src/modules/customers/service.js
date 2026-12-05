@@ -168,8 +168,12 @@ function createCustomerService({ store }) {
       const desc = sort.startsWith('-');
       const key = desc ? sort.slice(1) : sort;
       if (!['createdAt', 'legalName', 'customerType'].includes(key)) throw invalid('sort', 'Sắp xếp không hỗ trợ.');
-      if (query.q !== undefined && (!query.q.trim() || [...query.q].length > 200 || query.q.includes('\0'))) {
-        throw invalid('q', 'Từ khóa không hợp lệ.');
+      let trimmedQ;
+      if (query.q !== undefined) {
+        trimmedQ = query.q.trim();
+        if (!trimmedQ || [...trimmedQ].length > 200 || query.q.includes('\0')) {
+          throw invalid('q', 'Từ khóa không hợp lệ.');
+        }
       }
       if (query.customerType !== undefined && !['individual', 'company'].includes(query.customerType)) {
         throw invalid('customerType', 'Loại khách hàng không hợp lệ.');
@@ -182,9 +186,10 @@ function createCustomerService({ store }) {
         pageSize,
         sort: key,
         desc,
-        q: query.q,
+        q: trimmedQ,
         customerType: query.customerType,
         careStatus: query.careStatus,
+        visibleFields: policy.visibleFields,
       });
       return { data: rows.map(row => dto(row, policy)), meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } };
     },

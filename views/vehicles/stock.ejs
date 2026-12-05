@@ -124,6 +124,7 @@
       %>
       <div class="pmf-page-actions">
         <% if (_stockSsrAuth.authenticated && _stockCaps.isAdmin) { %>
+        <button type="button" id="btn-open-create-catalog-config" class="btn btn-outline" style="min-height: 44px;">+ Thêm Loại Xe Mới</button>
         <button type="button" id="btn-open-create-vehicle" class="btn btn-outline" style="min-height: 44px;">Thêm Xe Mới</button>
         <button type="button" id="btn-open-dealer-import" class="btn btn-outline" style="min-height: 44px;">Nhập file đại lý</button>
         <a href="/api/v1/stock/export" id="btn-export-stock" class="btn btn-outline" style="min-height: 44px;">Xuất Excel tồn kho</a>
@@ -254,10 +255,31 @@
     </section>
     <section id="sales-detail" hidden aria-labelledby="sales-detail-title">
       <button type="button" class="btn btn-outline" id="sales-back" style="margin-bottom:1rem;min-height:44px;">&larr; Tất cả dòng xe</button>
-      <h2 id="sales-detail-title" style="font-size:1.35rem;margin:0 0 .35rem;"></h2>
-      <p style="color:var(--pmf-gray-600);margin:0 0 1rem;">Danh sách xe trong tồn kho bán hàng.</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.85rem;margin-bottom:0.85rem;">
+        <div style="display:flex;align-items:center;gap:0.9rem;min-width:0;">
+          <div id="sales-detail-model-thumb" class="pmf-vehicle-hero-thumb"></div>
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
+              <h2 id="sales-detail-title" style="font-size:1.35rem;margin:0;"></h2>
+              <% if (_stockSsrAuth.authenticated && _stockCaps.isAdmin) { %>
+              <button type="button" id="btn-change-model-image" class="btn btn-outline" style="display:none;min-height:44px;font-size:0.85rem;">Đổi ảnh dòng xe</button>
+              <% } %>
+            </div>
+            <p style="color:var(--pmf-gray-600);margin:0.25rem 0 0 0;">Danh sách xe trong tồn kho bán hàng.</p>
+          </div>
+        </div>
+      </div>
       <p id="sales-held-summary" aria-live="polite" style="margin:0 0 1rem;color:var(--pmf-gray-600);"></p>
       <% if (_stockSsrAuth.authenticated && _stockCaps.isAdmin) { %>
+      <div class="pmf-card" id="admin-vehicle-images-card" style="padding:1rem 1.2rem;margin-bottom:1.25rem;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+          <div>
+            <h3 style="margin:0;font-size:1.05rem;color:var(--pmf-ford-blue);">Quản lý ảnh dòng xe, phiên bản &amp; màu sắc</h3>
+            <p style="margin:0.25rem 0 0 0;font-size:0.82rem;color:var(--pmf-gray-600);">Ưu tiên hiển thị: Ảnh riêng theo màu &rarr; Ảnh phiên bản &rarr; Ảnh dòng xe. Xóa ảnh riêng sẽ quay về kế thừa cấp trên.</p>
+          </div>
+        </div>
+        <div id="admin-vehicle-images-body">Đang tải danh sách ảnh cấu hình...</div>
+      </div>
       <details class="pmf-card" id="stock-retail-pricing-card" style="padding:1rem;margin-bottom:1.25rem;">
         <summary style="font-weight:700;cursor:pointer;min-height:44px;">Giá bán theo phiên bản và màu</summary>
         <p style="margin:0.35rem 0 0.75rem 0;color:var(--pmf-gray-600);">Giá đề xuất bằng giá sỉ cộng 10%. Đổi giá sỉ sẽ cần duyệt lại giá bán cho màu đó.</p>
@@ -457,7 +479,8 @@
     <div class="pmf-modal-header">
       <div>
         <h3 class="pmf-modal-title">Cập Nhật Ảnh Mẫu Xe</h3>
-        <div id="veh-img-target-name" style="font-size: 0.82rem; color: var(--pmf-gray-500); margin-top: 0.15rem;">---</div>
+        <div id="veh-img-target-name" style="font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-top: 0.15rem;">---</div>
+        <div id="veh-img-level-info" style="font-size: 0.78rem; color: var(--pmf-gray-600); margin-top: 0.15rem;">---</div>
       </div>
       <button type="button" class="pmf-modal-close" id="btn-close-veh-img-modal" aria-label="Đóng">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -467,16 +490,17 @@
       <div id="veh-img-error-banner" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.825rem;"></div>
       <div class="pmf-vehicle-thumb" id="veh-img-preview-box" style="margin-bottom: 0;"></div>
       <div>
-        <label for="veh-img-file" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Tải ảnh mới từ máy (tối đa 5MB)</label>
+        <label for="veh-img-file" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Tải ảnh mới từ máy (PNG/JPEG, tối đa 5MB)</label>
         <input type="file" id="veh-img-file" accept="image/png,image/jpeg" style="width: 100%; font-size: 16px; min-height: 44px; padding: 0.4rem 0;">
-        <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Lưu trực tiếp trên hệ thống và áp dụng cho phiên bản đang chọn.</div>
+        <div style="font-size: 0.75rem; color: var(--pmf-gray-500); margin-top: 0.2rem;">Lưu trực tiếp trên hệ thống và chỉ áp dụng cho đúng đối tượng/cấp đang chọn.</div>
       </div>
       <div>
-        <label for="veh-img-url" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Hoặc dán đường dẫn ảnh</label>
+        <label for="veh-img-url" style="display: block; font-size: 0.825rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Hoặc dán đường dẫn ảnh riêng</label>
         <input type="text" id="veh-img-url" class="pmf-search-input" placeholder="/images/vehicles/ranger.jpg" style="width: 100%; padding: 0 0.9rem; font-size: 16px;">
       </div>
     </div>
     <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="btn-clear-veh-img-modal" style="display: none; min-height: 44px; margin-right: auto; color: var(--pmf-error); border-color: var(--pmf-error-border);">Xóa ảnh riêng</button>
       <button type="button" class="btn btn-outline" id="btn-cancel-veh-img-modal" style="min-height: 44px;">Hủy</button>
       <button type="button" class="btn btn-primary" id="btn-save-veh-img-modal" style="min-height: 44px;">Lưu Ảnh</button>
     </div>
@@ -503,6 +527,7 @@
           <select id="create-veh-color" class="pmf-filter-select"></select>
         </div>
       </div>
+      <button type="button" id="btn-create-veh-add-catalog" class="btn btn-outline" style="min-height: 40px; font-size: 0.82rem; align-self: flex-start;">Chưa có loại xe này? + Thêm loại xe mới</button>
       <div class="pmf-form-grid-3">
         <div>
           <label for="create-veh-internal-code" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Mã Nội Bộ</label>
@@ -594,6 +619,7 @@
     </div>
   </div>
 </div>
+<%- include('../partials/catalog-config-modal') %>
 <% } %>
 
 <%- include('../partials/notifications') %>
@@ -967,19 +993,27 @@
       { re: /transit/i, url: '/images/vehicles/transit.jpg' },
     ];
 
-    function resolveVehicleImageUrl(item) {
+    function resolveStaticMockImageUrl(item) {
       if (!item) return null;
-      if (item.imageUrl) return item.imageUrl;
-      if (item.imageFileId) return `/api/v1/files/${encodeURIComponent(item.imageFileId)}/preview`;
-      {
-        const probe = `${item.code || ''} ${item.id || ''} ${item.name || ''}`;
-        const hit = STATIC_IMAGE_BY_CODE.find(x => x.re.test(probe));
-        if (hit) return hit.url;
-      }
-      return null;
+      const probe = `${item.code || ''} ${item.id || ''} ${item.name || ''}`;
+      const hit = STATIC_IMAGE_BY_CODE.find(x => x.re.test(probe));
+      return hit ? hit.url : null;
     }
 
-    function renderVehicleThumbInner(url, altText) {
+    function resolveCatalogImage({ variantColor = null, variant = null, model = null } = {}) {
+      if (window.pmfVehicleImages && typeof window.pmfVehicleImages.resolveVehicleImage === 'function') {
+        const res = window.pmfVehicleImages.resolveVehicleImage({ variantColor, variant, model });
+        if (res.url || isAuthenticated) return res;
+      }
+      const fallbackUrl = !isAuthenticated ? (resolveStaticMockImageUrl(variant) || resolveStaticMockImageUrl(model)) : null;
+      return { url: fallbackUrl, sourceLevel: fallbackUrl ? 'model' : 'none', fallbackUrls: [] };
+    }
+
+    function renderVehicleThumbInner(resolvedOrUrl, altText) {
+      if (window.pmfVehicleImages && typeof window.pmfVehicleImages.renderVehicleImageHtml === 'function') {
+        return window.pmfVehicleImages.renderVehicleImageHtml(resolvedOrUrl, altText || 'Hình ảnh xe Ford');
+      }
+      const url = typeof resolvedOrUrl === 'string' ? resolvedOrUrl : resolvedOrUrl?.url;
       const safeAlt = escapeHtml(altText || 'Hình ảnh xe Ford');
       const placeholder = `
         <div class="pmf-vehicle-placeholder" style="${url ? 'display: none;' : 'display: flex;'}" aria-hidden="true">
@@ -1045,8 +1079,11 @@
             name: parentModel ? `${parentModel.name} — ${vr.name}` : vr.name,
             category: parentModel ? parentModel.name : 'Ford VN',
             listPrice: null,
-            imageUrl: vr.imageUrl || (parentModel ? parentModel.imageUrl : null) || null,
-            imageFileId: vr.imageFileId || (parentModel ? parentModel.imageFileId : null) || null,
+            ownImageUrl: window.pmfVehicleImages ? window.pmfVehicleImages.ownImageUrlOf(vr) : (vr.imageUrl || null),
+            ownImageFileId: vr.imageFileId || null,
+            imageUrl: vr.imageUrl || null,
+            imageFileId: vr.imageFileId || null,
+            resolvedImage: resolveCatalogImage({ variant: vr, model: parentModel }),
             isVariant: true,
             colors: colorObjs.map(c => c.name),
             colorObjs: colorObjs,
@@ -1061,8 +1098,11 @@
         name: m.name,
         category: m.code,
         listPrice: null,
+        ownImageUrl: window.pmfVehicleImages ? window.pmfVehicleImages.ownImageUrlOf(m) : (m.imageUrl || null),
+        ownImageFileId: m.imageFileId || null,
         imageUrl: m.imageUrl || null,
         imageFileId: m.imageFileId || null,
+        resolvedImage: resolveCatalogImage({ model: m }),
         isVariant: false,
         colors: apiColors.map(c => c.name),
         colorObjs: apiColors.map(c => ({ id: c.id, name: c.name })),
@@ -1330,6 +1370,11 @@
         renderStockChart();
         renderModelSelector();
         renderSalesLines();
+        if (selectedLineId) {
+          renderSalesDetailHeader();
+          renderAdminVehicleImagesCard();
+          renderSalesVehicles();
+        }
         if (selectedModelId) {
           await selectModel(selectedModelId);
         } else {
@@ -1443,7 +1488,7 @@
           >
             <div>
               <div class="pmf-vehicle-thumb">
-                ${renderVehicleThumbInner(resolveVehicleImageUrl(m), m.name)}
+                ${renderVehicleThumbInner(m.resolvedImage || resolveCatalogImage({ model: m }), m.name)}
               </div>
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.6rem;">
                 <span class="pmf-badge badge-sale" style="font-size: 0.7rem; text-transform: uppercase;">
@@ -1501,7 +1546,7 @@
       document.getElementById('selected-model-title').textContent = model.name;
       const heroThumbEl = document.getElementById('selected-model-thumb');
       if (heroThumbEl) {
-        heroThumbEl.innerHTML = renderVehicleThumbInner(resolveVehicleImageUrl(model), model.name);
+        heroThumbEl.innerHTML = renderVehicleThumbInner(model.resolvedImage || resolveCatalogImage({ model }), model.name);
       }
       const changeImgBtn = document.getElementById('btn-change-vehicle-image');
       if (changeImgBtn) {
@@ -1910,25 +1955,118 @@
       return '#64748b';
     }
 
-    function openChangeImageModal() {
+    let activeImageTarget = null;
+    let activeImageObjectUrl = null;
+    let imageModalBusy = false;
+
+    function revokeImageModalObjectUrl() {
+      if (activeImageObjectUrl) {
+        try { URL.revokeObjectURL(activeImageObjectUrl); } catch (_e) {}
+        activeImageObjectUrl = null;
+      }
+    }
+
+    function getLevelLabelVi(level) {
+      if (level === 'model') return 'Cấp Dòng xe';
+      if (level === 'variant') return 'Cấp Phiên bản';
+      return 'Cấp Phiên bản + Màu sắc';
+    }
+
+    async function refreshAllImageViews() {
+      models = buildApiModels();
+      renderSalesLines();
+      renderModelSelector();
+      if (selectedLineId) {
+        renderSalesDetailHeader();
+        renderAdminVehicleImagesCard();
+        await renderSalesVehicles();
+      }
+      if (selectedModelId) {
+        const cur = models.find(m => m.id === selectedModelId);
+        if (cur) {
+          const heroThumbEl = document.getElementById('selected-model-thumb');
+          if (heroThumbEl) {
+            heroThumbEl.innerHTML = renderVehicleThumbInner(cur.resolvedImage || resolveCatalogImage({ model: cur }), cur.name);
+          }
+        }
+      }
+    }
+
+    function renderSalesDetailHeader() {
+      if (!selectedLineId) return;
+      const line = apiModels.find(m => m.id === selectedLineId) || saleLines().find(m => m.id === selectedLineId);
+      if (!line) return;
+      const titleEl = document.getElementById('sales-detail-title');
+      const thumbEl = document.getElementById('sales-detail-model-thumb');
+      const btnModelImg = document.getElementById('btn-change-model-image');
+      if (titleEl) titleEl.textContent = line.name;
+      if (thumbEl) {
+        const resolved = resolveCatalogImage({ model: line });
+        thumbEl.innerHTML = renderVehicleThumbInner(resolved, line.name);
+      }
+      if (btnModelImg) {
+        btnModelImg.style.display = (isAdmin && isAuthenticated) ? 'inline-flex' : 'none';
+      }
+    }
+
+    function openChangeImageModal(targetOpts) {
       if (!isAdmin) {
         showToast('Chỉ Admin mới có quyền cập nhật ảnh mẫu xe.', 'error');
         return;
       }
-      const model = models.find(m => m.id === selectedModelId);
-      if (!model || !model.isApi) return;
+      let target = targetOpts;
+      if (!target || !target.level) {
+        const model = models.find(m => m.id === selectedModelId);
+        if (!model || !model.isApi) return;
+        const vr = model.isVariant ? apiVariants.find(v => v.id === model.variantId) : null;
+        const pm = apiModels.find(m => m.id === model.modelId) || null;
+        target = model.isVariant
+          ? {
+              level: 'variant',
+              id: model.id,
+              label: model.name,
+              ownImageUrl: window.pmfVehicleImages ? window.pmfVehicleImages.ownImageUrlOf(vr) : (vr?.imageUrl || null),
+              ownImageFileId: vr?.imageFileId || null,
+              resolved: resolveCatalogImage({ variant: vr, model: pm }),
+              inheritanceLabel: window.pmfVehicleImages
+                ? (window.pmfVehicleImages.inspectVehicleImageSource({ level: 'variant', variant: vr, model: pm }).hasOwn
+                    ? 'Đang dùng ảnh riêng của phiên bản'
+                    : (window.pmfVehicleImages.inspectVehicleImageSource({ level: 'variant', variant: vr, model: pm }).inheritedFromLabel || 'Chưa có ảnh'))
+                : '',
+            }
+          : {
+              level: 'model',
+              id: model.id,
+              label: model.name,
+              ownImageUrl: window.pmfVehicleImages ? window.pmfVehicleImages.ownImageUrlOf(pm) : (pm?.imageUrl || null),
+              ownImageFileId: pm?.imageFileId || null,
+              resolved: resolveCatalogImage({ model: pm }),
+              inheritanceLabel: pm && (pm.imageUrl || pm.imageFileId) ? 'Đang dùng ảnh riêng của dòng xe' : 'Chưa có ảnh',
+            };
+      }
+
       const modal = document.getElementById('modal-change-vehicle-image');
-      if (!modal) return;
+      if (!modal || !target?.id) return;
+
+      activeImageTarget = target;
+      revokeImageModalObjectUrl();
 
       const targetEl = document.getElementById('veh-img-target-name');
+      const levelEl = document.getElementById('veh-img-level-info');
       const previewEl = document.getElementById('veh-img-preview-box');
       const fileEl = document.getElementById('veh-img-file');
       const urlEl = document.getElementById('veh-img-url');
       const errEl = document.getElementById('veh-img-error-banner');
-      if (targetEl) targetEl.textContent = model.name;
-      if (previewEl) previewEl.innerHTML = renderVehicleThumbInner(resolveVehicleImageUrl(model), model.name);
+      const clearBtn = document.getElementById('btn-clear-veh-img-modal');
+
+      const hasOwn = Boolean(target.ownImageUrl || target.ownImageFileId);
+      if (targetEl) targetEl.textContent = target.label || 'Mẫu xe';
+      if (levelEl) levelEl.textContent = `${getLevelLabelVi(target.level)} • ${target.inheritanceLabel || (hasOwn ? 'Đang có ảnh riêng' : 'Chưa có ảnh riêng')}`;
+      if (previewEl) previewEl.innerHTML = renderVehicleThumbInner(target.resolved || { url: target.ownImageUrl || null, fallbackUrls: [] }, target.label);
       if (fileEl) fileEl.value = '';
-      if (urlEl) urlEl.value = model.imageUrl || '';
+      // Pre-fill ONLY with ownImageUrl (never inherited parent URL)
+      if (urlEl) urlEl.value = target.ownImageUrl || '';
+      if (clearBtn) clearBtn.style.display = hasOwn ? 'inline-flex' : 'none';
       if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
 
       modal.classList.add('is-open');
@@ -1936,33 +2074,93 @@
       document.body.style.overflow = 'hidden';
     }
 
-    function closeChangeImageModal() {
+    function closeChangeImageModal(force = false) {
+      if (!force && imageModalBusy) return;
       const modal = document.getElementById('modal-change-vehicle-image');
+      revokeImageModalObjectUrl();
+      activeImageTarget = null;
       if (!modal) return;
       modal.classList.remove('is-open');
       modal.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
     }
 
+    async function patchCatalogImageByLevel(level, id, payload) {
+      if (level === 'model') {
+        const current = await window.pmfApi.getVehicleModel(id);
+        const updated = await window.pmfApi.updateVehicleModel(id, payload, current.etag);
+        const idx = apiModels.findIndex(m => m.id === id);
+        if (idx !== -1 && updated.data) apiModels[idx] = { ...apiModels[idx], ...updated.data };
+      } else if (level === 'variant') {
+        const current = await window.pmfApi.getVehicleVariant(id);
+        const updated = await window.pmfApi.updateVehicleVariant(id, payload, current.etag);
+        const idx = apiVariants.findIndex(v => v.id === id);
+        if (idx !== -1 && updated.data) apiVariants[idx] = { ...apiVariants[idx], ...updated.data };
+      } else if (level === 'variant-color') {
+        const current = await window.pmfApi.getVariantColor(id);
+        const updated = await window.pmfApi.updateVariantColor(id, payload, current.etag);
+        const idx = apiVariantColors.findIndex(vc => vc.id === id);
+        if (idx !== -1 && updated.data) apiVariantColors[idx] = { ...apiVariantColors[idx], ...updated.data };
+      }
+    }
+
+    async function clearOwnImageDirectly(level, id, triggerBtn) {
+      if (!isAdmin || !isAuthenticated) {
+        showToast('Chỉ Admin mới có quyền xóa ảnh mẫu xe.', 'error');
+        return;
+      }
+      return window.pmfApi.runActionLocked(`clear-veh-img:${level}:${id}`, triggerBtn, async () => {
+        try {
+          await patchCatalogImageByLevel(level, id, { imageUrl: null, imageFileId: null });
+          await refreshAllImageViews();
+          showToast('Đã xóa ảnh riêng; hệ thống tự động kế thừa cấp trên (nếu có).', 'success', 'Xóa ảnh xe');
+        } catch (err) {
+          showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể xóa ảnh');
+        }
+      });
+    }
+
     function bindImageUploadModal() {
       const btnOpen = document.getElementById('btn-change-vehicle-image');
+      const btnModelOpen = document.getElementById('btn-change-model-image');
       const btnClose = document.getElementById('btn-close-veh-img-modal');
       const btnCancel = document.getElementById('btn-cancel-veh-img-modal');
       const btnSave = document.getElementById('btn-save-veh-img-modal');
+      const btnClear = document.getElementById('btn-clear-veh-img-modal');
       const fileEl = document.getElementById('veh-img-file');
       const urlEl = document.getElementById('veh-img-url');
       const previewEl = document.getElementById('veh-img-preview-box');
       const errEl = document.getElementById('veh-img-error-banner');
       const modal = document.getElementById('modal-change-vehicle-image');
 
-      if (btnOpen) btnOpen.addEventListener('click', openChangeImageModal);
-      if (btnClose) btnClose.addEventListener('click', closeChangeImageModal);
-      if (btnCancel) btnCancel.addEventListener('click', closeChangeImageModal);
-      if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeChangeImageModal(); });
+      if (btnOpen) btnOpen.addEventListener('click', () => openChangeImageModal());
+      if (btnModelOpen) btnModelOpen.addEventListener('click', () => {
+        const line = apiModels.find(m => m.id === selectedLineId);
+        if (!line) return;
+        const ownUrl = window.pmfVehicleImages ? window.pmfVehicleImages.ownImageUrlOf(line) : (line.imageUrl || null);
+        openChangeImageModal({
+          level: 'model',
+          id: line.id,
+          label: line.name,
+          ownImageUrl: ownUrl,
+          ownImageFileId: line.imageFileId || null,
+          resolved: resolveCatalogImage({ model: line }),
+          inheritanceLabel: ownUrl ? 'Đang dùng ảnh riêng của dòng xe' : 'Chưa có ảnh riêng',
+        });
+      });
+      if (btnClose) btnClose.addEventListener('click', () => closeChangeImageModal(false));
+      if (btnCancel) btnCancel.addEventListener('click', () => closeChangeImageModal(false));
+      if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeChangeImageModal(false); });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && modal && modal.classList.contains('is-open')) {
+          closeChangeImageModal(false);
+        }
+      });
 
       if (fileEl) {
         fileEl.addEventListener('change', () => {
           if (errEl) errEl.style.display = 'none';
+          revokeImageModalObjectUrl();
           const file = fileEl.files && fileEl.files[0];
           if (!file || !previewEl) return;
           if (!['image/png', 'image/jpeg'].includes(file.type)) {
@@ -1970,19 +2168,61 @@
             fileEl.value = '';
             return;
           }
-          const objectUrl = URL.createObjectURL(file);
-          previewEl.innerHTML = `<img src="${objectUrl}" alt="Xem trước ảnh">`;
+          if (file.size > 5 * 1024 * 1024) {
+            if (errEl) { errEl.textContent = 'Dung lượng ảnh tối đa là 5MB.'; errEl.style.display = 'block'; }
+            fileEl.value = '';
+            return;
+          }
+          activeImageObjectUrl = URL.createObjectURL(file);
+          previewEl.innerHTML = `<img src="${activeImageObjectUrl}" alt="Xem trước ảnh">`;
+        });
+      }
+
+      const setModalBusy = (busy, savingText = 'Đang lưu...') => {
+        imageModalBusy = Boolean(busy);
+        if (btnSave) {
+          btnSave.disabled = imageModalBusy;
+          btnSave.textContent = imageModalBusy ? savingText : 'Lưu Ảnh';
+        }
+        if (btnClear) btnClear.disabled = imageModalBusy;
+        if (btnCancel) btnCancel.disabled = imageModalBusy;
+        if (btnClose) btnClose.disabled = imageModalBusy;
+      };
+
+      if (btnClear) {
+        btnClear.addEventListener('click', async () => {
+          if (imageModalBusy) return;
+          if (!isAdmin) {
+            showToast('Chỉ Admin mới có quyền xóa ảnh mẫu xe.', 'error');
+            return;
+          }
+          const target = activeImageTarget;
+          if (!target?.id || !target?.level) return;
+          if (errEl) errEl.style.display = 'none';
+          setModalBusy(true, 'Đang xóa...');
+          try {
+            await patchCatalogImageByLevel(target.level, target.id, { imageUrl: null, imageFileId: null });
+            await refreshAllImageViews();
+            closeChangeImageModal(true);
+            showToast('Đã xóa ảnh riêng; hệ thống tự động kế thừa cấp trên (nếu có).', 'success', 'Xóa ảnh xe');
+          } catch (err) {
+            const msg = window.pmfApi ? window.pmfApi.formatApiError(err) : (err?.message || 'Không thể xóa ảnh.');
+            if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+          } finally {
+            setModalBusy(false);
+          }
         });
       }
 
       if (btnSave) {
         btnSave.addEventListener('click', async () => {
+          if (imageModalBusy) return;
           if (!isAdmin) {
             showToast('Chỉ Admin mới có quyền cập nhật ảnh mẫu xe.', 'error');
             return;
           }
-          const model = models.find(m => m.id === selectedModelId);
-          if (!model || !model.isApi) return;
+          const target = activeImageTarget;
+          if (!target?.id || !target?.level) return;
           if (errEl) errEl.style.display = 'none';
 
           const file = fileEl && fileEl.files && fileEl.files[0];
@@ -1993,10 +2233,7 @@
             return;
           }
 
-          const origText = btnSave.textContent;
-          btnSave.disabled = true;
-          btnSave.textContent = 'Đang lưu...';
-
+          setModalBusy(true, 'Đang lưu...');
           try {
             let nextImageUrl = manualUrl;
             let nextImageFileId = null;
@@ -2008,45 +2245,203 @@
               if (file.size > 5 * 1024 * 1024) {
                 throw new Error('Dung lượng ảnh tối đa là 5MB.');
               }
-              const uploadRes = await window.pmfApi.uploadFileWithIntent(`stock-veh-img:${model.id}`, file, 'vehicle-image', model.id);
+              const uploadRes = await window.pmfApi.uploadFileWithIntent(
+                `stock-veh-img:${target.level}:${target.id}`,
+                file,
+                'vehicle-image',
+                target.id
+              );
               nextImageFileId = uploadRes.data.id;
               nextImageUrl = `/api/v1/files/${encodeURIComponent(nextImageFileId)}/preview`;
+            } else if (/^\/api\/v1\/files\/([0-9a-f-]{36})\/preview$/i.test(manualUrl)) {
+              nextImageFileId = /^\/api\/v1\/files\/([0-9a-f-]{36})\/preview$/i.exec(manualUrl)[1];
             }
 
-            if (model.isVariant) {
-              const current = await window.pmfApi.getVehicleVariant(model.id);
-              const updated = await window.pmfApi.updateVehicleVariant(
-                model.id,
-                { imageUrl: nextImageUrl, imageFileId: nextImageFileId },
-                current.etag
-              );
-              const idx = apiVariants.findIndex(v => v.id === model.id);
-              if (idx !== -1 && updated.data) apiVariants[idx] = updated.data;
-            } else {
-              const current = await window.pmfApi.getVehicleModel(model.id);
-              const updated = await window.pmfApi.updateVehicleModel(
-                model.id,
-                { imageUrl: nextImageUrl, imageFileId: nextImageFileId },
-                current.etag
-              );
-              const idx = apiModels.findIndex(m => m.id === model.id);
-              if (idx !== -1 && updated.data) apiModels[idx] = updated.data;
-            }
+            await patchCatalogImageByLevel(target.level, target.id, {
+              imageUrl: nextImageUrl,
+              imageFileId: nextImageFileId,
+            });
 
-            models = buildApiModels();
-            renderModelSelector();
-            await selectModel(model.id);
-            closeChangeImageModal();
+            await refreshAllImageViews();
+            closeChangeImageModal(true);
             showToast('Đã cập nhật hình ảnh mẫu xe thành công.', 'success', 'Cập nhật ảnh xe');
           } catch (err) {
             const msg = window.pmfApi ? window.pmfApi.formatApiError(err) : (err?.message || 'Không thể lưu ảnh.');
             if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
           } finally {
-            btnSave.disabled = false;
-            btnSave.textContent = origText;
+            setModalBusy(false);
           }
         });
       }
+    }
+
+    function renderAdminVehicleImagesCard() {
+      const container = document.getElementById('admin-vehicle-images-body');
+      if (!container || !isAdmin || !isAuthenticated || !selectedLineId) return;
+      const line = apiModels.find(m => m.id === selectedLineId);
+      if (!line) {
+        container.innerHTML = '<div style="color:var(--pmf-gray-500);">Chưa có thông tin dòng xe.</div>';
+        return;
+      }
+
+      const imgHelper = window.pmfVehicleImages;
+      const modelInfo = imgHelper
+        ? imgHelper.inspectVehicleImageSource({ level: 'model', model: line })
+        : { url: line.imageUrl || null, ownUrl: line.imageUrl || null, hasOwn: Boolean(line.imageUrl), isInherited: false, fallbackUrls: [] };
+
+      const lineVariants = apiVariants.filter(v => {
+        if (v.modelId !== line.id) return false;
+        const vs = v.catalogStatus || (v.isActive === false ? 'discontinued' : 'active');
+        if (vs !== 'procurement_only') return true;
+        return (stockItems || []).some(it => it.variantId === v.id && ((Number(it.available)||0)+(Number(it.incoming)||0)+(Number(it.held)||0)+(Number(it.unknown)||0) > 0));
+      });
+
+      const makeStatusBadge = (info, isColorLevel = false) => {
+        if (info.hasOwn) {
+          return `<span class="pmf-badge badge-ok">${isColorLevel ? 'Ảnh riêng theo màu' : 'Ảnh riêng'}</span>`;
+        }
+        if (info.isInherited) {
+          return `<span class="pmf-badge badge-info">${escapeHtml(info.inheritedFromLabel || 'Kế thừa')}</span>`;
+        }
+        return `<span class="pmf-badge" style="background:var(--pmf-gray-100);color:var(--pmf-gray-600);">Chưa có ảnh</span>`;
+      };
+
+      const modelBlock = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;padding:0.75rem;border:1px solid var(--pmf-gray-200);border-radius:10px;background:var(--pmf-gray-50);margin-bottom:0.85rem;">
+          <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
+            <div class="pmf-vehicle-mini-thumb">${renderVehicleThumbInner({ url: modelInfo.url, fallbackUrls: modelInfo.fallbackUrls }, line.name)}</div>
+            <div style="min-width:0;">
+              <div style="font-weight:700;color:var(--pmf-ford-blue);">Dòng xe: ${escapeHtml(line.name)}</div>
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-top:0.2rem;">
+                <span style="font-size:0.78rem;color:var(--pmf-gray-600);">Mã: ${escapeHtml(line.code)}</span>
+                ${makeStatusBadge(modelInfo, false)}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-admin-change-img" data-img-level="model" data-img-id="${escapeHtml(line.id)}" style="min-height:44px;font-size:0.82rem;">Đổi ảnh</button>
+            ${modelInfo.hasOwn ? `<button type="button" class="btn btn-outline btn-admin-clear-img" data-clear-level="model" data-clear-id="${escapeHtml(line.id)}" style="min-height:44px;font-size:0.82rem;color:var(--pmf-error);border-color:var(--pmf-error-border);">Xóa ảnh</button>` : ''}
+          </div>
+        </div>
+      `;
+
+      const variantsHtml = lineVariants.length ? lineVariants.map(vr => {
+        const varInfo = imgHelper
+          ? imgHelper.inspectVehicleImageSource({ level: 'variant', variant: vr, model: line })
+          : { url: vr.imageUrl || line.imageUrl || null, ownUrl: vr.imageUrl || null, hasOwn: Boolean(vr.imageUrl), isInherited: !vr.imageUrl && Boolean(line.imageUrl), inheritedFromLabel: 'Kế thừa từ dòng xe', fallbackUrls: [] };
+
+        const pairs = apiVariantColors.filter(p => {
+          if (p.variantId !== vr.id) return false;
+          const ps = p.catalogStatus || (p.isActive === false ? 'discontinued' : 'active');
+          if (ps !== 'procurement_only') return true;
+          return (stockItems || []).some(it => it.variantId === p.variantId && it.colorId === p.colorId && ((Number(it.available)||0)+(Number(it.incoming)||0)+(Number(it.held)||0)+(Number(it.unknown)||0) > 0));
+        });
+
+        const pairsHtml = pairs.length ? pairs.map(pair => {
+          const colorObj = apiColors.find(c => c.id === pair.colorId);
+          const colorName = pair.colorName || colorObj?.name || pair.colorCode || pair.colorId;
+          const pairInfo = imgHelper
+            ? imgHelper.inspectVehicleImageSource({ level: 'variant-color', variantColor: pair, variant: vr, model: line })
+            : { url: pair.imageUrl || varInfo.url || null, ownUrl: pair.imageUrl || null, hasOwn: Boolean(pair.imageUrl), isInherited: !pair.imageUrl && Boolean(varInfo.url), inheritedFromLabel: vr.imageUrl ? 'Kế thừa từ phiên bản' : 'Kế thừa từ dòng xe', fallbackUrls: [] };
+
+          return `
+            <div data-vc-row="${escapeHtml(pair.id)}" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;padding:0.55rem 0.7rem;border-top:1px dashed var(--pmf-gray-200);background:#fff;">
+              <div style="display:flex;align-items:center;gap:0.65rem;min-width:0;">
+                <div class="pmf-vehicle-mini-thumb">${renderVehicleThumbInner({ url: pairInfo.url, fallbackUrls: pairInfo.fallbackUrls }, `${vr.name} - ${colorName}`)}</div>
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;font-weight:600;font-size:0.88rem;">
+                    <span class="pmf-badge-dot" style="width:11px;height:11px;border-radius:50%;background:${getColorHex(colorName)};"></span>
+                    <span>${escapeHtml(colorName)}</span>
+                    ${makeStatusBadge(pairInfo, true)}
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-admin-change-img" data-img-level="variant-color" data-img-id="${escapeHtml(pair.id)}" style="min-height:44px;font-size:0.8rem;">Đổi ảnh màu</button>
+                ${pairInfo.hasOwn ? `<button type="button" class="btn btn-outline btn-admin-clear-img" data-clear-level="variant-color" data-clear-id="${escapeHtml(pair.id)}" style="min-height:44px;font-size:0.8rem;color:var(--pmf-error);border-color:var(--pmf-error-border);">Xóa ảnh màu</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') : '<div style="padding:0.55rem 0.7rem;font-size:0.82rem;color:var(--pmf-gray-500);border-top:1px dashed var(--pmf-gray-200);">Chưa có cấu hình màu cho phiên bản này.</div>';
+
+        return `
+          <div data-variant-row="${escapeHtml(vr.id)}" style="border:1px solid var(--pmf-gray-200);border-radius:10px;overflow:hidden;margin-bottom:0.75rem;background:#fff;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;padding:0.7rem 0.85rem;background:var(--pmf-ford-blue-50);">
+              <div style="display:flex;align-items:center;gap:0.7rem;min-width:0;">
+                <div class="pmf-vehicle-mini-thumb">${renderVehicleThumbInner({ url: varInfo.url, fallbackUrls: varInfo.fallbackUrls }, vr.name)}</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:700;color:var(--pmf-gray-900);">Phiên bản: ${escapeHtml(vr.name)}</div>
+                  <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-top:0.2rem;">
+                    ${vr.modelCode ? `<span style="font-size:0.78rem;color:var(--pmf-gray-600);">Mã: ${escapeHtml(vr.modelCode)}</span>` : ''}
+                    ${makeStatusBadge(varInfo, false)}
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-admin-change-img" data-img-level="variant" data-img-id="${escapeHtml(vr.id)}" style="min-height:44px;font-size:0.82rem;">Đổi ảnh</button>
+                ${varInfo.hasOwn ? `<button type="button" class="btn btn-outline btn-admin-clear-img" data-clear-level="variant" data-clear-id="${escapeHtml(vr.id)}" style="min-height:44px;font-size:0.82rem;color:var(--pmf-error);border-color:var(--pmf-error-border);">Xóa ảnh</button>` : ''}
+              </div>
+            </div>
+            <div>${pairsHtml}</div>
+          </div>
+        `;
+      }).join('') : '<div style="color:var(--pmf-gray-500);font-size:0.85rem;">Chưa có phiên bản nào thuộc dòng xe này.</div>';
+
+      container.innerHTML = `${modelBlock}${variantsHtml}`;
+
+      container.querySelectorAll('.btn-admin-change-img').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const level = btn.dataset.imgLevel;
+          const id = btn.dataset.imgId;
+          if (level === 'model') {
+            const ownUrl = imgHelper ? imgHelper.ownImageUrlOf(line) : (line.imageUrl || null);
+            openChangeImageModal({
+              level: 'model',
+              id: line.id,
+              label: line.name,
+              ownImageUrl: ownUrl,
+              ownImageFileId: line.imageFileId || null,
+              resolved: resolveCatalogImage({ model: line }),
+              inheritanceLabel: ownUrl ? 'Đang dùng ảnh riêng của dòng xe' : 'Chưa có ảnh riêng',
+            });
+          } else if (level === 'variant') {
+            const vr = apiVariants.find(x => x.id === id);
+            if (!vr) return;
+            const info = imgHelper ? imgHelper.inspectVehicleImageSource({ level: 'variant', variant: vr, model: line }) : null;
+            openChangeImageModal({
+              level: 'variant',
+              id: vr.id,
+              label: `${line.name} — ${vr.name}`,
+              ownImageUrl: info ? info.ownUrl : (vr.imageUrl || null),
+              ownImageFileId: vr.imageFileId || null,
+              resolved: resolveCatalogImage({ variant: vr, model: line }),
+              inheritanceLabel: info?.hasOwn ? 'Đang dùng ảnh riêng của phiên bản' : (info?.inheritedFromLabel || 'Chưa có ảnh riêng'),
+            });
+          } else if (level === 'variant-color') {
+            const pair = apiVariantColors.find(x => x.id === id);
+            if (!pair) return;
+            const vr = apiVariants.find(x => x.id === pair.variantId) || null;
+            const colorObj = apiColors.find(c => c.id === pair.colorId);
+            const colorName = pair.colorName || colorObj?.name || pair.colorCode || pair.colorId;
+            const info = imgHelper ? imgHelper.inspectVehicleImageSource({ level: 'variant-color', variantColor: pair, variant: vr, model: line }) : null;
+            openChangeImageModal({
+              level: 'variant-color',
+              id: pair.id,
+              label: `${vr?.name || line.name} — Màu ${colorName}`,
+              ownImageUrl: info ? info.ownUrl : (pair.imageUrl || null),
+              ownImageFileId: pair.imageFileId || null,
+              resolved: resolveCatalogImage({ variantColor: pair, variant: vr, model: line }),
+              inheritanceLabel: info?.hasOwn ? 'Đang dùng ảnh riêng theo màu' : (info?.inheritedFromLabel || 'Chưa có ảnh riêng'),
+            });
+          }
+        });
+      });
+
+      container.querySelectorAll('.btn-admin-clear-img').forEach(btn => {
+        btn.addEventListener('click', () => {
+          clearOwnImageDirectly(btn.dataset.clearLevel, btn.dataset.clearId, btn);
+        });
+      });
     }
 
 
@@ -2134,11 +2529,14 @@
       }
       if (!lines.length) { grid.innerHTML = '<p>Chưa có dòng xe để hiển thị.</p>'; return; }
       grid.innerHTML = lines.map(line => {
-        const variant = apiVariants.find(v => v.modelId === line.id && (v.imageUrl || v.imageFileId));
-        const image = resolveVehicleImageUrl(line) || resolveVehicleImageUrl(variant);
+        const ownModelImg = window.pmfVehicleImages ? window.pmfVehicleImages.ownImageUrlOf(line) : (line.imageUrl || line.imageFileId);
+        const variant = !ownModelImg
+          ? apiVariants.find(v => v.modelId === line.id && (window.pmfVehicleImages ? window.pmfVehicleImages.ownImageUrlOf(v) : (v.imageUrl || v.imageFileId)))
+          : null;
+        const resolved = resolveCatalogImage({ variant, model: line });
         const st = line.catalogStatus || (line.isActive === false ? 'discontinued' : 'active');
         const subText = st === 'discontinued' ? 'Ngừng nhập mới — còn xe tồn' : 'Xem xe trong kho';
-        return `<button type="button" class="sales-model-tile" data-line-id="${escapeHtml(line.id)}"><span class="sales-model-img">${renderVehicleThumbInner(image, line.name)}</span><span class="sales-model-body"><span><strong>${escapeHtml(line.name)}</strong><small>${escapeHtml(subText)}</small></span><span class="sales-model-arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span></button>`;
+        return `<button type="button" class="sales-model-tile" data-line-id="${escapeHtml(line.id)}"><span class="sales-model-img">${renderVehicleThumbInner(resolved, line.name)}</span><span class="sales-model-body"><span><strong>${escapeHtml(line.name)}</strong><small>${escapeHtml(subText)}</small></span><span class="sales-model-arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span></button>`;
       }).join('');
       renderSalesSmartChips();
       applySalesGridFilter(document.getElementById('sales-smart-vehicle-search')?.value || '');
@@ -2155,7 +2553,8 @@
           vf.value = presetVariantId;
         }
       }
-      document.getElementById('sales-detail-title').textContent = line.name;
+      renderSalesDetailHeader();
+      renderAdminVehicleImagesCard();
       updateSalesHeldSummary();
       document.getElementById('sales-overview').hidden = true;
       document.getElementById('sales-detail').hidden = false;
@@ -2436,7 +2835,7 @@
         const internalCode = document.getElementById('sales-code-filter').value.trim();
         let rows, total;
         if (isAuthenticated) {
-          const query = { modelId:selectedLineId, variantId, colorId, vin, internalCode, page:saleVehiclePage, pageSize:20 };
+          const query = { modelId:selectedLineId, variantId, colorId, vin, internalCode, page:saleVehiclePage, pageSize:10 };
           const result = isSale || isAdmin || currentCaps?.isManager
             ? await window.pmfApi.getSalesStockVehicles(query)
             : await window.pmfApi.getVehicles(query);
@@ -2455,15 +2854,15 @@
         body.innerHTML = rows.map((v, index) => {
           const variant = apiVariants.find(x => x.id === v.variantId);
           const color = apiColors.find(x => x.id === v.colorId);
-          const line = saleLines().find(x => x.id === selectedLineId);
-          const image = resolveVehicleImageUrl(variant) || resolveVehicleImageUrl(line);
+          const line = apiModels.find(x => x.id === selectedLineId) || saleLines().find(x => x.id === selectedLineId);
           const pair = apiVariantColors.find(p => p.variantId === v.variantId && p.colorId === v.colorId);
+          const resolvedImg = resolveCatalogImage({ variantColor: pair, variant, model: line });
           const listPrice = pair?.approvedRetailPrice ?? (!isAuthenticated ? v.listPrice : null);
           const priceText = listPrice == null ? 'Chưa cập nhật' : window.pmfApi.formatMoney(String(listPrice));
           const isHeld = v.salesStatus ? v.salesStatus === 'held' : Boolean(v.hasActiveClaim) || ['held', 'allocated', 'DANG_GIU'].includes(v.availabilityStatus || v.status);
           const canHold = isAuthenticated && canHoldVehicle && v.salesStatus === 'available' && v.availabilityStatus === 'available' && v.sourceStatus === 'Sẵn' && Boolean((v.internalCode || '').trim());
           const action = `<div style="display:flex;gap:.5rem;flex-wrap:wrap;"><button type="button" class="btn btn-outline sales-view" data-index="${index}">Xem chi tiết</button>${canHold ? `<button type="button" class="btn btn-primary sales-hold" data-id="${escapeHtml(v.id)}">Tạo đơn (Giữ xe 30p)</button>` : ''}</div>`;
-          return `<tr><td data-label="Hình ảnh"><div class="sales-vehicle-image">${renderVehicleThumbInner(image, variant?.name || line?.name)}</div></td><td data-label="Mã nội bộ">${escapeHtml(v.internalCode || 'Chưa có')}</td><td data-label="Số VIN">${escapeHtml(v.vin || 'Chưa có')}</td><td data-label="Phiên bản">${escapeHtml(variant?.name || v.modelName || 'Chưa có thông tin')}</td><td data-label="Màu sắc">${escapeHtml(color?.name || v.color || 'Chưa có thông tin')}</td><td data-label="Số máy / Năm">${escapeHtml(v.engineNumber || v.engineNo || '—')} / ${escapeHtml(v.modelYear || '—')}</td><td data-label="Giá bán đã duyệt">${escapeHtml(priceText)}</td><td data-label="Trạng thái">${isHeld ? '<span class="sales-held-badge">Đang được giữ</span>' : escapeHtml(window.pmfApi?.translateStatus?.(v.availabilityStatus || v.status) || v.availabilityStatus || v.status || '—')}</td><td data-label="Thao tác">${action}</td></tr>`;
+          return `<tr><td data-label="Hình ảnh"><div class="sales-vehicle-image">${renderVehicleThumbInner(resolvedImg, `${variant?.name || line?.name || 'Xe Ford'}${color?.name ? ' - ' + color.name : ''}`)}</div></td><td data-label="Mã nội bộ">${escapeHtml(v.internalCode || 'Chưa có')}</td><td data-label="Số VIN">${escapeHtml(v.vin || 'Chưa có')}</td><td data-label="Phiên bản">${escapeHtml(variant?.name || v.modelName || 'Chưa có thông tin')}</td><td data-label="Màu sắc">${escapeHtml(color?.name || v.color || 'Chưa có thông tin')}</td><td data-label="Số máy / Năm">${escapeHtml(v.engineNumber || v.engineNo || '—')} / ${escapeHtml(v.modelYear || '—')}</td><td data-label="Giá bán đã duyệt">${escapeHtml(priceText)}</td><td data-label="Trạng thái">${isHeld ? '<span class="sales-held-badge">Đang được giữ</span>' : escapeHtml(window.pmfApi?.translateStatus?.(v.availabilityStatus || v.status) || v.availabilityStatus || v.status || '—')}</td><td data-label="Thao tác">${action}</td></tr>`;
         }).join('');
         body.querySelectorAll('.sales-view').forEach(button => button.addEventListener('click', async () => {
           if (button.disabled) return;
@@ -2478,23 +2877,26 @@
             if (!vehicle) throw new Error('Không tìm thấy thông tin xe.');
             const variant = apiVariants.find(item => item.id === vehicle.variantId);
             const color = apiColors.find(item => item.id === vehicle.colorId);
+            const line = apiModels.find(item => item.id === originalLine) || saleLines().find(item => item.id === originalLine);
+            const pair = apiVariantColors.find(x => x.variantId === vehicle.variantId && x.colorId === vehicle.colorId);
+            const modalImg = resolveCatalogImage({ variantColor: pair, variant, model: line });
             const label = selected.salesStatus === 'held' || (!selected.salesStatus && (selected.hasActiveClaim || ['held', 'allocated', 'DANG_GIU'].includes(selected.availabilityStatus || selected.status))) ? 'Đang được giữ' : (window.pmfApi?.translateStatus?.(vehicle.availabilityStatus || vehicle.status) || vehicle.availabilityStatus || vehicle.status);
             const fields = [
-              ['Dòng xe', saleLines().find(item => item.id === originalLine)?.name],
+              ['Dòng xe', line?.name],
               ['Phiên bản', variant?.name || vehicle.modelName],
               ['Mã nội bộ', vehicle.internalCode],
               ['Số VIN', vehicle.vin],
               ['Màu sắc', color?.name || vehicle.color],
               ['Số máy', vehicle.engineNumber || vehicle.engineNo],
               ['Năm xe', vehicle.modelYear],
-              ['Giá bán đã duyệt', (() => { const p=apiVariantColors.find(x=>x.variantId===vehicle.variantId&&x.colorId===vehicle.colorId); return p?.approvedRetailPrice != null ? window.pmfApi.formatMoney(String(p.approvedRetailPrice)) : (!isAuthenticated && vehicle.listPrice != null ? window.pmfApi.formatMoney(String(vehicle.listPrice)) : null); })()],
+              ['Giá bán đã duyệt', pair?.approvedRetailPrice != null ? window.pmfApi.formatMoney(String(pair.approvedRetailPrice)) : (!isAuthenticated && vehicle.listPrice != null ? window.pmfApi.formatMoney(String(vehicle.listPrice)) : null)],
               ['Trạng thái', label],
               ['Nguồn xe', vehicle.sourceStatus],
               ['Vị trí', vehicle.location],
             ];
             window.pmfModal({
               title: 'Chi tiết xe', hideConfirm: true, cancelText: 'Đóng',
-              bodyHtml: `<div class="sales-vehicle-image" style="width:100%;height:180px;margin-bottom:1rem;">${renderVehicleThumbInner(resolveVehicleImageUrl(variant) || resolveVehicleImageUrl(saleLines().find(item => item.id === originalLine)), variant?.name)}</div><dl style="display:grid;grid-template-columns:minmax(110px, 1fr) minmax(0, 2fr);gap:.7rem 1rem;margin:0;overflow-wrap:anywhere;">${fields.map(([name, value]) => `<dt style="color:var(--pmf-gray-600);">${escapeHtml(name)}</dt><dd style="margin:0;font-weight:600;">${escapeHtml(value === null || value === undefined || value === '' ? 'Chưa cập nhật' : value)}</dd>`).join('')}</dl>`
+              bodyHtml: `<div class="sales-vehicle-image" style="width:100%;height:180px;margin-bottom:1rem;">${renderVehicleThumbInner(modalImg, variant?.name || line?.name)}</div><dl style="display:grid;grid-template-columns:minmax(110px, 1fr) minmax(0, 2fr);gap:.7rem 1rem;margin:0;overflow-wrap:anywhere;">${fields.map(([name, value]) => `<dt style="color:var(--pmf-gray-600);">${escapeHtml(name)}</dt><dd style="margin:0;font-weight:600;">${escapeHtml(value === null || value === undefined || value === '' ? 'Chưa cập nhật' : value)}</dd>`).join('')}</dl>`
             });
           } catch (err) {
             if (originalLine === selectedLineId) showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể tải chi tiết xe');
@@ -2616,6 +3018,8 @@
       let createVehicleKey = null;
 
       const btnOpen = document.getElementById('btn-open-create-vehicle');
+      const btnOpenCatalog = document.getElementById('btn-open-create-catalog-config');
+      const btnAddCatalogInModal = document.getElementById('btn-create-veh-add-catalog');
       const btnClose = document.getElementById('btn-close-create-vehicle');
       const btnCancel = document.getElementById('btn-cancel-create-vehicle');
       const btnSubmit = document.getElementById('btn-submit-create-vehicle');
@@ -2704,6 +3108,41 @@
         document.body.style.overflow = 'hidden';
         document.getElementById('create-veh-variant')?.focus();
       });
+      btnOpenCatalog?.addEventListener('click', () => {
+        if (!isAuthenticated || !isAdmin || typeof window.pmfOpenCatalogConfigModal !== 'function') return;
+        window.pmfOpenCatalogConfigModal({
+          models: apiModels,
+          variants: apiVariants,
+          colors: apiColors,
+          defaultStatus: 'active',
+          onCreated: async () => {
+            await init();
+            renderAdminRetailPrices();
+          },
+        });
+      });
+      btnAddCatalogInModal?.addEventListener('click', () => {
+        if (!isAuthenticated || !isAdmin || typeof window.pmfOpenCatalogConfigModal !== 'function') return;
+        window.pmfOpenCatalogConfigModal({
+          models: apiModels,
+          variants: apiVariants,
+          colors: apiColors,
+          defaultStatus: 'active',
+          onCreated: async created => {
+            await init();
+            renderAdminRetailPrices();
+            populateModalSelects();
+            if (created?.variant?.id) {
+              const vSel = document.getElementById('create-veh-variant');
+              if (vSel) vSel.value = created.variant.id;
+            }
+            if (created?.color?.id) {
+              const cSel = document.getElementById('create-veh-color');
+              if (cSel) cSel.value = created.color.id;
+            }
+          },
+        });
+      });
       btnClose?.addEventListener('click', () => closeModal(false));
       btnCancel?.addEventListener('click', () => closeModal(false));
 
@@ -2783,13 +3222,24 @@
     if (window.pmfRealtime) {
       window.pmfRealtime.register('stock-page', {
         topics: ['vehicles', 'pricing', 'proposals', 'holds'],
-        isDirty: () => Boolean(document.querySelector('#modal-vehicle-create.is-open, #modal-dealer-import.is-open, #modal-change-vehicle-image.is-open')),
+        isDirty: () => Boolean(document.querySelector('#modal-vehicle-create.is-open, #modal-dealer-import.is-open, #modal-change-vehicle-image.is-open, #modal-catalog-config-create.is-open')),
         onConflict: () => showToast('Kho xe vừa được cập nhật bởi thao tác khác; dữ liệu bạn đang nhập trong hộp thoại vẫn được giữ nguyên.', 'warning'),
         refresh: async () => {
           if (!isAuthenticated) return;
+          const [modelsRes, variantsRes, pairsRes] = await Promise.allSettled([
+            loadCatalogPages(window.pmfApi.getVehicleModels),
+            loadCatalogPages(window.pmfApi.getVehicleVariants),
+            loadCatalogPages(window.pmfApi.getVariantColors),
+          ]);
+          if (modelsRes.status === 'fulfilled') apiModels = modelsRes.value?.data || apiModels;
+          if (variantsRes.status === 'fulfilled') apiVariants = variantsRes.value?.data || apiVariants;
+          if (pairsRes.status === 'fulfilled') apiVariantColors = pairsRes.value?.data || apiVariantColors;
           await reloadStockAndVehicles();
+          renderSalesLines();
           if (canHoldVehicle) await loadActiveSalesHolds();
           if (selectedLineId) {
+            renderSalesDetailHeader();
+            renderAdminVehicleImagesCard();
             updateSalesHeldSummary();
             await renderSalesVehicles();
           }

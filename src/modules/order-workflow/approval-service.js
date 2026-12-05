@@ -68,9 +68,15 @@ function createOrderApprovalWorkflow({store,authorizeAction,authorizeOrder,autho
   },
   async listQueue(actor,query={}){
    id(actor,'actor');
-   if(!query||typeof query!=='object'||Array.isArray(query)||Object.keys(query).some(k=>!['step','page','pageSize'].includes(k)))throw invalid(null,'Bo loc khong hop le.');
+   if(!query||typeof query!=='object'||Array.isArray(query)||Object.keys(query).some(k=>!['step','page','pageSize','q'].includes(k)))throw invalid(null,'Bo loc khong hop le.');
    const page=parsePageValue(query.page,1,1000000,'page');
    const pageSize=parsePageValue(query.pageSize,20,100,'pageSize');
+   let cleanQ=null;
+   if(query.q!==undefined){
+    if(typeof query.q!=='string'||query.q.includes('\0'))throw invalid('q','Tu khoa khong hop le.');
+    cleanQ=query.q.trim();
+    if(!cleanQ||[...cleanQ].length>200)throw invalid('q','Tu khoa khong hop le.');
+   }
    let requestedStep=null;
    if(query.step!==undefined){
     const rawStep=typeof query.step==='number'&&Number.isInteger(query.step)?String(query.step):query.step;
@@ -105,7 +111,9 @@ function createOrderApprovalWorkflow({store,authorizeAction,authorizeOrder,autho
      else throw new ApiError(403,'FORBIDDEN','Khong du quyen.');
     }
    }
-   const result=await store.queue(stepNo,pageSize,(page-1)*pageSize);
+   const result=cleanQ!==null
+    ?await store.queue(stepNo,pageSize,(page-1)*pageSize,cleanQ)
+    :await store.queue(stepNo,pageSize,(page-1)*pageSize);
    return {data:result.rows.map(r=>queueDto(r,stepNo)),meta:{page,pageSize,total:result.total,totalPages:Math.ceil(result.total/pageSize)}};
   },
   async submit(actor,key,orderId,header,body){

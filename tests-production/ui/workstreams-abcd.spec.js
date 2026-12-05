@@ -59,17 +59,20 @@ test('UI-B: Sale cập nhật care_status Khác + lọc trên /customers; Admin 
   const tag = randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
   const runId = process.env.PMF_RUN_ID || `TEST-20261204-${tag}`;
   const customerName = `${runId} UI CARE ${tag}`;
+  const customerPhone = `09${String(parseInt(tag, 16)).padStart(10, '0').slice(-8)}`;
 
   const saleSess = await login(browser, 'SALE', testInfo);
   let custId;
   try {
     const saleApi = await apiSession(saleSess.page);
-    const created = await saleApi('POST', '/customers', { customerType: 'individual', legalName: customerName });
+    const created = await saleApi('POST', '/customers', { customerType: 'individual', legalName: customerName, phone: customerPhone });
     expect(created.status).toBe(201);
     custId = created.data.id;
 
     const sale = saleSess.page;
     await sale.goto(`${baseUrl()}/customers`, { waitUntil: 'domcontentloaded' });
+    await sale.locator('#cust-search-input').fill(customerPhone.slice(2, 8));
+    await expect(sale.locator('#customers-tbody')).toContainText(customerName, { timeout: 30000 });
     await sale.locator('#cust-search-input').fill(customerName);
     await expect(sale.locator(`.cust-inline-care-select[data-id="${custId}"]`)).toBeVisible({ timeout: 30000 });
 

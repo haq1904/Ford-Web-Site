@@ -190,3 +190,198 @@ test('wholesale visibility and write checks are independently evaluated on each 
   response = await request(app,'GET',`/vehicle-variants/${id}`);
   assert.equal(Object.hasOwn(response.body.data,'wsPrice'),false);
 });
+
+test('POST /vehicle-catalog/configs validates status, prices, wholesale auth, and creates full config', async () => {
+  const captured = [];
+  const baseStore = {
+    ...fakeStore(),
+    async createCatalogConfig(actorId, input) {
+      captured.push({ actorId, input });
+      const now = new Date();
+      return {
+        model: { id, created_at: now, updated_at: now, version: '1', code: input.modelCode, name: input.modelName, is_active: input.catalogStatus === 'active', catalog_status: input.catalogStatus },
+        variant: { id, created_at: now, updated_at: now, version: '1', model_id: id, model_code: input.variantCode, name: input.variantName, description: input.variantName, ws_price: input.wsPrice ?? null, is_active: input.catalogStatus === 'active', catalog_status: input.catalogStatus },
+        color: { id: id2, created_at: now, updated_at: now, version: '1', code: input.colorCode, name: input.colorName, is_active: true },
+        variantColor: { id: id2, created_at: now, updated_at: now, version: '1', variant_id: id, color_id: id2, is_active: input.catalogStatus === 'active', catalog_status: input.catalogStatus, ws_price: input.wsPrice ?? null, suggested_retail_price: input.wsPrice ? '1100000000.00' : null, retail_markup_percent: '10.0000', approved_retail_price: input.approvedRetailPrice ?? null },
+      };
+    },
+  };
+  const app = express();
+  app.use(express.json());
+  let wholesaleAllowed = false;
+  const allow = (req, _res, next) => { req.auth = { user: { id } }; next(); };
+  app.use('/api/v1', createCatalogRouter({
+    service: createCatalogService({ store: baseStore }),
+    authenticate: allow,
+    authorizeRead: allow,
+    authorizeWrite: allow,
+    verifyCsrf: allow,
+    canViewWholesale: async () => wholesaleAllowed,
+    authorizeWholesaleWrite: async () => wholesaleAllowed,
+  }));
+  app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: { code: err.code, message: err.message } }));
+
+  const validBase = {
+    modelCode: 'MUSTANG',
+    modelName: 'Ford Mustang Mach-E',
+    variantCode: 'MUSTANG-GT',
+    variantName: 'Mustang GT AWD',
+    colorCode: 'BLU-GRABBER',
+    colorName: 'Xanh Grabber',
+  };
+
+  // Disallow wholesale price / approved retail price if wholesale write is forbidden
+  assert.equal((await request(app, 'POST', '/api/v1/vehicle-catalog/configs', { ...validBase, wsPrice: '1000000000' })).status, 403);
+  assert.equal((await request(app, 'POST', '/api/v1/vehicle-catalog/configs', { ...validBase, approvedRetailPrice: '1100000000' })).status, 403);
+
+  // Without price, succeeds cleanly in active status
+  const noPriceRes = await request(app, 'POST', '/api/v1/vehicle-catalog/configs', validBase);
+  assert.equal(noPriceRes.status, 201);
+  assert.equal(noPriceRes.body.data.model.catalogStatus, 'active');
+  assert.equal(Object.hasOwn(noPriceRes.body.data.variantColor, 'wsPrice'), false);
+
+  wholesaleAllowed = true;
+
+  // Reject discontinued on create
+  assert.equal((await request(app, 'POST', '/api/v1/vehicle-catalog/configs', { ...validBase, catalogStatus: 'discontinued' })).status, 422);
+  // Reject non-positive wsPrice
+  assert.equal((await request(app, 'POST', '/api/v1/vehicle-catalog/configs', { ...validBase, wsPrice: '0' })).status, 422);
+  // Reject approvedRetailPrice without wsPrice
+  assert.equal((await request(app, 'POST', '/api/v1/vehicle-catalog/configs', { ...validBase, approvedRetailPrice: '1100000000' })).status, 422);
+  // Reject approvedRetailPrice on procurement_only
+  assert.equal((await request(app, 'POST', '/api/v1/vehicle-catalog/configs', { ...validBase, catalogStatus: 'procurement_only', wsPrice: '1000000000', approvedRetailPrice: '1100000000' })).status, 422);
+
+  // Valid full config with wsPrice and approvedRetailPrice
+  const fullRes = await request(app, 'POST', '/api/v1/vehicle-catalog/configs', {
+    ...validBase,
+    catalogStatus: 'active',
+    wsPrice: '1000000000',
+    approvedRetailPrice: '1100000000',
+  });
+  assert.equal(fullRes.status, 201);
+  assert.equal(fullRes.body.data.variantColor.wsPrice, '1000000000');
+  assert.equal(fullRes.body.data.variantColor.approvedRetailPrice, '1100000000');
+  assert.equal(captured.at(-1).actorId, id);
+});
+
+test('catalog store.update re-selects joined fields, audits image changes, emits sync, and router passes actor', async () => {
+  const queries = [];
+  const audits = [];
+  const syncs = [];
+  const actorId = '33333333-3333-4333-8333-333333333333';
+  const now = new Date();
+  const client = {
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.startsWith('SELECT image_url, image_file_id')) {
+        return { rows: [{ image_url: null, image_file_id: null }] };
+      }
+      if (sql.startsWith('UPDATE public.variant_colors')) {
+        return {
+          rows: [{
+            id,
+            created_at: now,
+            updated_at: now,
+            version: '2',
+            variant_id: id2,
+            color_id: id2,
+            image_url: '/images/vehicles/ranger-blue.jpg',
+            image_file_id: null,
+            is_active: true,
+            catalog_status: 'active',
+          }],
+        };
+      }
+      if (sql.includes('FROM public.variant_colors t') && sql.includes('WHERE t.id = $1')) {
+        return {
+          rows: [{
+            id,
+            created_at: now,
+            updated_at: now,
+            version: '2',
+            variant_id: id2,
+            color_id: id2,
+            image_url: '/images/vehicles/ranger-blue.jpg',
+            image_file_id: null,
+            is_active: true,
+            catalog_status: 'active',
+            model_id: id2,
+            model_name: 'Ford Ranger',
+            variant_name: 'Wildtrak',
+            color_name: 'Xanh Dương',
+          }],
+        };
+      }
+      if (sql.startsWith('SELECT id, access_scope')) {
+        return { rows: [] };
+      }
+      return { rows: [] };
+    },
+  };
+  const db = {
+    query: client.query,
+    async transaction(fn) { return fn(client); },
+  };
+  const store = createCatalogStore(
+    db,
+    async (_c, evt) => audits.push(evt),
+    async (_c, evt) => syncs.push(evt)
+  );
+  const service = createCatalogService({ store });
+  const app = express();
+  app.use(express.json());
+  const allow = (req, _res, next) => { req.auth = { user: { id: actorId } }; next(); };
+  app.use('/api/v1', createCatalogRouter({
+    service,
+    authenticate: allow,
+    authorizeRead: allow,
+    authorizeWrite: allow,
+    verifyCsrf: allow,
+  }));
+  app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: { code: err.code, message: err.message } }));
+
+  // Send PATCH with If-Match
+  const res = await new Promise((resolve, reject) => {
+    const chunks = [];
+    const socket = new Duplex({ read() {}, write(chunk, _enc, cb) { chunks.push(Buffer.from(chunk)); cb(); } });
+    const req = new http.IncomingMessage(socket);
+    req.method = 'PATCH';
+    req.url = `/api/v1/variant-colors/${id}`;
+    const payload = JSON.stringify({ imageUrl: '/images/vehicles/ranger-blue.jpg' });
+    req.headers = {
+      'content-type': 'application/json',
+      'content-length': String(Buffer.byteLength(payload)),
+      'if-match': `"${id}:1:standard"`,
+    };
+    const r = new http.ServerResponse(req);
+    r.assignSocket(socket);
+    r.on('error', reject);
+    r.on('finish', () => {
+      const raw = Buffer.concat(chunks).toString().split('\r\n\r\n').slice(1).join('\r\n\r\n');
+      socket.destroy();
+      resolve({ status: r.statusCode, body: raw ? JSON.parse(raw) : null });
+    });
+    app(req, r);
+    req.push(payload);
+    req.complete = true;
+    req.push(null);
+  });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.imageUrl, '/images/vehicles/ranger-blue.jpg');
+  assert.equal(res.body.data.imageFileId, null);
+  assert.equal(res.body.data.modelName, 'Ford Ranger');
+  assert.equal(res.body.data.variantName, 'Wildtrak');
+  assert.equal(res.body.data.colorName, 'Xanh Dương');
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].action, 'vehicle_catalog.image_updated');
+  assert.equal(audits[0].actorId, actorId);
+  assert.equal(syncs.length, 1);
+  assert.deepEqual(syncs[0], {
+    eventType: 'catalog.image_updated',
+    resourceType: 'vehicles',
+    resourceId: id,
+    roles: ['sale', 'admin', 'manager'],
+    actorId,
+  });
+});

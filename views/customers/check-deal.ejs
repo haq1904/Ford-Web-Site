@@ -376,11 +376,17 @@
       });
     }
 
+    function normalizePhoneVn(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (/^84\d{8,10}$/.test(digits)) return '0' + digits.slice(2);
+      return digits;
+    }
+
     // Thực hiện kiểm tra
     async function performCheck(phone) {
-      const cleanPhone = (phone || '').replace(/\D/g, '');
+      const cleanPhone = normalizePhoneVn(phone);
       if (!cleanPhone || cleanPhone.length < 9) {
-        showToast('Vui lòng nhập số điện thoại hợp lệ (từ 10 số)!', 'warning');
+        showToast('Vui lòng nhập số điện thoại hợp lệ (từ 9-11 số)!', 'warning');
         return;
       }
 

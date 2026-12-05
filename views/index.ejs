@@ -341,6 +341,7 @@
     let activeSession = null;
     let dashboardData = null;
     let searchDebounceTimer = null;
+    let searchSequence = 0;
 
     function escapeHtml(value) {
       if (value === null || value === undefined) return '';
@@ -914,9 +915,13 @@
         const meta = SEARCH_TYPE_META[item.type] || { label: typeLabel || 'Hồ sơ', route: '/' };
         const statusText = item.status || 'active';
         const statusLabel = translateStatusVi(statusText);
-        const targetHref = meta.routePrefix
+        let targetHref = meta.routePrefix
           ? meta.routePrefix + encodeURIComponent(item.id)
           : (meta.route || '/');
+        if (item.type === 'vehicle') {
+          const canOpenVehiclesPage = Boolean(activeCaps && (activeCaps.canViewInternalInventory || activeCaps.isAccountant));
+          targetHref = canOpenVehiclesPage ? '/vehicles' : '/stock';
+        }
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -943,6 +948,7 @@
     }
 
     async function performAuthenticatedSearch(query) {
+      const seq = ++searchSequence;
       const q = String(query || '').trim();
       if (!q) {
         renderAuthenticatedDefaultTable(dashboardData ? dashboardData.myTasks : []);
@@ -950,8 +956,10 @@
       }
       try {
         const res = await window.pmfApi.search({ q });
+        if (seq !== searchSequence) return;
         renderSearchResultsTable(res && res.data ? res.data : []);
       } catch (err) {
+        if (seq !== searchSequence) return;
         showApiError(err);
       }
     }
@@ -1244,16 +1252,35 @@
             confirmText: 'Kiểm Tra Ngay',
             onConfirm: async () => {
               const input = document.getElementById('modal-check-phone');
-              const phone = input ? input.value.trim() : '';
-              if (!phone) return;
+              const rawPhone = input ? input.value.trim() : '';
+              if (!rawPhone) return;
+              const digits = rawPhone.replace(/\D/g, '');
+              const cleanPhone = /^84\d{8,10}$/.test(digits) ? ('0' + digits.slice(2)) : digits;
+              if (!cleanPhone || cleanPhone.length < 9) {
+                showToast('Vui lòng nhập số điện thoại hợp lệ (từ 9-11 số).', 'warning');
+                return;
+              }
               if (activeSession && window.pmfApi) {
                 try {
-                  const res = await window.pmfApi.checkDealDuplicate(phone);
-                  const d = res && res.data ? res.data : {};
-                  if (d.hasPossibleDuplicate || d.hasConflict || d.conflict) {
-                    showToast(d.message || 'Phát hiện khách hàng bị trùng trên hệ thống!', 'warning', 'Trùng Khách Hàng', 5000);
+                  const [custSettled, dealSettled] = await Promise.allSettled([
+                    window.pmfApi.checkCustomerDuplicate({ phone: cleanPhone }),
+                    window.pmfApi.checkDealDuplicate(cleanPhone),
+                  ]);
+                  const custData = custSettled.status === 'fulfilled' ? (custSettled.value?.data || null) : null;
+                  const dealData = dealSettled.status === 'fulfilled' ? (dealSettled.value?.data || null) : null;
+                  if (custSettled.status === 'rejected' && dealSettled.status === 'rejected') {
+                    showApiError(dealSettled.reason || custSettled.reason);
+                    return;
+                  }
+                  const custDup = Boolean(custData?.hasPossibleDuplicate);
+                  const dealDup = Boolean(dealData?.hasPossibleDuplicate);
+                  if (custDup || dealDup) {
+                    const sources = [];
+                    if (custDup) sources.push('hồ sơ khách hàng');
+                    if (dealDup) sources.push('Deal LMS đang hiệu lực');
+                    showToast(`Phát hiện SĐT ${cleanPhone} bị trùng trong ${sources.join(' và ')}!`, 'warning', 'Trùng Khách Hàng', 5000);
                   } else {
-                    showToast(d.message || 'Số điện thoại hợp lệ, chưa phát hiện trùng.', 'success', 'Hợp Lệ');
+                    showToast(`Số điện thoại ${cleanPhone} hợp lệ, chưa phát hiện trùng.`, 'success', 'Hợp Lệ');
                   }
                 } catch (err) {
                   showApiError(err);
@@ -1261,7 +1288,7 @@
                 return;
               }
               if (window.mockData) {
-                const res = window.mockData.checkDealConflict(phone);
+                const res = window.mockData.checkDealConflict(cleanPhone);
                 if (res.conflict) {
                   showToast(`Cảnh báo: ${res.message}`, 'warning', 'Trùng Khách Hàng', 5000);
                 } else {
@@ -1383,6 +1410,8 @@
           activeSession = session;
           currentUser = session.user;
           if (guestBanner) guestBanner.style.display = 'none';
+          const tblSearch = document.getElementById('table-search-input');
+          if (tblSearch) tblSearch.placeholder = 'Tìm mã đơn, khách hàng, SĐT, số VIN, dòng xe...';
 
           const switcherBox = document.getElementById('pmf-role-switcher-box');
           if (switcherBox) switcherBox.remove();

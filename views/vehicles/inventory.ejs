@@ -542,8 +542,8 @@
               type="text" 
               id="vin-search-input" 
               class="pmf-search-input" 
-              placeholder="Tìm trong trang này theo VIN, số máy, màu sắc..."
-              aria-label="Tìm kiếm mã nội bộ hoặc số VIN"
+              placeholder="Tìm theo VIN, mã nội bộ, số máy, màu sắc, dòng xe..."
+              aria-label="Tìm theo VIN, mã nội bộ, số máy, màu sắc, dòng xe"
             >
           </div>
 
@@ -922,7 +922,7 @@
 
     // Pagination state
     let currentPage = 1;
-    const PAGE_SIZE = 20;
+    const PAGE_SIZE = 10;
     let currentMeta = { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1 };
     let stockSummaryItems = [];
 
@@ -1406,6 +1406,39 @@
       return { data: rows };
     }
 
+    function rankInventoryVehicles(rows, query) {
+      const smart = window.pmfSmartVehicleSearch;
+      if (smart && typeof smart.rankSmartVehicleMatches === 'function') {
+        return smart.rankSmartVehicleMatches(rows, query, item => ({
+          primary: `${item.modelName || ''} ${item.modelCode || ''}`.trim(),
+          secondary: `${item.color || ''} ${item.location || ''}`.trim(),
+          code: `${item.internalCode || ''} ${item.vin || ''} ${item.engineNo || ''}`.trim(),
+        })).items;
+      }
+      const q = query.toLowerCase();
+      return rows.filter(item => [item.internalCode, item.vin, item.modelName, item.color, item.location, item.engineNo]
+        .some(value => String(value || '').toLowerCase().includes(q)));
+    }
+
+    async function loadInventorySearchCandidates(query, sequence) {
+      const limit = 5000;
+      const first = await window.pmfApi.getVehicles({ ...query, page: 1, pageSize: 100 });
+      const total = Number(first?.meta?.total);
+      if (!Number.isSafeInteger(total) || total < 0) throw new Error('Không thể xác định tổng số xe để tìm kiếm.');
+      if (total > limit) throw new Error('Có hơn 5.000 xe phù hợp bộ lọc. Vui lòng lọc thêm dòng, màu hoặc trạng thái trước khi tìm kiếm.');
+      const pages = Math.ceil(total / 100);
+      const rows = [...(first?.data || [])];
+      for (let page = 2; page <= pages; page++) {
+        if (sequence !== loadSequence) return { data: [], cancelled: true };
+        const result = await window.pmfApi.getVehicles({ ...query, page, pageSize: 100 });
+        if (Number(result?.meta?.total) !== total) throw new Error('Dữ liệu kho vừa thay đổi. Vui lòng tìm lại.');
+        rows.push(...(result?.data || []));
+      }
+      const ids = new Set(rows.map(row => row.id));
+      if (rows.length !== total || ids.size !== rows.length || ids.has(undefined)) throw new Error('Dữ liệu kho vừa thay đổi. Vui lòng tìm lại.');
+      return { data: rows };
+    }
+
     async function loadApiVehicles() {
       apiErrorState = null;
       const sequence = ++loadSequence;
@@ -1414,6 +1447,7 @@
       const colorParam = colorSelect?.value || '';
       const internalCodeParam = internalCodeInput?.value.trim() || '';
       const vinParam = vinFilterInput?.value.trim() || '';
+      const searchTerm = searchInput?.value.trim() || '';
       const vehQuery = { page: currentPage, pageSize: PAGE_SIZE };
       if (selectedModelId) vehQuery.modelId = selectedModelId;
       if (statusParam) vehQuery.availabilityStatus = statusParam;
@@ -1421,6 +1455,7 @@
       if (colorParam) vehQuery.colorId = colorParam;
       if (internalCodeParam) vehQuery.internalCode = internalCodeParam;
       if (vinParam) vehQuery.vin = vinParam;
+      if (searchTerm) vehQuery.q = searchTerm;
 
       const [modelsRes, variantsRes, colorsRes, vehiclesRes, stockRes, pairsRes] = await Promise.allSettled([
         loadCatalogPages(window.pmfApi.getVehicleModels),
@@ -1445,7 +1480,8 @@
 
       if (vehiclesRes.status === 'fulfilled') {
         const rows = vehiclesRes.value?.data || [];
-        allVehicles = rows.map(mapApiVehicle);
+        const mappedVehicles = rows.map(mapApiVehicle);
+        allVehicles = mappedVehicles;
         const meta = vehiclesRes.value?.meta || {};
         currentMeta = {
           page: Number(meta.page) || currentPage,
@@ -1666,7 +1702,7 @@
         return true;
       });
 
-      if (qRaw) {
+      if (qRaw && !isAuthenticated) {
         const smart = window.pmfSmartVehicleSearch;
         if (smart && typeof smart.rankSmartVehicleMatches === 'function') {
           filtered = smart.rankSmartVehicleMatches(filtered, qRaw, item => ({
@@ -2863,8 +2899,25 @@
     nextPageBtn?.addEventListener('click', () => { if (currentPage < currentMeta.totalPages) { currentPage++; loadApiVehicles(); } });
 
     // Filter listeners
-    searchInput?.addEventListener('input', renderTable);
+    let inventorySearchTimer;
+    searchInput?.addEventListener('input', () => {
+      clearTimeout(inventorySearchTimer);
+      if (!isAuthenticated) { renderTable(); return; }
+      loadSequence++;
+      currentPage = 1;
+      if (tableBody) tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:2rem;">Đang tìm kiếm xe...</td></tr>';
+      inventorySearchTimer = setTimeout(() => loadApiVehicles(), 300);
+    });
+    let internalCodeTimer;
+    internalCodeInput?.addEventListener('input', () => {
+      clearTimeout(internalCodeTimer);
+      if (!isAuthenticated) { renderTable(); return; }
+      loadSequence++;
+      currentPage = 1;
+      internalCodeTimer = setTimeout(() => loadApiVehicles(), 300);
+    });
     internalCodeInput?.addEventListener('change', () => {
+      clearTimeout(internalCodeTimer);
       currentPage = 1;
       if (isAuthenticated) {
         loadApiVehicles();
@@ -2875,6 +2928,7 @@
     internalCodeInput?.addEventListener('keydown', e => {
       if (e.key === 'Enter') {
         e.preventDefault();
+        clearTimeout(internalCodeTimer);
         currentPage = 1;
         if (isAuthenticated) loadApiVehicles();
         else renderTable();
@@ -2883,7 +2937,24 @@
     modelSelect?.addEventListener('change', () => { selectedModelId = modelSelect.value || null; currentPage = 1; if (isAuthenticated) loadApiVehicles(); else renderTable(); });
     colorSelect?.addEventListener('change', () => { currentPage = 1; if (isAuthenticated) loadApiVehicles(); else renderTable(); });
     sourceSelect?.addEventListener('change', () => { currentPage = 1; if (isAuthenticated) loadApiVehicles(); else renderTable(); });
-    vinFilterInput?.addEventListener('change', () => { currentPage = 1; if (isAuthenticated) loadApiVehicles(); else renderTable(); });
+    let vinFilterTimer;
+    vinFilterInput?.addEventListener('input', () => {
+      clearTimeout(vinFilterTimer);
+      if (!isAuthenticated) { renderTable(); return; }
+      loadSequence++;
+      currentPage = 1;
+      vinFilterTimer = setTimeout(() => loadApiVehicles(), 300);
+    });
+    vinFilterInput?.addEventListener('change', () => { clearTimeout(vinFilterTimer); currentPage = 1; if (isAuthenticated) loadApiVehicles(); else renderTable(); });
+    vinFilterInput?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(vinFilterTimer);
+        currentPage = 1;
+        if (isAuthenticated) loadApiVehicles();
+        else renderTable();
+      }
+    });
     statusSelect?.addEventListener('change', () => {
       currentPage = 1;
       if (isAuthenticated) {

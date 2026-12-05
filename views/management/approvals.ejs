@@ -209,10 +209,12 @@
       data: { orders: [], proposals: [], deletions: [], refunds: [] },
       tabErrors: { orders: null, proposals: null, deletions: null, refunds: null },
       search: { orders: '', proposals: '', deletions: '', refunds: '' },
+      loadSeq: { orders: 0, proposals: 0, deletions: 0, refunds: 0 },
       refundStatusFilter: '',
       variants: [],
       colors: [],
     };
+    let hubSearchTimer = null;
 
     function esc(val) {
       if (val === null || val === undefined) return '';
@@ -386,48 +388,62 @@
     }
 
     async function fetchTab(tabKey) {
+      const seq = ++state.loadSeq[tabKey];
       if (!state.isAuthenticated || !window.pmfApi) {
         state.data[tabKey] = [];
         state.totals[tabKey] = 0;
         state.tabErrors[tabKey] = null;
-        return;
+        return true;
       }
       state.tabErrors[tabKey] = null;
       const api = window.pmfApi;
       const page = state.pages[tabKey] || 1;
-      const pageSize = 20;
+      const pageSize = 10;
+      const qVal = (state.search[tabKey] || '').trim();
 
       if (tabKey === 'orders') {
+        const query = { step: state.orderStep, page, pageSize };
+        if (qVal) query.q = qVal;
         const res = typeof api.getOrderApprovalQueue === 'function'
-          ? await api.getOrderApprovalQueue({ step: state.orderStep, page, pageSize })
-          : await api.requestRaw(`/api/v1/order-approval-queue?step=${encodeURIComponent(state.orderStep)}&page=${page}&pageSize=${pageSize}`);
+          ? await api.getOrderApprovalQueue(query)
+          : await api.requestRaw(`/api/v1/order-approval-queue?step=${encodeURIComponent(state.orderStep)}&page=${page}&pageSize=${pageSize}${qVal ? '&q=' + encodeURIComponent(qVal) : ''}`);
+        if (seq !== state.loadSeq[tabKey]) return false;
         const rows = Array.isArray(res?.data) ? res.data : [];
         state.data.orders = rows;
         state.totals.orders = Number(res?.meta?.total ?? rows.length);
       } else if (tabKey === 'proposals') {
+        const query = { page, pageSize };
+        if (qVal) query.q = qVal;
         const res = typeof api.getVehicleProposals === 'function'
-          ? await api.getVehicleProposals({ page, pageSize })
-          : await api.requestRaw(`/api/v1/vehicle-proposals?page=${page}&pageSize=${pageSize}`);
+          ? await api.getVehicleProposals(query)
+          : await api.requestRaw(`/api/v1/vehicle-proposals?page=${page}&pageSize=${pageSize}${qVal ? '&q=' + encodeURIComponent(qVal) : ''}`);
+        if (seq !== state.loadSeq[tabKey]) return false;
         const rows = Array.isArray(res?.data) ? res.data : [];
         state.data.proposals = rows;
         state.totals.proposals = Number(res?.meta?.total ?? rows.length);
       } else if (tabKey === 'deletions') {
+        const query = { page, pageSize };
+        if (qVal) query.q = qVal;
         const res = typeof api.getOrderDeletionQueue === 'function'
-          ? await api.getOrderDeletionQueue({ page, pageSize })
-          : await api.requestRaw(`/api/v1/order-deletion-requests?page=${page}&pageSize=${pageSize}`);
+          ? await api.getOrderDeletionQueue(query)
+          : await api.requestRaw(`/api/v1/order-deletion-requests?page=${page}&pageSize=${pageSize}${qVal ? '&q=' + encodeURIComponent(qVal) : ''}`);
+        if (seq !== state.loadSeq[tabKey]) return false;
         const rows = Array.isArray(res?.data) ? res.data : [];
         state.data.deletions = rows;
         state.totals.deletions = Number(res?.meta?.total ?? rows.length);
       } else if (tabKey === 'refunds') {
         const query = { page, pageSize };
         if (state.refundStatusFilter) query.status = state.refundStatusFilter;
+        if (qVal) query.q = qVal;
         const res = typeof api.getRefundQueue === 'function'
           ? await api.getRefundQueue(query)
-          : await api.requestRaw(`/api/v1/refunds?page=${page}&pageSize=${pageSize}${state.refundStatusFilter ? '&status=' + encodeURIComponent(state.refundStatusFilter) : ''}`);
+          : await api.requestRaw(`/api/v1/refunds?page=${page}&pageSize=${pageSize}${state.refundStatusFilter ? '&status=' + encodeURIComponent(state.refundStatusFilter) : ''}${qVal ? '&q=' + encodeURIComponent(qVal) : ''}`);
+        if (seq !== state.loadSeq[tabKey]) return false;
         const rows = Array.isArray(res?.data) ? res.data : [];
         state.data.refunds = rows;
         state.totals.refunds = Number(res?.meta?.total ?? rows.length);
       }
+      return true;
     }
 
     async function loadActiveTab(showSpinner) {
@@ -438,12 +454,16 @@
         renderActiveTab();
         return;
       }
+      const tabKey = state.activeTab;
+      const seqBefore = state.loadSeq[tabKey];
       try {
-        await fetchTab(state.activeTab);
+        const applied = await fetchTab(tabKey);
+        if (!applied) return;
       } catch (err) {
-        state.data[state.activeTab] = [];
+        if (state.loadSeq[tabKey] !== seqBefore + 1) return;
+        state.data[tabKey] = [];
         const msg = formatError(err);
-        state.tabErrors[state.activeTab] = msg;
+        state.tabErrors[tabKey] = msg;
         showBanner(msg);
         showToast(msg, 'error', 'Không tải được dữ liệu');
       }
@@ -484,7 +504,7 @@
       const tab = state.activeTab;
       const page = state.pages[tab] || 1;
       const total = state.totals[tab] || 0;
-      const pageSize = 20;
+      const pageSize = 10;
       const totalPages = Math.max(1, Math.ceil(total / pageSize));
       container.innerHTML = `
         <div style="font-size: 0.825rem; color: var(--pmf-gray-600);">
@@ -522,6 +542,14 @@
 
       const tab = state.activeTab;
       const searchVal = state.search[tab] || '';
+      if (bar.dataset.renderedTab === tab && document.getElementById('hub-search-input')) {
+        const existingInput = document.getElementById('hub-search-input');
+        if (document.activeElement !== existingInput && existingInput.value !== searchVal) {
+          existingInput.value = searchVal;
+        }
+        return;
+      }
+      bar.dataset.renderedTab = tab;
       let extraControls = '';
 
       if (tab === 'orders') {
@@ -571,7 +599,7 @@
             <span class="pmf-search-icon">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             </span>
-            <input type="text" id="hub-search-input" class="pmf-search-input" style="font-size: 16px;" value="${esc(searchVal)}" placeholder="Tìm kiếm nhanh trong danh sách hiện tại...">
+            <input type="text" id="hub-search-input" class="pmf-search-input" style="font-size: 16px;" value="${esc(searchVal)}" placeholder="Tìm theo mã đơn, khách hàng, VIN...">
           </div>
           ${extraControls}
         </div>
@@ -584,7 +612,13 @@
       if (searchEl) {
         searchEl.addEventListener('input', function () {
           state.search[tab] = this.value || '';
-          renderActiveTable();
+          state.pages[tab] = 1;
+          clearTimeout(hubSearchTimer);
+          if (!state.isAuthenticated) {
+            renderActiveTable();
+            return;
+          }
+          hubSearchTimer = setTimeout(() => loadActiveTab(true), 250);
         });
       }
       const reloadEl = document.getElementById('hub-tab-reload');
@@ -688,7 +722,7 @@
       if (state.tabErrors.orders) return renderTabError(8, 'orders');
 
       const q = (state.search.orders || '').trim().toLowerCase();
-      const rows = state.data.orders.filter(r => {
+      const rows = state.isAuthenticated ? state.data.orders : state.data.orders.filter(r => {
         if (!q) return true;
         return String(r.orderCode || r.orderId || '').toLowerCase().includes(q) ||
                String(r.customerName || '').toLowerCase().includes(q) ||
@@ -986,7 +1020,7 @@
       if (state.tabErrors.proposals) return renderTabError(6, 'proposals');
 
       const q = (state.search.proposals || '').trim().toLowerCase();
-      const rows = state.data.proposals.filter(p => {
+      const rows = state.isAuthenticated ? state.data.proposals : state.data.proposals.filter(p => {
         if (!q) return true;
         return String(pick(p, ['vehicleInternalCode', 'vehicle_internal_code', 'vin', 'orderCode', 'order_code', 'targetOrderCode', 'target_order_code', 'exceptionReason', 'exception_reason'], '')).toLowerCase().includes(q) ||
                String(pick(p, ['orderCode', 'order_code'], '')).toLowerCase().includes(q) ||
@@ -1402,7 +1436,7 @@
       if (state.tabErrors.deletions) return renderTabError(7, 'deletions');
 
       const q = (state.search.deletions || '').trim().toLowerCase();
-      const rows = state.data.deletions.filter(r => {
+      const rows = state.isAuthenticated ? state.data.deletions : state.data.deletions.filter(r => {
         if (!q) return true;
         return String(r.id || '').toLowerCase().includes(q) ||
                String(r.orderCode || r.orderId || '').toLowerCase().includes(q) ||
@@ -1553,7 +1587,7 @@
       if (state.tabErrors.refunds) return renderTabError(7, 'refunds');
 
       const q = (state.search.refunds || '').trim().toLowerCase();
-      const rows = state.data.refunds.filter(r => {
+      const rows = state.isAuthenticated ? state.data.refunds : state.data.refunds.filter(r => {
         if (!q) return true;
         return String(r.id || '').toLowerCase().includes(q) ||
                String(r.orderCode || r.orderId || '').toLowerCase().includes(q) ||

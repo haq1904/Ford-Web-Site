@@ -236,6 +236,9 @@
           </tbody>
         </table>
       </div>
+      <nav id="receipts-pagination" aria-label="Phân trang danh sách" hidden style="align-items:center;justify-content:flex-end;gap:.75rem;flex-wrap:wrap;padding:1rem;">
+        <button type="button" class="btn btn-outline" id="receipts-prev-page" style="min-height:44px;">Trước</button><span id="receipts-page-info" aria-live="polite"></span><button type="button" class="btn btn-outline" id="receipts-next-page" style="min-height:44px;">Sau</button>
+      </nav>
     </div>
   </main>
 </div>
@@ -582,11 +585,34 @@
       }
     }
 
+    const receiptPages = { payments: 1, step1: 1, refunds: 1 };
+    let receiptTotalPages = 1;
+    async function fetchAllReceiptPages(fetcher, params = {}) {
+      const first = await fetcher({ ...params, page: 1, pageSize: 100 });
+      const rows = Array.isArray(first?.data) ? [...first.data] : [];
+      const pages = Math.max(1, Number(first?.meta?.totalPages) || 1);
+      for (let page = 2; page <= pages; page++) {
+        const next = await fetcher({ ...params, page, pageSize: 100 });
+        if (Array.isArray(next?.data)) rows.push(...next.data);
+      }
+      return { data: rows };
+    }
+    function paginateReceiptRows(list) {
+      receiptTotalPages = Math.max(1, Math.ceil(list.length / 10));
+      receiptPages[activeTab] = Math.min(Math.max(1, receiptPages[activeTab] || 1), receiptTotalPages);
+      const page = receiptPages[activeTab];
+      const nav = document.getElementById('receipts-pagination');
+      nav.hidden = false; nav.style.display = 'flex';
+      document.getElementById('receipts-prev-page').disabled = page <= 1;
+      document.getElementById('receipts-next-page').disabled = page >= receiptTotalPages;
+      document.getElementById('receipts-page-info').textContent = list.length ? `Trang ${page} / ${receiptTotalPages} • ${list.length} dòng` : 'Không có dữ liệu';
+      return list.slice((page - 1) * 10, page * 10);
+    }
     async function hydrateMissingOrders(rows) {
       const missingIds = [...new Set(rows.map(r => r.orderId).filter(id => id && !orderMap.has(id)))];
       if (!missingIds.length) return;
-      await Promise.all(
-        missingIds.slice(0, 20).map(async oid => {
+      for (let i = 0; i < missingIds.length; i += 20) await Promise.all(
+        missingIds.slice(i, i + 20).map(async oid => {
           try {
             const res = await window.pmfApi.getOrder(oid);
             if (res && res.data) orderMap.set(res.data.id, res.data);
@@ -597,21 +623,21 @@
       );
     }
 
+    let receiptsLoadSequence = 0;
     async function loadReceipts() {
+      const requestSequence = ++receiptsLoadSequence;
       tabErrors.payments = null;
       if (isAuthenticated && window.pmfApi && caps.canReadPayments) {
         const statusVal = mapStatusFilterToApi(document.getElementById('filter-status')?.value || '');
         const typeVal = mapTypeFilterToApi(document.getElementById('filter-type')?.value || '');
         try {
-          const res = await window.pmfApi.getPaymentRequests({
-            status: statusVal,
-            paymentType: typeVal,
-            pageSize: 100
-          });
+          const res = await fetchAllReceiptPages(window.pmfApi.getPaymentRequests, { status: statusVal, paymentType: typeVal });
           const rows = Array.isArray(res.data) ? res.data : [];
           await hydrateMissingOrders(rows);
+          if (requestSequence !== receiptsLoadSequence) return;
           receiptsData = rows.map(mapApiReceipt);
         } catch (err) {
+          if (requestSequence !== receiptsLoadSequence) return;
           receiptsData = [];
           tabErrors.payments = window.pmfApi.formatApiError(err);
           showToast(tabErrors.payments, 'error', 'Không tải được hàng chờ thu tiền');
@@ -632,7 +658,7 @@
         return;
       }
       try {
-        const res = await window.pmfApi.getOrderApprovalQueue({ step: 1, pageSize: 100 });
+        const res = await fetchAllReceiptPages(window.pmfApi.getOrderApprovalQueue, { step: 1 });
         step1QueueData = Array.isArray(res.data) ? res.data : [];
       } catch (err) {
         step1QueueData = [];
@@ -654,7 +680,7 @@
         return;
       }
       try {
-        const res = await window.pmfApi.getRefundQueue({ status: 'approved', pageSize: 100 });
+        const res = await fetchAllReceiptPages(window.pmfApi.getRefundQueue, { status: 'approved' });
         refundsQueueData = Array.isArray(res.data) ? res.data : [];
       } catch (err) {
         refundsQueueData = [];
@@ -708,6 +734,7 @@
     }
 
     function renderActiveTab() {
+      const nav = document.getElementById('receipts-pagination'); nav.hidden = true; nav.style.display = 'none';
       updateFilterAndNoteUi();
       if (activeTab === 'payments') renderPaymentsTable();
       else if (activeTab === 'step1') renderStep1Table();
@@ -785,6 +812,7 @@
         return true;
       });
 
+      const pageRows = paginateReceiptRows(list);
       tbody.innerHTML = '';
 
       if (list.length === 0) {
@@ -798,7 +826,7 @@
         return;
       }
 
-      list.forEach(item => {
+      pageRows.forEach(item => {
         const tr = document.createElement('tr');
 
         let statusBadge = `<span class="pmf-badge badge-cho-coc">${escapeHtml(item.status === 'CHO_DUYET' ? 'Chờ xác nhận' : trStatus(item.rawStatus || item.status))}</span>`;
@@ -1105,6 +1133,7 @@
                (row.saleName || '').toLowerCase().includes(q);
       });
 
+      const pageRows = paginateReceiptRows(list);
       tbody.innerHTML = '';
       if (list.length === 0) {
         tbody.innerHTML = `
@@ -1117,7 +1146,7 @@
         return;
       }
 
-      list.forEach(row => {
+      pageRows.forEach(row => {
         const tr = document.createElement('tr');
         const purchaseLabel = row.purchaseType === 'bank_loan' ? 'Vay ngân hàng' : 'Tiền mặt';
         const vehicleText = [row.variantName, row.colorName].filter(Boolean).join(' • ') || '-';
@@ -1293,6 +1322,7 @@
                (r.reason || '').toLowerCase().includes(q);
       });
 
+      const pageRows = paginateReceiptRows(list);
       tbody.innerHTML = '';
       if (list.length === 0) {
         tbody.innerHTML = `
@@ -1305,7 +1335,7 @@
         return;
       }
 
-      list.forEach(r => {
+      pageRows.forEach(r => {
         const tr = document.createElement('tr');
         const shortId = 'RF-' + String(r.id || '').slice(0, 8).toUpperCase();
         tr.innerHTML = `
@@ -1448,9 +1478,9 @@
 
     async function loadLookups() {
       const [ordRes, custRes, varRes] = await Promise.all([
-        caps.canReadOrders ? window.pmfApi.getOrders({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
-        caps.canReadCustomers ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
-        window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null)
+        caps.canReadOrders ? fetchAllReceiptPages(window.pmfApi.getOrders).catch(() => null) : Promise.resolve(null),
+        caps.canReadCustomers ? fetchAllReceiptPages(window.pmfApi.getCustomers).catch(() => null) : Promise.resolve(null),
+        fetchAllReceiptPages(window.pmfApi.getVehicleVariants).catch(() => null)
       ]);
       if (ordRes && Array.isArray(ordRes.data)) ordRes.data.forEach(o => orderMap.set(o.id, o));
       if (custRes && Array.isArray(custRes.data)) custRes.data.forEach(c => customerMap.set(c.id, c));
@@ -1552,23 +1582,28 @@
 
       await loadAllTabs();
 
-      if (searchInput) searchInput.addEventListener('input', renderActiveTab);
+      if (searchInput) searchInput.addEventListener('input', () => { receiptPages[activeTab] = 1; renderActiveTab(); });
       if (typeSelect) {
         typeSelect.addEventListener('change', () => {
+          receiptPages.payments = 1;
           if (isAuthenticated) loadReceipts();
           else renderActiveTab();
         });
       }
       if (statusSelect) {
         statusSelect.addEventListener('change', () => {
+          receiptPages.payments = 1;
           if (isAuthenticated) loadReceipts();
           else renderActiveTab();
         });
       }
 
+      document.getElementById('receipts-prev-page')?.addEventListener('click', () => { if (receiptPages[activeTab] > 1) { receiptPages[activeTab]--; renderActiveTab(); } });
+      document.getElementById('receipts-next-page')?.addEventListener('click', () => { if (receiptPages[activeTab] < receiptTotalPages) { receiptPages[activeTab]++; renderActiveTab(); } });
       const refreshBtn = document.getElementById('btn-refresh');
       if (refreshBtn) {
         refreshBtn.addEventListener('click', async function () {
+          receiptPages.payments = receiptPages.step1 = receiptPages.refunds = 1;
           if (searchInput) searchInput.value = '';
           if (typeSelect) typeSelect.value = '';
           if (statusSelect) statusSelect.value = '';

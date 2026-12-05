@@ -1,4 +1,5 @@
 const { ApiError } = require('../../shared/errors');
+const { escapeLike, foldSearchText, foldVietnameseSql } = require('../../shared/search-helpers');
 // All financial writers must lock sales_orders first, then payment_requests by id.
 function createRefundStore(db) {
   return {
@@ -13,25 +14,54 @@ function createRefundStore(db) {
       const rows=await db.query('SELECT r.*,r.amount::text AS amount FROM public.refund_requests r WHERE order_id=$1 ORDER BY created_at DESC,id LIMIT $2 OFFSET $3',[orderId,limit,offset]);
       return {rows:rows.rows,total:count.rows[0].total};
     },
-    async listQueue({ saleId = null, status = null, limit = 20, offset = 0 } = {}) {
-      const count = await db.query(
-        `SELECT count(*)::integer AS total
-         FROM public.refund_requests r
+    async listQueue({ saleId = null, status = null, q = null, limit = 20, offset = 0 } = {}) {
+      const values = [saleId, status];
+      let qClause = '';
+      const cleanQ = typeof q === 'string' ? q.trim() : '';
+      if (cleanQ) {
+        const escapedPat = `%${escapeLike(cleanQ)}%`;
+        values.push(escapedPat);
+        const rawIdx = values.length;
+        const foldedQ = foldSearchText(cleanQ);
+        const foldedPat = `%${escapeLike(foldedQ)}%`;
+        let foldedIdx = rawIdx;
+        if (foldedPat !== escapedPat) {
+          values.push(foldedPat);
+          foldedIdx = values.length;
+        }
+        qClause = ` AND (
+          r.id::text ILIKE $${rawIdx} ESCAPE '\\'
+          OR o.order_code ILIKE $${rawIdx} ESCAPE '\\'
+          OR ${foldVietnameseSql('c.legal_name')} LIKE $${foldedIdx} ESCAPE '\\'
+          OR ${foldVietnameseSql('u.full_name')} LIKE $${foldedIdx} ESCAPE '\\'
+          OR ${foldVietnameseSql('r.reason')} LIKE $${foldedIdx} ESCAPE '\\'
+          OR EXISTS (
+            SELECT 1 FROM public.vehicle_allocations va
+            JOIN public.vehicles v ON v.id=va.vehicle_id
+            WHERE va.order_id=o.id AND va.released_at IS NULL
+              AND (v.vin ILIKE $${rawIdx} ESCAPE '\\' OR v.internal_code ILIKE $${rawIdx} ESCAPE '\\')
+          )
+        )`;
+      }
+      const joins = `FROM public.refund_requests r
          JOIN public.sales_orders o ON o.id=r.order_id
-         WHERE ($1::uuid IS NULL OR o.sale_id=$1::uuid)
-           AND ($2::text IS NULL OR r.status=$2::text)`,
-        [saleId, status]
+         LEFT JOIN public.customers c ON c.id=o.customer_id
+         LEFT JOIN public.users u ON u.id=o.sale_id`;
+      const baseWhere = `WHERE ($1::uuid IS NULL OR o.sale_id=$1::uuid)
+           AND ($2::text IS NULL OR r.status=$2::text)${qClause}`;
+      const count = await db.query(
+        `SELECT count(*)::integer AS total ${joins} ${baseWhere}`,
+        values
       );
+      const limitIdx = values.length + 1;
+      const offsetIdx = values.length + 2;
       const rows = await db.query(
         `SELECT r.*, r.amount::text AS amount, o.order_code, u.full_name AS sale_name
-         FROM public.refund_requests r
-         JOIN public.sales_orders o ON o.id=r.order_id
-         LEFT JOIN public.users u ON u.id=o.sale_id
-         WHERE ($1::uuid IS NULL OR o.sale_id=$1::uuid)
-           AND ($2::text IS NULL OR r.status=$2::text)
+         ${joins}
+         ${baseWhere}
          ORDER BY r.created_at DESC, r.id DESC
-         LIMIT $3 OFFSET $4`,
-        [saleId, status, limit, offset]
+         LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        [...values, limit, offset]
       );
       return { rows: rows.rows, total: count.rows[0].total };
     },

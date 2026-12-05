@@ -553,6 +553,8 @@
     vehicle: null,
     vehicleError: null,
     variants: [],
+    models: [],
+    variantColors: [],
     colors: [],
     itemsState: 'loading',
     items: [],
@@ -1225,10 +1227,19 @@
     }
 
     const variant = detailState.variants.find(v => v.id === order.variantId);
+    const model = variant ? (detailState.models.find(m => m.id === variant.modelId) || null) : null;
+    const variantColor = detailState.variantColors.find(vc => vc.variantId === order.variantId && vc.colorId === order.colorId) || null;
     const color = detailState.colors.find(c => c.id === order.colorId);
     const alloc = detailState.summary && detailState.summary.allocation ? detailState.summary.allocation : null;
     const activeHold = detailState.summary && detailState.summary.activeHold ? detailState.summary.activeHold : null;
     const veh = detailState.vehicle;
+
+    const resolvedVehImg = (window.pmfVehicleImages && typeof window.pmfVehicleImages.resolveVehicleImage === 'function')
+      ? window.pmfVehicleImages.resolveVehicleImage({ variantColor, variant, model })
+      : { url: null, fallbackUrls: [] };
+    const vehImgHtml = (window.pmfVehicleImages && typeof window.pmfVehicleImages.renderVehicleImageHtml === 'function')
+      ? window.pmfVehicleImages.renderVehicleImageHtml(resolvedVehImg, [model?.name, variant?.name, color?.name].filter(Boolean).join(' — ') || 'Xe Ford')
+      : '';
 
     if (badgeEl) {
       if (alloc) {
@@ -1251,6 +1262,17 @@
           Đơn hàng chưa có bước nào được duyệt — bạn có thể chỉnh sửa cấu hình/giá/ngày giao dự kiến và phụ kiện. Lưu ý: nếu đã ký hợp đồng trước đó, mọi thay đổi sẽ khiến hợp đồng cũ thành <strong>409 CONTRACT_OUTDATED</strong> và bắt buộc tạo/ký lại bản mới.
         </div>
       ` : ''}
+      <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; padding: 0.75rem; background: var(--pmf-gray-50); border: 1px solid var(--pmf-gray-200); border-radius: var(--radius-md);">
+        <div class="pmf-vehicle-hero-thumb" id="order-detail-vehicle-thumb">${vehImgHtml}</div>
+        <div style="min-width: 0; flex: 1;">
+          <div style="font-weight: 700; color: var(--pmf-ford-blue); font-size: 0.98rem;">
+            ${esc([model?.name, variant?.name].filter(Boolean).join(' — ') || order.variantId)}
+          </div>
+          <div style="font-size: 0.84rem; color: var(--pmf-gray-600); margin-top: 0.2rem;">
+            Màu ngoại thất: <strong>${esc(color ? color.name : order.colorId)}</strong>
+          </div>
+        </div>
+      </div>
       <div class="pmf-detail-info-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem;">
         <div>
           <span style="color: var(--pmf-gray-500); font-size: 0.775rem; text-transform: uppercase;">Dòng xe &amp; Phiên bản:</span>
@@ -2339,17 +2361,33 @@
     detailState.paymentSummaryState = canViewPaymentSummary ? 'loading' : 'forbidden';
     renderPaymentsTable({ paymentSummaryState: detailState.paymentSummaryState });
 
+    // Payment-related collections belong to one order; fetch every page so
+    // the table pager and related calculations never silently omit old rows.
+    const loadOrderRows = async fetchPage => {
+      const first = await fetchPage({ page: 1, pageSize: 100 });
+      const rows = Array.isArray(first?.data) ? [...first.data] : [];
+      const pages = Number(first?.meta?.totalPages) || 1;
+      for (let page = 2; page <= pages; page++) {
+        const result = await fetchPage({ page, pageSize: 100 });
+        if (!Array.isArray(result?.data)) throw new Error('Không thể tải đầy đủ dữ liệu đơn hàng.');
+        rows.push(...result.data);
+      }
+      return { ...first, data: rows };
+    };
     const tasks = {
       summary: window.pmfApi.getOrderSummary(orderId),
       customer: order.customerId ? window.pmfApi.getCustomer(order.customerId) : Promise.resolve({ data: null }),
       variants: window.pmfApi.getVehicleVariants({ pageSize: 100 }),
+      variantColors: order.variantId && typeof window.pmfApi.getVariantColors === 'function'
+        ? loadOrderRows(q => window.pmfApi.getVariantColors({ variantId: order.variantId, ...q }))
+        : Promise.resolve({ data: [] }),
       colors: window.pmfApi.getColors({ pageSize: 100 }),
       paymentSummary: canViewPaymentSummary ? window.pmfApi.getOrderPaymentSummary(orderId) : Promise.reject({ status: 403 }),
-      payments: canViewPaymentSummary ? window.pmfApi.getPaymentRequests({ orderId, pageSize: 50 }) : Promise.reject({ status: 403 }),
+      payments: canViewPaymentSummary ? loadOrderRows(q => window.pmfApi.getPaymentRequests({ orderId, ...q })) : Promise.reject({ status: 403 }),
       loan: canViewPaymentSummary ? window.pmfApi.getBankLoan(orderId) : Promise.reject({ status: 403 }),
-      refunds: canViewPaymentSummary ? window.pmfApi.listOrderRefunds(orderId, { pageSize: 50 }) : Promise.reject({ status: 403 }),
-      invoices: canViewInvoices ? window.pmfApi.getOrderInvoices(orderId, { pageSize: 50 }) : Promise.reject({ status: 403 }),
-      invoiceRequests: canViewInvoices ? window.pmfApi.getInvoiceRequests({ orderId, pageSize: 50 }) : Promise.reject({ status: 403 }),
+      refunds: canViewPaymentSummary ? loadOrderRows(q => window.pmfApi.listOrderRefunds(orderId, q)) : Promise.reject({ status: 403 }),
+      invoices: canViewInvoices ? loadOrderRows(q => window.pmfApi.getOrderInvoices(orderId, q)) : Promise.reject({ status: 403 }),
+      invoiceRequests: canViewInvoices ? loadOrderRows(q => window.pmfApi.getInvoiceRequests({ orderId, ...q })) : Promise.reject({ status: 403 }),
       handover: canViewHandover ? window.pmfApi.getOrderHandover(orderId) : Promise.reject({ status: 403 })
     };
 
@@ -2384,9 +2422,32 @@
       detailState.customerError = window.pmfApi.formatApiError(e);
     }
 
-    // 3. Variants & Colors
+    // 3. Variants, Variant-Colors, Model & Colors
     detailState.variants = resMap.variants.status === 'fulfilled' && Array.isArray(resMap.variants.value.data) ? resMap.variants.value.data : [];
+    detailState.variantColors = resMap.variantColors?.status === 'fulfilled' && Array.isArray(resMap.variantColors.value.data) ? resMap.variantColors.value.data : [];
     detailState.colors = resMap.colors.status === 'fulfilled' && Array.isArray(resMap.colors.value.data) ? resMap.colors.value.data : [];
+    detailState.models = [];
+
+    let orderVariant = detailState.variants.find(v => v.id === order.variantId) || null;
+    if (!orderVariant && order.variantId && typeof window.pmfApi.getVehicleVariant === 'function') {
+      try {
+        const singleVar = await window.pmfApi.getVehicleVariant(order.variantId);
+        if (singleVar?.data) {
+          orderVariant = singleVar.data;
+          detailState.variants.push(orderVariant);
+        }
+      } catch (_err) {
+        // leave orderVariant null
+      }
+    }
+    if (orderVariant?.modelId && typeof window.pmfApi.getVehicleModel === 'function') {
+      try {
+        const singleModel = await window.pmfApi.getVehicleModel(orderVariant.modelId);
+        if (singleModel?.data) detailState.models = [singleModel.data];
+      } catch (_err) {
+        // leave detailState.models empty
+      }
+    }
 
     // 4. Items from summary (or explicit)
     if (detailState.summaryState === 'ready') {

@@ -59,9 +59,19 @@ function createRefundService({store,authorize,verifyEvidence,assertEligible,exec
   return {
     async listQueue(actor, query = {}) {
       id(actor, 'actor');
-      object(query, ['status', 'page', 'pageSize']);
+      object(query, ['status', 'page', 'pageSize', 'q']);
       if (query.status !== undefined && !['pending', 'approved', 'rejected', 'completed'].includes(query.status)) {
         throw invalid('status', 'Trang thai hoan tien khong hop le.');
+      }
+      let cleanQ = null;
+      if (query.q !== undefined) {
+        if (typeof query.q !== 'string' || query.q.includes('\0')) {
+          throw invalid('q', 'Tu khoa khong hop le.');
+        }
+        cleanQ = query.q.trim();
+        if (!cleanQ || [...cleanQ].length > 200) {
+          throw invalid('q', 'Tu khoa khong hop le.');
+        }
       }
       const page = parsePage(query.page, 1, 1000000);
       const pageSize = parsePage(query.pageSize, 20, 100);
@@ -69,6 +79,7 @@ function createRefundService({store,authorize,verifyEvidence,assertEligible,exec
       const result = await store.listQueue({
         saleId: scope === 'own' ? actor : null,
         status: query.status ?? null,
+        ...(cleanQ !== null ? { q: cleanQ } : {}),
         limit: pageSize,
         offset: (page - 1) * pageSize,
       });

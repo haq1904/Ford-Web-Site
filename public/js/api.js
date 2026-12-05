@@ -896,6 +896,8 @@
       authClient.requestRaw(`/api/v1/variant-colors/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
     createProcurementConfig: body =>
       authClient.requestRaw('/api/v1/vehicle-catalog/procurement-configs', { method: 'POST', body }),
+    createCatalogConfig: body =>
+      authClient.requestRaw('/api/v1/vehicle-catalog/configs', { method: 'POST', body }),
     previewDealerVehicleImport: body => authClient.requestRaw('/api/v1/dealer-vehicle-imports/preview',{method:'POST',body}),
     getDealerVehicleImport: id => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}`),
     updateDealerVehicleImport: (id,rows,ifMatch) => authClient.requestRaw(`/api/v1/dealer-vehicle-imports/${encodeURIComponent(id)}/rows`,{method:'PUT',body:{rows},ifMatch}),

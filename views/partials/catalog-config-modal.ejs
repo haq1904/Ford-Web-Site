@@ -1,0 +1,585 @@
+<!-- Modal Thêm Loại Xe Mới Vào Danh Mục (Admin) -->
+<div class="pmf-modal-backdrop" id="modal-catalog-config-create" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="cat-cfg-modal-title" style="z-index: 1200;">
+  <div class="pmf-modal-dialog" style="max-width: 720px; width: 96%;">
+    <div class="pmf-modal-header">
+      <h3 class="pmf-modal-title" id="cat-cfg-modal-title">Thêm Loại Xe Mới Vào Danh Mục</h3>
+      <button type="button" class="pmf-modal-close" id="btn-close-cat-cfg" aria-label="Đóng">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <div class="pmf-modal-body" style="display: flex; flex-direction: column; gap: 0.9rem; max-height: calc(100dvh - 190px); overflow-y: auto;">
+      <div style="font-size: 0.84rem; color: var(--pmf-gray-700); background: var(--pmf-info-bg); border: 1px solid #bfdbfe; border-radius: 10px; padding: 0.7rem 0.9rem; line-height: 1.45;">
+        Nhập mã &amp; tên mới hoặc chọn từ gợi ý có sẵn để thêm nhanh phiên bản / màu mới. Khi chọn <strong>Đang kinh doanh ngay</strong>, cấu hình sẽ hiển thị ngay trên Tồn kho, Kho VIN và màn tạo đơn của Sale.
+        <div style="margin-top: 0.35rem; color: var(--pmf-ford-blue);">
+          <strong>Lưu ý gộp số lượng từ file nhà máy:</strong> Nên nhập đúng <strong>Mã phiên bản (Model code)</strong> và <strong>Mã màu (Color code)</strong> chuẩn của Ford VN để sau này khi import phiếu xe nhà máy về, hệ thống tự khớp đúng loại xe và cộng dồn số lượng vào cùng một dòng kho.
+        </div>
+      </div>
+
+      <div id="cat-cfg-error-banner" role="alert" style="display: none; background: var(--pmf-error-bg); border: 1px solid var(--pmf-error-border); color: var(--pmf-error); border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.85rem;"></div>
+      <div id="cat-cfg-warn-banner" role="status" aria-live="polite" style="display: none; background: var(--pmf-warning-bg); border: 1px solid var(--pmf-warning-border); color: #92400e; border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.85rem;"></div>
+
+      <div class="pmf-grid-2" style="gap: 0.75rem;">
+        <div>
+          <label for="cat-cfg-model-code" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Mã dòng xe *</label>
+          <input type="text" id="cat-cfg-model-code" list="cat-cfg-model-list" class="pmf-search-input" placeholder="VD: MUSTANG hoặc EVEREST" maxlength="50" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+          <datalist id="cat-cfg-model-list"></datalist>
+        </div>
+        <div>
+          <label for="cat-cfg-model-name" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Tên dòng xe *</label>
+          <input type="text" id="cat-cfg-model-name" class="pmf-search-input" placeholder="VD: Ford Mustang Mach-E" maxlength="150" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+        </div>
+      </div>
+
+      <div class="pmf-grid-2" style="gap: 0.75rem;">
+        <div>
+          <label for="cat-cfg-variant-code" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Mã phiên bản *</label>
+          <input type="text" id="cat-cfg-variant-code" list="cat-cfg-variant-list" class="pmf-search-input" placeholder="VD: MUSTANG-GT" maxlength="80" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+          <datalist id="cat-cfg-variant-list"></datalist>
+        </div>
+        <div>
+          <label for="cat-cfg-variant-name" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Tên phiên bản *</label>
+          <input type="text" id="cat-cfg-variant-name" class="pmf-search-input" placeholder="VD: Mustang GT AWD" maxlength="200" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+        </div>
+      </div>
+
+      <div class="pmf-grid-2" style="gap: 0.75rem;">
+        <div>
+          <label for="cat-cfg-color-code" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Mã màu *</label>
+          <input type="text" id="cat-cfg-color-code" list="cat-cfg-color-list" class="pmf-search-input" placeholder="VD: BLU-GRABBER hoặc BLK-PANTHER" maxlength="50" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+          <datalist id="cat-cfg-color-list"></datalist>
+        </div>
+        <div>
+          <label for="cat-cfg-color-name" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Tên màu *</label>
+          <input type="text" id="cat-cfg-color-name" class="pmf-search-input" placeholder="VD: Xanh Grabber" maxlength="100" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+        </div>
+      </div>
+
+      <div>
+        <label for="cat-cfg-status" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Trạng thái phát hành *</label>
+        <select id="cat-cfg-status" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;">
+          <option value="active">Đang kinh doanh ngay (hiển thị Tồn kho, Kho VIN &amp; Sale)</option>
+          <option value="procurement_only">Chờ nhập nhà máy (chỉ dùng để đặt xe nhà máy)</option>
+        </select>
+      </div>
+
+      <div class="pmf-grid-2" style="gap: 0.75rem; align-items: start;">
+        <div>
+          <label for="cat-cfg-ws-price" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Giá sỉ (VNĐ, tùy chọn)</label>
+          <input type="text" id="cat-cfg-ws-price" inputmode="decimal" class="pmf-search-input" placeholder="VD: 1200000000" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+          <div id="cat-cfg-suggested-preview" style="font-size: 0.78rem; color: var(--pmf-gray-600); margin-top: 0.3rem;"></div>
+        </div>
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; margin-bottom: 0.3rem;">
+            <label for="cat-cfg-retail-price" style="font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin: 0;">Giá bán duyệt luôn (VNĐ, tùy chọn)</label>
+            <button type="button" id="cat-cfg-use-suggested" class="btn btn-outline" style="min-height: 30px; padding: 0.2rem 0.55rem; font-size: 0.75rem;" disabled>Dùng giá đề xuất (+10%)</button>
+          </div>
+          <input type="text" id="cat-cfg-retail-price" inputmode="decimal" class="pmf-search-input" placeholder="Nhập giá sỉ trước để duyệt giá bán" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;" disabled>
+        </div>
+      </div>
+
+      <div style="border: 1px solid var(--pmf-gray-200); border-radius: 10px; padding: 0.9rem; background: var(--pmf-gray-50); display: flex; flex-direction: column; gap: 0.75rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <div>
+            <div style="font-weight: 700; font-size: 0.88rem; color: var(--pmf-ford-blue);">Ảnh mẫu xe (tùy chọn)</div>
+            <div style="font-size: 0.78rem; color: var(--pmf-gray-600); margin-top: 0.15rem;">
+              Không bắt buộc. Ảnh chỉ được gắn cho đúng cấp đã chọn, không tự gán sang các màu khác cùng phiên bản (chỉ kế thừa từ cấp trên xuống nếu cấp dưới chưa có ảnh riêng).
+            </div>
+          </div>
+          <button type="button" id="cat-cfg-img-clear" class="btn btn-outline" style="min-height: 44px; font-size: 0.8rem;">Xóa ảnh chọn</button>
+        </div>
+
+        <div>
+          <label for="cat-cfg-image-level" style="display: block; font-size: 0.84rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.3rem;">Phạm vi áp dụng ảnh</label>
+          <select id="cat-cfg-image-level" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;">
+            <option value="variant-color" selected>Gắn cho cấu hình phiên bản + màu này</option>
+            <option value="variant">Gắn cho cả phiên bản này</option>
+            <option value="model">Gắn cho toàn dòng xe</option>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 0.85rem; align-items: flex-start; flex-wrap: wrap;">
+          <div id="cat-cfg-img-preview" class="pmf-vehicle-hero-thumb" style="width: 136px; height: 86px;"></div>
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 0.55rem;">
+            <div>
+              <label for="cat-cfg-img-file" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Tải ảnh PNG/JPEG (tối đa 5MB)</label>
+              <input type="file" id="cat-cfg-img-file" accept="image/png,image/jpeg" style="width: 100%; font-size: 16px; min-height: 44px; padding: 0.35rem 0;">
+            </div>
+            <div>
+              <label for="cat-cfg-img-url" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.25rem;">Hoặc dán đường dẫn ảnh (https:// hoặc /images/...)</label>
+              <input type="text" id="cat-cfg-img-url" class="pmf-search-input" placeholder="/images/vehicles/ranger.jpg" maxlength="2048" style="width: 100%; padding: 0 0.85rem; font-size: 16px; min-height: 44px;">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pmf-modal-footer">
+      <button type="button" class="btn btn-outline" id="btn-cancel-cat-cfg" style="min-height: 44px;">Hủy</button>
+      <button type="button" class="btn btn-primary" id="btn-submit-cat-cfg" style="min-height: 44px;">Lưu Loại Xe Mới</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    'use strict';
+    const modalEl = document.getElementById('modal-catalog-config-create');
+    if (!modalEl || window.pmfOpenCatalogConfigModal) return;
+
+    const modelCodeEl = document.getElementById('cat-cfg-model-code');
+    const modelNameEl = document.getElementById('cat-cfg-model-name');
+    const variantCodeEl = document.getElementById('cat-cfg-variant-code');
+    const variantNameEl = document.getElementById('cat-cfg-variant-name');
+    const colorCodeEl = document.getElementById('cat-cfg-color-code');
+    const colorNameEl = document.getElementById('cat-cfg-color-name');
+    const statusEl = document.getElementById('cat-cfg-status');
+    const wsPriceEl = document.getElementById('cat-cfg-ws-price');
+    const retailPriceEl = document.getElementById('cat-cfg-retail-price');
+    const suggestedEl = document.getElementById('cat-cfg-suggested-preview');
+    const useSuggestedBtn = document.getElementById('cat-cfg-use-suggested');
+    const errEl = document.getElementById('cat-cfg-error-banner');
+    const warnEl = document.getElementById('cat-cfg-warn-banner');
+    const imgLevelEl = document.getElementById('cat-cfg-image-level');
+    const imgFileEl = document.getElementById('cat-cfg-img-file');
+    const imgUrlEl = document.getElementById('cat-cfg-img-url');
+    const imgPreviewEl = document.getElementById('cat-cfg-img-preview');
+    const imgClearBtn = document.getElementById('cat-cfg-img-clear');
+    const submitBtn = document.getElementById('btn-submit-cat-cfg');
+    const closeBtn = document.getElementById('btn-close-cat-cfg');
+    const cancelBtn = document.getElementById('btn-cancel-cat-cfg');
+
+    let modelsCache = [];
+    let variantsCache = [];
+    let colorsCache = [];
+    let onCreatedCallback = null;
+    let submitting = false;
+    let currentSuggested = '';
+    let createdConfig = null;
+    let activeObjectUrl = null;
+
+    function revokePreviewObjectUrl() {
+      if (activeObjectUrl) {
+        try { URL.revokeObjectURL(activeObjectUrl); } catch (_e) {}
+        activeObjectUrl = null;
+      }
+    }
+
+    function renderImagePreview(url) {
+      if (!imgPreviewEl) return;
+      if (window.pmfVehicleImages && typeof window.pmfVehicleImages.renderVehicleImageHtml === 'function') {
+        imgPreviewEl.innerHTML = window.pmfVehicleImages.renderVehicleImageHtml(url || null, 'Xem trước ảnh xe');
+      } else {
+        imgPreviewEl.innerHTML = url ? `<img src="${String(url).replace(/"/g, '&quot;')}" alt="Xem trước ảnh xe">` : '';
+      }
+    }
+
+    function clearSelectedImage() {
+      revokePreviewObjectUrl();
+      if (imgFileEl) imgFileEl.value = '';
+      if (imgUrlEl) imgUrlEl.value = '';
+      renderImagePreview(null);
+    }
+
+    function syncConfigLockState() {
+      const locked = Boolean(createdConfig) || submitting;
+      [modelCodeEl, modelNameEl, variantCodeEl, variantNameEl, colorCodeEl, colorNameEl, statusEl, wsPriceEl].forEach(el => {
+        if (el) el.disabled = locked;
+      });
+      if (imgLevelEl) imgLevelEl.disabled = submitting;
+      if (imgFileEl) imgFileEl.disabled = submitting;
+      if (imgUrlEl) imgUrlEl.disabled = submitting;
+      if (imgClearBtn) imgClearBtn.disabled = submitting;
+    }
+
+    function computeSuggestedRetail(wsStr) {
+      const clean = String(wsStr || '').trim();
+      if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(clean) || !/[1-9]/.test(clean)) return '';
+      const [whole, frac = ''] = clean.split('.');
+      const priceCents = BigInt(whole + frac.padEnd(2, '0'));
+      const suggestedCents = (priceCents * 1100000n + 500000n) / 1000000n;
+      const wholeOut = suggestedCents / 100n;
+      const fracOut = String(suggestedCents % 100n).padStart(2, '0');
+      return fracOut === '00' ? wholeOut.toString() : `${wholeOut.toString()}.${fracOut}`;
+    }
+
+    function formatVndPreview(str) {
+      if (!str) return '';
+      const num = Number(str);
+      return Number.isFinite(num) ? `${num.toLocaleString('vi-VN')} VNĐ` : str;
+    }
+
+    function syncPricingState() {
+      const ws = wsPriceEl?.value.trim() || '';
+      const isActive = statusEl?.value === 'active';
+      currentSuggested = computeSuggestedRetail(ws);
+
+      if (suggestedEl) {
+        suggestedEl.textContent = currentSuggested
+          ? `Giá đề xuất (+10%): ${formatVndPreview(currentSuggested)}`
+          : (ws ? 'Giá sỉ phải là số dương (chỉ chữ số, tối đa 2 chữ số thập phân).' : '');
+      }
+
+      const canApproveRetail = Boolean(isActive && currentSuggested);
+      if (retailPriceEl) {
+        retailPriceEl.disabled = !canApproveRetail || submitting || Boolean(createdConfig);
+        if (!isActive) {
+          retailPriceEl.value = '';
+          retailPriceEl.placeholder = 'Chỉ duyệt giá khi trạng thái là Đang kinh doanh';
+        } else if (!currentSuggested) {
+          retailPriceEl.placeholder = 'Nhập giá sỉ trước để duyệt giá bán';
+        } else {
+          retailPriceEl.placeholder = `VD: ${currentSuggested}`;
+        }
+      }
+      if (useSuggestedBtn) {
+        useSuggestedBtn.disabled = !canApproveRetail || submitting || Boolean(createdConfig);
+      }
+    }
+
+    function fillDatalist(listId, items, codeKey, nameKey) {
+      const listEl = document.getElementById(listId);
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      (items || []).forEach(item => {
+        const code = item?.[codeKey];
+        if (!code) return;
+        const opt = document.createElement('option');
+        opt.value = String(code);
+        opt.textContent = item?.[nameKey] ? `${code} — ${item[nameKey]}` : String(code);
+        listEl.appendChild(opt);
+      });
+    }
+
+    async function closeModal(force = false) {
+      if (!force && submitting) return;
+      const pendingCreated = createdConfig;
+      createdConfig = null;
+      revokePreviewObjectUrl();
+      modalEl.classList.remove('is-open');
+      modalEl.setAttribute('aria-hidden', 'true');
+      if (!document.querySelector('.pmf-modal-backdrop.is-open')) {
+        document.body.style.overflow = '';
+      }
+      if (!force && pendingCreated && typeof onCreatedCallback === 'function') {
+        try { await onCreatedCallback(pendingCreated); } catch (_e) {}
+      }
+    }
+
+    function setBusy(busy) {
+      submitting = Boolean(busy);
+      if (submitBtn) {
+        submitBtn.disabled = submitting;
+        if (submitting) {
+          submitBtn.textContent = createdConfig ? 'Đang gắn ảnh...' : 'Đang lưu loại xe...';
+        } else {
+          submitBtn.textContent = createdConfig ? 'Thử gắn lại ảnh' : 'Lưu Loại Xe Mới';
+        }
+      }
+      if (closeBtn) closeBtn.disabled = submitting;
+      if (cancelBtn) cancelBtn.disabled = submitting;
+      syncConfigLockState();
+      syncPricingState();
+    }
+
+    modelCodeEl?.addEventListener('input', () => {
+      const code = modelCodeEl.value.trim().toUpperCase();
+      const m = modelsCache.find(x => String(x.code || '').toUpperCase() === code);
+      if (m && modelNameEl && !modelNameEl.value.trim()) modelNameEl.value = m.name || '';
+    });
+
+    variantCodeEl?.addEventListener('input', () => {
+      const code = variantCodeEl.value.trim().toUpperCase();
+      const v = variantsCache.find(x => String(x.modelCode || '').toUpperCase() === code);
+      if (v) {
+        if (variantNameEl && !variantNameEl.value.trim()) variantNameEl.value = v.name || '';
+        const pm = modelsCache.find(x => x.id === v.modelId);
+        if (pm) {
+          if (modelCodeEl && !modelCodeEl.value.trim()) modelCodeEl.value = pm.code || '';
+          if (modelNameEl && !modelNameEl.value.trim()) modelNameEl.value = pm.name || '';
+        }
+      }
+    });
+
+    colorCodeEl?.addEventListener('input', () => {
+      const code = colorCodeEl.value.trim().toUpperCase();
+      const c = colorsCache.find(x => String(x.code || '').toUpperCase() === code);
+      if (c && colorNameEl && !colorNameEl.value.trim()) colorNameEl.value = c.name || '';
+    });
+
+    statusEl?.addEventListener('change', syncPricingState);
+    wsPriceEl?.addEventListener('input', syncPricingState);
+    useSuggestedBtn?.addEventListener('click', () => {
+      if (currentSuggested && retailPriceEl && !retailPriceEl.disabled) {
+        retailPriceEl.value = currentSuggested;
+      }
+    });
+
+    imgFileEl?.addEventListener('change', () => {
+      if (errEl) errEl.style.display = 'none';
+      revokePreviewObjectUrl();
+      const file = imgFileEl.files && imgFileEl.files[0];
+      if (!file) {
+        renderImagePreview(imgUrlEl?.value.trim() || null);
+        return;
+      }
+      if (!['image/png', 'image/jpeg'].includes(file.type)) {
+        if (errEl) { errEl.textContent = 'Chỉ hỗ trợ ảnh PNG hoặc JPEG.'; errEl.style.display = 'block'; }
+        imgFileEl.value = '';
+        renderImagePreview(imgUrlEl?.value.trim() || null);
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        if (errEl) { errEl.textContent = 'Dung lượng ảnh tối đa là 5MB.'; errEl.style.display = 'block'; }
+        imgFileEl.value = '';
+        renderImagePreview(imgUrlEl?.value.trim() || null);
+        return;
+      }
+      activeObjectUrl = URL.createObjectURL(file);
+      if (imgPreviewEl) imgPreviewEl.innerHTML = `<img src="${activeObjectUrl}" alt="Xem trước ảnh xe">`;
+    });
+
+    imgUrlEl?.addEventListener('input', () => {
+      if (errEl) errEl.style.display = 'none';
+      if (!imgFileEl?.files?.[0]) {
+        const val = imgUrlEl.value.trim();
+        renderImagePreview(val || null);
+      }
+    });
+
+    imgClearBtn?.addEventListener('click', () => {
+      if (errEl) errEl.style.display = 'none';
+      clearSelectedImage();
+    });
+
+    closeBtn?.addEventListener('click', () => closeModal(false));
+    cancelBtn?.addEventListener('click', () => closeModal(false));
+    modalEl.addEventListener('click', ev => {
+      if (ev.target === modalEl) closeModal(false);
+    });
+    document.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape' && modalEl.classList.contains('is-open')) {
+        closeModal(false);
+      }
+    });
+
+    function validateSelectedImage() {
+      const file = imgFileEl && imgFileEl.files && imgFileEl.files[0] ? imgFileEl.files[0] : null;
+      const manualUrl = imgUrlEl ? imgUrlEl.value.trim() : '';
+      if (!file && !manualUrl) return { hasImage: false, file: null, manualUrl: '' };
+      if (file) {
+        if (!['image/png', 'image/jpeg'].includes(file.type)) {
+          return { error: 'Chỉ hỗ trợ ảnh PNG hoặc JPEG.' };
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          return { error: 'Dung lượng ảnh tối đa là 5MB.' };
+        }
+        return { hasImage: true, file, manualUrl: '' };
+      }
+      if (!/^(https:\/\/|\/images\/|\/api\/v1\/files\/)/i.test(manualUrl) || /[\s\0]/.test(manualUrl)) {
+        return { error: 'Đường dẫn ảnh phải bắt đầu bằng https:// hoặc /images/.' };
+      }
+      if (/^\/api\/v1\/files\//i.test(manualUrl) && !/^\/api\/v1\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/preview$/i.test(manualUrl)) {
+        return { error: 'Đường dẫn file ảnh nội bộ phải có dạng /api/v1/files/<uuid>/preview.' };
+      }
+      return { hasImage: true, file: null, manualUrl };
+    }
+
+    async function attachImageToCreatedConfig(cfg, imgCheck) {
+      const level = imgLevelEl?.value || 'variant-color';
+      const targetId = level === 'model'
+        ? cfg?.model?.id
+        : (level === 'variant' ? cfg?.variant?.id : cfg?.variantColor?.id);
+      if (!targetId) {
+        throw new Error('Không xác định được bản ghi mục tiêu để gắn ảnh.');
+      }
+
+      let imageUrl = imgCheck.manualUrl;
+      let imageFileId = null;
+      if (imgCheck.file) {
+        const upRes = await window.pmfApi.uploadFileWithIntent(
+          `cat-cfg-img:${level}:${targetId}`,
+          imgCheck.file,
+          'vehicle-image',
+          targetId
+        );
+        imageFileId = upRes?.data?.id || null;
+        if (!imageFileId) throw new Error('Không nhận được mã file ảnh sau khi tải lên.');
+        imageUrl = `/api/v1/files/${encodeURIComponent(imageFileId)}/preview`;
+      } else if (/^\/api\/v1\/files\/([0-9a-f-]{36})\/preview$/i.test(imageUrl)) {
+        imageFileId = /^\/api\/v1\/files\/([0-9a-f-]{36})\/preview$/i.exec(imageUrl)[1];
+      }
+
+      const patchPayload = { imageUrl, imageFileId };
+      if (level === 'model') {
+        const cur = await window.pmfApi.getVehicleModel(targetId);
+        const upd = await window.pmfApi.updateVehicleModel(targetId, patchPayload, cur.etag);
+        if (upd?.data) cfg.model = upd.data;
+      } else if (level === 'variant') {
+        const cur = await window.pmfApi.getVehicleVariant(targetId);
+        const upd = await window.pmfApi.updateVehicleVariant(targetId, patchPayload, cur.etag);
+        if (upd?.data) cfg.variant = upd.data;
+      } else {
+        const cur = await window.pmfApi.getVariantColor(targetId);
+        const upd = await window.pmfApi.updateVariantColor(targetId, patchPayload, cur.etag);
+        if (upd?.data) cfg.variantColor = upd.data;
+      }
+    }
+
+    submitBtn?.addEventListener('click', async () => {
+      if (submitting) return;
+      if (errEl) errEl.style.display = 'none';
+
+      const imgCheck = validateSelectedImage();
+      const fail = msg => {
+        if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+        if (typeof window.showToast === 'function') window.showToast(msg, 'warning');
+      };
+      if (imgCheck.error) {
+        fail(imgCheck.error);
+        return;
+      }
+
+      if (createdConfig) {
+        if (!imgCheck.hasImage) {
+          const doneConfig = createdConfig;
+          createdConfig = null;
+          setBusy(false);
+          closeModal(true);
+          if (typeof window.showToast === 'function') {
+            window.showToast('Đã giữ cấu hình loại xe vừa tạo (không gắn ảnh).', 'success');
+          }
+          if (typeof onCreatedCallback === 'function') {
+            await onCreatedCallback(doneConfig);
+          }
+          return;
+        }
+        setBusy(true);
+        try {
+          await attachImageToCreatedConfig(createdConfig, imgCheck);
+          const doneConfig = createdConfig;
+          createdConfig = null;
+          if (warnEl) warnEl.style.display = 'none';
+          setBusy(false);
+          closeModal(true);
+          if (typeof window.showToast === 'function') {
+            window.showToast('Đã tạo loại xe mới và gắn ảnh thành công!', 'success');
+          }
+          if (typeof onCreatedCallback === 'function') {
+            await onCreatedCallback(doneConfig);
+          }
+        } catch (imgErr) {
+          setBusy(false);
+          const msg = window.pmfApi?.formatApiError ? window.pmfApi.formatApiError(imgErr) : (imgErr?.message || 'Lỗi gắn ảnh.');
+          if (warnEl) {
+            warnEl.textContent = `Đã tạo loại xe thành công, nhưng chưa gắn được ảnh: ${msg}`;
+            warnEl.style.display = 'block';
+          }
+          if (typeof window.showToast === 'function') window.showToast(`Chưa gắn được ảnh: ${msg}`, 'warning');
+        }
+        return;
+      }
+
+      const modelCode = modelCodeEl?.value.trim() || '';
+      const modelName = modelNameEl?.value.trim() || '';
+      const variantCode = variantCodeEl?.value.trim() || '';
+      const variantName = variantNameEl?.value.trim() || '';
+      const colorCode = colorCodeEl?.value.trim() || '';
+      const colorName = colorNameEl?.value.trim() || '';
+      const catalogStatus = statusEl?.value || 'active';
+      const wsPrice = wsPriceEl?.value.trim() || '';
+      const approvedRetailPrice = retailPriceEl?.value.trim() || '';
+
+      if (!modelCode || !modelName || !variantCode || !variantName || !colorCode || !colorName) {
+        fail('Vui lòng nhập đầy đủ mã và tên Dòng xe, Phiên bản, Màu sắc.');
+        return;
+      }
+      const priceRe = /^\d{1,16}(?:\.\d{1,2})?$/;
+      if (wsPrice && (!priceRe.test(wsPrice) || !/[1-9]/.test(wsPrice))) {
+        fail('Giá sỉ phải là số dương (chỉ nhập số, tối đa 2 chữ số thập phân).');
+        return;
+      }
+      if (approvedRetailPrice && (!priceRe.test(approvedRetailPrice) || !/[1-9]/.test(approvedRetailPrice))) {
+        fail('Giá bán duyệt phải là số dương (chỉ nhập số, tối đa 2 chữ số thập phân).');
+        return;
+      }
+      if (approvedRetailPrice && (catalogStatus !== 'active' || !wsPrice)) {
+        fail('Chỉ được duyệt giá bán ngay khi có Giá sỉ và trạng thái là Đang kinh doanh.');
+        return;
+      }
+
+      const payload = { modelCode, modelName, variantCode, variantName, colorCode, colorName, catalogStatus };
+      if (wsPrice) payload.wsPrice = wsPrice;
+      if (approvedRetailPrice) payload.approvedRetailPrice = approvedRetailPrice;
+
+      setBusy(true);
+      try {
+        const res = await window.pmfApi.createCatalogConfig(payload);
+        const created = res?.data || null;
+        if (imgCheck.hasImage && created) {
+          createdConfig = created;
+          try {
+            await attachImageToCreatedConfig(createdConfig, imgCheck);
+            createdConfig = null;
+          } catch (imgErr) {
+            setBusy(false);
+            const msg = window.pmfApi?.formatApiError ? window.pmfApi.formatApiError(imgErr) : (imgErr?.message || 'Lỗi gắn ảnh.');
+            if (warnEl) {
+              warnEl.textContent = `Đã tạo loại xe thành công, nhưng chưa gắn được ảnh: ${msg}`;
+              warnEl.style.display = 'block';
+            }
+            if (typeof window.showToast === 'function') {
+              window.showToast(`Đã tạo loại xe, nhưng chưa gắn được ảnh: ${msg}`, 'warning');
+            }
+            return;
+          }
+        }
+        setBusy(false);
+        closeModal(true);
+        if (typeof window.showToast === 'function') {
+          window.showToast(
+            catalogStatus === 'active'
+              ? 'Đã thêm loại xe mới vào danh mục đang kinh doanh!'
+              : 'Đã thêm loại xe mới ở trạng thái chờ nhập nhà máy.',
+            'success'
+          );
+        }
+        if (typeof onCreatedCallback === 'function') {
+          await onCreatedCallback(created);
+        }
+      } catch (err) {
+        setBusy(false);
+        const msg = window.pmfApi?.formatApiError ? window.pmfApi.formatApiError(err) : (err?.message || 'Lỗi tạo loại xe mới.');
+        if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+        if (typeof window.showToast === 'function') window.showToast(msg, 'error', 'Không tạo được loại xe');
+      }
+    });
+
+    window.pmfOpenCatalogConfigModal = function (opts = {}) {
+      modelsCache = Array.isArray(opts.models) ? opts.models : [];
+      variantsCache = Array.isArray(opts.variants) ? opts.variants : [];
+      colorsCache = Array.isArray(opts.colors) ? opts.colors : [];
+      onCreatedCallback = typeof opts.onCreated === 'function' ? opts.onCreated : null;
+      createdConfig = null;
+
+      fillDatalist('cat-cfg-model-list', modelsCache, 'code', 'name');
+      fillDatalist('cat-cfg-variant-list', variantsCache, 'modelCode', 'name');
+      fillDatalist('cat-cfg-color-list', colorsCache, 'code', 'name');
+
+      [modelCodeEl, modelNameEl, variantCodeEl, variantNameEl, colorCodeEl, colorNameEl, wsPriceEl, retailPriceEl].forEach(el => {
+        if (el) el.value = '';
+      });
+      if (statusEl) statusEl.value = opts.defaultStatus === 'procurement_only' ? 'procurement_only' : 'active';
+      if (imgLevelEl) imgLevelEl.value = 'variant-color';
+      clearSelectedImage();
+      if (errEl) errEl.style.display = 'none';
+      if (warnEl) { warnEl.style.display = 'none'; warnEl.textContent = ''; }
+      setBusy(false);
+
+      modalEl.classList.add('is-open');
+      modalEl.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      modelCodeEl?.focus();
+    };
+  })();
+</script>

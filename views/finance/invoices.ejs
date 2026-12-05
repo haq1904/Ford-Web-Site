@@ -179,6 +179,7 @@
           </tbody>
         </table>
       </div>
+      <nav id="invoices-pagination" aria-label="Phân trang hóa đơn" hidden style="align-items:center;justify-content:flex-end;gap:.75rem;flex-wrap:wrap;padding:1rem;"><button type="button" class="btn btn-outline" id="invoices-prev-page" style="min-height:44px;">Trước</button><span id="invoices-page-info" aria-live="polite"></span><button type="button" class="btn btn-outline" id="invoices-next-page" style="min-height:44px;">Sau</button></nav>
     </div>
   </main>
 </div>
@@ -192,6 +193,8 @@
 <script>
   (function () {
     let invoicesData = [];
+    let invoicePage = 1;
+    let invoiceTotalPages = 1;
     let isAuthenticated = false;
     let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
     let invoicesForbidden = false;
@@ -344,10 +347,20 @@
       if (totalCntEl) totalCntEl.textContent = `${list.length} Đề nghị`;
     }
 
+    async function fetchAllInvoicePages(fetcher, params = {}) {
+      const first = await fetcher({ ...params, page: 1, pageSize: 100 });
+      const data = Array.isArray(first?.data) ? [...first.data] : [];
+      const pages = Math.max(1, Number(first?.meta?.totalPages) || 1);
+      for (let page = 2; page <= pages; page++) {
+        const next = await fetcher({ ...params, page, pageSize: 100 });
+        if (Array.isArray(next?.data)) data.push(...next.data);
+      }
+      return { data };
+    }
     async function hydrateOrderSummaries(orderIds) {
       const uniqueIds = [...new Set(orderIds.filter(Boolean))];
-      await Promise.all(
-        uniqueIds.map(async oid => {
+      for (let i = 0; i < uniqueIds.length; i += 20) await Promise.all(
+        uniqueIds.slice(i, i + 20).map(async oid => {
           try {
             const sumRes = await window.pmfApi.getOrderSummary(oid);
             if (sumRes && sumRes.data) {
@@ -375,7 +388,9 @@
       );
     }
 
+    let invoiceLoadSequence = 0;
     async function loadInvoices() {
+      const requestSequence = ++invoiceLoadSequence;
       orderSummaryMap.clear();
       orderInvoicesMap.clear();
       invoicesError = null;
@@ -383,10 +398,10 @@
         const statusVal = document.getElementById('filter-invoice-status')?.value || '';
         try {
           const [reqRes, ordRes, custRes, varRes] = await Promise.all([
-            window.pmfApi.getInvoiceRequests({ status: statusVal, pageSize: 100 }),
-            caps.canReadOrders ? window.pmfApi.getOrders({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
-            caps.canReadCustomers ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
-            window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null)
+            fetchAllInvoicePages(window.pmfApi.getInvoiceRequests, { status: statusVal }),
+            caps.canReadOrders ? fetchAllInvoicePages(window.pmfApi.getOrders).catch(() => null) : Promise.resolve(null),
+            caps.canReadCustomers ? fetchAllInvoicePages(window.pmfApi.getCustomers).catch(() => null) : Promise.resolve(null),
+            fetchAllInvoicePages(window.pmfApi.getVehicleVariants).catch(() => null)
           ]);
           if (ordRes && Array.isArray(ordRes.data)) ordRes.data.forEach(o => orderMap.set(o.id, o));
           if (custRes && Array.isArray(custRes.data)) custRes.data.forEach(c => customerMap.set(c.id, c));
@@ -394,10 +409,12 @@
 
           const rows = Array.isArray(reqRes.data) ? reqRes.data : [];
           await hydrateOrderSummaries(rows.map(r => r.orderId));
+          if (requestSequence !== invoiceLoadSequence) return;
           invoicesData = rows.map(mapApiInvoiceRequest);
           updateInvoiceKpis(invoicesData);
           renderInvoicesTable();
         } catch (err) {
+          if (requestSequence !== invoiceLoadSequence) return;
           invoicesData = [];
           if (err && Number(err.status || err.statusCode) === 403) {
             invoicesForbidden = true;
@@ -439,6 +456,7 @@
     function renderInvoicesTable() {
       const tbody = document.getElementById('invoices-table-body');
       if (!tbody) return;
+      const nav = document.getElementById('invoices-pagination'); nav.hidden = true; nav.style.display = 'none';
 
       if (!isAuthenticated) {
         tbody.innerHTML = `
@@ -490,6 +508,12 @@
         return true;
       });
 
+      invoiceTotalPages = Math.max(1, Math.ceil(list.length / 10));
+      invoicePage = Math.min(Math.max(1, invoicePage), invoiceTotalPages);
+      nav.hidden = false; nav.style.display = 'flex';
+      document.getElementById('invoices-prev-page').disabled = invoicePage <= 1;
+      document.getElementById('invoices-next-page').disabled = invoicePage >= invoiceTotalPages;
+      document.getElementById('invoices-page-info').textContent = list.length ? `Trang ${invoicePage} / ${invoiceTotalPages} • ${list.length} dòng` : 'Không có dữ liệu';
       tbody.innerHTML = '';
 
       if (list.length === 0) {
@@ -503,7 +527,7 @@
         return;
       }
 
-      list.forEach(item => {
+      list.slice((invoicePage - 1) * 10, invoicePage * 10).forEach(item => {
         const tr = document.createElement('tr');
         const stKey = String(item.rawStatus || item.status || '').toLowerCase();
         const stLabel = trStatus(item.rawStatus || item.status);
@@ -864,18 +888,22 @@
 
       await loadInvoices();
 
-      if (searchInput) searchInput.addEventListener('input', renderInvoicesTable);
-      if (typeSelect) typeSelect.addEventListener('change', renderInvoicesTable);
+      if (searchInput) searchInput.addEventListener('input', () => { invoicePage = 1; renderInvoicesTable(); });
+      if (typeSelect) typeSelect.addEventListener('change', () => { invoicePage = 1; renderInvoicesTable(); });
       if (statusSelect) {
         statusSelect.addEventListener('change', () => {
+          invoicePage = 1;
           if (isAuthenticated) loadInvoices();
           else renderInvoicesTable();
         });
       }
 
+      document.getElementById('invoices-prev-page')?.addEventListener('click', () => { if (invoicePage > 1) { invoicePage--; renderInvoicesTable(); } });
+      document.getElementById('invoices-next-page')?.addEventListener('click', () => { if (invoicePage < invoiceTotalPages) { invoicePage++; renderInvoicesTable(); } });
       const refreshBtn = document.getElementById('btn-refresh-invoices');
       if (refreshBtn) {
         refreshBtn.addEventListener('click', async function () {
+          invoicePage = 1;
           if (searchInput) searchInput.value = '';
           if (typeSelect) typeSelect.value = '';
           if (statusSelect) statusSelect.value = '';

@@ -247,6 +247,7 @@
     let totalOrdersCount = 0;
     let currentPage = 1;
     let totalPages = 1;
+    let orderListSequence = 0;
     const customerMap = new Map();
     const variantMap = new Map();
     const colorMap = new Map();
@@ -626,14 +627,20 @@
     }
 
     async function fetchApiOrders(page = 1) {
+      const sequence = ++orderListSequence;
       currentPage = page;
       const q = searchInput ? searchInput.value.trim() : '';
       const status = statusFilter ? statusFilter.value : '';
       const range = periodFilter ? computeDateRange(periodFilter.value) : {};
       try {
-        const res = await window.pmfApi.getOrders({ q, status, ...range, page: currentPage, pageSize: 20 });
+        const purchaseType = paymentFilter?.value === 'VAY_NGAN_HANG' ? 'bank_loan' : paymentFilter?.value === 'TIEN_MAT' ? 'cash' : '';
+        const res = await window.pmfApi.getOrders({ q, status, purchaseType, ...range, page: currentPage, pageSize: 10 });
+        if (sequence !== orderListSequence) return;
         const rows = Array.isArray(res.data) ? res.data : [];
+        const nextTotalPages = res.meta && typeof res.meta.totalPages === 'number' ? Math.max(1, res.meta.totalPages) : 1;
+        if (page > nextTotalPages) return fetchApiOrders(nextTotalPages);
         const summaryById = await enrichOrdersWithSummary(rows);
+        if (sequence !== orderListSequence) return;
         currentOrders = rows.map(o => mapApiOrder(o, summaryById.get(o.id) || null));
         totalOrdersCount = res.meta && typeof res.meta.total === 'number' ? res.meta.total : currentOrders.length;
         totalPages = res.meta && typeof res.meta.totalPages === 'number' ? Math.max(1, res.meta.totalPages) : 1;
@@ -641,6 +648,7 @@
         updateKpis(currentOrders, totalOrdersCount);
         applyClientPaymentFilter();
       } catch (err) {
+        if (sequence !== orderListSequence) return;
         currentOrders = [];
         totalOrdersCount = 0;
         totalPages = 1;
@@ -716,7 +724,7 @@
     if (periodFilter) periodFilter.addEventListener('change', filterData);
     if (paymentFilter) {
       paymentFilter.addEventListener('change', function () {
-        if (isAuthenticated) applyClientPaymentFilter();
+        if (isAuthenticated) fetchApiOrders(1);
         else filterData();
       });
     }

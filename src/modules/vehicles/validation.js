@@ -69,7 +69,12 @@ function list(query, allowed) {
   for (const key of ['variantId', 'colorId', 'modelId']) if (query[key] !== undefined) id(query[key], key);
   for (const key of ['from', 'to']) if (query[key] !== undefined) date(query[key], key);
   if (query.internalCode !== undefined && (!query.internalCode.trim() || query.internalCode.includes('\0') || query.internalCode.length > 10000)) throw invalid('internalCode', 'Mã nội bộ không hợp lệ.');
-  return { ...query, page, pageSize, offset, sort };
+  let cleanQ = query.q;
+  if (query.q !== undefined) {
+    cleanQ = query.q.trim();
+    if (!cleanQ || query.q.includes('\0') || [...cleanQ].length > 200) throw invalid('q', 'Từ khóa tìm kiếm không hợp lệ.');
+  }
+  return { ...query, ...(query.q !== undefined ? { q: cleanQ } : {}), page, pageSize, offset, sort };
 }
 
 function tag(row) { return `"${row.id}:${row.version}"`; }

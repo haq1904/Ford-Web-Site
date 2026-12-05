@@ -1,5 +1,13 @@
 const { escapeLike, SEARCH_TYPES } = require('./validation');
 const {
+  foldSearchText,
+  foldVietnameseSql,
+  phoneDigitsSql,
+  phoneCanonicalSql,
+  extractPhoneSearchPatterns,
+} = require('../../shared/search-helpers');
+const { STOCK_SOURCE, saleAvailableSql } = require('../vehicles/stock-rules');
+const {
   VI_FROM,
   VI_TO,
   normalizeCompact,
@@ -324,6 +332,26 @@ function createReportingStore(db) {
             values.push(scope.userId);
             scopeClause = ` AND c.created_by = $${values.length}::uuid`;
           }
+          const foldedQ = foldSearchText(q);
+          const foldedPat = `%${escapeLike(foldedQ)}%`;
+          let foldedIdx = 1;
+          if (foldedPat !== pattern) {
+            values.push(foldedPat);
+            foldedIdx = values.length;
+          }
+          const custPreds = [
+            `c.legal_name ILIKE $1 ESCAPE '\\'`,
+            `${foldVietnameseSql('c.legal_name')} LIKE $${foldedIdx} ESCAPE '\\'`,
+          ];
+          const phonePatterns = extractPhoneSearchPatterns(q);
+          if (phonePatterns.length > 0) {
+            for (const phonePat of phonePatterns) {
+              values.push(phonePat);
+              const phoneIdx = values.length;
+              custPreds.push(`${phoneDigitsSql('c.phone')} LIKE $${phoneIdx} ESCAPE '\\'`);
+              custPreds.push(`${phoneCanonicalSql('c.phone')} LIKE $${phoneIdx} ESCAPE '\\'`);
+            }
+          }
           branches.push(
             `SELECT 'customer'::text AS type,
                     c.id,
@@ -331,18 +359,28 @@ function createReportingStore(db) {
                     NULL::text AS status,
                     ('/customers/' || c.id::text) AS target_path
              FROM public.customers c
-             WHERE c.legal_name ILIKE $1 ESCAPE '\\'${scopeClause}`
+             WHERE (${custPreds.join(' OR ')})${scopeClause}`
           );
         } else if (type === 'vehicle') {
-          assertValidScope(scope, ['all']);
+          assertValidScope(scope, ['all', 'saleAvailable', 'assignedRegistration']);
+          let scopeClause = '';
+          let targetPathExpr = `('/vehicles/' || v.id::text)`;
+          if (scope.kind === 'saleAvailable') {
+            values.push(STOCK_SOURCE.AVAILABLE);
+            scopeClause = ` AND ${saleAvailableSql('v', `$${values.length}`)}`;
+            targetPathExpr = `'/stock'`;
+          } else if (scope.kind === 'assignedRegistration') {
+            scopeClause = ` AND EXISTS (SELECT 1 FROM public.vehicle_allocations va JOIN public.registration_cases rc ON rc.order_id = va.order_id WHERE va.vehicle_id = v.id AND va.released_at IS NULL)`;
+            targetPathExpr = `'/registration'`;
+          }
           branches.push(
             `SELECT 'vehicle'::text AS type,
                     v.id,
-                    COALESCE(v.vin, v.engine_number, v.id::text)::text AS label,
+                    COALESCE(v.vin, v.internal_code, v.engine_number, v.id::text)::text AS label,
                     v.availability_status::text AS status,
-                    ('/vehicles/' || v.id::text) AS target_path
+                    ${targetPathExpr} AS target_path
              FROM public.vehicles v
-             WHERE (v.vin ILIKE $1 ESCAPE '\\' OR v.engine_number ILIKE $1 ESCAPE '\\')`
+             WHERE (v.vin ILIKE $1 ESCAPE '\\' OR v.engine_number ILIKE $1 ESCAPE '\\' OR v.internal_code ILIKE $1 ESCAPE '\\')${scopeClause}`
           );
         } else if (type === 'model') {
           assertValidScope(scope, ['all']);

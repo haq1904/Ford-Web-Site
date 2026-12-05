@@ -11,7 +11,7 @@ const MAX_PG_INT = 2147483647;
 const HEADER_OPTIONAL_TEXT_FIELDS = ['shipTo', 'documentSendTo', 'bankDetails', 'note'];
 const HEADER_MONEY_FIELDS = ['offsetAmount', 'deductAmount', 'actualPaid'];
 const ALLOWED_BODY_FIELDS = ['requestDate', 'items', ...HEADER_OPTIONAL_TEXT_FIELDS, ...HEADER_MONEY_FIELDS];
-const ALLOWED_LIST_FILTERS = ['page', 'pageSize', 'status', 'from', 'to'];
+const ALLOWED_LIST_FILTERS = ['page', 'pageSize', 'status', 'from', 'to', 'q'];
 
 function isUuid(value) {
   return typeof value === 'string' && UUID_RE.test(value);
@@ -158,7 +158,8 @@ function validateListQuery(query = {}) {
   const from = query.from !== undefined ? validateIsoDate(query.from, 'from') : undefined;
   const to = query.to !== undefined ? validateIsoDate(query.to, 'to') : undefined;
   validateDateRange(from, to);
-  return { page, pageSize, offset: (page - 1) * pageSize, status, from, to };
+  const q = query.q !== undefined ? validateText(query.q, 'q', { maxChars: 200, maxBytes: 800 }) : undefined;
+  return { page, pageSize, offset: (page - 1) * pageSize, status, from, to, q };
 }
 
 function validateItems(items) {

@@ -126,7 +126,7 @@
           <span class="pmf-search-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           </span>
-          <input type="text" id="handover-search" class="pmf-search-input" placeholder="Tìm tên khách, số VIN, mã đơn hàng, nhân viên...">
+          <input type="text" id="handover-search" class="pmf-search-input" placeholder="Tìm tên khách, SĐT, số VIN, mã đơn hàng...">
         </div>
 
         <select id="filter-handover-status" class="pmf-filter-select" aria-label="Trạng thái">
@@ -176,6 +176,9 @@
           </tbody>
         </table>
       </div>
+      <nav id="handover-pagination" aria-label="Phân trang danh sách" style="display:none;align-items:center;justify-content:flex-end;gap:.65rem;flex-wrap:wrap;padding:1rem;">
+        <span id="handover-page-info" aria-live="polite"></span><button type="button" id="handover-page-prev" class="btn btn-outline" style="min-height:44px;">&larr; Trước</button><button type="button" id="handover-page-next" class="btn btn-outline" style="min-height:44px;">Sau &rarr;</button>
+      </nav>
     </div>
   </main>
 </div>
@@ -189,6 +192,33 @@
 <script>
   (function () {
     let handoverData = [];
+    const HANDOVER_TABLE_PAGE_SIZE = 10;
+    let handoverTablePage = 1;
+    let handoverLoadSequence = 0;
+    function paginateHandoverRows(rows) {
+      const pages = Math.max(1, Math.ceil(rows.length / HANDOVER_TABLE_PAGE_SIZE));
+      handoverTablePage = Math.min(Math.max(handoverTablePage, 1), pages);
+      const nav = document.getElementById('handover-pagination');
+      const prev = document.getElementById('handover-page-prev');
+      const next = document.getElementById('handover-page-next');
+      const info = document.getElementById('handover-page-info');
+      if (nav) nav.style.display = rows.length ? 'flex' : 'none';
+      if (info) info.textContent = `Trang ${handoverTablePage} / ${pages} · Tổng ${rows.length} dòng`;
+      if (prev) prev.disabled = handoverTablePage <= 1;
+      if (next) next.disabled = handoverTablePage >= pages;
+      return rows.slice((handoverTablePage - 1) * HANDOVER_TABLE_PAGE_SIZE, handoverTablePage * HANDOVER_TABLE_PAGE_SIZE);
+    }
+    async function loadAllHandoverPages(fetcher) {
+      const first = await fetcher({page:1,pageSize:100});
+      const rows = [...(Array.isArray(first?.data) ? first.data : [])];
+      const pages = Math.max(1, Number(first?.meta?.totalPages) || 1);
+      for (let page=2; page<=pages; page++) {
+        const result = await fetcher({page,pageSize:100});
+        if (!Array.isArray(result?.data)) throw new Error('Không tải đủ dữ liệu danh sách.');
+        rows.push(...result.data);
+      }
+      return {data:rows};
+    }
     let currentSession = null;
     let isAuthenticatedMode = false;
     let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
@@ -358,7 +388,7 @@
       }
     }
 
-    async function enrichHandover(handover, order, etag, regByOrderMap) {
+    async function enrichHandover(handover, order, etag, regByOrderMap, custMap, vehMap) {
       const [readinessRes, checklistRes] = await Promise.allSettled([
         window.pmfApi.getHandoverReadiness(handover.id),
         window.pmfApi.getHandoverChecklist(handover.id),
@@ -384,6 +414,10 @@
       );
 
       const uiStatus = mapHandoverStatus(handover.status, readiness, isLocked);
+      const regCase = regByOrderMap ? (regByOrderMap.get(handover.orderId) || null) : null;
+      const cust = order && order.customerId && custMap ? custMap.get(order.customerId) : null;
+      const veh = handover.vehicleId && vehMap ? vehMap.get(handover.vehicleId) : null;
+      const resolvedVin = (regCase && regCase.vin) || (veh && (veh.vin || veh.internalCode)) || (handover.vehicleId ? handover.vehicleId.slice(0, 12).toUpperCase() : 'Chưa gắn VIN');
 
       return {
         id: handover.id,
@@ -393,9 +427,9 @@
         etag: etag || null,
         orderId: handover.orderId,
         orderNumber: order ? order.orderCode : handover.orderId.slice(0, 8),
-        vin: handover.vehicleId ? handover.vehicleId.slice(0, 12).toUpperCase() : 'Chưa gắn VIN',
-        customerName: order ? ('Đơn ' + order.orderCode) : ('Bàn giao ' + handover.id.slice(0, 8)),
-        phone: order ? (order.purchaseType === 'bank_loan' ? 'Vay ngân hàng' : 'Tiền mặt') : '—',
+        vin: resolvedVin,
+        customerName: (cust && cust.legalName) || (regCase && regCase.customerName) || (order ? ('Đơn ' + order.orderCode) : ('Bàn giao ' + handover.id.slice(0, 8))),
+        phone: (cust && cust.phone) || (regCase && regCase.customerPhone) || (order ? (order.purchaseType === 'bank_loan' ? 'Vay ngân hàng' : 'Tiền mặt') : '—'),
         vehicle: handover.note || (order && order.note) || 'Xe theo đơn hàng',
         scheduledAt: handover.handoverAt
           ? formatDateVi(handover.handoverAt, true)
@@ -407,7 +441,7 @@
         signedDocumentId: handover.signedDocumentId || null,
         inspectionConfirmedAt: handover.inspectionConfirmedAt || null,
         inspectionPhotoFileId: handover.inspectionPhotoFileId || null,
-        registrationCase: regByOrderMap ? (regByOrderMap.get(handover.orderId) || null) : null,
+        registrationCase: regCase,
         readiness,
         readinessError,
         checklist,
@@ -415,6 +449,7 @@
     }
 
     async function loadHandovers() {
+      const sequence = ++handoverLoadSequence;
       showBanner('');
       hoForbidden = false;
       hoError = null;
@@ -461,20 +496,40 @@
 
         const canFetchUsers = Boolean(window.pmfApi && typeof window.pmfApi.getUsers === 'function' && window.pmfApi.hasPermission('user.manage'));
         const usersPromise = canFetchUsers
-          ? window.pmfApi.getUsers({ pageSize: 100 })
+          ? loadAllHandoverPages(window.pmfApi.getUsers)
           : Promise.resolve(null);
+        const customersPromise = (window.pmfApi && typeof window.pmfApi.getCustomers === 'function' && caps.canReadCustomers)
+          ? loadAllHandoverPages(window.pmfApi.getCustomers).catch(() => null)
+          : Promise.resolve(null);
+        const vehiclesPromise = (window.pmfApi && caps.canViewInternalInventory && typeof window.pmfApi.getVehicles === 'function')
+          ? loadAllHandoverPages(window.pmfApi.getVehicles).catch(() => null)
+          : ((window.pmfApi && (caps.isSale || caps.canCreateOrder) && typeof window.pmfApi.getSalesStockVehicles === 'function')
+              ? loadAllHandoverPages(window.pmfApi.getSalesStockVehicles).catch(() => null)
+              : Promise.resolve(null));
 
-        const [ordersRes, usersResult, regCasesRes] = await Promise.all([
-          window.pmfApi.getOrders({ pageSize: 50 }),
+        const [ordersRes, usersResult, regCasesRes, customersRes, vehiclesRes] = await Promise.all([
+          loadAllHandoverPages(window.pmfApi.getOrders),
           usersPromise.catch(() => null),
-          caps.canReadRegistration ? window.pmfApi.getRegistrationCases({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
+          caps.canReadRegistration ? loadAllHandoverPages(window.pmfApi.getRegistrationCases).catch(() => null) : Promise.resolve(null),
+          customersPromise,
+          vehiclesPromise,
         ]);
+        if (sequence !== handoverLoadSequence) return;
         userMap.clear();
         const usersList = usersResult && Array.isArray(usersResult.data)
           ? usersResult.data
           : (Array.isArray(usersResult) ? usersResult : []);
         usersList.forEach(u => {
           if (u && u.id) userMap.set(u.id, u.fullName || u.username || ('NV #' + String(u.id).slice(0, 6)));
+        });
+
+        const custMap = new Map();
+        (Array.isArray(customersRes?.data) ? customersRes.data : []).forEach(c => {
+          if (c && c.id) custMap.set(c.id, c);
+        });
+        const vehMap = new Map();
+        (Array.isArray(vehiclesRes?.data) ? vehiclesRes.data : []).forEach(v => {
+          if (v && v.id) vehMap.set(v.id, v);
         });
 
         const regByOrderMap = new Map();
@@ -490,9 +545,16 @@
         const items = [];
         const seenHandoverIds = new Set();
 
-        const orderHandoverResults = await Promise.allSettled(
-          orders.map(o => window.pmfApi.getOrderHandover(o.id))
-        );
+        // Limit concurrent requests while retaining the ordering of all orders.
+        const orderHandoverResults = [];
+        for (let i = 0; i < orders.length; i += 8) {
+          orderHandoverResults.push(...await Promise.allSettled(
+            orders.slice(i, i + 8).map(o => window.pmfApi.getOrderHandover(o.id))
+          ));
+          if (sequence !== handoverLoadSequence) return;
+        }
+        const failedHandover = orderHandoverResults.find(result => result.status === 'rejected');
+        if (failedHandover) throw failedHandover.reason;
 
         for (let i = 0; i < orders.length; i++) {
           const order = orders[i];
@@ -500,9 +562,11 @@
           if (res.status === 'fulfilled' && res.value && res.value.data) {
             const ho = res.value.data;
             seenHandoverIds.add(ho.id);
-            items.push(await enrichHandover(ho, order, res.value.etag, regByOrderMap));
+            items.push(await enrichHandover(ho, order, res.value.etag, regByOrderMap, custMap, vehMap));
           } else if (res.status === 'fulfilled' && (!res.value || !res.value.data)) {
             const ordLocked = Boolean(['delivered', 'completed', 'cancelled', 'closed'].includes(String(order.status || '').toLowerCase()) || order.lockedAt || order.completedAt);
+            const cust = order.customerId ? custMap.get(order.customerId) : null;
+            const regCase = regByOrderMap.get(order.id) || null;
             items.push({
               id: 'ORDER-' + order.id,
               isApi: true,
@@ -510,9 +574,9 @@
               isLocked: ordLocked,
               orderId: order.id,
               orderNumber: order.orderCode,
-              vin: 'Chưa khởi tạo',
-              customerName: 'Đơn ' + order.orderCode,
-              phone: order.purchaseType === 'bank_loan' ? 'Vay ngân hàng' : 'Tiền mặt',
+              vin: (regCase && regCase.vin) || 'Chưa khởi tạo',
+              customerName: (cust && cust.legalName) || (regCase && regCase.customerName) || ('Đơn ' + order.orderCode),
+              phone: (cust && cust.phone) || (regCase && regCase.customerPhone) || (order.purchaseType === 'bank_loan' ? 'Vay ngân hàng' : 'Tiền mặt'),
               vehicle: order.note || ('Đơn hàng (' + trStatus(order.status) + ')'),
               scheduledAt: order.estimatedDeliveryDate ? formatDateVi(order.estimatedDeliveryDate, false) : 'Chưa hẹn',
               saleId: order.saleId,
@@ -538,6 +602,7 @@
           }
         }
 
+        if (sequence !== handoverLoadSequence) return;
         handoverData = items;
         const firstRealHo = handoverData.find(h => h.hasHandover);
         const pdiBtn = document.getElementById('btn-open-pdi-checklist');
@@ -548,6 +613,7 @@
         updateKpis();
         renderTable();
       } catch (err) {
+        if (sequence !== handoverLoadSequence) return;
         handoverData = [];
         if (err && Number(err.status || err.statusCode) === 403) {
           hoForbidden = true;
@@ -610,6 +676,7 @@
     function renderTable() {
       const tbody = document.getElementById('handover-table-body');
       if (!tbody) return;
+      if (!isAuthenticatedMode || hoForbidden || hoError) document.getElementById('handover-pagination').style.display = 'none';
 
       if (!isAuthenticatedMode) {
         tbody.innerHTML = `
@@ -642,23 +709,31 @@
         return;
       }
 
-      const q = (document.getElementById('handover-search').value || '').trim().toLowerCase();
+      const foldText = s => (window.pmfSmartVehicleSearch && typeof window.pmfSmartVehicleSearch.foldVietnamese === 'function')
+        ? window.pmfSmartVehicleSearch.foldVietnamese(s)
+        : String(s || '').toLowerCase();
+      const qRaw = (document.getElementById('handover-search').value || '').trim();
+      const q = foldText(qRaw);
+      const qDigits = qRaw.replace(/\D/g, '');
       const statusFilter = document.getElementById('filter-handover-status').value;
 
       const list = handoverData.filter(item => {
         if (statusFilter && item.status !== statusFilter) return false;
         if (q) {
-          const match = (item.customerName || '').toLowerCase().includes(q) ||
+          const phoneDigits = String(item.phone || '').replace(/\D/g, '');
+          const match = foldText(item.customerName || '').includes(q) ||
                         (item.phone || '').toLowerCase().includes(q) ||
-                        (item.orderNumber || '').toLowerCase().includes(q) ||
-                        (item.vin || '').toLowerCase().includes(q) ||
-                        (item.vehicle || '').toLowerCase().includes(q) ||
-                        (item.saleName || '').toLowerCase().includes(q);
+                        (qDigits && phoneDigits.includes(qDigits)) ||
+                        foldText(item.orderNumber || '').includes(q) ||
+                        foldText(item.vin || '').includes(q) ||
+                        foldText(item.vehicle || '').includes(q) ||
+                        foldText(item.saleName || '').includes(q);
           if (!match) return false;
         }
         return true;
       });
 
+      if (!list.length) paginateHandoverRows([]);
       tbody.innerHTML = '';
 
       if (list.length === 0) {
@@ -672,7 +747,7 @@
         return;
       }
 
-      list.forEach(item => {
+      paginateHandoverRows(list).forEach(item => {
         const tr = document.createElement('tr');
 
         let statusBadge = '<span class="pmf-badge badge-cho-coc">Chờ kiểm tra</span>';
@@ -950,18 +1025,22 @@
       });
     }
 
+    document.getElementById('handover-page-prev')?.addEventListener('click', () => { if (handoverTablePage > 1) { handoverTablePage--; renderTable(); } });
+    document.getElementById('handover-page-next')?.addEventListener('click', () => { handoverTablePage++; renderTable(); });
+
     document.addEventListener('DOMContentLoaded', function () {
       loadHandovers();
 
       const searchInput = document.getElementById('handover-search');
-      if (searchInput) searchInput.addEventListener('input', renderTable);
+      if (searchInput) searchInput.addEventListener('input', () => { handoverTablePage = 1; renderTable(); });
 
       const statusSelect = document.getElementById('filter-handover-status');
-      if (statusSelect) statusSelect.addEventListener('change', renderTable);
+      if (statusSelect) statusSelect.addEventListener('change', () => { handoverTablePage = 1; renderTable(); });
 
       const refreshBtn = document.getElementById('btn-refresh-handover');
       if (refreshBtn) {
         refreshBtn.addEventListener('click', function () {
+          handoverTablePage = 1;
           if (searchInput) searchInput.value = '';
           if (statusSelect) statusSelect.value = '';
           loadHandovers();

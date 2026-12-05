@@ -26,7 +26,7 @@ function createAccountStore(db) {
   return {
     async listUsers(p) {
       const params = [p.query || null, p.isActive ?? null, p.role || null];
-      const where = `WHERE ($1::text IS NULL OR position(lower($1) in lower(u.username)) > 0 OR position(lower($1) in lower(u.full_name)) > 0)
+      const where = `WHERE ($1::text IS NULL OR position(lower($1) in lower(u.username)) > 0 OR position(lower($1) in lower(u.full_name)) > 0 OR position(lower($1) in lower(COALESCE(u.email, ''))) > 0 OR position(lower($1) in lower(COALESCE(u.phone, ''))) > 0 OR position(lower($1) in lower(u.id::text)) > 0)
         AND ($2::boolean IS NULL OR u.is_active = $2)
         AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM public.user_roles ur JOIN public.roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND r.code = $3))`;
       const sorting = { createdAt: 'u.created_at ASC', '-createdAt': 'u.created_at DESC', username: 'u.username ASC', '-username': 'u.username DESC', fullName: 'u.full_name ASC', '-fullName': 'u.full_name DESC' };

@@ -310,6 +310,7 @@
     let currentCustomer = null;
     let currentCustomerEtag = null;
     let listError = null;
+    let custLoadSequence = 0;
     let totalCustomersMeta = 0;
     let currentPage = 1;
     let totalPagesMeta = 1;
@@ -450,11 +451,12 @@
     }
 
     async function loadCustomers() {
+      const seq = ++custLoadSequence;
       listError = null;
       const qVal = (searchInput?.value || '').trim();
       const typeVal = typeFilter?.value || '';
       const careVal = statusFilter?.value || '';
-      const query = { page: currentPage, pageSize: 20 };
+      const query = { page: currentPage, pageSize: 10 };
       if (qVal) query.q = qVal;
       if (typeVal === 'INDIVIDUAL') query.customerType = 'individual';
       if (typeVal === 'COMPANY') query.customerType = 'company';
@@ -462,15 +464,18 @@
 
       try {
         const res = await window.pmfApi.getCustomers(query);
+        if (seq !== custLoadSequence) return;
         const rows = res?.data || [];
         totalCustomersMeta = res?.meta?.total ?? rows.length;
         totalPagesMeta = Math.max(1, Number(res?.meta?.totalPages || 1));
-        if (currentPage > totalPagesMeta) {
+        if (currentPage > totalPagesMeta && totalPagesMeta >= 1) {
           currentPage = totalPagesMeta;
+          return loadCustomers();
         }
         customers = rows.map(mapApiCustomer);
         rowEtags.clear();
       } catch (err) {
+        if (seq !== custLoadSequence) return;
         customers = [];
         totalCustomersMeta = 0;
         totalPagesMeta = 1;
@@ -530,6 +535,11 @@
         canCreateOrder = Boolean(currentCaps.canCreateOrder);
         canCheckDeal = Boolean(currentCaps.canCheckDeal);
 
+        if (searchInput) {
+          searchInput.placeholder = (currentCaps.canViewSensitiveCustomer || currentCaps.isSale)
+            ? 'Tìm theo tên, SĐT, CCCD, MST...'
+            : 'Tìm theo tên, SĐT...';
+        }
         if (checkDealBtn) checkDealBtn.style.display = canCheckDeal ? 'inline-flex' : 'none';
         if (openCreateBtn) openCreateBtn.style.display = canWriteCustomers ? 'inline-flex' : 'none';
         if (createOrderFooterBtn) createOrderFooterBtn.style.display = canCreateOrder ? 'inline-flex' : 'none';

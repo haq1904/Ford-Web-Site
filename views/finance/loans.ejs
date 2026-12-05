@@ -217,6 +217,11 @@
           </tbody>
         </table>
       </div>
+      <nav id="loans-pagination" aria-label="Phân trang hồ sơ vay" hidden style="display:none;align-items:center;justify-content:flex-end;gap:.75rem;flex-wrap:wrap;padding:1rem;">
+        <button type="button" class="btn btn-outline" id="loans-prev-page" style="min-height:44px;">Trước</button>
+        <span id="loans-page-info" aria-live="polite"></span>
+        <button type="button" class="btn btn-outline" id="loans-next-page" style="min-height:44px;">Sau</button>
+      </nav>
     </div>
   </main>
 </div>
@@ -230,6 +235,8 @@
 <script>
   (function () {
     let loansData = [];
+    let loansPage = 1;
+    let loansTotalPages = 1;
     let isAuthenticated = false;
     let currentSession = null;
     let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
@@ -477,8 +484,8 @@
       try {
         const [orders, custRes, varRes, disbPayments] = await Promise.all([
           fetchAllPages(window.pmfApi.getOrders, {}),
-          caps.canReadCustomers ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
-          window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null),
+          caps.canReadCustomers ? fetchAllPages(window.pmfApi.getCustomers, {}).then(data => ({ data })).catch(() => null) : Promise.resolve(null),
+          fetchAllPages(window.pmfApi.getVehicleVariants, {}).then(data => ({ data })).catch(() => null),
           caps.canReadPayments ? fetchAllPages(window.pmfApi.getPaymentRequests, { paymentType: 'bank_disbursement' }).catch(() => []) : Promise.resolve([])
         ]);
         if (custRes && Array.isArray(custRes.data)) custRes.data.forEach(c => customerMap.set(c.id, c));
@@ -523,6 +530,9 @@
     function renderLoansTable() {
       const tbody = document.getElementById('loans-table-body');
       if (!tbody) return;
+      const pager = document.getElementById('loans-pagination');
+      pager.hidden = true;
+      pager.style.display = 'none';
 
       if (sessionErrorMessage) {
         tbody.innerHTML = `
@@ -591,6 +601,14 @@
         return true;
       });
 
+      loansTotalPages = Math.max(1, Math.ceil(list.length / 10));
+      loansPage = Math.min(Math.max(1, loansPage), loansTotalPages);
+      pager.hidden = false;
+      pager.style.display = 'flex';
+      document.getElementById('loans-prev-page').disabled = loansPage <= 1;
+      document.getElementById('loans-next-page').disabled = loansPage >= loansTotalPages;
+      document.getElementById('loans-page-info').textContent = list.length ? `Trang ${loansPage} / ${loansTotalPages} • ${list.length} hồ sơ` : 'Không có hồ sơ';
+
       tbody.innerHTML = '';
 
       if (list.length === 0) {
@@ -604,7 +622,7 @@
         return;
       }
 
-      list.forEach(item => {
+      list.slice((loansPage - 1) * 10, loansPage * 10).forEach(item => {
         const tr = document.createElement('tr');
         const statusLabel = trLoanStatus(item.status);
         let statusBadge = `<span class="pmf-badge badge-cho-coc">${escapeHtml(statusLabel)}</span>`;
@@ -950,13 +968,16 @@
       await loadLoans();
 
       const searchInput = document.getElementById('loan-search');
-      if (searchInput) searchInput.addEventListener('input', renderLoansTable);
+      if (searchInput) searchInput.addEventListener('input', () => { loansPage = 1; renderLoansTable(); });
 
       const bankSelect = document.getElementById('filter-bank');
-      if (bankSelect) bankSelect.addEventListener('change', renderLoansTable);
+      if (bankSelect) bankSelect.addEventListener('change', () => { loansPage = 1; renderLoansTable(); });
 
       const statusSelect = document.getElementById('filter-loan-status');
-      if (statusSelect) statusSelect.addEventListener('change', renderLoansTable);
+      if (statusSelect) statusSelect.addEventListener('change', () => { loansPage = 1; renderLoansTable(); });
+
+      document.getElementById('loans-prev-page')?.addEventListener('click', () => { if (loansPage > 1) { loansPage--; renderLoansTable(); } });
+      document.getElementById('loans-next-page')?.addEventListener('click', () => { if (loansPage < loansTotalPages) { loansPage++; renderLoansTable(); } });
 
       const refreshBtn = document.getElementById('btn-refresh-loans');
       if (refreshBtn) {
@@ -964,6 +985,7 @@
           if (searchInput) searchInput.value = '';
           if (bankSelect) bankSelect.value = '';
           if (statusSelect) statusSelect.value = '';
+          loansPage = 1;
           await loadLoans();
         });
       }

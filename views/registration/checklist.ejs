@@ -263,7 +263,7 @@
     let isAuthenticatedMode = false;
     let caps = window.pmfApi ? window.pmfApi.getCapabilities(null) : {};
     let apiCases = [];
-    let casesMeta = { page: 1, pageSize: 20, total: 0, totalPages: 1 };
+    let casesMeta = { page: 1, pageSize: 10, total: 0, totalPages: 1 };
     let currentStatusFilter = '';
     let activeCaseId = null;
     let activeCaseData = null;
@@ -841,7 +841,7 @@
     }
 
     async function loadCasesPage(page, preferredCaseId, preferredOrderId) {
-      const query = { page: page || 1, pageSize: casesMeta.pageSize || 20 };
+      const query = { page: page || 1, pageSize: casesMeta.pageSize || 10 };
       if (currentStatusFilter) query.status = currentStatusFilter;
 
       const casesRes = await window.pmfApi.getRegistrationCases(query);

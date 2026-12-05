@@ -1,4 +1,6 @@
-const HEADER_COLUMNS = [
+const { foldSearchText, foldVietnameseSql } = require('../../shared/search-helpers');
+
+const HEADER_COLUMN_LIST = [
   'id',
   'created_at',
   'updated_at',
@@ -15,7 +17,13 @@ const HEADER_COLUMNS = [
   'exported_at',
   'note',
   'version',
-].join(', ');
+];
+
+const HEADER_COLUMNS = HEADER_COLUMN_LIST.join(', ');
+
+const QUALIFIED_HEADER_COLUMNS = HEADER_COLUMN_LIST.map(col =>
+  col.startsWith('to_char(') ? "to_char(r.request_date, 'YYYY-MM-DD') AS request_date" : `r.${col}`
+).join(', ');
 
 const ITEM_COLUMNS = [
   'id',
@@ -91,28 +99,43 @@ function createFordOrderStore(db) {
       const values = [];
       if (filters.status !== undefined) {
         values.push(filters.status);
-        conditions.push(`status = $${values.length}`);
+        conditions.push(`r.status = $${values.length}`);
       }
       if (filters.from !== undefined) {
         values.push(filters.from);
-        conditions.push(`request_date >= $${values.length}::date`);
+        conditions.push(`r.request_date >= $${values.length}::date`);
       }
       if (filters.to !== undefined) {
         values.push(filters.to);
-        conditions.push(`request_date <= $${values.length}::date`);
+        conditions.push(`r.request_date <= $${values.length}::date`);
+      }
+      if (filters.q !== undefined) {
+        const cleanQ = String(filters.q).trim();
+        values.push(cleanQ);
+        const qIdx = values.length;
+        const foldedQ = foldSearchText(cleanQ);
+        let foldedExpr = `lower($${qIdx})`;
+        if (foldedQ && foldedQ !== cleanQ.toLowerCase()) {
+          values.push(foldedQ);
+          foldedExpr = `$${values.length}`;
+        }
+        conditions.push(`(position(lower($${qIdx}) in lower(coalesce(r.request_number,''))) > 0 OR position(lower($${qIdx}) in lower(coalesce(r.note,''))) > 0 OR position(${foldedExpr} in ${foldVietnameseSql('r.note')}) > 0 OR position(lower($${qIdx}) in lower(coalesce(r.created_by::text,''))) > 0 OR position(lower($${qIdx}) in lower(coalesce(u.username,''))) > 0 OR position(${foldedExpr} in ${foldVietnameseSql('u.full_name')}) > 0 OR EXISTS (SELECT 1 FROM public.ford_order_request_items i WHERE i.request_id=r.id AND (position(lower($${qIdx}) in lower(concat_ws(' ', i.model_code_snapshot, i.model_description_snapshot, i.color_code_snapshot, i.color_description_snapshot))) > 0 OR position(${foldedExpr} in ${foldVietnameseSql("concat_ws(' ', i.model_code_snapshot, i.model_description_snapshot, i.color_code_snapshot, i.color_description_snapshot)")}) > 0)))`);
       }
       const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
       const pageSize = filters.pageSize ?? 20;
       const offset = filters.offset ?? ((filters.page ? filters.page - 1 : 0) * pageSize);
 
       const countResult = await runner.query(
-        `SELECT count(*)::int AS total FROM public.ford_order_requests${where}`,
+        `SELECT count(*)::int AS total
+         FROM public.ford_order_requests r
+         LEFT JOIN public.users u ON u.id = r.created_by${where}`,
         values
       );
       const dataResult = await runner.query(
-        `SELECT ${HEADER_COLUMNS}
-         FROM public.ford_order_requests${where}
-         ORDER BY request_date DESC, created_at DESC, id DESC
+        `SELECT ${QUALIFIED_HEADER_COLUMNS}
+         FROM public.ford_order_requests r
+         LEFT JOIN public.users u ON u.id = r.created_by${where}
+         ORDER BY r.request_date DESC, r.created_at DESC, r.id DESC
          LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
         [...values, pageSize, offset]
       );

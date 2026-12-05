@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { ApiError, invalid } = require('../../shared/errors');
 const { STOCK_SOURCE, NON_SELLABLE_AVAILABILITY_STATUSES, NON_HELD_AVAILABILITY_STATUSES, saleAvailableSql } = require('./stock-rules');
+const { escapeLike, foldSearchText, foldVietnameseSql } = require('../../shared/search-helpers');
 
 const columns = {
   vehicles: { variantId:'variant_id', colorId:'color_id', internalCode:'internal_code', vin:'vin', engineNumber:'engine_number', modelYear:'model_year', sourceStatus:'source_status', availabilityStatus:'availability_status', estimatedArrivalDate:'estimated_arrival_date', actualArrivalDate:'actual_arrival_date', location:'location', note:'note' },
@@ -73,7 +74,13 @@ function createVehicleStore(db, audit) {
         `v.vin IS NOT NULL AND btrim(v.vin) <> ''`,
         `EXISTS (SELECT 1 FROM public.variant_colors vc JOIN public.vehicle_variants vv ON vv.id=vc.variant_id JOIN public.vehicle_models vm ON vm.id=vv.model_id JOIN public.colors c ON c.id=vc.color_id WHERE vc.variant_id=v.variant_id AND vc.color_id=v.color_id AND vc.catalog_status IN ('active','discontinued') AND vv.catalog_status IN ('active','discontinued') AND vm.catalog_status IN ('active','discontinued') AND c.is_active)`,
       ];
-      for (const [key, col] of [['variantId', 'v.variant_id'], ['colorId', 'v.color_id'], ['internalCode', 'v.internal_code'], ['vin', 'v.vin']]) {
+      for (const [key, col] of [['variantId', 'v.variant_id'], ['colorId', 'v.color_id']]) {
+        if (params[key] !== undefined) {
+          values.push(params[key]);
+          where.push(`${col}=$${values.length}`);
+        }
+      }
+      for (const [key, col] of [['internalCode', 'v.internal_code'], ['vin', 'v.vin']]) {
         if (params[key] !== undefined) {
           values.push(params[key]);
           where.push(`${col}=$${values.length}`);
@@ -98,12 +105,54 @@ function createVehicleStore(db, audit) {
       const t = table(resource);
       const values = [];
       const where = [];
-      const mapping = { variantId:'variant_id', colorId:'color_id', internalCode:'internal_code', vin:'vin', availabilityStatus:'availability_status', sourceStatus:'source_status' };
+      const mapping = { variantId:'variant_id', colorId:'color_id', availabilityStatus:'availability_status', sourceStatus:'source_status' };
       for (const [key, column] of Object.entries(mapping)) {
         if (params[key] !== undefined) {
           values.push(params[key]);
           where.push(`v.${column}=$${values.length}`);
         }
+      }
+      for (const [key, column] of [['internalCode', 'internal_code'], ['vin', 'vin']]) {
+        if (params[key] !== undefined) {
+          values.push(params[key]);
+          where.push(`v.${column}=$${values.length}`);
+        }
+      }
+      if (resource === 'vehicles' && typeof params.q === 'string' && params.q.trim()) {
+        const q = params.q.trim();
+        const escapedPat = `%${escapeLike(q)}%`;
+        values.push(escapedPat);
+        const rawIdx = values.length;
+        const foldedQ = foldSearchText(q);
+        const foldedPat = `%${escapeLike(foldedQ)}%`;
+        let foldedIdx = rawIdx;
+        if (foldedPat !== escapedPat) {
+          values.push(foldedPat);
+          foldedIdx = values.length;
+        }
+        where.push(`(
+          v.vin ILIKE $${rawIdx} ESCAPE '\\'
+          OR v.internal_code ILIKE $${rawIdx} ESCAPE '\\'
+          OR v.engine_number ILIKE $${rawIdx} ESCAPE '\\'
+          OR ${foldVietnameseSql('v.location')} LIKE $${foldedIdx} ESCAPE '\\'
+          OR EXISTS (
+            SELECT 1 FROM public.vehicle_variants _vv
+            JOIN public.vehicle_models _vm ON _vm.id = _vv.model_id
+            WHERE _vv.id = v.variant_id AND (
+              ${foldVietnameseSql('_vm.name')} LIKE $${foldedIdx} ESCAPE '\\'
+              OR _vm.code ILIKE $${rawIdx} ESCAPE '\\'
+              OR ${foldVietnameseSql('_vv.name')} LIKE $${foldedIdx} ESCAPE '\\'
+              OR _vv.model_code ILIKE $${rawIdx} ESCAPE '\\'
+            )
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.colors _c
+            WHERE _c.id = v.color_id AND (
+              ${foldVietnameseSql('_c.name')} LIKE $${foldedIdx} ESCAPE '\\'
+              OR _c.code ILIKE $${rawIdx} ESCAPE '\\'
+            )
+          )
+        )`);
       }
       if (resource === 'vehicles' && params.modelId !== undefined) {
         values.push(params.modelId);

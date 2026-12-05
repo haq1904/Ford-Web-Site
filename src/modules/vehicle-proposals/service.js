@@ -84,11 +84,17 @@ function createProposalService({db,store,authorize,executeIdempotent,recordEvent
   return {
     async list(actor,query={}){
       await allowed(actor,'queue');
-      if(!query||typeof query!=='object'||Array.isArray(query)||Object.keys(query).some(k=>!['status','page','pageSize'].includes(k)))throw invalid(null,'Bo loc khong hop le.');
+      if(!query||typeof query!=='object'||Array.isArray(query)||Object.keys(query).some(k=>!['status','page','pageSize','q'].includes(k)))throw invalid(null,'Bo loc khong hop le.');
       if(query.status!==undefined&&!['pending','exception_pending','approved','rejected','cancelled'].includes(query.status))throw invalid('status','Trang thai de xuat khong hop le.');
+      let cleanQ=null;
+      if(query.q!==undefined){
+        if(typeof query.q!=='string'||query.q.includes('\0'))throw invalid('q','Tu khoa khong hop le.');
+        cleanQ=query.q.trim();
+        if(!cleanQ||[...cleanQ].length>200)throw invalid('q','Tu khoa khong hop le.');
+      }
       const page=parsePage(query.page,1,1000000);
       const pageSize=parsePage(query.pageSize,20,100);
-      const result=await store.list({status:query.status??null,limit:pageSize,offset:(page-1)*pageSize});
+      const result=await store.list({status:query.status??null,...(cleanQ!==null?{q:cleanQ}:{}),limit:pageSize,offset:(page-1)*pageSize});
       return {data:result.rows.map(listDto),meta:{page,pageSize,total:result.total,totalPages:Math.ceil(result.total/pageSize)}};
     },
     async proposeForLockedVehicle(client,{vehicleId,actor=null}){

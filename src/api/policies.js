@@ -711,6 +711,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
           // the generic file API create a guessed or unowned avatar object.
           if (accessScope === 'profile-avatar') return false;
           const ctx = await ctxLoader.forActor(actor);
+          if (accessScope === 'vehicle-image') return hasAnyRole(ctx, ['admin']);
           return hasAnyRole(ctx, ['admin', 'sale', 'accountant', 'manager', 'registration']);
         },
         canRead: async (actor, row) => {
@@ -792,10 +793,15 @@ function createPolicies({ db, authStore, overrides = {} }) {
           return { order: 'all', customer: 'all', vehicle: 'all', model: 'all' };
         }
         if (ctx.roleSet.has('registration')) {
-          return { order: false, customer: false, vehicle: 'all', model: 'all' };
+          return { order: false, customer: false, vehicle: { kind: 'assignedRegistration', userId: ctx.userId }, model: 'all' };
         }
         if (ctx.roleSet.has('sale')) {
-          return { order: 'sale', customer: { kind: 'createdBy', userId: ctx.userId }, vehicle: 'all', model: 'all' };
+          return {
+            order: 'sale',
+            customer: { kind: 'createdBy', userId: ctx.userId },
+            vehicle: { kind: 'saleAvailable', userId: ctx.userId },
+            model: 'all',
+          };
         }
         throw forbidden();
       },
