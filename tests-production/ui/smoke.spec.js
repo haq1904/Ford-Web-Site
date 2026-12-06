@@ -1,7 +1,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
-const { baseUrl, credentials, fixtureId, login, taggedFixture, openOrder } = require('./helpers');
+const { baseUrl, credentials, fixtureId, login, taggedFixture, openOrder, openSalesStockVehicle } = require('./helpers');
 
 // Disable automatic traces/screenshots/videos: authenticated pages may contain
 // customer data or session secrets. Collect sanitized evidence separately.
@@ -28,11 +28,7 @@ test('V-01: Sale tìm và đọc xe test bằng mã nội bộ', async ({ browse
   try {
     const vehicle = await taggedFixture(page, 'vehicles', id);
     expect(vehicle.internalCode, 'Fixture needs an existing internal code').toBeTruthy();
-    await page.goto(`${baseUrl()}/vehicles`, { waitUntil: 'domcontentloaded' });
-    const filter = page.locator('#vin-filter-internal-code');
-    await expect(filter).toBeVisible();
-    await filter.fill(vehicle.internalCode);
-    await filter.press('Enter');
+    await openSalesStockVehicle(page, vehicle);
     await expect(page.getByText(vehicle.internalCode, { exact: true }).first()).toBeVisible({ timeout: 30000 });
   } finally { await context.close(); }
 });

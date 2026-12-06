@@ -370,7 +370,10 @@ function createApp({ config, store, db, apiRouter }) {
   }
 
   // Page routes (Frontend - Phú Mỹ Ford 20+ Pages & Print Views)
-  app.get('/', requirePasswordChanged, (_req, res) => res.render('index', { title: 'Bàn Làm Việc - Phú Mỹ Ford' }));
+  app.get('/', requirePasswordChanged, (_req, res) => {
+    if (!res.locals.ssrAuth?.authenticated) return res.redirect('/login');
+    return res.render('index', { title: 'Bàn Làm Việc - Phú Mỹ Ford' });
+  });
   app.get('/login', (_req, res) => res.render('login', { title: 'Đăng Nhập - Phú Mỹ Ford' }));
   app.get('/change-password', (_req, res) => res.render('change-password', { title: 'Đổi Mật Khẩu - Phú Mỹ Ford' }));
 

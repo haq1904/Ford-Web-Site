@@ -1,7 +1,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
-const { baseUrl, credentials, fixtureId, testTag, login, taggedFixture, openOrder } = require('./helpers');
+const { baseUrl, credentials, fixtureId, testTag, login, taggedFixture, openOrder, openSalesStockVehicle } = require('./helpers');
 
 // Trace is opt-in: it may contain private data or authentication material.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
@@ -40,10 +40,8 @@ test('H-01: Sale giữ xe 30 phút, Sale khác không giữ cùng xe', async ({b
     const vehicle=await taggedFixture(a.page,'vehicles',id);
     expect(vehicle.internalCode).toBeTruthy();
     expect(vehicle.availabilityStatus).toBe('available');
-    await a.page.goto(`${baseUrl()}/vehicles`,{waitUntil:'domcontentloaded'});
-    await a.page.locator('#vin-filter-internal-code').fill(vehicle.internalCode);
-    await a.page.locator('#vin-filter-internal-code').press('Enter');
-    const button=a.page.locator(`.btn-create-hold-row[data-id="${id}"]`);
+    await openSalesStockVehicle(a.page,vehicle);
+    const button=a.page.locator(`.sales-hold[data-id="${id}"]`);
     await expect(button).toBeVisible({timeout:30000});
     const wait=a.page.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/vehicles/${id}/holds`&&r.request().method()==='POST',{timeout:30000});
     const nav=a.page.waitForURL(url=>url.pathname==='/orders/create'&&Boolean(url.searchParams.get('holdId')),{timeout:30000});
@@ -58,11 +56,8 @@ test('H-01: Sale giữ xe 30 phút, Sale khác không giữ cùng xe', async ({b
     expect(hold.vehicleId).toBe(id);
     expect(new Date(hold.expiresAt).getTime()-new Date(hold.startedAt).getTime()).toBe(30*60*1000);
     // Another Sale's UI may hide the action or expose it but receive a conflict.
-    await b.page.goto(`${baseUrl()}/vehicles`,{waitUntil:'domcontentloaded'});
-    await b.page.locator('#vin-filter-internal-code').fill(vehicle.internalCode);
-    await b.page.locator('#vin-filter-internal-code').press('Enter');
-    await expect(b.page.getByText(vehicle.internalCode,{exact:true}).first()).toBeVisible({timeout:30000});
-    const other=b.page.locator(`.btn-create-hold-row[data-id="${id}"]`);
+    await openSalesStockVehicle(b.page,vehicle);
+    const other=b.page.locator(`.sales-hold[data-id="${id}"]`);
     if (await other.count()) {
       const second=b.page.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1/vehicles/${id}/holds`&&r.request().method()==='POST',{timeout:30000});
       await other.click();

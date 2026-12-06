@@ -1050,9 +1050,18 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
     let order1Id;
 
     await t.test('Flow 1: Auth -> FE Pages -> Dashboard -> Notifications', async () => {
+      const guestHome = await fetch(`${baseUrl}/`, { redirect: 'manual' });
+      assert.equal(guestHome.status, 302);
+      assert.equal(guestHome.headers.get('location'), '/login');
+      const loginPage = await fetch(`${baseUrl}/login`);
+      const loginHtml = await loginPage.text();
+      assert.doesNotMatch(loginHtml, /ford-demo-chip|Tài khoản thử nghiệm nhanh|Tạo tài khoản/);
+
       sale = await loginAs('sale');
       assert.equal(sale.data.user.username, 'sale');
       assert.ok(sale.data.roles.includes('sale'));
+      const signedInHome = await fetch(`${baseUrl}/`, { headers: { Cookie: sale.cookie }, redirect: 'manual' });
+      assert.equal(signedInHome.status, 200);
 
       const fePages = ['/', '/orders', '/vehicles', '/customers', '/finance/receipts', '/ford-orders', '/admin/users'];
       for (const pagePath of fePages) {

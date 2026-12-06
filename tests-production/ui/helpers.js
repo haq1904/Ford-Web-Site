@@ -109,4 +109,19 @@ async function openOrder(page, orderId) {
   await expect(page.locator('#approvals-section-body .pmf-step-tracker')).toBeVisible({ timeout: 30000 });
 }
 
-module.exports = { baseUrl, credentials, fixtureId, testTag, login, taggedFixture, openOrder };
+async function openSalesStockVehicle(page, vehicle) {
+  const response = await page.request.get(`${baseUrl()}/api/v1/vehicle-variants/${encodeURIComponent(vehicle.variantId)}`);
+  expect(response.status(), 'Vehicle variant must be readable').toBe(200);
+  const variant = (await response.json()).data;
+  expect(variant.modelId, 'Vehicle variant must identify its model').toBeTruthy();
+  await page.goto(`${baseUrl()}/stock`, { waitUntil: 'domcontentloaded' });
+  const model = page.locator(`.sales-model-tile[data-line-id="${variant.modelId}"]`);
+  await expect(model).toBeVisible({ timeout: 30000 });
+  await model.click();
+  const filter = page.locator('#sales-code-filter');
+  await expect(filter).toBeVisible();
+  await filter.fill(vehicle.internalCode);
+  await page.locator('#sales-filter-apply').click();
+}
+
+module.exports = { baseUrl, credentials, fixtureId, testTag, login, taggedFixture, openOrder, openSalesStockVehicle };
