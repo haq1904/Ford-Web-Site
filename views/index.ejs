@@ -610,14 +610,14 @@
         cards.push({
           title: 'Xe Đã Bàn Giao',
           value: String(dash.stock.delivered ?? 0),
-          sub: dash.stock.asOf ? `Cập nhật: ${new Date(dash.stock.asOf).toLocaleString('vi-VN')}` : 'Số liệu hệ thống',
+          sub: dash.stock.asOf ? `Toàn đại lý · Cập nhật: ${new Date(dash.stock.asOf).toLocaleString('vi-VN')}` : 'Toàn đại lý',
           icon: 'check-circle'
         });
       }
 
       if (dash && Array.isArray(dash.ordersByStatus)) {
         const totalOrders = dash.ordersByStatus.reduce((sum, item) => sum + Number(item.count || 0), 0);
-        const breakdown = dash.ordersByStatus.slice(0, 3).map(item => `${translateStatusVi(item.status)}: ${item.count}`).join(' · ');
+        const breakdown = dash.ordersByStatus.map(item => `${translateStatusVi(item.status)}: ${item.count}`).join(' · ');
         cards.push({
           title: 'Đơn Hàng Theo Trạng Thái',
           value: String(totalOrders),

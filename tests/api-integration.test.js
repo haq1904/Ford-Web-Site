@@ -217,7 +217,7 @@ test('accountRouter isolation, user.manage separation, and memoized auth', async
   resetSessionCalls();
   const dash = await request(app, 'GET', '/api/v1/dashboard', undefined, { cookie: saleSession.cookie });
   assert.equal(dash.status, 200);
-  assert.equal(dash.body.data.stock.available, null);
+  assert.equal(dash.body.data.stock.available, 0);
   assert.equal(getSessionCalls(), 1);
 
   const notif = await request(app, 'GET', '/api/v1/notifications', undefined, { cookie: saleSession.cookie });

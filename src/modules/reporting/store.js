@@ -84,8 +84,11 @@ function createReportingStore(db) {
       const runner = resolveClient(client, db);
       const res = await runner.query(
         `SELECT COUNT(*)::int AS delivered
-         FROM public.vehicles
-         WHERE availability_status = 'delivered'`
+         FROM public.sales_orders o
+         WHERE o.completed_at IS NOT NULL
+           AND o.cancelled_at IS NULL
+           AND o.deleted_at IS NULL
+           AND EXISTS (SELECT 1 FROM public.handovers h WHERE h.order_id = o.id AND h.status = 'delivered')`
       );
       return {
         delivered: Number(res.rows[0]?.delivered ?? 0),

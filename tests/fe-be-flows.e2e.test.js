@@ -768,7 +768,7 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 10. reporting
-    if (/^SELECT COUNT\(\*\)::int AS delivered FROM public\.vehicles WHERE availability_status = 'delivered'$/i.test(sql)) {
+    if (/^SELECT COUNT\(\*\)::int AS delivered FROM public\.sales_orders o WHERE o\.completed_at IS NOT NULL/i.test(sql)) {
       const delivered = state.vehicles.filter(v => v.availability_status === 'delivered').length;
       return { rows: [{ delivered }], rowCount: 1 };
     }
@@ -989,7 +989,9 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
     COOKIE_SECURE: 'false',
   });
 
-  const apiRouter = createApiRouter({ db, authStore, config });
+  const apiRouter = createApiRouter({ db, authStore, config, overrides: {
+    stockCalculator: async () => ({ available: 10, incoming: 2, held: 1, delivered: 0, asOf: new Date().toISOString() }),
+  } });
   const app = createApp({ config, store: authStore, db, apiRouter });
 
   const server = app.listen(0, '127.0.0.1');
@@ -1073,7 +1075,7 @@ test('E2E FE + BE full flows over real HTTP without remote Supabase', async (t) 
 
       const dashRes = await apiFetch(sale, 'GET', '/api/v1/dashboard');
       assert.equal(dashRes.status, 200);
-      assert.equal(dashRes.body.data.stock.available, null);
+      assert.equal(dashRes.body.data.stock.available, 10);
 
       const notifRes = await apiFetch(sale, 'GET', '/api/v1/notifications');
       assert.equal(notifRes.status, 200);

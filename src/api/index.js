@@ -299,9 +299,9 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     onVehicleCreated: autoProposeVehicle,
     onInventoryChanged,
   });
-  const vehiclesRouter = createVehiclesRouter({
-    service: createVehicleService({
-      store: createVehicleStore(db, adapters.recordAudit),
+  const vehicleStore = createVehicleStore(db, adapters.recordAudit);
+  const vehicleService = createVehicleService({
+      store: vehicleStore,
       policy: policies.vehicles,
       exportImportTemplate: overrides.vehicleImportTemplate || buildImportTemplateXlsx,
       exportStockXlsx: overrides.stockExportXlsx || require('../modules/vehicles/stock-xlsx').buildStockXlsx,
@@ -309,7 +309,9 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       onVehicleCreated: autoProposeVehicle,
       executeIdempotent: adapters.executeIdempotent,
       onInventoryChanged,
-    }),
+    });
+  const vehiclesRouter = createVehiclesRouter({
+    service: vehicleService,
     authenticate,
     verifyCsrf,
   });
@@ -524,12 +526,25 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
 
   // 17. Reporting, Dashboard & Search
+  const reportingStore = createReportingStore(db);
   const reportingRouter = createReportingRouter({
     service: createReportingService({
       db,
-      store: createReportingStore(db),
+      store: reportingStore,
       policy: policies.reporting,
-      stockCalculator: overrides.stockCalculator || null,
+      stockCalculator: overrides.stockCalculator || (async (_client, { actor }) => {
+        const [stock, delivered] = await Promise.all([
+          vehicleStore.stockSummary({}),
+          reportingStore.stockSummary(db),
+        ]);
+        return {
+          available: stock.available,
+          incoming: stock.incoming,
+          held: stock.held,
+          delivered: delivered.delivered,
+          asOf: delivered.asOf,
+        };
+      }),
       computeCommission: overrides.computeCommission || null,
       exportXlsx: overrides.reportExportXlsx || require('../modules/reporting/sales-export-xlsx').buildSalesReportXlsx,
     }),

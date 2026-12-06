@@ -90,7 +90,7 @@ test(
 
       // stockSummary & stockByStatus
       const afterStock = await store.stockSummary(client);
-      assert.equal(afterStock.delivered, baselineStock.delivered + 2);
+      assert.equal(afterStock.delivered, baselineStock.delivered);
       assert.ok(!Number.isNaN(Date.parse(afterStock.asOf)));
 
       const afterByStatus = await store.stockByStatus(client);
@@ -273,6 +273,7 @@ test(
          VALUES ($1, $2, $3, 'delivered', '2026-02-15T23:30:00+07:00')`,
         [reportOrder, reportSaleUser, deliveredVehicle2]
       );
+      assert.equal((await store.stockSummary(client)).delivered, baselineStock.delivered + 1);
       await client.query(
         `INSERT INTO public.vehicle_allocations (order_id, vehicle_id, status, allocated_by, allocated_at, released_at, release_reason)
          VALUES
