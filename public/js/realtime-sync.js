@@ -137,7 +137,8 @@
 
     if (typeof zone.isDirty === 'function' && zone.isDirty(reasonEvent)) {
       zone.hasDeferredConflict = true;
-      if (typeof zone.onConflict === 'function') {
+      if (!reasonEvent?.isResync && !zone.conflictNotified && typeof zone.onConflict === 'function') {
+        zone.conflictNotified = true;
         try { zone.onConflict(reasonEvent); } catch (_err) {}
       }
       return;
@@ -156,6 +157,8 @@
 
     try {
       await zone.refresh(reasonEvent, { seq });
+      zone.hasDeferredConflict = false;
+      zone.conflictNotified = false;
       if (seq === zone.seq && typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(() => restoreSnapshot(snap));
       } else if (seq === zone.seq) {
@@ -208,6 +211,7 @@
       lastEvent: null,
       seq: 0,
       hasDeferredConflict: false,
+      conflictNotified: false,
     });
     startFallbackPollingIfNeeded();
     return () => unregister(zoneId);

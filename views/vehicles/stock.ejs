@@ -806,6 +806,7 @@
       modal.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
       document.getElementById('btn-open-dealer-import')?.focus();
+      window.pmfRealtime?.resyncAll('dealer_import_closed');
       return true;
     }
 
@@ -3223,7 +3224,7 @@
       window.pmfRealtime.register('stock-page', {
         topics: ['vehicles', 'pricing', 'proposals', 'holds'],
         isDirty: () => Boolean(document.querySelector('#modal-vehicle-create.is-open, #modal-dealer-import.is-open, #modal-change-vehicle-image.is-open, #modal-catalog-config-create.is-open')),
-        onConflict: () => showToast('Kho xe vừa được cập nhật bởi thao tác khác; dữ liệu bạn đang nhập trong hộp thoại vẫn được giữ nguyên.', 'warning'),
+        onConflict: () => showToast('Dữ liệu kho có cập nhật. Thông tin trong hộp thoại vẫn được giữ nguyên.', 'warning'),
         refresh: async () => {
           if (!isAuthenticated) return;
           const [modelsRes, variantsRes, pairsRes] = await Promise.allSettled([
