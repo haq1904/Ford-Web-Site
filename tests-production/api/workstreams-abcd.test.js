@@ -375,6 +375,22 @@ activeTest('Workstreams A-D Production API: internalCode, careStatus, 3-state ca
       'hold v0 temporarily so config starts with 0 available vehicles'
     );
 
+    // Create & approve 1 incoming Ford procurement slot so O1 can be created while v0 is temporarily held
+    const fordD = ok(
+      await call('ADMIN', 'POST', '/ford-order-requests', {
+        requestDate: new Date().toISOString().slice(0, 10),
+        note: `${runId} incoming slot for Workstream D`,
+        items: [{ variantId: cfg.variant.id, colorId: cfg.color.id, quantity: 1, wsPrice: '800000000.00' }],
+      }),
+      201,
+      'create Ford order for Workstream D'
+    );
+    const fordDSub = ok(await call('ADMIN', 'POST', `/ford-order-requests/${fordD.data.id}/submit`, {}, { ifMatch: etag(fordD, 'fordD') }), 200, 'submit Ford order D');
+    const fordDMgrView = ok(await call('MANAGER', 'GET', `/ford-order-requests/${fordD.data.id}`), 200, 'manager reads Ford order D');
+    ok(await call('MANAGER', 'POST', `/ford-order-requests/${fordD.data.id}/approve`, {}, { ifMatch: etag(fordDMgrView, 'fordD mgr') }), 200, 'manager approves Ford order D');
+    const fordDAccView = ok(await call('ACCOUNTANT', 'GET', `/ford-order-requests/${fordD.data.id}`), 200, 'accountant reads Ford order D');
+    ok(await call('ACCOUNTANT', 'POST', `/ford-order-requests/${fordD.data.id}/approve`, {}, { ifMatch: etag(fordDAccView, 'fordD acc') }), 200, 'accountant approves Ford order D');
+
     const custD = ok(await call('SALE', 'POST', '/customers', { customerType: 'individual', legalName: `${runId} KHACH FIFO D` }), 201, 'create FIFO customer');
     const o1 = ok(
       await call('SALE', 'POST', '/orders', {

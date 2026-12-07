@@ -184,6 +184,8 @@ runSuite('production API: incoming Ford order slots RBAC, zero-leak, procurement
     expectStatus(depSmall, 201, 'Create <50M deposit request');
     const confirmSmall = await call('ACCOUNTANT', 'POST', `/payment-requests/${depSmall.data.id}/confirm`, { confirmedAmount: '10000000.00' }, { ifMatch: etag(depSmall, 'depSmall') });
     assert.equal(confirmSmall.status, 422, 'Confirming deposit <50M on unpriced incoming order must fail 422');
+    const rejectSmall = await call('ACCOUNTANT', 'POST', `/payment-requests/${depSmall.data.id}/reject`, { reason: `${runId} under 50M` }, { ifMatch: etag(depSmall, 'depSmall') });
+    expectStatus(rejectSmall, 200, 'Accountant rejects under-50M deposit request');
 
     // Confirm 50M deposit on order 1 -> consumes the single incoming slot
     const dep1 = await call('SALE', 'POST', `/orders/${ord1.data.id}/payment-requests`, {
