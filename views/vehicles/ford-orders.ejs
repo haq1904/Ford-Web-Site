@@ -709,34 +709,20 @@
 
     function captureDraftInputs() {
       document.querySelectorAll('#create-ford-order-tbody .batch-qty-input').forEach(inp => {
-        const key = `${inp.getAttribute('data-variant-id')}|${inp.getAttribute('data-color-id')}`;
-        draftQuantities.set(key, inp.value);
-        const idx = inp.getAttribute('data-idx');
-        const pInp = document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`);
-        if (pInp) draftPrices.set(key, pInp.value);
+        const variantId = inp.getAttribute('data-variant-id');
+        const colorId = inp.getAttribute('data-color-id');
+        if (!variantId || !colorId) return;
+        draftQuantities.set(`${variantId}|${colorId}`, inp.value);
+      });
+      document.querySelectorAll('#create-ford-order-tbody .batch-wsprice-input').forEach(inp => {
+        const variantId = inp.getAttribute('data-variant-id');
+        const colorId = inp.getAttribute('data-color-id');
+        if (!variantId || !colorId) return;
+        draftPrices.set(`${variantId}|${colorId}`, inp.value);
       });
     }
 
-    function syncProcurementDatalists() {
-      const famList = document.getElementById('proc-family-datalist');
-      const colList = document.getElementById('proc-color-datalist');
-      if (famList) {
-        famList.innerHTML = catalogModels
-          .filter(m => (m.catalogStatus || (m.isActive === false ? 'discontinued' : 'active')) !== 'discontinued')
-          .map(m => `<option value="${escapeHtml(m.code)}">${escapeHtml(m.name)}</option>`).join('');
-      }
-      if (colList) {
-        colList.innerHTML = catalogColors
-          .filter(c => c.isActive !== false)
-          .map(c => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.name)}</option>`).join('');
-      }
-    }
-
-    function renderCreateModalItems() {
-      const modalTbody = document.getElementById('create-ford-order-tbody');
-      if (!modalTbody || !isAuthenticated) return;
-
-      const filterText = foldSearchText(document.getElementById('create-ford-item-filter')?.value || '').trim();
+    function getAllOrderablePairs() {
       const orderablePairs = variantColors.filter(vc => {
         const variant = catalogVariants.find(v => v.id === vc.variantId);
         const model = variant ? catalogModels.find(m => m.id === variant.modelId) : null;
@@ -768,6 +754,57 @@
           }
         }
       }
+      return pairList;
+    }
+
+    function seedCreateModalDraftState() {
+      draftQuantities.clear();
+      draftPrices.clear();
+      const pairList = getAllOrderablePairs();
+      for (const p of pairList) {
+        const key = `${p.variantId}|${p.colorId}`;
+        if (p.wsPrice !== undefined && p.wsPrice !== null) {
+          draftPrices.set(key, String(p.wsPrice));
+        }
+      }
+      if (Array.isArray(editingItems)) {
+        for (const it of editingItems) {
+          if (!it.variantId || !it.colorId) continue;
+          const key = `${it.variantId}|${it.colorId}`;
+          draftQuantities.set(key, String(parseInt(it.quantity, 10) || 0));
+          if (it.wsPrice !== undefined && it.wsPrice !== null) {
+            draftPrices.set(key, String(it.wsPrice));
+          }
+        }
+      } else if (!editingBatchId && pairList.length > 0) {
+        pairList.forEach((p, idx) => {
+          const key = `${p.variantId}|${p.colorId}`;
+          draftQuantities.set(key, idx === 0 ? '1' : '0');
+        });
+      }
+    }
+
+    function syncProcurementDatalists() {
+      const famList = document.getElementById('proc-family-datalist');
+      const colList = document.getElementById('proc-color-datalist');
+      if (famList) {
+        famList.innerHTML = catalogModels
+          .filter(m => (m.catalogStatus || (m.isActive === false ? 'discontinued' : 'active')) !== 'discontinued')
+          .map(m => `<option value="${escapeHtml(m.code)}">${escapeHtml(m.name)}</option>`).join('');
+      }
+      if (colList) {
+        colList.innerHTML = catalogColors
+          .filter(c => c.isActive !== false)
+          .map(c => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.name)}</option>`).join('');
+      }
+    }
+
+    function renderCreateModalItems() {
+      const modalTbody = document.getElementById('create-ford-order-tbody');
+      if (!modalTbody || !isAuthenticated) return;
+
+      const filterText = foldSearchText(document.getElementById('create-ford-item-filter')?.value || '').trim();
+      const pairList = getAllOrderablePairs();
 
       const filteredPairs = pairList.filter(vc => {
         if (!filterText) return true;
@@ -820,7 +857,7 @@
               <input type="number" class="pmf-search-input batch-qty-input" data-variant-id="${escapeHtml(vc.variantId)}" data-color-id="${escapeHtml(vc.colorId)}" data-idx="${idx}" min="0" value="${escapeHtml(qtyVal)}" style="width: 78px; min-width: 78px; height: 44px; text-align: center; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
             </td>
             <td style="padding: 0.65rem 0.85rem; text-align: right;">
-              <input type="text" class="pmf-search-input batch-wsprice-input" data-idx="${idx}" value="${escapeHtml(defaultPrice)}" placeholder="Đơn giá sỉ (VND)" style="width: 140px; height: 44px; text-align: right; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 16px;">
+              <input type="text" class="pmf-search-input batch-wsprice-input" data-variant-id="${escapeHtml(vc.variantId)}" data-color-id="${escapeHtml(vc.colorId)}" data-idx="${idx}" value="${escapeHtml(defaultPrice)}" placeholder="Đơn giá sỉ (VND)" style="width: 140px; height: 44px; text-align: right; padding: 0 0.5rem; font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums; font-size: 16px;">
             </td>
           </tr>
         `;
@@ -1455,7 +1492,10 @@
         if (codeEl) codeEl.value = d.requestNumber || d.id;
         if (dateInput) dateInput.value = d.requestDate || new Date().toISOString().slice(0, 10);
         if (notesEl) notesEl.value = d.note || '';
+        const filterEl = document.getElementById('create-ford-item-filter');
+        if (filterEl) filterEl.value = '';
 
+        seedCreateModalDraftState();
         renderCreateModalItems();
         createModal.classList.add('is-open');
         createModal.setAttribute('aria-hidden', 'false');
@@ -1485,7 +1525,10 @@
       if (dateInput) {
         dateInput.value = new Date().toISOString().slice(0, 10);
       }
+      const filterEl = document.getElementById('create-ford-item-filter');
+      if (filterEl) filterEl.value = '';
       if (isAuthenticated) {
+        seedCreateModalDraftState();
         renderCreateModalItems();
       } else {
         calculateTotals();
@@ -1578,7 +1621,11 @@
           if (created.variant && created.color) {
             const key = `${created.variant.id}|${created.color.id}`;
             draftQuantities.set(key, '1');
-            if (wsPrice) draftPrices.set(key, wsPrice);
+            if (wsPrice) {
+              draftPrices.set(key, wsPrice);
+            } else if (createdPair?.wsPrice !== undefined && createdPair?.wsPrice !== null) {
+              draftPrices.set(key, String(createdPair.wsPrice));
+            }
           }
           syncProcurementDatalists();
           ['proc-family-code', 'proc-family-name', 'proc-variant-code', 'proc-variant-name', 'proc-color-code', 'proc-color-name', 'proc-ws-price'].forEach(id => {
@@ -1764,20 +1811,37 @@
       let totalQty = 0;
       let totalWholesale = '0.00';
 
-      document.querySelectorAll('.batch-qty-input').forEach(input => {
-        const qty = parseInt(input.value, 10) || 0;
-        if (qty <= 0) return;
-        let priceStr = input.getAttribute('data-price');
-        if (!priceStr) {
-          const idx = input.getAttribute('data-idx');
-          priceStr = (document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`)?.value || '').trim();
+      if (isAuthenticated) {
+        captureDraftInputs();
+        const pairMap = new Map(getAllOrderablePairs().map(p => [`${p.variantId}|${p.colorId}`, p]));
+        for (const [key, rawQty] of draftQuantities.entries()) {
+          const qty = parseInt(rawQty, 10) || 0;
+          if (qty <= 0) continue;
+          const fallbackPair = pairMap.get(key);
+          const rawPrice = draftPrices.has(key) ? draftPrices.get(key) : fallbackPair?.wsPrice;
+          const priceStr = String(rawPrice ?? '').trim();
+          totalQty += qty;
+          if (/^\d{1,16}(?:\.\d{1,2})?$/.test(priceStr)) {
+            const line = safeMulMoneyQty(priceStr, qty);
+            totalWholesale = safeAddMoney(totalWholesale, line);
+          }
         }
-        totalQty += qty;
-        if (/^\d{1,16}(?:\.\d{1,2})?$/.test(String(priceStr || '').trim())) {
-          const line = safeMulMoneyQty(String(priceStr).trim(), qty);
-          totalWholesale = safeAddMoney(totalWholesale, line);
-        }
-      });
+      } else {
+        document.querySelectorAll('.batch-qty-input').forEach(input => {
+          const qty = parseInt(input.value, 10) || 0;
+          if (qty <= 0) return;
+          let priceStr = input.getAttribute('data-price');
+          if (!priceStr) {
+            const idx = input.getAttribute('data-idx');
+            priceStr = (document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`)?.value || '').trim();
+          }
+          totalQty += qty;
+          if (/^\d{1,16}(?:\.\d{1,2})?$/.test(String(priceStr || '').trim())) {
+            const line = safeMulMoneyQty(String(priceStr).trim(), qty);
+            totalWholesale = safeAddMoney(totalWholesale, line);
+          }
+        });
+      }
 
       const qtyEl = document.getElementById('modal-total-qty');
       const wholeEl = document.getElementById('modal-total-wholesale');
@@ -1807,24 +1871,34 @@
       const requestDate = dateInput?.value || `${document.getElementById('new-batch-month')?.value || '2026-04'}-01`;
       const note = document.getElementById('new-batch-notes')?.value.trim();
 
+      captureDraftInputs();
+      const allPairs = getAllOrderablePairs();
+      const pairMap = new Map(allPairs.map(p => [`${p.variantId}|${p.colorId}`, p]));
       const items = [];
-      let invalidPrice = false;
-      document.querySelectorAll('.batch-qty-input').forEach(input => {
-        const qty = parseInt(input.value, 10) || 0;
-        if (qty <= 0) return;
-        const variantId = input.getAttribute('data-variant-id');
-        const colorId = input.getAttribute('data-color-id');
-        const idx = input.getAttribute('data-idx');
-        const wsPriceRaw = (document.querySelector(`.batch-wsprice-input[data-idx="${idx}"]`)?.value || '').trim();
+      let invalidItemLabel = null;
+      for (const [key, rawQty] of draftQuantities.entries()) {
+        const qty = parseInt(rawQty, 10) || 0;
+        if (qty <= 0) continue;
+        const [variantId, colorId] = key.split('|');
+        if (!variantId || !colorId) continue;
+        const fallbackPair = pairMap.get(key);
+        const rawPrice = draftPrices.has(key) ? draftPrices.get(key) : fallbackPair?.wsPrice;
+        const wsPriceRaw = String(rawPrice ?? '').trim();
         if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(wsPriceRaw)) {
-          invalidPrice = true;
-          return;
+          const variant = catalogVariants.find(v => v.id === variantId);
+          const color = catalogColors.find(c => c.id === colorId);
+          const vLabel = variant
+            ? `${variant.name || ''}${variant.modelCode ? ` (${variant.modelCode})` : ''}`
+            : (fallbackPair?.fallbackVariantName || variantId);
+          const cLabel = color ? color.name : (fallbackPair?.fallbackColorName || colorId);
+          invalidItemLabel = `${vLabel} - ${cLabel}`;
+          break;
         }
         items.push({ variantId, colorId, quantity: qty, wsPrice: wsPriceRaw });
-      });
+      }
 
-      if (invalidPrice) {
-        const msg = 'Vui lòng nhập Đơn giá sỉ hợp lệ (số không âm, tối đa 2 chữ số thập phân) cho các dòng xe có số lượng > 0.';
+      if (invalidItemLabel) {
+        const msg = `Vui lòng nhập Đơn giá sỉ hợp lệ (số không âm, tối đa 2 chữ số thập phân) cho dòng xe "${invalidItemLabel}".`;
         if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
         showToast(msg, 'warning');
         return;
@@ -1868,22 +1942,82 @@
       }
     });
 
+    async function loadAllFordOrderBatches() {
+      const allRows = [];
+      const seenIds = new Set();
+      let page = 1;
+      let pages = 1;
+      const MAX_PAGES = 50;
+      while (page <= pages && page <= MAX_PAGES) {
+        const res = await window.pmfApi.getFordOrderRequests({ page, pageSize: 100 });
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        for (const r of rows) {
+          if (r && r.id && !seenIds.has(r.id)) {
+            seenIds.add(r.id);
+            allRows.push(r);
+          } else if (r && !r.id) {
+            allRows.push(r);
+          }
+        }
+        const metaTotalPages = Number(res?.meta?.totalPages);
+        if (Number.isFinite(metaTotalPages) && metaTotalPages >= 1) {
+          pages = metaTotalPages;
+        } else if (Number.isFinite(Number(res?.meta?.total)) && rows.length > 0) {
+          pages = Math.ceil(Number(res.meta.total) / rows.length);
+        } else {
+          break;
+        }
+        if (rows.length === 0) break;
+        page += 1;
+      }
+      return allRows.map(mapHeaderToBatch);
+    }
+
     exportBtn?.addEventListener('click', async function () {
       if (!isAuthenticated || (!isAdmin && !isManager)) {
         showToast('Chỉ Admin hoặc Giám đốc mới có quyền xem hoặc xuất Phiếu Thanh Toán Ford VN.', 'error');
         return;
       }
 
-      if (batches.length === 0) {
+      let allBatches = [];
+      exportBtn.disabled = true;
+      try {
+        allBatches = await loadAllFordOrderBatches();
+      } catch (err) {
+        showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể tải danh sách đợt đặt xe');
+        return;
+      } finally {
+        exportBtn.disabled = false;
+      }
+
+      if (allBatches.length === 0 && batches.length === 0) {
         showToast('Chưa có đợt đặt xe nào trong danh sách để xuất biểu mẫu.', 'warning');
         return;
       }
+      if (allBatches.length === 0) {
+        allBatches = batches;
+      }
 
-      const approvedBatches = batches.filter(b => b.status === 'approved');
-      const optionsHtml = [
-        '<option value="">-- Chọn đợt đặt xe --</option>',
-        ...batches.map(b => `<option value="${escapeHtml(b.id)}" ${selectedBatchId === b.id ? 'selected' : ''}>${escapeHtml(b.code)} (${escapeHtml(STATUS_MAP[b.status]?.label || translateStatus(b.status))})</option>`)
-      ].join('');
+      const approvedBatches = allBatches.filter(b => b.status === 'approved');
+      function buildExportOptions(filterQuery, currentVal) {
+        const q = foldSearchText(filterQuery || '').trim();
+        const filteredList = q
+          ? allBatches.filter(b => {
+              const statusLabel = STATUS_MAP[b.status]?.label || translateStatus(b.status);
+              const hay = foldSearchText(`${b.code || ''} ${statusLabel} ${b.status || ''} ${b.createdAt || ''} ${b.note || ''}`);
+              return hay.includes(q);
+            })
+          : allBatches;
+        return [
+          '<option value="">-- Chọn đợt đặt xe --</option>',
+          ...filteredList.map(b => {
+            const statusLabel = STATUS_MAP[b.status]?.label || translateStatus(b.status);
+            const dateSuffix = b.createdAt ? ` - ${b.createdAt}` : '';
+            return `<option value="${escapeHtml(b.id)}" ${currentVal === b.id ? 'selected' : ''}>${escapeHtml(b.code)} (${escapeHtml(statusLabel)}${escapeHtml(dateSuffix)})</option>`;
+          })
+        ].join('');
+      }
+      const optionsHtml = buildExportOptions('', selectedBatchId || '');
 
       if (window.pmfModal) {
         window.pmfModal({
@@ -1891,12 +2025,16 @@
           bodyHtml: `
             <div style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.875rem;">
               <div>
+                <label for="ford-export-search" style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Tìm nhanh đợt đặt xe (mã, trạng thái, ngày)</label>
+                <input type="search" id="ford-export-search" class="pmf-search-input" placeholder="Nhập mã phiếu, trạng thái hoặc ngày..." style="width: 100%; min-height: 44px; font-size: 16px;">
+              </div>
+              <div>
                 <label for="ford-export-picker" style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Chọn Phiếu Đề Nghị Đặt Xe *</label>
-                <select id="ford-export-picker" class="pmf-filter-select" style="width: 100%; font-size: 16px;">${optionsHtml}</select>
+                <select id="ford-export-picker" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">${optionsHtml}</select>
               </div>
               <div>
                 <label for="ford-export-action" style="display: block; font-weight: 600; margin-bottom: 0.35rem;">Hành Động</label>
-                <select id="ford-export-action" class="pmf-filter-select" style="width: 100%; font-size: 16px;">
+                <select id="ford-export-action" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">
                   <option value="print">Mở trang xem trước &amp; in (/print/ford-order/:id)</option>
                   ${isAdmin && approvedBatches.length > 0 ? '<option value="xlsx">Xuất trực tiếp file Excel (.xlsx) với phiếu đã duyệt</option>' : ''}
                 </select>
@@ -1914,7 +2052,7 @@
             }
             selectedBatchId = targetId;
             renderTable();
-            const chosen = batches.find(b => b.id === targetId);
+            const chosen = allBatches.find(b => b.id === targetId) || batches.find(b => b.id === targetId);
             if (actionEl?.value === 'xlsx' && isAdmin) {
               if (!chosen || chosen.status !== 'approved') {
                 showToast('Chỉ được xuất Excel sau khi Giám đốc duyệt bản tổng hợp.', 'warning');
@@ -1926,6 +2064,14 @@
             }
           }
         });
+        const exportSearchEl = document.getElementById('ford-export-search');
+        const exportPickerEl = document.getElementById('ford-export-picker');
+        if (exportSearchEl && exportPickerEl) {
+          exportSearchEl.addEventListener('input', () => {
+            const prevVal = exportPickerEl.value || selectedBatchId || '';
+            exportPickerEl.innerHTML = buildExportOptions(exportSearchEl.value, prevVal);
+          });
+        }
       }
     });
 

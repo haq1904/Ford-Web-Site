@@ -181,7 +181,7 @@ function createCustomerService({ store }) {
       if (query.careStatus !== undefined && ![...CARE_STATUS_VALUES, 'unset'].includes(query.careStatus)) {
         throw invalid('careStatus', 'Bộ lọc trạng thái chăm sóc không hợp lệ.');
       }
-      const { rows, total } = await store.list(policy.scope, {
+      const { rows, total, summary } = await store.list(policy.scope, {
         page,
         pageSize,
         sort: key,
@@ -191,7 +191,11 @@ function createCustomerService({ store }) {
         careStatus: query.careStatus,
         visibleFields: policy.visibleFields,
       });
-      return { data: rows.map(row => dto(row, policy)), meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } };
+      return {
+        data: rows.map(row => dto(row, policy)),
+        meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+        ...(summary ? { summary } : {}),
+      };
     },
     async get(policy, id) {
       checkPolicy(policy);

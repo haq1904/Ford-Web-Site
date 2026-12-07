@@ -277,9 +277,11 @@
     let activeHandoverEtag = null;
     let activeOrder = null;
     let activeOrderEtag = null;
+    let activeVehicle = null;
     let activeChecklist = [];
     let activeReadiness = null;
     let readinessError = null;
+    let requestedTargetError = null;
     let activeRegistrationCase = null;
     let attachedSignedDocId = null;
     let attachedSignedVersion = null;
@@ -361,16 +363,35 @@
       return false;
     }
 
-    function showBanner(message) {
+    function showBanner(message, options) {
       const banner = document.getElementById('handover-checklist-api-banner');
       if (!banner) return;
       if (!message) {
         banner.style.display = 'none';
-        banner.textContent = '';
+        banner.innerHTML = '';
         return;
       }
-      banner.textContent = message;
-      banner.style.display = 'block';
+      const showRetry = Boolean(options && options.retry);
+      if (showRetry) {
+        banner.style.display = 'flex';
+        banner.style.flexWrap = 'wrap';
+        banner.style.alignItems = 'center';
+        banner.style.justifyContent = 'space-between';
+        banner.style.gap = '0.75rem';
+        banner.innerHTML = `
+          <span>${escapeHtml(message)}</span>
+          <button type="button" class="btn btn-outline" id="btn-retry-handover-target" style="min-height: 44px; background: #fff; color: var(--pmf-error); border-color: var(--pmf-error-border);">Thử tải lại</button>
+        `;
+        const retryBtn = document.getElementById('btn-retry-handover-target');
+        if (retryBtn) {
+          retryBtn.addEventListener('click', function () {
+            initHandoverChecklist();
+          });
+        }
+      } else {
+        banner.style.display = 'block';
+        banner.textContent = message;
+      }
     }
 
     function notifyError(err, title) {
@@ -414,7 +435,10 @@
               : 'Chưa xác nhận kiểm tra xe đạt');
         }
         if (headerBadge) {
-          if (isHandoverLocked()) {
+          if (requestedTargetError && !activeHandover) {
+            headerBadge.textContent = 'LỖI TẢI HỒ SƠ';
+            headerBadge.style.background = '#dc2626';
+          } else if (isHandoverLocked()) {
             headerBadge.textContent = 'ĐÃ BÀN GIAO & KHÓA ĐƠN';
             headerBadge.style.background = '#16a34a';
           } else if (readinessError) {
@@ -463,12 +487,22 @@
       const btnSendReg = document.getElementById('btn-send-to-registration');
       const linkReg = document.getElementById('link-existing-registration');
 
-      if (!activeHandover) {
+      if (!activeHandover || requestedTargetError) {
         if (stageABadge) stageABadge.innerHTML = '';
-        if (stageAInfo) stageAInfo.innerHTML = '<span style="color: var(--pmf-gray-500);">Chưa chọn hồ sơ bàn giao.</span>';
+        if (stageAInfo) {
+          stageAInfo.innerHTML = requestedTargetError
+            ? `<span style="color: var(--pmf-error);">${escapeHtml(requestedTargetError)}</span>`
+            : '<span style="color: var(--pmf-gray-500);">Chưa chọn hồ sơ bàn giao.</span>';
+        }
         if (uploadWrap) uploadWrap.style.display = 'none';
-        if (btnConfirmInsp) btnConfirmInsp.style.display = 'none';
-        if (btnSendReg) btnSendReg.style.display = 'none';
+        if (btnConfirmInsp) {
+          btnConfirmInsp.style.display = 'none';
+          btnConfirmInsp.disabled = true;
+        }
+        if (btnSendReg) {
+          btnSendReg.style.display = 'none';
+          btnSendReg.disabled = true;
+        }
         if (linkReg) linkReg.style.display = 'none';
         return;
       }
@@ -679,7 +713,8 @@
 
       if (readinessPanel) readinessPanel.style.display = 'block';
       const locked = isHandoverLocked();
-      const readOnly = locked || !canWriteHandover();
+      const stageDisabled = locked || !activeHandover || Boolean(requestedTargetError);
+      const readOnly = stageDisabled || !canWriteHandover();
 
       if (lockedBanner) {
         if (locked) {
@@ -691,25 +726,46 @@
         }
       }
 
-      if (activeHandover) {
-        const vehEl = document.getElementById('pdi-banner-vehicle');
-        const ordEl = document.getElementById('pdi-banner-order');
-        const vinEl = document.getElementById('pdi-banner-vin');
-        const engEl = document.getElementById('pdi-banner-engine');
-        const ktvEl = document.getElementById('pdi-banner-ktv');
-        const saleEl = document.getElementById('pdi-banner-sale');
+      const vehEl = document.getElementById('pdi-banner-vehicle');
+      const ordEl = document.getElementById('pdi-banner-order');
+      const vinEl = document.getElementById('pdi-banner-vin');
+      const engEl = document.getElementById('pdi-banner-engine');
+      const ktvEl = document.getElementById('pdi-banner-ktv');
+      const saleEl = document.getElementById('pdi-banner-sale');
 
+      if (activeHandover) {
         const orderCodeDisplay = (activeOrder && activeOrder.orderCode) || activeHandover.orderCode || activeHandover.orderId || '-';
+        const vin = activeVehicle?.vin || activeHandover.vehicleVin || null;
+        const internalCode = activeVehicle?.internalCode || activeHandover.vehicleInternalCode || null;
         if (vehEl) vehEl.textContent = activeHandover.note || 'Hồ sơ bàn giao xe';
         if (ordEl) ordEl.textContent = `Đơn: ${orderCodeDisplay} • Trạng thái bàn giao: ${trStatus(activeHandover.status)}`;
-        if (vinEl) vinEl.textContent = activeHandover.vehicleId || 'Chưa phân bổ VIN';
-        if (engEl) engEl.textContent = `Mã bàn giao: ${activeHandover.id.slice(0, 8)}`;
+        if (vinEl) {
+          if (!activeHandover.vehicleId) {
+            vinEl.textContent = 'Chưa phân bổ xe';
+          } else if (vin) {
+            vinEl.textContent = vin;
+          } else if (internalCode) {
+            vinEl.textContent = `Chưa cập nhật VIN (${internalCode})`;
+          } else {
+            vinEl.textContent = 'Chưa có thông tin VIN';
+          }
+        }
+        if (engEl) engEl.textContent = `Mã nội bộ: ${internalCode || 'Chưa có thông tin'} • Mã bàn giao: ${activeHandover.id.slice(0, 8)}`;
         if (ktvEl) ktvEl.textContent = `Kiểm tra xe: ${activeHandover.inspectionConfirmedAt ? 'Đã đạt' : 'Chờ xác nhận'}`;
         if (saleEl) saleEl.textContent = `Mã nhân viên: ${(activeHandover.saleId || '').slice(0, 8)}`;
+      } else {
+        if (vehEl) vehEl.textContent = requestedTargetError ? 'Không mở được hồ sơ bàn giao' : 'Chưa chọn hồ sơ bàn giao';
+        if (ordEl) ordEl.textContent = 'Đơn hàng: —';
+        if (vinEl) vinEl.textContent = '—';
+        if (engEl) engEl.textContent = 'Mã nội bộ: —';
+        if (ktvEl) ktvEl.textContent = '—';
+        if (saleEl) saleEl.textContent = 'Nhân viên phụ trách: —';
       }
 
       if (statusBadgeEl) {
-        if (locked) {
+        if (requestedTargetError && !activeHandover) {
+          statusBadgeEl.innerHTML = '<span class="pmf-badge badge-huy">Không tải được hồ sơ</span>';
+        } else if (locked) {
           statusBadgeEl.innerHTML = '<span class="pmf-badge badge-ok-xe">Đã bàn giao & Khóa đơn</span>';
         } else if (readinessError) {
           statusBadgeEl.innerHTML = '<span class="pmf-badge badge-cho-coc">Lỗi tải điều kiện</span>';
@@ -720,8 +776,8 @@
         }
       }
 
-      renderStageA(locked);
-      renderStageB(locked);
+      renderStageA(stageDisabled);
+      renderStageB(stageDisabled);
 
       if (countBadge) countBadge.textContent = `${activeChecklist.length} hạng mục`;
       if (listEl) {
@@ -798,27 +854,40 @@
       }
     }
 
-    async function selectHandover(handoverId) {
+    async function selectHandover(handoverId, targetErrorMessage) {
       const selectionSeq = ++handoverSelectionSeq;
       activeHandover = null;
+      activeHandoverEtag = null;
       activeOrder = null;
+      activeOrderEtag = null;
+      activeVehicle = null;
       activeReadiness = null;
       activeChecklist = [];
-      renderReadinessAndChecklist();
-      showBanner('');
-      readinessError = null;
+      requestedTargetError = targetErrorMessage || null;
+      if (requestedTargetError) {
+        readinessError = requestedTargetError;
+        showBanner(requestedTargetError, { retry: true });
+      } else {
+        readinessError = null;
+        showBanner('');
+      }
       activeRegistrationCase = null;
       attachedSignedDocId = null;
       attachedSignedVersion = null;
+      renderReadinessAndChecklist();
 
       if (!handoverId) {
         activeHandover = null;
         activeHandoverEtag = null;
         activeOrder = null;
         activeOrderEtag = null;
+        activeVehicle = null;
         activeChecklist = [];
         activeReadiness = null;
-        readinessError = 'Chưa có hồ sơ bàn giao nào được chọn.';
+        readinessError = requestedTargetError || 'Chưa có hồ sơ bàn giao nào được chọn.';
+        if (requestedTargetError) {
+          showBanner(requestedTargetError, { retry: true });
+        }
         renderReadinessAndChecklist();
         return;
       }
@@ -833,7 +902,7 @@
 
         if (selectionSeq !== handoverSelectionSeq) return;
         if (hoRes.status === 'fulfilled' && hoRes.value?.data) {
-          activeHandover = { ...hoRes.value.data, orderCode: cached?.orderCode || hoRes.value.data.orderId?.slice(0, 8) };
+          activeHandover = { ...hoRes.value.data, orderCode: cached?.orderCode || hoRes.value.data.orderCode || hoRes.value.data.orderId?.slice(0, 8) };
           activeHandoverEtag = hoRes.value.etag || null;
         } else if (cached) {
           activeHandover = cached;
@@ -857,11 +926,18 @@
           ? clRes.value.data
           : [];
 
-        if (activeHandover && activeHandover.orderId) {
-          const [orderRes, regRes] = await Promise.allSettled([
-            window.pmfApi.getOrder(activeHandover.orderId),
-            window.pmfApi.getRegistrationCases({ orderId: activeHandover.orderId, pageSize: 10 }),
-            loadOrderSignedHandoverDocument(activeHandover.orderId, selectionSeq),
+        if (activeHandover) {
+          const shouldFetchVehicle = Boolean(
+            activeHandover.vehicleId &&
+            !activeHandover.vehicleVin &&
+            window.pmfApi &&
+            typeof window.pmfApi.getVehicle === 'function'
+          );
+          const [orderRes, regRes, _docRes, vehRes] = await Promise.allSettled([
+            activeHandover.orderId ? window.pmfApi.getOrder(activeHandover.orderId) : Promise.resolve(null),
+            activeHandover.orderId ? window.pmfApi.getRegistrationCases({ orderId: activeHandover.orderId, pageSize: 10 }) : Promise.resolve(null),
+            activeHandover.orderId ? loadOrderSignedHandoverDocument(activeHandover.orderId, selectionSeq) : Promise.resolve(null),
+            shouldFetchVehicle ? window.pmfApi.getVehicle(activeHandover.vehicleId) : Promise.resolve(null),
           ]);
           if (selectionSeq !== handoverSelectionSeq) return;
           if (orderRes.status === 'fulfilled' && orderRes.value?.data) {
@@ -873,6 +949,9 @@
           }
           if (regRes.status === 'fulfilled' && Array.isArray(regRes.value?.data)) {
             activeRegistrationCase = regRes.value.data[0] || null;
+          }
+          if (vehRes.status === 'fulfilled' && vehRes.value?.data) {
+            activeVehicle = vehRes.value.data;
           }
         }
 
@@ -996,6 +1075,9 @@
       if (readinessPanel) readinessPanel.style.display = 'block';
       if (staticGrid) staticGrid.style.display = 'none';
 
+      requestedTargetError = null;
+      showBanner('');
+
       try {
         const params = new URLSearchParams(window.location.search);
         const queryHandoverId = params.get('handoverId');
@@ -1003,6 +1085,7 @@
 
         const found = [];
         const seenIds = new Set();
+        let initialId = null;
 
         if (queryHandoverId) {
           try {
@@ -1010,36 +1093,84 @@
             if (directRes?.data) {
               seenIds.add(directRes.data.id);
               found.push(directRes.data);
+              initialId = directRes.data.id;
+            } else {
+              requestedTargetError = 'Không tìm thấy hồ sơ bàn giao được yêu cầu.';
             }
           } catch (directErr) {
-            notifyError(directErr, 'Không tải được bàn giao theo handoverId');
+            requestedTargetError = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
+              ? window.pmfApi.formatApiError(directErr)
+              : 'Không tải được hồ sơ bàn giao theo liên kết.';
+          }
+        } else if (queryOrderId) {
+          try {
+            const [hoRes, ordRes] = await Promise.all([
+              window.pmfApi.getOrderHandover(queryOrderId),
+              window.pmfApi.getOrder(queryOrderId).catch(() => null),
+            ]);
+            const directOrderCode = ordRes?.data?.orderCode || null;
+            if (hoRes?.data) {
+              const ho = directOrderCode ? { ...hoRes.data, orderCode: directOrderCode } : hoRes.data;
+              if (!seenIds.has(ho.id)) {
+                seenIds.add(ho.id);
+                found.push(ho);
+              } else if (directOrderCode) {
+                const existing = found.find(x => x.id === ho.id);
+                if (existing) existing.orderCode = directOrderCode;
+              }
+              initialId = ho.id;
+            } else {
+              requestedTargetError = 'Đơn hàng được yêu cầu chưa có hồ sơ bàn giao.';
+            }
+          } catch (orderHoErr) {
+            requestedTargetError = (window.pmfApi && typeof window.pmfApi.formatApiError === 'function')
+              ? window.pmfApi.formatApiError(orderHoErr)
+              : 'Không tải được hồ sơ bàn giao của đơn hàng được yêu cầu.';
           }
         }
 
-        const ordersRes = await window.pmfApi.getOrders({ pageSize: 50 });
-        const orders = Array.isArray(ordersRes?.data) ? ordersRes.data : [];
-        const hoResults = await Promise.allSettled(
-          orders.map(o => window.pmfApi.getOrderHandover(o.id))
-        );
+        try {
+          const ordersRes = await window.pmfApi.getOrders({ pageSize: 50 });
+          const orders = Array.isArray(ordersRes?.data) ? ordersRes.data : [];
+          const hoResults = await Promise.allSettled(
+            orders.map(o => window.pmfApi.getOrderHandover(o.id))
+          );
 
-        for (let i = 0; i < orders.length; i++) {
-          const r = hoResults[i];
-          if (r.status === 'fulfilled' && r.value?.data) {
-            const ho = r.value.data;
-            if (!seenIds.has(ho.id)) {
-              seenIds.add(ho.id);
-              found.push({ ...ho, orderCode: orders[i].orderCode });
-            } else {
-              const existing = found.find(x => x.id === ho.id);
-              if (existing) existing.orderCode = orders[i].orderCode;
+          for (let i = 0; i < orders.length; i++) {
+            const r = hoResults[i];
+            if (r.status === 'fulfilled' && r.value?.data) {
+              const ho = r.value.data;
+              if (!seenIds.has(ho.id)) {
+                seenIds.add(ho.id);
+                found.push({ ...ho, orderCode: orders[i].orderCode });
+              } else {
+                const existing = found.find(x => x.id === ho.id);
+                if (existing && !existing.orderCode) existing.orderCode = orders[i].orderCode;
+              }
             }
+          }
+        } catch (listErr) {
+          if (!queryHandoverId && !queryOrderId) {
+            throw listErr;
           }
         }
 
         apiHandovers = found;
+        if (!queryHandoverId && !queryOrderId) {
+          initialId = apiHandovers[0] ? apiHandovers[0].id : null;
+        }
+
         if (selectEl) {
           selectEl.innerHTML = '';
-          if (apiHandovers.length === 0) {
+          if (requestedTargetError) {
+            const errOpt = document.createElement('option');
+            errOpt.value = '';
+            errOpt.textContent = '-- Không mở được hồ sơ theo liên kết --';
+            errOpt.disabled = true;
+            errOpt.selected = true;
+            selectEl.appendChild(errOpt);
+          }
+          if (apiHandovers.length === 0 && !requestedTargetError) {
             const opt = document.createElement('option');
             opt.value = '';
             opt.textContent = 'Chưa có hồ sơ bàn giao nào trên hệ thống';
@@ -1054,17 +1185,12 @@
           }
         }
 
-        let initialId = null;
-        if (queryHandoverId && apiHandovers.some(h => h.id === queryHandoverId)) {
-          initialId = queryHandoverId;
-        } else if (queryOrderId) {
-          const byOrder = apiHandovers.find(h => h.orderId === queryOrderId);
-          if (byOrder) initialId = byOrder.id;
+        if (requestedTargetError) {
+          await selectHandover(null, requestedTargetError);
+        } else {
+          if (selectEl && initialId) selectEl.value = initialId;
+          await selectHandover(initialId);
         }
-        if (!initialId && apiHandovers[0]) initialId = apiHandovers[0].id;
-
-        if (selectEl && initialId) selectEl.value = initialId;
-        await selectHandover(initialId);
       } catch (err) {
         notifyError(err, 'Không thể tải danh sách bàn giao');
       }

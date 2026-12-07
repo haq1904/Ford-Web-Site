@@ -21,7 +21,7 @@
   const _ssrBadgeClass = _ssrRole ? ('pmf-badge badge-' + _ssrRole) : 'pmf-badge';
 %>
 <header class="pmf-navbar pmf-header">
-  <div style="display: flex; align-items: center; gap: 0.75rem;">
+  <div class="pmf-header-brand-area">
     <!-- Nút Hamburger Menu trên Mobile (Touch target 44x44px) -->
     <button type="button" id="pmf-sidebar-toggle-btn" class="pmf-sidebar-toggle" aria-label="Mở danh mục menu" title="Mở menu">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -55,14 +55,20 @@
     <div class="pmf-user-menu" id="nav-user-menu" style="display: <%= _hasSsrUser ? 'inline-flex' : 'none' %>;">
       <button type="button" class="user-pill pmf-user-pill-btn" id="nav-user-info" aria-haspopup="menu" aria-expanded="false" aria-controls="pmf-user-dropdown">
         <span class="user-status-dot"></span>
-        <span id="nav-user-name"><%= _hasSsrUser ? _ssrAuth.displayName : 'Đang tải...' %></span>
-        <span id="nav-user-role-badge" class="<%= _ssrBadgeClass %>" title="<%= _ssrAllRolesTitle %>" style="display: <%= _hasSsrUser ? 'inline-flex' : 'none' %>; margin-left: 0.25rem; font-size: 0.7rem; padding: 0.15rem 0.5rem;"><%= _hasSsrUser ? (_ssrRoleLabel + _ssrMultiRoleSuffix) : '' %></span>
+        <span class="pmf-user-identity">
+          <span id="nav-user-name"><%= _hasSsrUser ? _ssrAuth.displayName : 'Đang tải...' %></span>
+          <span id="nav-user-role-badge" class="<%= _ssrBadgeClass %>" title="<%= _ssrAllRolesTitle %>" style="display: <%= _hasSsrUser ? 'inline-flex' : 'none' %>;"><%= _hasSsrUser ? (_ssrRoleLabel + _ssrMultiRoleSuffix) : '' %></span>
+        </span>
         <svg class="pmf-user-chevron" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="6 9 12 15 18 9"></polyline>
         </svg>
       </button>
 
       <div class="pmf-user-dropdown" id="pmf-user-dropdown" role="menu" aria-hidden="true">
+        <div class="pmf-user-dropdown-identity" role="presentation">
+          <strong id="nav-user-full-name"><%= _hasSsrUser ? _ssrAuth.displayName : '' %></strong>
+          <span id="nav-user-full-roles"><%= _ssrAuth.mustChangePassword ? _ssrRoleLabel : (_ssrAllRolesTitle || _ssrRoleLabel) %></span>
+        </div>
         <a href="/admin/profile" class="pmf-user-menu-item" role="menuitem">
           <span>Hồ sơ cá nhân</span>
         </a>
@@ -89,6 +95,7 @@
 
 <style>
   /* Header specific utilities */
+  .pmf-header-brand-area { display: flex; align-items: center; gap: .75rem; min-width: 0; }
   .pmf-sidebar-toggle {
     display: none;
     align-items: center;
@@ -177,7 +184,12 @@
     position: relative;
     display: inline-flex;
     align-items: center;
+    min-width: 0;
   }
+  .pmf-user-identity { display: flex; align-items: center; gap: .25rem; min-width: 0; }
+  #nav-user-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #nav-user-role-badge { font-size: .7rem; padding: .15rem .5rem; white-space: nowrap; }
+  .pmf-user-dropdown-identity { display: none; }
   .pmf-user-pill-btn {
     cursor: pointer;
     min-height: 44px;
@@ -260,6 +272,22 @@
     height: 1px;
     margin: 0.3rem 0.25rem;
     background: var(--pmf-gray-200);
+  }
+  @media (max-width: 768px) {
+    .pmf-header { gap: .5rem; padding-inline: max(.625rem, env(safe-area-inset-left, 0px)) max(.625rem, env(safe-area-inset-right, 0px)); }
+    .pmf-header-brand-area { flex: 0 0 auto; gap: .375rem; }
+    .pmf-header .brand-wrapper { gap: .375rem; }
+    .pmf-header .brand-titles, .pmf-header .pmf-brand-divider { display: none; }
+    .pmf-header .nav-actions { flex: 1 1 auto; justify-content: flex-end; min-width: 0; gap: .375rem; }
+    .pmf-header .pmf-user-menu { flex: 0 1 220px; max-width: 220px; }
+    .pmf-header .pmf-user-pill-btn { width: 100%; min-width: 0; gap: .375rem; padding: .3rem .6rem; text-align: left; }
+    .pmf-header .user-status-dot { flex: 0 0 8px; }
+    .pmf-user-identity { flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 0; overflow: hidden; }
+    #nav-user-name { display: block; width: 100%; line-height: 1.2; }
+    #nav-user-role-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; padding: 0; background: transparent; border: 0; font-size: .7rem; }
+    .pmf-user-dropdown { max-width: calc(100vw - 1.25rem); }
+    .pmf-user-dropdown-identity { display: flex; flex-direction: column; gap: .15rem; padding: .55rem .85rem; border-bottom: 1px solid var(--pmf-gray-200); overflow-wrap: anywhere; color: var(--pmf-gray-800); font-size: .8rem; }
+    .pmf-user-dropdown-identity span { color: var(--pmf-gray-600); font-size: .75rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .pmf-user-chevron,
@@ -414,9 +442,12 @@
         if (session && session.user) {
           const userName = document.getElementById('nav-user-name');
           const roleBadge = document.getElementById('nav-user-role-badge');
+          const fullName = document.getElementById('nav-user-full-name');
+          const fullRoles = document.getElementById('nav-user-full-roles');
 
           if (userMenu) userMenu.style.display = 'inline-flex';
           if (userName) userName.textContent = session.user.fullName || session.user.username;
+          if (fullName) fullName.textContent = session.user.fullName || session.user.username || '';
 
           const normRoles = session.mustChangePassword
             ? []
@@ -447,6 +478,7 @@
               roleBadge.title = normRoles.map(r => roleLabels[r] || r).join(', ');
             }
             roleBadge.style.display = 'inline-flex';
+            if (fullRoles) fullRoles.textContent = session.mustChangePassword ? 'Cần đổi mật khẩu' : (normRoles.map(r => roleLabels[r] || r).join(', ') || 'Chưa phân vai trò');
           }
 
           if (window.pmfIdleLogout && typeof window.pmfIdleLogout.start === 'function') {

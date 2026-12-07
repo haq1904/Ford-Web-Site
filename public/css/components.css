@@ -1171,6 +1171,8 @@ table.pmf-table-card {
   border-top: 1px solid var(--pmf-gray-200);
   background: var(--pmf-gray-50);
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 0.75rem;
   flex-shrink: 0;
@@ -1196,8 +1198,9 @@ table.pmf-table-card {
   }
 
   .pmf-modal-dialog {
-    max-height: 92vh;
-    max-height: 92dvh;
+    max-width: 100%;
+    max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
   }
 
   .pmf-modal-header {
@@ -1209,7 +1212,43 @@ table.pmf-table-card {
   }
 
   .pmf-modal-footer {
-    padding: 0.85rem 1rem;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding: 0.85rem 1rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pmf-modal-footer .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-height: 540px) {
+  .pmf-modal-backdrop {
+    padding: 0.4rem;
+  }
+
+  .pmf-modal-dialog {
+    max-height: calc(100vh - 0.8rem);
+    max-height: calc(100dvh - 0.8rem);
+  }
+
+  .pmf-modal-header {
+    padding: 0.65rem 1rem;
+  }
+
+  .pmf-modal-body {
+    padding: 0.75rem 1rem;
+  }
+
+  .pmf-modal-footer {
+    padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.4rem;
   }
 }
 

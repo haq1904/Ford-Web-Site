@@ -245,13 +245,16 @@
     let currentCaps = null;
     let currentOrders = [];
     let totalOrdersCount = 0;
+    let currentOrdersSummary = null;
     let currentPage = 1;
     let totalPages = 1;
     let orderListSequence = 0;
+    let canLookupCustomers = false;
     const customerMap = new Map();
     const variantMap = new Map();
     const colorMap = new Map();
     const userMap = new Map();
+    const failedLookupIds = new Set();
 
     function esc(val) {
       if (val === null || val === undefined) return '';
@@ -382,6 +385,14 @@
       return badges;
     }
 
+    function normalizeCustomerTypeLabel(rawType) {
+      if (!rawType) return '-';
+      const lower = String(rawType).trim().toLowerCase();
+      if (lower === 'company') return 'Doanh nghiệp';
+      if (lower === 'individual') return 'Cá nhân';
+      return String(rawType);
+    }
+
     function mapApiOrder(o, summary) {
       const cust = customerMap.get(o.customerId);
       const variant = variantMap.get(o.variantId);
@@ -397,11 +408,11 @@
         id: o.id,
         orderNumber: o.orderCode || o.id,
         createdAt: formatDateStr(o.createdAt),
-        customerName: cust ? cust.legalName : ('KH #' + String(o.customerId || '').slice(0, 8)),
+        customerName: (cust && cust.legalName) || o.customerName || ('KH #' + String(o.customerId || '').slice(0, 8)),
         customerPhone: cust && cust.phone ? cust.phone : '-',
-        customerType: cust ? (cust.customerType === 'company' ? 'Doanh nghiệp' : 'Cá nhân') : '-',
-        vehicleName: variant ? variant.name : ('Phiên bản #' + String(o.variantId || '').slice(0, 8)),
-        color: color ? color.name : ('Màu #' + String(o.colorId || '').slice(0, 8)),
+        customerType: normalizeCustomerTypeLabel((cust && cust.customerType) || o.customerType),
+        vehicleName: (variant && variant.name) || o.variantName || ('Phiên bản #' + String(o.variantId || '').slice(0, 8)),
+        color: (color && color.name) || o.colorName || ('Màu #' + String(o.colorId || '').slice(0, 8)),
         vinLabel: allocation
           ? ('Đã khóa xe #' + String(allocation.vehicleId || '').slice(0, 8))
           : (activeHold ? (`Giữ 30p: ${activeHold.vehicleInternalCode || '#' + String(activeHold.vehicleId || '').slice(0, 8)}`) : 'Đơn chờ xe (FIFO)'),
@@ -412,7 +423,7 @@
         statusLabel: statusInfo.label,
         workflowBadges: summary ? deriveWorkflowBadges(o, summary) : [],
         paymentMethod: isLoan ? 'VAY_NGAN_HANG' : 'TIEN_MAT',
-        saleName: sale ? (sale.fullName || sale.username) : (o.saleName || ('NV #' + String(o.saleId || '').slice(0, 8)))
+        saleName: (sale && (sale.fullName || sale.username)) || o.saleName || ('NV #' + String(o.saleId || '').slice(0, 8))
       };
     }
 
@@ -438,20 +449,38 @@
     const countShown = document.getElementById('order-count-shown');
     const countTotal = document.getElementById('order-count-total');
 
-    function updateKpis(list, total) {
+    function renderOrderKpiValue(el, val) {
+      if (!el) return;
+      if (val === '—' || val === null || val === undefined) {
+        el.textContent = '—';
+        return;
+      }
+      el.innerHTML = `${esc(val)} <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span>`;
+    }
+
+    function updateKpis(list, total, summary) {
       const kpiTotal = document.getElementById('kpi-total-orders');
       const kpiPending = document.getElementById('kpi-pending-deposit');
       const kpiProcessing = document.getElementById('kpi-processing');
       const kpiReady = document.getElementById('kpi-ready-delivery');
 
-      const pendingCount = list.filter(o => ['new', 'pending_deposit', 'pending_approval'].includes(o.status)).length;
-      const loanCount = list.filter(o => o.paymentMethod === 'VAY_NGAN_HANG').length;
-      const readyCount = list.filter(o => ['ready_for_handover', 'ready_delivery'].includes(o.status)).length;
+      const hasSummary = summary && typeof summary === 'object';
+      const canFallbackToPage = totalPages <= 1;
+      const totalValue = hasSummary && summary.total !== undefined ? Number(summary.total) : total;
+      const pendingCount = hasSummary && summary.pendingDepositCount !== undefined
+        ? Number(summary.pendingDepositCount)
+        : (canFallbackToPage ? list.filter(o => ['new', 'pending_deposit', 'pending_approval'].includes(o.status)).length : '—');
+      const loanCount = hasSummary && summary.bankLoanCount !== undefined
+        ? Number(summary.bankLoanCount)
+        : (canFallbackToPage ? list.filter(o => o.paymentMethod === 'VAY_NGAN_HANG').length : '—');
+      const readyCount = hasSummary && summary.readyDeliveryCount !== undefined
+        ? Number(summary.readyDeliveryCount)
+        : (canFallbackToPage ? list.filter(o => ['ready_for_handover', 'ready_delivery'].includes(o.status)).length : '—');
 
-      if (kpiTotal) kpiTotal.innerHTML = `${esc(total)} <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span>`;
-      if (kpiPending) kpiPending.innerHTML = `${esc(pendingCount)} <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span>`;
-      if (kpiProcessing) kpiProcessing.innerHTML = `${esc(loanCount)} <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span>`;
-      if (kpiReady) kpiReady.innerHTML = `${esc(readyCount)} <span style="font-size: 1rem; font-weight: 500; color: var(--pmf-gray-500);">đơn</span>`;
+      renderOrderKpiValue(kpiTotal, totalValue);
+      renderOrderKpiValue(kpiPending, pendingCount);
+      renderOrderKpiValue(kpiProcessing, loanCount);
+      renderOrderKpiValue(kpiReady, readyCount);
     }
 
     function renderOrders(list) {
@@ -639,21 +668,26 @@
         const rows = Array.isArray(res.data) ? res.data : [];
         const nextTotalPages = res.meta && typeof res.meta.totalPages === 'number' ? Math.max(1, res.meta.totalPages) : 1;
         if (page > nextTotalPages) return fetchApiOrders(nextTotalPages);
-        const summaryById = await enrichOrdersWithSummary(rows);
+        const [summaryById] = await Promise.all([
+          enrichOrdersWithSummary(rows),
+          hydrateOrderLookups(rows),
+        ]);
         if (sequence !== orderListSequence) return;
         currentOrders = rows.map(o => mapApiOrder(o, summaryById.get(o.id) || null));
         totalOrdersCount = res.meta && typeof res.meta.total === 'number' ? res.meta.total : currentOrders.length;
         totalPages = res.meta && typeof res.meta.totalPages === 'number' ? Math.max(1, res.meta.totalPages) : 1;
+        currentOrdersSummary = res?.summary || res?.raw?.summary || null;
         updatePaginationControls();
-        updateKpis(currentOrders, totalOrdersCount);
+        updateKpis(currentOrders, totalOrdersCount, currentOrdersSummary);
         applyClientPaymentFilter();
       } catch (err) {
         if (sequence !== orderListSequence) return;
         currentOrders = [];
         totalOrdersCount = 0;
+        currentOrdersSummary = null;
         totalPages = 1;
         updatePaginationControls();
-        updateKpis([], 0);
+        updateKpis([], 0, null);
         renderOrdersErrorState(err);
         showToast(window.pmfApi.formatApiError(err), 'error', 'Không tải được danh sách đơn hàng');
       }
@@ -788,23 +822,102 @@
       });
     }
 
+    async function fetchAllPages(fetcher, baseParams = {}, maxPages = 20) {
+      if (typeof fetcher !== 'function') return [];
+      const items = [];
+      for (let page = 1; page <= maxPages; page++) {
+        const res = await fetcher({ ...baseParams, page, pageSize: 100 }).catch(() => null);
+        const rows = res && Array.isArray(res.data) ? res.data : [];
+        items.push(...rows);
+        const tp = Number(res?.meta?.totalPages || 1);
+        if (!rows.length || page >= tp) break;
+      }
+      return items;
+    }
+
+    async function hydrateInBatches(ids, prefix, fetcher, targetMap, batchSize = 5) {
+      if (!ids.length || typeof fetcher !== 'function') return;
+      for (let i = 0; i < ids.length; i += batchSize) {
+        const slice = ids.slice(i, i + batchSize);
+        const results = await Promise.all(
+          slice.map(id => fetcher(id).then(r => [id, r && r.data ? r.data : null]).catch(() => [id, null]))
+        );
+        results.forEach(([id, data]) => {
+          if (data) targetMap.set(id, data);
+          else failedLookupIds.add(`${prefix}:${id}`);
+        });
+      }
+    }
+
+    async function hydrateOrderLookups(rows) {
+      if (!Array.isArray(rows) || !rows.length || !window.pmfApi) return;
+      const missingCustomers = [];
+      const missingVariants = [];
+      const missingColors = [];
+      const seenCust = new Set();
+      const seenVar = new Set();
+      const seenCol = new Set();
+
+      for (const o of rows) {
+        if (
+          canLookupCustomers &&
+          o.customerId &&
+          !customerMap.has(o.customerId) &&
+          !failedLookupIds.has(`customer:${o.customerId}`) &&
+          !seenCust.has(o.customerId)
+        ) {
+          seenCust.add(o.customerId);
+          missingCustomers.push(o.customerId);
+        }
+        if (
+          o.variantId &&
+          !variantMap.has(o.variantId) &&
+          !failedLookupIds.has(`variant:${o.variantId}`) &&
+          !seenVar.has(o.variantId)
+        ) {
+          seenVar.add(o.variantId);
+          missingVariants.push(o.variantId);
+        }
+        if (
+          o.colorId &&
+          !colorMap.has(o.colorId) &&
+          !failedLookupIds.has(`color:${o.colorId}`) &&
+          !seenCol.has(o.colorId)
+        ) {
+          seenCol.add(o.colorId);
+          missingColors.push(o.colorId);
+        }
+      }
+
+      await Promise.all([
+        hydrateInBatches(missingCustomers, 'customer', window.pmfApi.getCustomer, customerMap),
+        hydrateInBatches(missingVariants, 'variant', window.pmfApi.getVehicleVariant, variantMap),
+        hydrateInBatches(missingColors, 'color', window.pmfApi.getColor, colorMap),
+      ]);
+    }
+
     async function loadLookupMaps(session) {
       const roles = Array.isArray(session && session.roles)
         ? session.roles.map(r => String(r || '').trim().toLowerCase())
         : [];
       const standardRoles = ['sale', 'accountant', 'ketoan', 'manager', 'quanly', 'admin', 'registration', 'dangky'];
       const hasStandardRole = roles.some(r => standardRoles.includes(r));
+      canLookupCustomers = hasStandardRole || Boolean(currentCaps && currentCaps.canReadCustomers);
       const canManageUsers = Array.isArray(session && session.permissions) && session.permissions.includes('user.manage');
 
-      const [custRes, varRes, colRes, userRes] = await Promise.all([
-        hasStandardRole ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null),
-        window.pmfApi.getVehicleVariants({ pageSize: 100 }).catch(() => null),
-        window.pmfApi.getColors({ pageSize: 100 }).catch(() => null),
-        canManageUsers ? window.pmfApi.getUsers({ pageSize: 100 }).catch(() => null) : Promise.resolve(null)
+      const [custRes, allVariants, allColors, userRes] = await Promise.all([
+        canLookupCustomers && typeof window.pmfApi.getCustomers === 'function'
+          ? window.pmfApi.getCustomers({ pageSize: 100 }).catch(() => null)
+          : Promise.resolve(null),
+        fetchAllPages(window.pmfApi.getVehicleVariants),
+        fetchAllPages(window.pmfApi.getColors),
+        canManageUsers && typeof window.pmfApi.getUsers === 'function'
+          ? window.pmfApi.getUsers({ pageSize: 100 }).catch(() => null)
+          : Promise.resolve(null)
       ]);
       if (custRes && Array.isArray(custRes.data)) custRes.data.forEach(c => customerMap.set(c.id, c));
-      if (varRes && Array.isArray(varRes.data)) varRes.data.forEach(v => variantMap.set(v.id, v));
-      if (colRes && Array.isArray(colRes.data)) colRes.data.forEach(c => colorMap.set(c.id, c));
+      allVariants.forEach(v => variantMap.set(v.id, v));
+      allColors.forEach(c => colorMap.set(c.id, c));
       if (userRes && Array.isArray(userRes.data)) userRes.data.forEach(u => userMap.set(u.id, u));
     }
 

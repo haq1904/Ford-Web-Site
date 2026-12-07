@@ -100,12 +100,28 @@ function createCustomerStore(db) {
       const where = parts.join(' AND ');
       const sort = { createdAt: 'c.created_at', legalName: 'c.legal_name', customerType: 'c.customer_type' }[options.sort];
       if (!sort) throw new Error('Invalid customer sort');
-      const count = await db.query(`SELECT count(*)::int AS total FROM public.customers c WHERE ${where}`, values);
+      const count = await db.query(
+        `SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE c.customer_type = 'company')::int AS company_count,
+           count(*) FILTER (WHERE c.customer_type = 'individual')::int AS individual_count
+         FROM public.customers c WHERE ${where}`,
+        values
+      );
       const result = await db.query(
         `SELECT c.* FROM public.customers c WHERE ${where} ORDER BY ${sort} ${options.desc ? 'DESC' : 'ASC'}, c.id ASC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
         [...values, options.pageSize, (options.page - 1) * options.pageSize]
       );
-      return { rows: result.rows, total: count.rows[0].total };
+      const countRow = count.rows[0] || {};
+      const total = Number(countRow.total || 0);
+      return {
+        rows: result.rows,
+        total,
+        summary: {
+          total,
+          companyCount: Number(countRow.company_count || 0),
+          individualCount: Number(countRow.individual_count || 0),
+        },
+      };
     },
     async get(scope, id) {
       const values = [id];

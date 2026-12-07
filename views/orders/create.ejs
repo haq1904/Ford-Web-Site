@@ -1724,19 +1724,31 @@
       }
     }
 
+    availableVehiclesForPair = [];
     if (!isAuthenticated || !window.pmfApi || !variantId || !colorId) return;
 
     const reqId = ++vehicleLookupReqId;
     try {
-      const vehRes = await window.pmfApi.getVehicles({
-        variantId,
-        colorId,
-        availabilityStatus: 'available',
-        pageSize: 50
-      });
+      const accumulated = [];
+      let totalPages = 1;
+      for (let page = 1; page <= totalPages && page <= 20; page++) {
+        if (reqId !== vehicleLookupReqId || creationBranch === 'HOLD') return;
+        const vehRes = await window.pmfApi.getVehicles({
+          variantId,
+          colorId,
+          availabilityStatus: 'available',
+          page,
+          pageSize: 100
+        });
+        if (reqId !== vehicleLookupReqId || creationBranch === 'HOLD') return;
+        const list = vehRes && Array.isArray(vehRes.data) ? vehRes.data : [];
+        accumulated.push(...list);
+        const metaTotalPages = Number(vehRes?.meta?.totalPages || 1);
+        totalPages = Number.isFinite(metaTotalPages) && metaTotalPages >= 1 ? metaTotalPages : 1;
+        if (list.length === 0) break;
+      }
       if (reqId !== vehicleLookupReqId || creationBranch === 'HOLD') return;
-      const list = vehRes && Array.isArray(vehRes.data) ? vehRes.data : [];
-      availableVehiclesForPair = list.filter(v => v.availabilityStatus === 'available' && v.sourceStatus === 'Sẵn' && v.internalCode);
+      availableVehiclesForPair = accumulated.filter(v => v.availabilityStatus === 'available' && v.sourceStatus === 'Sẵn' && v.internalCode);
       if (vinSelect && availableVehiclesForPair.length > 0) {
         availableVehiclesForPair.forEach(v => {
           const opt = document.createElement('option');

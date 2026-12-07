@@ -948,40 +948,101 @@
     }
 
     async function openTriggerProposalModal() {
-      let vehicles = [];
+      const PAGE_SIZE = 20;
+      let pickerPage = 1;
+      let pickerTotalPages = 1;
+      let pickerTotal = 0;
+      let pickerQuery = '';
+      let pickerSeq = 0;
+      let pickerTimer = null;
+
+      async function fetchAvailableVehiclesPage(page, q) {
+        const params = { availabilityStatus: 'available', page, pageSize: PAGE_SIZE };
+        if (q) params.q = q;
+        if (typeof window.pmfApi.getVehicles === 'function') {
+          return window.pmfApi.getVehicles(params);
+        }
+        const qs = new URLSearchParams({
+          availabilityStatus: 'available',
+          page: String(page),
+          pageSize: String(PAGE_SIZE),
+        });
+        if (q) qs.set('q', q);
+        return window.pmfApi.requestRaw(`/api/v1/vehicles?${qs.toString()}`);
+      }
+
+      function renderVehicleOptions(list) {
+        if (!list.length) {
+          return '<option value="">-- Không tìm thấy xe phù hợp --</option>';
+        }
+        return list.map(v => {
+          const id = String(v?.id || '');
+          const label = [pick(v, ['internalCode', 'internal_code'], id.slice(0, 8)), pick(v, ['vin'], 'Chưa VIN')].join(' — ');
+          return `<option value="${esc(id)}">${esc(label)}</option>`;
+        }).join('');
+      }
+
+      let initialVehicles = [];
       try {
-        const res = typeof window.pmfApi.getVehicles === 'function'
-          ? await window.pmfApi.getVehicles({ availabilityStatus: 'available', pageSize: 20 })
-          : await window.pmfApi.requestRaw('/api/v1/vehicles?availabilityStatus=available&pageSize=20');
-        vehicles = Array.isArray(res?.data) ? res.data : [];
+        const res = await fetchAvailableVehiclesPage(1, '');
+        initialVehicles = Array.isArray(res?.data) ? res.data : [];
+        const meta = res?.meta || {};
+        pickerTotal = typeof meta.total === 'number' ? meta.total : initialVehicles.length;
+        pickerTotalPages = Math.max(1, typeof meta.totalPages === 'number' ? meta.totalPages : (Math.ceil(pickerTotal / PAGE_SIZE) || 1));
       } catch (err) {
         showToast(formatError(err), 'error', 'Không tải được xe sẵn sàng');
         return;
       }
 
-      if (!vehicles.length) {
+      if (!initialVehicles.length) {
         showToast('Hiện không có xe ở trạng thái sẵn sàng (available) để kích hoạt đề xuất FIFO.', 'info');
         return;
       }
 
-      const opts = vehicles.map(v => {
-        const label = [pick(v, ['internalCode', 'internal_code'], v.id.slice(0, 8)), pick(v, ['vin'], 'Chưa VIN')].join(' — ');
-        return `<option value="${esc(v.id)}">${esc(label)}</option>`;
-      }).join('');
+      const opts = renderVehicleOptions(initialVehicles);
 
       window.pmfModal({
         title: 'Tạo Đề Xuất Phân Bổ Xe FIFO Từ Xe Sẵn Sàng',
         bodyHtml: `
-          <div style="font-size: 0.875rem;">
-            <p style="margin-bottom: 0.75rem; color: var(--pmf-gray-600);">Hệ thống sẽ tự ghép xe được chọn với đơn hàng phù hợp có thời gian xác nhận tiền đầu tiên (<code>priority_at</code>) sớm nhất.</p>
-            <label style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.35rem;">Chọn xe sẵn sàng:</label>
-            <select id="modal-trigger-vehicle-id" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">${opts}</select>
+          <div style="font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.65rem;">
+            <p style="margin: 0; color: var(--pmf-gray-600);">Hệ thống sẽ tự ghép xe được chọn với đơn hàng phù hợp có thời gian xác nhận tiền đầu tiên (<code>priority_at</code>) sớm nhất.</p>
+            <div>
+              <label for="modal-trigger-vehicle-search" style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.35rem;">Tìm xe theo mã nội bộ hoặc VIN:</label>
+              <input type="search" id="modal-trigger-vehicle-search" class="pmf-search-input" placeholder="Nhập mã nội bộ hoặc số VIN..." style="width: 100%; min-height: 44px; font-size: 16px;">
+            </div>
+            <div>
+              <label for="modal-trigger-vehicle-id" style="display: block; font-weight: 600; font-size: 0.825rem; margin-bottom: 0.35rem;">Chọn xe sẵn sàng:</label>
+              <select id="modal-trigger-vehicle-id" class="pmf-filter-select" style="width: 100%; min-height: 44px; font-size: 16px;">${opts}</select>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+              <span id="modal-trigger-vehicle-page-info" style="font-size: 0.8rem; color: var(--pmf-gray-600);">Trang ${pickerPage} / ${pickerTotalPages} (Tổng ${pickerTotal} xe)</span>
+              <div style="display: flex; gap: 0.5rem;">
+                <button type="button" class="btn btn-outline" id="modal-trigger-vehicle-prev" style="min-height: 44px;" ${pickerPage <= 1 ? 'disabled' : ''}>Trang trước</button>
+                <button type="button" class="btn btn-outline" id="modal-trigger-vehicle-next" style="min-height: 44px;" ${pickerPage >= pickerTotalPages ? 'disabled' : ''}>Trang sau</button>
+              </div>
+            </div>
+            <div id="modal-trigger-vehicle-status" role="status" aria-live="polite" style="display: none; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.8rem;"></div>
           </div>
         `,
         confirmText: 'Tạo Đề Xuất Phân Bổ',
+        onCancel: () => {
+          if (pickerTimer) clearTimeout(pickerTimer);
+        },
         onConfirm: async () => {
+          if (pickerTimer) clearTimeout(pickerTimer);
           const vehicleId = document.getElementById('modal-trigger-vehicle-id')?.value;
-          if (!vehicleId) return false;
+          const statusEl = document.getElementById('modal-trigger-vehicle-status');
+          if (!vehicleId) {
+            if (statusEl) {
+              statusEl.textContent = 'Vui lòng chọn một xe sẵn sàng để tạo đề xuất phân bổ.';
+              statusEl.style.display = 'block';
+              statusEl.style.background = 'var(--pmf-warning-bg)';
+              statusEl.style.border = '1px solid var(--pmf-warning-border)';
+              statusEl.style.color = 'var(--pmf-warning)';
+            }
+            showToast('Vui lòng chọn một xe sẵn sàng.', 'warning');
+            return false;
+          }
           try {
             const api = window.pmfApi;
             if (typeof api.createVehicleProposal === 'function') {
@@ -1001,6 +1062,89 @@
           }
         }
       });
+
+      const searchEl = document.getElementById('modal-trigger-vehicle-search');
+      const selectEl = document.getElementById('modal-trigger-vehicle-id');
+      const prevBtn = document.getElementById('modal-trigger-vehicle-prev');
+      const nextBtn = document.getElementById('modal-trigger-vehicle-next');
+      const pageInfoEl = document.getElementById('modal-trigger-vehicle-page-info');
+      const statusEl = document.getElementById('modal-trigger-vehicle-status');
+
+      function setPickerStatus(message, kind) {
+        if (!statusEl) return;
+        if (!message) {
+          statusEl.style.display = 'none';
+          statusEl.textContent = '';
+          return;
+        }
+        statusEl.textContent = message;
+        statusEl.style.display = 'block';
+        if (kind === 'error') {
+          statusEl.style.background = 'var(--pmf-error-bg)';
+          statusEl.style.border = '1px solid var(--pmf-error-border)';
+          statusEl.style.color = 'var(--pmf-error)';
+        } else if (kind === 'warning') {
+          statusEl.style.background = 'var(--pmf-warning-bg)';
+          statusEl.style.border = '1px solid var(--pmf-warning-border)';
+          statusEl.style.color = 'var(--pmf-warning)';
+        } else {
+          statusEl.style.background = 'var(--pmf-gray-50)';
+          statusEl.style.border = '1px solid var(--pmf-gray-200)';
+          statusEl.style.color = 'var(--pmf-gray-700)';
+        }
+      }
+
+      async function loadPickerPage(nextPage, nextQuery) {
+        const mySeq = ++pickerSeq;
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
+        setPickerStatus('Đang tải danh sách xe sẵn sàng...', 'info');
+        try {
+          const res = await fetchAvailableVehiclesPage(nextPage, nextQuery);
+          if (mySeq !== pickerSeq || !document.getElementById('modal-trigger-vehicle-id')) return;
+          const rows = Array.isArray(res?.data) ? res.data : [];
+          const meta = res?.meta || {};
+          pickerTotal = typeof meta.total === 'number' ? meta.total : rows.length;
+          pickerTotalPages = Math.max(1, typeof meta.totalPages === 'number' ? meta.totalPages : (Math.ceil(pickerTotal / PAGE_SIZE) || 1));
+          pickerPage = Math.min(Math.max(1, nextPage), pickerTotalPages);
+          pickerQuery = nextQuery;
+
+          if (selectEl) selectEl.innerHTML = renderVehicleOptions(rows);
+          if (pageInfoEl) pageInfoEl.textContent = `Trang ${pickerPage} / ${pickerTotalPages} (Tổng ${pickerTotal} xe)`;
+          if (prevBtn) prevBtn.disabled = pickerPage <= 1;
+          if (nextBtn) nextBtn.disabled = pickerPage >= pickerTotalPages;
+
+          if (!rows.length) {
+            setPickerStatus('Không tìm thấy xe sẵn sàng nào khớp với từ khóa tìm kiếm.', 'warning');
+          } else {
+            setPickerStatus('', 'info');
+          }
+        } catch (err) {
+          if (mySeq !== pickerSeq || !document.getElementById('modal-trigger-vehicle-id')) return;
+          setPickerStatus(formatError(err), 'error');
+          if (prevBtn) prevBtn.disabled = pickerPage <= 1;
+          if (nextBtn) nextBtn.disabled = pickerPage >= pickerTotalPages;
+        }
+      }
+
+      if (searchEl) {
+        searchEl.addEventListener('input', () => {
+          if (pickerTimer) clearTimeout(pickerTimer);
+          pickerTimer = setTimeout(() => {
+            loadPickerPage(1, searchEl.value.trim());
+          }, 250);
+        });
+      }
+      if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+          if (pickerPage > 1) loadPickerPage(pickerPage - 1, pickerQuery);
+        });
+      }
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+          if (pickerPage < pickerTotalPages) loadPickerPage(pickerPage + 1, pickerQuery);
+        });
+      }
     }
 
     function renderProposalsTab() {

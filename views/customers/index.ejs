@@ -312,6 +312,7 @@
     let listError = null;
     let custLoadSequence = 0;
     let totalCustomersMeta = 0;
+    let customerSummaryMeta = null;
     let currentPage = 1;
     let totalPagesMeta = 1;
     const rowEtags = new Map();
@@ -440,13 +441,21 @@
         return;
       }
 
-      const totalCount = totalCustomersMeta || customers.length;
-      const companyCount = customers.filter(c => c.type === 'COMPANY').length;
-      const indivCount = customers.filter(c => c.type === 'INDIVIDUAL').length;
+      const hasSummary = customerSummaryMeta && typeof customerSummaryMeta === 'object';
+      const canFallbackToPage = !isAuthenticated || totalPagesMeta <= 1;
+      const totalCount = hasSummary && customerSummaryMeta.total !== undefined
+        ? Number(customerSummaryMeta.total)
+        : (totalCustomersMeta || customers.length);
+      const companyCount = hasSummary && customerSummaryMeta.companyCount !== undefined
+        ? Number(customerSummaryMeta.companyCount)
+        : (canFallbackToPage ? customers.filter(c => c.type === 'COMPANY').length : '—');
+      const indivCount = hasSummary && customerSummaryMeta.individualCount !== undefined
+        ? Number(customerSummaryMeta.individualCount)
+        : (canFallbackToPage ? customers.filter(c => c.type === 'INDIVIDUAL').length : '—');
 
       if (elTotal) elTotal.textContent = `${totalCount} Khách`;
-      if (elCompany) elCompany.textContent = `${companyCount} Công Ty`;
-      if (elDeal) elDeal.textContent = `${indivCount} Cá Nhân`;
+      if (elCompany) elCompany.textContent = companyCount === '—' ? '—' : `${companyCount} Công Ty`;
+      if (elDeal) elDeal.textContent = indivCount === '—' ? '—' : `${indivCount} Cá Nhân`;
       if (elWon) elWon.textContent = `${customers.length} Hiển Thị`;
     }
 
@@ -468,6 +477,7 @@
         const rows = res?.data || [];
         totalCustomersMeta = res?.meta?.total ?? rows.length;
         totalPagesMeta = Math.max(1, Number(res?.meta?.totalPages || 1));
+        customerSummaryMeta = res?.summary || res?.raw?.summary || null;
         if (currentPage > totalPagesMeta && totalPagesMeta >= 1) {
           currentPage = totalPagesMeta;
           return loadCustomers();
@@ -478,6 +488,7 @@
         if (seq !== custLoadSequence) return;
         customers = [];
         totalCustomersMeta = 0;
+        customerSummaryMeta = null;
         totalPagesMeta = 1;
         listError = err;
         showToast(window.pmfApi.formatApiError(err), 'error', 'Không thể tải danh sách khách hàng');

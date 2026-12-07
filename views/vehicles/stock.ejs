@@ -581,7 +581,7 @@
 <% } %>
 <% if (_stockSsrAuth.authenticated && _stockCaps.isAdmin) { %>
 <div class="pmf-modal-backdrop" id="modal-dealer-import" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="dealer-import-title">
-  <div class="pmf-modal-dialog" style="max-width:1450px;width:98%;">
+  <div class="pmf-modal-dialog" style="max-width:1450px;width:min(98%, 1450px);">
     <div class="pmf-modal-header">
       <div>
         <h3 class="pmf-modal-title" id="dealer-import-title">Nhập Xe Từ File Đại Lý (.xlsx)</h3>
@@ -589,7 +589,7 @@
       </div>
       <button type="button" class="pmf-modal-close" id="dealer-import-close" aria-label="Đóng">×</button>
     </div>
-    <div class="pmf-modal-body" style="max-height: calc(100dvh - 190px); overflow-y: auto;">
+    <div class="pmf-modal-body" style="overflow-y: auto;">
       <div class="pmf-import-stepper" id="dealer-import-stepper">
         <div class="pmf-import-step is-active" data-dealer-step="1">1. Chọn tệp</div>
         <div class="pmf-import-step" data-dealer-step="2">2. Xem trước &amp; sửa</div>
@@ -599,7 +599,7 @@
       </div>
 
       <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;background:var(--pmf-gray-50);border:1px solid var(--pmf-gray-200);border-radius:10px;padding:0.85rem;">
-        <div style="flex:1;min-width:240px;">
+        <div style="flex:1 1 220px;min-width:0;max-width:100%;">
           <label for="dealer-import-file" style="display:block;font-weight:600;font-size:0.85rem;margin-bottom:0.35rem;">File Excel từ đại lý (.xlsx, tối đa 5 MB)</label>
           <input type="file" id="dealer-import-file" accept=".xlsx" style="min-height:44px;width:100%;font-size:16px;">
         </div>

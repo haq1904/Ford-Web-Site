@@ -13,18 +13,64 @@ function createOrderStore(db) {
       if(opt.q){v.push(opt.q);where.push(`position(lower($${v.length}) in lower(o.order_code)) > 0`)}
       for(const [key,op] of [['from','>='],['to','<=']]) if(opt[key]) {v.push(opt[key]);where.push(`o.created_at ${op} $${v.length}::date${key==='to'?" + interval '1 day' - interval '1 microsecond'":''}`);}
       const clause=where.join(' AND ');const sort={createdAt:'o.created_at',orderCode:'o.order_code',status:'o.status'}[opt.sort]; if(!sort)throw new Error('Invalid sort');
-      const count=await db.query(`SELECT count(*)::int AS total FROM public.sales_orders o WHERE ${clause}`,v);
-      const result=await db.query(`SELECT o.* FROM public.sales_orders o WHERE ${clause} ORDER BY ${sort} ${opt.desc?'DESC':'ASC'}, o.id LIMIT $${v.length+1} OFFSET $${v.length+2}`,[...v,opt.pageSize,(opt.page-1)*opt.pageSize]);
-      return {rows:result.rows,total:count.rows[0].total}; },
+      const count=await db.query(
+        `SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE o.status IN ('new', 'pending_deposit', 'pending_approval'))::int AS pending_deposit_count,
+           count(*) FILTER (WHERE o.purchase_type = 'bank_loan')::int AS bank_loan_count,
+           count(*) FILTER (WHERE o.status IN ('ready_for_handover', 'ready_delivery'))::int AS ready_delivery_count
+         FROM public.sales_orders o WHERE ${clause}`,
+        v
+      );
+      const result=await db.query(
+        `SELECT o.*,
+           _c.legal_name AS customer_name,
+           _c.customer_type AS customer_type,
+           _vv.name AS variant_name,
+           _col.name AS color_name,
+           _u.full_name AS sale_name
+         FROM public.sales_orders o
+         LEFT JOIN public.customers _c ON _c.id = o.customer_id
+         LEFT JOIN public.vehicle_variants _vv ON _vv.id = o.variant_id
+         LEFT JOIN public.colors _col ON _col.id = o.color_id
+         LEFT JOIN public.users _u ON _u.id = o.sale_id
+         WHERE ${clause} ORDER BY ${sort} ${opt.desc?'DESC':'ASC'}, o.id LIMIT $${v.length+1} OFFSET $${v.length+2}`,
+        [...v,opt.pageSize,(opt.page-1)*opt.pageSize]
+      );
+      const countRow=count.rows[0]||{};
+      const total=Number(countRow.total||0);
+      return {
+        rows:result.rows,
+        total,
+        summary:{
+          total,
+          pendingDepositCount:Number(countRow.pending_deposit_count||0),
+          bankLoanCount:Number(countRow.bank_loan_count||0),
+          readyDeliveryCount:Number(countRow.ready_delivery_count||0),
+        },
+      }; },
     async get(scope,id,client=db,lock=false,changes={}) {
       const v=[id],scopeSql=whereScope(scope,v);
-      const sql=`SELECT o.* FROM public.sales_orders o WHERE o.id=$1 AND ${scopeSql}`;
-      if(!lock)return (await client.query(sql,v)).rows[0];
-      const snapshot=(await client.query(sql,v)).rows[0];
+      const baseSql=`SELECT o.* FROM public.sales_orders o WHERE o.id=$1 AND ${scopeSql}`;
+      if(!lock) {
+        const readSql=`SELECT o.*,
+           _c.legal_name AS customer_name,
+           _c.customer_type AS customer_type,
+           _vv.name AS variant_name,
+           _col.name AS color_name,
+           _u.full_name AS sale_name
+         FROM public.sales_orders o
+         LEFT JOIN public.customers _c ON _c.id = o.customer_id
+         LEFT JOIN public.vehicle_variants _vv ON _vv.id = o.variant_id
+         LEFT JOIN public.colors _col ON _col.id = o.color_id
+         LEFT JOIN public.users _u ON _u.id = o.sale_id
+         WHERE o.id=$1 AND ${scopeSql}`;
+        return (await client.query(readSql,v)).rows[0];
+      }
+      const snapshot=(await client.query(baseSql,v)).rows[0];
       if(!snapshot)return undefined;
       await lockQueues(client,[{variantId:snapshot.variant_id,colorId:snapshot.color_id},
         {variantId:changes.variantId??snapshot.variant_id,colorId:changes.colorId??snapshot.color_id}]);
-      const row=(await client.query(`${sql} FOR UPDATE`,v)).rows[0];
+      const row=(await client.query(`${baseSql} FOR UPDATE`,v)).rows[0];
       if(row&&(row.variant_id!==snapshot.variant_id||row.color_id!==snapshot.color_id))throw new ApiError(409,'QUEUE_CHANGED','Cau hinh don da thay doi, vui long thu lai.');
       return row;
     },

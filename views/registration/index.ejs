@@ -400,6 +400,8 @@
       const order = ordersMap[row.orderId] || null;
       const mapped = mapStatusToStep(row.status, row.licensePlate);
       const orderCode = row.orderCode || (order ? order.orderCode : (row.orderId ? row.orderId.slice(0, 8) : '-'));
+      const actualVin = row.vin || (order && order.vin) || '';
+      const internalCode = row.vehicleInternalCode || (order && order.vehicleInternalCode) || '';
       return {
         id: row.id,
         isApi: true,
@@ -408,8 +410,10 @@
         customerName: row.customerName || (order && order.customerName) || ('Đơn ' + orderCode),
         phone: row.customerPhone || (order && order.phone) || '—',
         vehicle: row.note || (order ? ('Loại: ' + (order.purchaseType === 'bank_loan' ? 'Trả góp NH' : 'Tiền mặt')) : 'Hồ sơ đăng ký xe'),
-        vin: row.vin || (order && order.vin) || row.vehicleInternalCode || 'Chưa gắn VIN',
-        vehicleInternalCode: row.vehicleInternalCode || '',
+        vin: actualVin || internalCode || 'Chưa gắn VIN',
+        vehicleInternalCode: internalCode,
+        vehicleIdentifierLabel: actualVin ? 'VIN' : (internalCode ? 'Mã xe' : 'VIN'),
+        vehicleIdentifierValue: actualVin || internalCode || 'Chưa gắn VIN',
         step: mapped.step,
         stepLabel: mapped.label,
         rawStatus: row.status,
@@ -749,7 +753,7 @@
           </td>
           <td data-label="Xe & Số VIN">
             <div style="font-weight: 600; font-size: 0.8rem;">${escapeHtml(item.vehicle)}</div>
-            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${item.isApi ? 'Mã ĐH' : 'VIN'}: ${escapeHtml(item.vin)}</div>
+            <div style="font-size: 0.75rem; color: var(--pmf-gray-500); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">${escapeHtml(item.vehicleIdentifierLabel || 'VIN')}: ${escapeHtml(item.vehicleIdentifierValue || item.vin)}</div>
           </td>
           <td data-label="Tiến Độ 4 Bước">
             ${stepBadge}

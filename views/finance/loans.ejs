@@ -190,6 +190,7 @@
     </div>
 
     <!-- 3. BẢNG DANH SÁCH HỒ SƠ VAY (.pmf-table-card) -->
+    <div id="loans-partial-error-banner" style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--pmf-error-border); background: var(--pmf-error-bg); color: var(--pmf-error); font-size: 0.875rem; font-weight: 600;"></div>
     <div class="pmf-card" style="margin-bottom: 2rem;">
       <div class="pmf-table-container">
         <table class="pmf-table-card" id="loans-table">
@@ -243,6 +244,8 @@
     let sessionErrorMessage = null;
     let loansForbidden = false;
     let loansError = null;
+    let disbursementLoadError = null;
+    let disbursementPermissionDenied = false;
     let allOrdersMix = { cash: 0, bankLoan: 0 };
     const customerMap = new Map();
     const variantMap = new Map();
@@ -338,24 +341,30 @@
       return 'reviewing';
     }
 
-    function mapLoanRow(order, loanRes) {
+    function mapLoanRow(order, loanRes, loanErr) {
       const loan = loanRes && loanRes.data ? loanRes.data : null;
-      const etag = (loanRes && loanRes.etag) || (!loan ? `"loan-${String(order.id || '').toLowerCase()}-absent"` : null);
+      const etag = loanErr
+        ? null
+        : ((loanRes && loanRes.etag) || (!loan ? `"loan-${String(order.id || '').toLowerCase()}-absent"` : null));
       const cust = customerMap.get(order.customerId);
       const variant = variantMap.get(order.variantId);
       const carPriceStr = order.salePrice != null ? String(order.salePrice) : '0.00';
-      const rawLoanStr = loan && loan.expectedFinancedAmount != null ? String(loan.expectedFinancedAmount) : '';
+      const rawLoanStr = !loanErr && loan && loan.expectedFinancedAmount != null ? String(loan.expectedFinancedAmount) : '';
       const carCents = moneyToCents(carPriceStr);
       const loanCents = rawLoanStr ? moneyToCents(rawLoanStr) : 0n;
-      const ratio = carCents > 0n && loanCents > 0n
-        ? String((loanCents * 100n + carCents / 2n) / carCents) + '%'
-        : '-';
+      const ratio = loanErr
+        ? '---'
+        : (carCents > 0n && loanCents > 0n
+          ? String((loanCents * 100n + carCents / 2n) / carCents) + '%'
+          : '-');
+      const disbursementUnknown = Boolean(disbursementLoadError || disbursementPermissionDenied);
       const disb = disbursementByOrder.get(order.id) || { confirmedAmount: '0.00', pendingCount: 0 };
 
-      const status = loan ? normalizeLoanStatus(loan.status) : 'reviewing';
+      const status = loanErr ? 'error' : (loan ? normalizeLoanStatus(loan.status) : 'reviewing');
       return {
         id: loan ? loan.id : ('LOAN-' + order.id.slice(0, 8).toUpperCase()),
         orderId: order.id,
+        orderObj: order,
         saleId: order.saleId,
         orderNumber: order.orderCode || order.id,
         orderStatus: order.status,
@@ -363,20 +372,58 @@
         phone: cust && cust.phone ? cust.phone : '-',
         saleName: order.saleId ? ('NV #' + order.saleId.slice(0, 8)) : '-',
         vehicle: variant ? variant.name : ('Phiên bản #' + String(order.variantId || '').slice(0, 8)),
-        bankName: (loan && loan.bankName) || 'Chưa cập nhật',
-        note: (loan && loan.note) || '',
+        bankName: loanErr ? 'Không xác định (lỗi tải)' : ((loan && loan.bankName) || 'Chưa cập nhật'),
+        note: loanErr ? '' : ((loan && loan.note) || ''),
         carPriceStr,
         rawLoanAmount: rawLoanStr,
         loanRatio: ratio,
         status,
-        rawStatus: loan ? loan.status : null,
-        approvalNoticeDate: loan && loan.approvalNoticeDate ? String(loan.approvalNoticeDate).slice(0, 10) : '',
-        approvalNoticeFileId: loan && loan.approvalNoticeFileId ? loan.approvalNoticeFileId : null,
-        disbursedConfirmedAmount: disb.confirmedAmount,
-        disbursedPendingCount: disb.pendingCount,
+        rawStatus: !loanErr && loan ? loan.status : null,
+        approvalNoticeDate: !loanErr && loan && loan.approvalNoticeDate ? String(loan.approvalNoticeDate).slice(0, 10) : '',
+        approvalNoticeFileId: !loanErr && loan && loan.approvalNoticeFileId ? loan.approvalNoticeFileId : null,
+        disbursedConfirmedAmount: disbursementUnknown ? null : disb.confirmedAmount,
+        disbursedPendingCount: disbursementUnknown ? null : disb.pendingCount,
+        disbursementUnknown,
+        loanLoadError: loanErr ? loanErr.message : null,
+        loanLoadErrorStatus: loanErr ? (loanErr.status || null) : null,
         etag,
-        hasLoanRecord: Boolean(loan)
+        hasLoanRecord: Boolean(!loanErr && loan)
       };
+    }
+
+    function renderLoansPartialErrorBanner() {
+      const banner = document.getElementById('loans-partial-error-banner');
+      if (!banner) return;
+      if (!isAuthenticated || sessionErrorMessage || loansForbidden || loansError) {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+        return;
+      }
+      const messages = [];
+      if (disbursementLoadError) {
+        messages.push(`Không tải được dữ liệu giải ngân thực tế (bank_disbursement): ${disbursementLoadError}`);
+      } else if (disbursementPermissionDenied) {
+        messages.push('Tài khoản hiện tại không có quyền xem phiếu thu giải ngân (bank_disbursement), nên số tiền thực thu giải ngân được hiển thị là "Không xác định".');
+      }
+      const loanErrCount = loansData.filter(i => Boolean(i.loanLoadError)).length;
+      if (loanErrCount > 0) {
+        messages.push(`Có ${loanErrCount} đơn hàng không tải được thông tin hồ sơ vay từ máy chủ.`);
+      }
+      if (messages.length === 0) {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+        return;
+      }
+      banner.style.display = 'flex';
+      banner.style.flexWrap = 'wrap';
+      banner.style.alignItems = 'center';
+      banner.style.justifyContent = 'space-between';
+      banner.style.gap = '0.75rem';
+      banner.innerHTML = `
+        <div style="flex: 1; min-width: min(100%, 260px);">${messages.map(m => `<div>${escapeHtml(m)}</div>`).join('')}</div>
+        <button type="button" class="btn btn-outline" id="btn-retry-loans-partial" style="min-height: 44px; background: #fff; color: var(--pmf-error); border-color: var(--pmf-error-border);">Thử tải lại</button>
+      `;
+      document.getElementById('btn-retry-loans-partial')?.addEventListener('click', () => loadLoans());
     }
 
     function updateLoanKpis(list) {
@@ -394,21 +441,24 @@
         return;
       }
 
+      const hasUnknownDisbursement = Boolean(disbursementLoadError || disbursementPermissionDenied);
+      const hasAnyLoanLoadError = list.some(i => Boolean(i.loanLoadError));
+
       let pendingSum = '0.00';
       let disbursedSum = '0.00';
       list.forEach(i => {
-        if (i.status !== 'rejected' && moneyToCents(i.disbursedConfirmedAmount) <= 0n && moneyToCents(i.rawLoanAmount) > 0n) {
+        if (!i.loanLoadError && !hasUnknownDisbursement && i.status !== 'rejected' && moneyToCents(i.disbursedConfirmedAmount) <= 0n && moneyToCents(i.rawLoanAmount) > 0n) {
           pendingSum = addMoney(pendingSum, i.rawLoanAmount);
         }
-        if (moneyToCents(i.disbursedConfirmedAmount) > 0n) {
+        if (!hasUnknownDisbursement && moneyToCents(i.disbursedConfirmedAmount) > 0n) {
           disbursedSum = addMoney(disbursedSum, i.disbursedConfirmedAmount);
         }
       });
-      const approvedCnt = list.filter(i => i.status === 'approved').length;
+      const approvedCnt = list.filter(i => !i.loanLoadError && i.status === 'approved').length;
 
-      if (pendingAmtEl) pendingAmtEl.textContent = formatMoney(pendingSum);
-      if (approvedCntEl) approvedCntEl.textContent = `${approvedCnt} Bộ`;
-      if (disbursedAmtEl) disbursedAmtEl.textContent = formatMoney(disbursedSum);
+      if (pendingAmtEl) pendingAmtEl.textContent = (hasUnknownDisbursement || hasAnyLoanLoadError) ? 'Không xác định' : formatMoney(pendingSum);
+      if (approvedCntEl) approvedCntEl.textContent = hasAnyLoanLoadError ? 'Không xác định' : `${approvedCnt} Bộ`;
+      if (disbursedAmtEl) disbursedAmtEl.textContent = hasUnknownDisbursement ? 'Không xác định' : formatMoney(disbursedSum);
       if (totalCntEl) totalCntEl.textContent = `${list.length} Hồ sơ`;
 
       renderLoansCharts(list);
@@ -439,10 +489,13 @@
         let approvedCnt = 0;
         let rejectedCnt = 0;
         let disbursedCnt = 0;
+        let errorCnt = 0;
+        const hasUnknownDisbursement = Boolean(disbursementLoadError || disbursementPermissionDenied);
 
         list.forEach(item => {
-          if (moneyToCents(item.disbursedConfirmedAmount) > 0n) disbursedCnt += 1;
-          if (item.status === 'approved') approvedCnt += 1;
+          if (!hasUnknownDisbursement && !item.disbursementUnknown && moneyToCents(item.disbursedConfirmedAmount) > 0n) disbursedCnt += 1;
+          if (item.loanLoadError) errorCnt += 1;
+          else if (item.status === 'approved') approvedCnt += 1;
           else if (item.status === 'rejected') rejectedCnt += 1;
           else reviewingCnt += 1;
         });
@@ -451,8 +504,11 @@
           items: list.length > 0 ? [
             { label: 'Đang thẩm định (reviewing)', value: reviewingCnt, displayValue: `${reviewingCnt} hồ sơ`, color: '#D97706' },
             { label: 'NH duyệt vay — CHƯA giải ngân (approved)', value: approvedCnt, displayValue: `${approvedCnt} hồ sơ`, color: '#1D5FBF' },
-            { label: 'Đã thu bank_disbursement (Kế toán)', value: disbursedCnt, displayValue: `${disbursedCnt} đơn`, color: '#059669' },
-            ...(rejectedCnt > 0 ? [{ label: 'Ngân hàng từ chối vay (rejected)', value: rejectedCnt, displayValue: `${rejectedCnt} hồ sơ`, color: '#DC2626' }] : [])
+            hasUnknownDisbursement
+              ? { label: 'Đã thu bank_disbursement (Kế toán)', value: 0, displayValue: 'Không xác định', color: '#94A3B8' }
+              : { label: 'Đã thu bank_disbursement (Kế toán)', value: disbursedCnt, displayValue: `${disbursedCnt} đơn`, color: '#059669' },
+            ...(rejectedCnt > 0 ? [{ label: 'Ngân hàng từ chối vay (rejected)', value: rejectedCnt, displayValue: `${rejectedCnt} hồ sơ`, color: '#DC2626' }] : []),
+            ...(errorCnt > 0 ? [{ label: 'Lỗi tải hồ sơ vay', value: errorCnt, displayValue: `${errorCnt} hồ sơ (lỗi tải)`, color: '#DC2626' }] : [])
           ] : [],
           emptyText: isAuthenticated ? 'Chưa có hồ sơ vay ngân hàng.' : 'Đăng nhập để xem tiến độ hồ sơ vay.'
         });
@@ -473,6 +529,8 @@
     async function loadLoans() {
       disbursementByOrder.clear();
       loansError = null;
+      disbursementLoadError = null;
+      disbursementPermissionDenied = false;
       if (!isAuthenticated || !window.pmfApi || sessionErrorMessage || loansForbidden || !caps.canReadLoans) {
         loansData = [];
         allOrdersMix = { bankLoan: 0, cash: 0 };
@@ -482,16 +540,31 @@
       }
 
       try {
-        const [orders, custRes, varRes, disbPayments] = await Promise.all([
+        const [orders, custRes, varRes, disbResult] = await Promise.all([
           fetchAllPages(window.pmfApi.getOrders, {}),
           caps.canReadCustomers ? fetchAllPages(window.pmfApi.getCustomers, {}).then(data => ({ data })).catch(() => null) : Promise.resolve(null),
           fetchAllPages(window.pmfApi.getVehicleVariants, {}).then(data => ({ data })).catch(() => null),
-          caps.canReadPayments ? fetchAllPages(window.pmfApi.getPaymentRequests, { paymentType: 'bank_disbursement' }).catch(() => []) : Promise.resolve([])
+          caps.canReadPayments
+            ? fetchAllPages(window.pmfApi.getPaymentRequests, { paymentType: 'bank_disbursement' })
+                .then(data => ({ ok: true, data }))
+                .catch(err => ({ ok: false, err }))
+            : Promise.resolve({ ok: false, permissionDenied: true })
         ]);
         if (custRes && Array.isArray(custRes.data)) custRes.data.forEach(c => customerMap.set(c.id, c));
         if (varRes && Array.isArray(varRes.data)) varRes.data.forEach(v => variantMap.set(v.id, v));
-        if (Array.isArray(disbPayments)) {
-          disbPayments.forEach(p => {
+
+        if (disbResult.permissionDenied) {
+          disbursementPermissionDenied = true;
+        } else if (!disbResult.ok) {
+          const st = Number(disbResult.err && (disbResult.err.status || disbResult.err.statusCode));
+          if (st === 403) {
+            disbursementPermissionDenied = true;
+          } else {
+            disbursementLoadError = window.pmfApi.formatApiError(disbResult.err);
+            showToast(disbursementLoadError, 'error', 'Không tải được dữ liệu giải ngân');
+          }
+        } else if (Array.isArray(disbResult.data)) {
+          disbResult.data.forEach(p => {
             const cur = disbursementByOrder.get(p.orderId) || { confirmedAmount: '0.00', pendingCount: 0 };
             if (p.status === 'confirmed') cur.confirmedAmount = addMoney(cur.confirmedAmount, p.amount);
             else if (p.status === 'pending') cur.pendingCount += 1;
@@ -507,8 +580,16 @@
 
         const rows = await Promise.all(
           bankLoanOrders.map(async order => {
-            const loanRes = await window.pmfApi.getBankLoan(order.id).catch(() => null);
-            return mapLoanRow(order, loanRes);
+            try {
+              const loanRes = await window.pmfApi.getBankLoan(order.id);
+              return mapLoanRow(order, loanRes, null);
+            } catch (err) {
+              const loanErr = {
+                message: window.pmfApi.formatApiError(err),
+                status: (err && (err.status || err.statusCode)) || null
+              };
+              return mapLoanRow(order, null, loanErr);
+            }
           })
         );
         loansData = rows;
@@ -533,6 +614,8 @@
       const pager = document.getElementById('loans-pagination');
       pager.hidden = true;
       pager.style.display = 'none';
+
+      renderLoansPartialErrorBanner();
 
       if (sessionErrorMessage) {
         tbody.innerHTML = `
@@ -575,10 +658,13 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: var(--pmf-error);">
-              Không tải được hồ sơ vay: ${escapeHtml(loansError)}
+              <div style="font-weight: 700; margin-bottom: 0.45rem;">Không tải được hồ sơ vay</div>
+              <div style="font-size: 0.85rem; margin-bottom: 0.9rem;">${escapeHtml(loansError)}</div>
+              <button type="button" class="btn btn-outline" id="btn-retry-loans-full" style="min-height: 44px;">Thử tải lại</button>
             </td>
           </tr>
         `;
+        document.getElementById('btn-retry-loans-full')?.addEventListener('click', () => loadLoans());
         return;
       }
 
@@ -588,7 +674,7 @@
 
       const list = loansData.filter(item => {
         if (bankFilter && !(item.bankName || '').toLowerCase().includes(bankFilter.toLowerCase())) return false;
-        if (statusFilter && item.status !== statusFilter) return false;
+        if (statusFilter && (item.loanLoadError || item.status !== statusFilter)) return false;
         if (q) {
           const match = (item.customerName || '').toLowerCase().includes(q) ||
                         (item.phone || '').includes(q) ||
@@ -626,32 +712,46 @@
         const tr = document.createElement('tr');
         const statusLabel = trLoanStatus(item.status);
         let statusBadge = `<span class="pmf-badge badge-cho-coc">${escapeHtml(statusLabel)}</span>`;
-        if (item.status === 'approved') {
+        if (item.loanLoadError) {
+          statusBadge = `<span class="pmf-badge badge-huy">Lỗi tải hồ sơ vay</span><div style="font-size:0.72rem; color:var(--pmf-error); margin-top:0.2rem;">${escapeHtml(item.loanLoadError)}</div>`;
+        } else if (item.status === 'approved') {
           statusBadge = `<span class="pmf-badge badge-dang-giu">${escapeHtml(statusLabel)}</span>`;
         } else if (item.status === 'rejected') {
           statusBadge = `<span class="pmf-badge badge-huy">${escapeHtml(statusLabel)}</span>`;
         }
 
-        const formattedLoan = item.rawLoanAmount ? formatMoney(item.rawLoanAmount) : 'Chưa nhập';
+        const formattedLoan = item.loanLoadError
+          ? 'Không xác định'
+          : (item.rawLoanAmount ? formatMoney(item.rawLoanAmount) : 'Chưa nhập');
         const formattedCar = formatMoney(item.carPriceStr);
 
-        const hasDisbursed = moneyToCents(item.disbursedConfirmedAmount) > 0n;
-        const disbInfoHtml = hasDisbursed
-          ? `<div style="margin-top:0.25rem;"><span class="pmf-badge badge-ok" style="font-size:0.68rem;">Đã thu giải ngân: ${escapeHtml(formatMoney(item.disbursedConfirmedAmount))}</span></div>`
-          : (item.disbursedPendingCount > 0
-            ? `<div style="margin-top:0.25rem;"><span class="pmf-badge badge-cho-duyet" style="font-size:0.68rem;">${item.disbursedPendingCount} phiếu giải ngân chờ Kế toán</span></div>`
-            : `<div style="font-size:0.72rem; color:var(--pmf-gray-500); margin-top:0.2rem;">Chưa có phiếu thu giải ngân</div>`);
+        let disbInfoHtml;
+        if (item.disbursementUnknown) {
+          const unknownLabel = disbursementPermissionDenied
+            ? 'Không có quyền xem giải ngân'
+            : 'Không xác định (lỗi tải giải ngân)';
+          disbInfoHtml = `<div style="margin-top:0.25rem;"><span class="pmf-badge badge-cho-duyet" style="font-size:0.68rem;">${escapeHtml(unknownLabel)}</span></div>`;
+        } else {
+          const hasDisbursed = moneyToCents(item.disbursedConfirmedAmount) > 0n;
+          disbInfoHtml = hasDisbursed
+            ? `<div style="margin-top:0.25rem;"><span class="pmf-badge badge-ok" style="font-size:0.68rem;">Đã thu giải ngân: ${escapeHtml(formatMoney(item.disbursedConfirmedAmount))}</span></div>`
+            : (item.disbursedPendingCount > 0
+              ? `<div style="margin-top:0.25rem;"><span class="pmf-badge badge-cho-duyet" style="font-size:0.68rem;">${item.disbursedPendingCount} phiếu giải ngân chờ Kế toán</span></div>`
+              : `<div style="font-size:0.72rem; color:var(--pmf-gray-500); margin-top:0.2rem;">Chưa có phiếu thu giải ngân</div>`);
+        }
 
         const isOrderClosed = ['cancelled', 'closed', 'completed', 'delivered'].includes(String(item.orderStatus || '').toLowerCase());
         const isClosedStatus = item.status === 'rejected' || isOrderClosed;
         const canEditLoan = Boolean(caps.canWriteAnyLoan || (caps.isSale && window.pmfApi && window.pmfApi.isOwner(item.saleId)));
-        const actionsHtml = isClosedStatus
-          ? `<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Hồ sơ đã đóng</span>`
-          : (!canEditLoan
-            ? `<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Chỉ xem</span>`
-            : `<button type="button" class="btn btn-outline btn-update-loan" data-id="${escapeHtml(item.orderId || item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
-                 Cập nhật Hồ Sơ Vay
-               </button>`);
+        const actionsHtml = item.loanLoadError
+          ? `<button type="button" class="btn btn-outline btn-retry-loan-row" data-order-id="${escapeHtml(item.orderId)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">Thử lại</button>`
+          : (isClosedStatus
+            ? `<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Hồ sơ đã đóng</span>`
+            : (!canEditLoan
+              ? `<span style="font-size: 0.775rem; color: var(--pmf-gray-500);">Chỉ xem</span>`
+              : `<button type="button" class="btn btn-outline btn-update-loan" data-id="${escapeHtml(item.orderId || item.id)}" style="padding: 0.45rem 0.95rem; font-size: 0.8rem; min-height: 44px; min-width: 44px;">
+                   Cập nhật Hồ Sơ Vay
+                 </button>`));
 
         tr.innerHTML = `
           <td data-label="Mã Hồ Sơ / Đơn" style="font-weight: 700; color: var(--pmf-ford-blue); font-family: var(--pmf-font-display); font-variant-numeric: tabular-nums;">
@@ -690,6 +790,40 @@
         `;
 
         tbody.appendChild(tr);
+      });
+
+      document.querySelectorAll('.btn-retry-loan-row').forEach(btn => {
+        btn.addEventListener('click', async function () {
+          const orderId = this.getAttribute('data-order-id');
+          if (!orderId) return;
+          if (disbursementLoadError) {
+            await loadLoans();
+            return;
+          }
+          const idx = loansData.findIndex(l => l.orderId === orderId);
+          const existing = idx >= 0 ? loansData[idx] : null;
+          if (!existing || !existing.orderObj || !window.pmfApi) {
+            await loadLoans();
+            return;
+          }
+          this.disabled = true;
+          try {
+            const loanRes = await window.pmfApi.getBankLoan(orderId);
+            loansData[idx] = mapLoanRow(existing.orderObj, loanRes, null);
+            updateLoanKpis(loansData);
+            renderLoansTable();
+            showToast('Đã tải lại thông tin hồ sơ vay.', 'success');
+          } catch (err) {
+            const loanErr = {
+              message: window.pmfApi.formatApiError(err),
+              status: (err && (err.status || err.statusCode)) || null
+            };
+            loansData[idx] = mapLoanRow(existing.orderObj, null, loanErr);
+            updateLoanKpis(loansData);
+            renderLoansTable();
+            showToast(loanErr.message, 'error', 'Không tải được hồ sơ vay');
+          }
+        });
       });
 
       document.querySelectorAll('.btn-update-loan').forEach(btn => {
@@ -910,7 +1044,14 @@
       }
       const headers = ['MaHoSo', 'MaDon', 'KhachHang', 'NganHang', 'GiaXe', 'DuKienVay', 'TrangThaiVay', 'DaThuGiaiNgan'];
       const rows = loansData.map(i => [
-        i.id, i.orderNumber, i.customerName, i.bankName, i.carPriceStr, i.rawLoanAmount || '0.00', trLoanStatus(i.status), i.disbursedConfirmedAmount || '0.00'
+        i.id,
+        i.orderNumber,
+        i.customerName,
+        i.bankName,
+        i.carPriceStr,
+        i.loanLoadError ? 'Khong xac dinh' : (i.rawLoanAmount || '0.00'),
+        i.loanLoadError ? 'Loi tai ho so vay' : trLoanStatus(i.status),
+        i.disbursementUnknown ? 'Khong xac dinh' : (i.disbursedConfirmedAmount || '0.00')
       ]);
       const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
       const csvContent = '\uFEFF' + [headers.map(csvCell).join(',')].concat(rows.map(r => r.map(csvCell).join(','))).join('\n');
