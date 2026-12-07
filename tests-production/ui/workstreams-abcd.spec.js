@@ -163,22 +163,24 @@ test('UI-C & UI-A: /ford-orders tạo cấu hình đặt mới + lifecycle modal
 
 test('UI-D: /orders/:id, /approvals & /vehicles hiển thị FIFO vị trí #1, khóa VIN, chặn Duyệt B1 trước khi Accountant duyệt', async ({ browser }, testInfo) => {
   test.skip(
-    !writesEnabled() || process.env.PMF_ALLOW_SIMULATED_FINANCIAL_EVENTS !== '1',
-    'BLOCKED: requires PMF_BASE_URL, writes flag, simulated finance flag, and SALE/ACCOUNTANT/ADMIN credentials'
+    !writesEnabled() || process.env.PMF_ALLOW_SIMULATED_FINANCIAL_EVENTS !== '1' || !credentials('MANAGER'),
+    'BLOCKED: requires PMF_BASE_URL, writes flag, simulated finance flag, and SALE/ACCOUNTANT/ADMIN/MANAGER credentials'
   );
   const tag = randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
   const runId = process.env.PMF_RUN_ID || `TEST-20261204-${tag}`;
 
-  const [saleSess, accSess, adminSess] = await Promise.all([
+  const [saleSess, accSess, adminSess, mgrSess] = await Promise.all([
     login(browser, 'SALE', testInfo),
     login(browser, 'ACCOUNTANT', testInfo),
     login(browser, 'ADMIN', testInfo),
+    login(browser, 'MANAGER', testInfo),
   ]);
 
   try {
     const saleApi = await apiSession(saleSess.page);
     const accApi = await apiSession(accSess.page);
     const adminApi = await apiSession(adminSess.page);
+    const mgrApi = await apiSession(mgrSess.page);
 
     const modelCode = `UIDM-${tag}`;
     const variantCode = `UIDV-${tag}`;
@@ -210,6 +212,24 @@ test('UI-D: /orders/:id, /approvals & /vehicles hiển thị FIFO vị trí #1, 
     const veh0 = veh0List.data[0];
     const v0Hold = await saleApi('POST', `/vehicles/${veh0.id}/holds`, {});
     expect(v0Hold.status).toBe(201);
+
+    // Create & approve 1 incoming Ford order slot so waiting order creation succeeds while V0 is held
+    const fordD = await adminApi('POST', '/ford-order-requests', {
+      requestDate: new Date().toISOString().slice(0, 10),
+      note: `${runId} incoming slot for UI-D`,
+      items: [{ variantId: variant.id, colorId: color.id, quantity: 1, wsPrice: '800000000.00' }],
+    });
+    expect(fordD.status).toBe(201);
+    const fordSub = await adminApi('POST', `/ford-order-requests/${fordD.data.id}/submit`, {}, fordD.etag);
+    expect(fordSub.status).toBe(200);
+    const fordMgrView = await mgrApi('GET', `/ford-order-requests/${fordD.data.id}`);
+    expect(fordMgrView.status).toBe(200);
+    const fordMgrApp = await mgrApi('POST', `/ford-order-requests/${fordD.data.id}/approve`, {}, fordMgrView.etag);
+    expect(fordMgrApp.status).toBe(200);
+    const fordAccView = await accApi('GET', `/ford-order-requests/${fordD.data.id}`);
+    expect(fordAccView.status).toBe(200);
+    const fordAccApp = await accApi('POST', `/ford-order-requests/${fordD.data.id}/approve`, {}, fordAccView.etag);
+    expect(fordAccApp.status).toBe(200);
 
     // Sale creates waiting order & contract -> Accountant confirms deposit BEFORE submit / Step 1
     const cust = await saleApi('POST', '/customers', { customerType: 'individual', legalName: `${runId} UI FIFO CUST ${tag}` });
@@ -302,6 +322,6 @@ test('UI-D: /orders/:id, /approvals & /vehicles hiển thị FIFO vị trí #1, 
     expect(approveRes.status()).toBe(200);
     await saleApi('POST', `/vehicle-holds/${v0Hold.data.id}/cancel`, {});
   } finally {
-    await Promise.all([saleSess.context.close(), accSess.context.close(), adminSess.context.close()]);
+    await Promise.all([saleSess.context.close(), accSess.context.close(), adminSess.context.close(), mgrSess.context.close()]);
   }
 });
