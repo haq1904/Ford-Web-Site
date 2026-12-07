@@ -1,5 +1,13 @@
 const { createHmac } = require('node:crypto');
 
+function parsePositiveInt(raw, fallback, name) {
+  const value = Number(raw === undefined || raw === '' ? fallback : raw);
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new Error(`${name} must be a positive integer`);
+  }
+  return value;
+}
+
 function loadConfig(env = process.env) {
   const port = Number(env.PORT || 3000);
   const ttl = Number(env.SESSION_TTL_SECONDS || 28800);
@@ -54,6 +62,27 @@ function loadConfig(env = process.env) {
     throw new Error('SUPABASE_PROFILE_AVATAR_BUCKET is invalid');
   }
 
+  const chatEnabled = env.CHAT_ENABLED === 'true';
+  const chatApiKey = (env.GEMINI_API_KEY || '').trim();
+  const chatModel = (env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim() || 'gemini-3.5-flash-lite';
+  const chatApiMode = (env.GEMINI_API_MODE || 'auto').trim().toLowerCase();
+  if (!['auto', 'vertex-express', 'aistudio'].includes(chatApiMode)) {
+    throw new Error('GEMINI_API_MODE must be auto, vertex-express, or aistudio');
+  }
+  const chatTimeoutMs = parsePositiveInt(env.GEMINI_TIMEOUT_MS, 20000, 'GEMINI_TIMEOUT_MS');
+  const chatMaxOutputTokens = parsePositiveInt(env.GEMINI_MAX_OUTPUT_TOKENS, 1024, 'GEMINI_MAX_OUTPUT_TOKENS');
+  const chatQuotaStore = (env.CHAT_QUOTA_STORE || 'memory').trim().toLowerCase();
+  if (!['memory', 'postgres'].includes(chatQuotaStore)) {
+    throw new Error('CHAT_QUOTA_STORE must be memory or postgres');
+  }
+  const chatQuota = {
+    perUserPerDay: parsePositiveInt(env.CHAT_QUOTA_USER_DAY, 20, 'CHAT_QUOTA_USER_DAY'),
+    systemPerDay: parsePositiveInt(env.CHAT_QUOTA_SYSTEM_DAY, 200, 'CHAT_QUOTA_SYSTEM_DAY'),
+    perUserPerMinute: parsePositiveInt(env.CHAT_QUOTA_USER_MINUTE, 10, 'CHAT_QUOTA_USER_MINUTE'),
+    maxModelCallsPerTurn: parsePositiveInt(env.CHAT_MAX_MODEL_CALLS, 3, 'CHAT_MAX_MODEL_CALLS'),
+    maxToolCallsPerTurn: parsePositiveInt(env.CHAT_MAX_TOOL_CALLS, 3, 'CHAT_MAX_TOOL_CALLS'),
+  };
+
   return {
     port,
     databaseUrl: env.DATABASE_URL,
@@ -80,6 +109,17 @@ function loadConfig(env = process.env) {
     profile: {
       avatarBucket,
       avatarMaxBytes,
+    },
+    chat: {
+      enabled: chatEnabled,
+      ready: Boolean(chatEnabled && chatApiKey && chatModel),
+      apiKey: chatApiKey,
+      model: chatModel,
+      apiMode: chatApiMode,
+      quotaStore: chatQuotaStore,
+      timeoutMs: chatTimeoutMs,
+      maxOutputTokens: chatMaxOutputTokens,
+      quota: chatQuota,
     },
   };
 }

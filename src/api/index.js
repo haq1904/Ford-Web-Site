@@ -111,6 +111,13 @@ const { createReportingStore } = require('../modules/reporting/store');
 const { createReportingService } = require('../modules/reporting/service');
 const { createReportingRouter } = require('../modules/reporting/router');
 
+const { createChatQuota } = require('../modules/chat/quota');
+const { createPostgresChatQuota } = require('../modules/chat/quota-postgres');
+const { createGeminiProvider } = require('../modules/chat/provider-gemini');
+const { createChatTools } = require('../modules/chat/tools');
+const { createChatService } = require('../modules/chat/service');
+const { createChatRouter } = require('../modules/chat/router');
+
 const { createPolicies } = require('./policies');
 const { createSharedAdapters } = require('./adapters');
 
@@ -343,8 +350,9 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
 
   // 4. Customers
+  const customerService = createCustomerService({ store: createCustomerStore(db) });
   const customerRouter = createCustomerRouter({
-    service: createCustomerService({ store: createCustomerStore(db) }),
+    service: customerService,
     authenticate,
     verifyCsrf,
     idempotency: adapters.idempotencyMiddleware,
@@ -352,33 +360,35 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
 
   // 5. Deals
+  const dealService = createDealService({
+    store: createDealStore(db),
+    authorize: policies.deals.authorize,
+    verifyCustomer: policies.deals.verifyCustomer,
+    activeDealStatuses: policies.deals.activeDealStatuses,
+    canClose: policies.deals.canClose,
+    canTransfer: policies.deals.canTransfer,
+  });
   const dealRouter = createDealRouter({
-    service: createDealService({
-      store: createDealStore(db),
-      authorize: policies.deals.authorize,
-      verifyCustomer: policies.deals.verifyCustomer,
-      activeDealStatuses: policies.deals.activeDealStatuses,
-      canClose: policies.deals.canClose,
-      canTransfer: policies.deals.canTransfer,
-    }),
+    service: dealService,
     authenticate,
     verifyCsrf,
     idempotency: adapters.idempotencyMiddleware,
   });
 
   // 6. Orders
+  const orderService = createOrderService({
+    store: createOrderStore(db),
+    db,
+    assertDependencies: policies.orders.assertDependencies,
+    assertOrderChange: policies.orders.assertOrderChange,
+    executeIdempotent: adapters.executeIdempotent,
+    calculateAdjustments: overrides.calculateAdjustments,
+    attachHold: holdService.attachToLockedOrder,
+    recordAudit: adapters.recordAudit,
+    createInitialLoan: createInitialLoanWriter({store:createFinanceStore(db)}),
+  });
   const orderRouter = createOrderRouter({
-    service: createOrderService({
-      store: createOrderStore(db),
-      db,
-      assertDependencies: policies.orders.assertDependencies,
-      assertOrderChange: policies.orders.assertOrderChange,
-      executeIdempotent: adapters.executeIdempotent,
-      calculateAdjustments: overrides.calculateAdjustments,
-      attachHold: holdService.attachToLockedOrder,
-      recordAudit: adapters.recordAudit,
-      createInitialLoan: createInitialLoanWriter({store:createFinanceStore(db)}),
-    }),
+    service: orderService,
     authenticate,
     verifyCsrf,
     resolvePolicy: policies.orders.resolvePolicy,
@@ -406,142 +416,148 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(val ?? '0').trim());
     return m ? BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0')) : 0n;
   };
+  const paymentService = createPaymentService({
+    store: createPaymentStore(db),
+    authorize: policies.payments.authorize,
+    authorizeOrder: policies.payments.authorizeOrder,
+    verifyFile: policies.payments.verifyFile,
+    idempotency: adapters.idempotencyRunner,
+    recordAudit: adapters.recordAudit,
+    recordEvent: adapters.recordEvents,
+    canViewEvidence: policies.payments.canViewEvidence,
+    applyDisbursement: policies.payments.applyDisbursement,
+    beforePaymentConfirm: async (tx, { orderId, paymentType, confirmedAmount }) => {
+      const ordRes = await tx.query(
+        'SELECT id, variant_id, color_id, approved_retail_price_snapshot FROM public.sales_orders WHERE id = $1',
+        [orderId]
+      );
+      const ord = ordRes.rows[0];
+      if (!ord) return;
+      await lockQueues(tx, [{ variantId: ord.variant_id, colorId: ord.color_id }]);
+      const hasClaim = await tx.query(
+        `SELECT 1 FROM public.vehicle_allocations WHERE order_id = $1 AND released_at IS NULL
+         UNION ALL
+         SELECT 1 FROM public.vehicle_holds WHERE order_id = $1 AND ended_at IS NULL
+         LIMIT 1`,
+        [orderId]
+      );
+      if (hasClaim.rowCount > 0) return;
+      if (ord.approved_retail_price_snapshot === null && paymentType === 'deposit' && moneyToCents(confirmedAmount) < 5000000000n) {
+        throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Khoan coc toi thieu cho xe dang ve chua chot gia la 50.000.000 VND.');
+      }
+      const slotStatus = await incomingSlots.getSlotStatusForConfig(tx, ord.variant_id, ord.color_id, { excludeOrderId: orderId });
+      if (!slotStatus.hasSupply) {
+        throw new ApiError(
+          409,
+          'INCOMING_SLOTS_EXHAUSTED',
+          'Mau xe nay da het suat dang ve tren don dat cua Admin, khong the xac nhan them coc cho.'
+        );
+      }
+    },
+    onPaymentConfirmed: async (client, { orderId, actor }) => {
+      await reconcileOrderConfig(client, orderId, actor);
+      await onInventoryChanged(client, { eventType: 'payments.deposit_confirmed', resourceType: 'vehicle', resourceId: orderId, roles: ['sale', 'admin', 'manager'], actorId: actor });
+    },
+  });
   const paymentRouter = createPaymentRouter({
-    service: createPaymentService({
-      store: createPaymentStore(db),
-      authorize: policies.payments.authorize,
-      authorizeOrder: policies.payments.authorizeOrder,
-      verifyFile: policies.payments.verifyFile,
-      idempotency: adapters.idempotencyRunner,
-      recordAudit: adapters.recordAudit,
-      recordEvent: adapters.recordEvents,
-      canViewEvidence: policies.payments.canViewEvidence,
-      applyDisbursement: policies.payments.applyDisbursement,
-      beforePaymentConfirm: async (tx, { orderId, paymentType, confirmedAmount }) => {
-        const ordRes = await tx.query(
-          'SELECT id, variant_id, color_id, approved_retail_price_snapshot FROM public.sales_orders WHERE id = $1',
-          [orderId]
-        );
-        const ord = ordRes.rows[0];
-        if (!ord) return;
-        await lockQueues(tx, [{ variantId: ord.variant_id, colorId: ord.color_id }]);
-        const hasClaim = await tx.query(
-          `SELECT 1 FROM public.vehicle_allocations WHERE order_id = $1 AND released_at IS NULL
-           UNION ALL
-           SELECT 1 FROM public.vehicle_holds WHERE order_id = $1 AND ended_at IS NULL
-           LIMIT 1`,
-          [orderId]
-        );
-        if (hasClaim.rowCount > 0) return;
-        if (ord.approved_retail_price_snapshot === null && paymentType === 'deposit' && moneyToCents(confirmedAmount) < 5000000000n) {
-          throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Khoan coc toi thieu cho xe dang ve chua chot gia la 50.000.000 VND.');
-        }
-        const slotStatus = await incomingSlots.getSlotStatusForConfig(tx, ord.variant_id, ord.color_id, { excludeOrderId: orderId });
-        if (!slotStatus.hasSupply) {
-          throw new ApiError(
-            409,
-            'INCOMING_SLOTS_EXHAUSTED',
-            'Mau xe nay da het suat dang ve tren don dat cua Admin, khong the xac nhan them coc cho.'
-          );
-        }
-      },
-      onPaymentConfirmed: async (client, { orderId, actor }) => {
-        await reconcileOrderConfig(client, orderId, actor);
-        await onInventoryChanged(client, { eventType: 'payments.deposit_confirmed', resourceType: 'vehicle', resourceId: orderId, roles: ['sale', 'admin', 'manager'], actorId: actor });
-      },
-    }),
+    service: paymentService,
     authenticate,
     verifyCsrf,
   });
 
   // 9. Finance (Loans & VAT Invoices)
+  const financeService = createFinanceService({
+    store: createFinanceStore(db),
+    authorize: policies.finance.authorize,
+    authorizeOrder: policies.finance.authorizeOrder,
+    verifyFile: policies.finance.verifyFile,
+    canViewField: policies.finance.canViewField,
+    idempotency: adapters.idempotencyRunner,
+    recordAudit: adapters.recordAudit,
+    recordEvent: adapters.recordEvents,
+    invoiceInitialStatus: policies.finance.invoiceInitialStatus,
+    invoiceTransition: policies.finance.invoiceTransition,
+    loanTransition: policies.finance.loanTransition,
+    beforeLoanRejected,
+    onAfterLoanRejected: (client, { actor, order }) => reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor }),
+  });
   const financeRouter = createFinanceRouter({
-    service: createFinanceService({
-      store: createFinanceStore(db),
-      authorize: policies.finance.authorize,
-      authorizeOrder: policies.finance.authorizeOrder,
-      verifyFile: policies.finance.verifyFile,
-      canViewField: policies.finance.canViewField,
-      idempotency: adapters.idempotencyRunner,
-      recordAudit: adapters.recordAudit,
-      recordEvent: adapters.recordEvents,
-      invoiceInitialStatus: policies.finance.invoiceInitialStatus,
-      invoiceTransition: policies.finance.invoiceTransition,
-      loanTransition: policies.finance.loanTransition,
-      beforeLoanRejected,
-      onAfterLoanRejected: (client, { actor, order }) => reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor }),
-    }),
+    service: financeService,
     authenticate,
     verifyCsrf,
   });
 
   // 10. Documents
-  const documentRouter = createDocumentRouter({
-    service: createDocumentService({
-      db,
-      store: createDocumentStore(db),
-      executeIdempotent: adapters.executeIdempotent,
-      assertOrderVersion: policies.documents.assertOrderVersion,
-      ...createDocumentWorkflowHooks({
-        templateRegistry: overrides.contractTemplateRegistry ?? DEFAULT_CONTRACT_TEMPLATE_REGISTRY,
-      }),
-      assertDraftClauses: policies.documents.assertDraftClauses,
-      recordEvents: adapters.recordEvents,
+  const documentService = createDocumentService({
+    db,
+    store: createDocumentStore(db),
+    executeIdempotent: adapters.executeIdempotent,
+    assertOrderVersion: policies.documents.assertOrderVersion,
+    ...createDocumentWorkflowHooks({
+      templateRegistry: overrides.contractTemplateRegistry ?? DEFAULT_CONTRACT_TEMPLATE_REGISTRY,
     }),
+    assertDraftClauses: policies.documents.assertDraftClauses,
+    recordEvents: adapters.recordEvents,
+  });
+  const documentRouter = createDocumentRouter({
+    service: documentService,
     authenticate,
     verifyCsrf,
     resolvePolicy: policies.documents.resolvePolicy,
   });
 
   // 11. Registration
-  const registrationRouter = createRegistrationRouter({
-    service: createRegistrationService({
-      store: createRegistrationStore(db),
-      policy: policies.registration,
-      files: {
-        canLink: registrationFiles.canLink,
-      },
-      audit: adapters.recordAudit,
-      write: createRegistrationWriter({
-        db,
-        idempotent: adapters.sharedIdempotency,
-        verifyReplay: policies.registration.verifyReplay,
-      }),
+  const registrationService = createRegistrationService({
+    store: createRegistrationStore(db),
+    policy: policies.registration,
+    files: {
+      canLink: registrationFiles.canLink,
+    },
+    audit: adapters.recordAudit,
+    write: createRegistrationWriter({
+      db,
+      idempotent: adapters.sharedIdempotency,
+      verifyReplay: policies.registration.verifyReplay,
     }),
+  });
+  const registrationRouter = createRegistrationRouter({
+    service: registrationService,
     authenticate,
     verifyCsrf,
   });
 
   // 12. Handovers
+  const handoverService = createHandoverService({
+    db,
+    store: createHandoverStore(db),
+    executeIdempotent: adapters.executeIdempotent,
+    assertOrderVersion: policies.handovers.assertOrderVersion,
+    assertHandoverEditable: policies.handovers.assertHandoverEditable,
+    assertChecklistUpdate: policies.handovers.assertChecklistUpdate,
+    checkConditions: policies.handovers.checkConditions,
+    recordEvents: adapters.recordEvents,
+  });
   const handoverRouter = createHandoverRouter({
-    service: createHandoverService({
-      db,
-      store: createHandoverStore(db),
-      executeIdempotent: adapters.executeIdempotent,
-      assertOrderVersion: policies.handovers.assertOrderVersion,
-      assertHandoverEditable: policies.handovers.assertHandoverEditable,
-      assertChecklistUpdate: policies.handovers.assertChecklistUpdate,
-      checkConditions: policies.handovers.checkConditions,
-      recordEvents: adapters.recordEvents,
-    }),
+    service: handoverService,
     authenticate,
     verifyCsrf,
     resolvePolicy: policies.handovers.resolvePolicy,
   });
 
   // 13. Approvals
+  const approvalService = createApprovalService({
+    store: createApprovalStore(db),
+    authorize: policies.approvals.authorize,
+    authorizeReferences: policies.approvals.authorizeReferences,
+    approveType: policies.approvals.approveType,
+    approveDecision: policies.approvals.approveDecision,
+    states: policies.approvals.states,
+    idempotency: adapters.idempotencyRunner,
+    recordAudit: adapters.recordAudit,
+    recordEvent: adapters.recordEvents,
+  });
   const approvalRouter = createApprovalRouter({
-    service: createApprovalService({
-      store: createApprovalStore(db),
-      authorize: policies.approvals.authorize,
-      authorizeReferences: policies.approvals.authorizeReferences,
-      approveType: policies.approvals.approveType,
-      approveDecision: policies.approvals.approveDecision,
-      states: policies.approvals.states,
-      idempotency: adapters.idempotencyRunner,
-      recordAudit: adapters.recordAudit,
-      recordEvent: adapters.recordEvents,
-    }),
+    service: approvalService,
     authenticate,
     verifyCsrf,
   });
@@ -573,15 +589,16 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
 
   // 16. Ford Order Requests
+  const fordOrderService = createFordOrderService({
+    db,
+    store: createFordOrderStore(db),
+    policy: policies.fordOrders,
+    executeIdempotent: adapters.executeIdempotent,
+    recordAudit: adapters.recordAudit,
+    exportWorkbook: overrides.fordOrderExportWorkbook || require('../modules/ford-orders/export-xlsx').buildFordOrderXlsx,
+  });
   const fordOrderRouter = createFordOrderRouter({
-    service: createFordOrderService({
-      db,
-      store: createFordOrderStore(db),
-      policy: policies.fordOrders,
-      executeIdempotent: adapters.executeIdempotent,
-      recordAudit: adapters.recordAudit,
-      exportWorkbook: overrides.fordOrderExportWorkbook || require('../modules/ford-orders/export-xlsx').buildFordOrderXlsx,
-    }),
+    service: fordOrderService,
     authenticate,
     verifyCsrf,
     incomingSlots,
@@ -592,28 +609,106 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
 
   // 17. Reporting, Dashboard & Search
   const reportingStore = createReportingStore(db);
-  const reportingRouter = createReportingRouter({
-    service: createReportingService({
-      db,
-      store: reportingStore,
-      policy: policies.reporting,
-      stockCalculator: overrides.stockCalculator || (async (_client, { actor }) => {
-        const [stock, delivered] = await Promise.all([
-          vehicleStore.stockSummary({}),
-          reportingStore.stockSummary(db),
-        ]);
-        return {
-          available: stock.available,
-          incoming: stock.incoming,
-          held: stock.held,
-          delivered: delivered.delivered,
-          asOf: delivered.asOf,
-        };
-      }),
-      computeCommission: overrides.computeCommission || null,
-      exportXlsx: overrides.reportExportXlsx || require('../modules/reporting/sales-export-xlsx').buildSalesReportXlsx,
+  const reportingService = createReportingService({
+    db,
+    store: reportingStore,
+    policy: policies.reporting,
+    stockCalculator: overrides.stockCalculator || (async (_client, { actor }) => {
+      const [stock, delivered] = await Promise.all([
+        vehicleStore.stockSummary({}),
+        reportingStore.stockSummary(db),
+      ]);
+      return {
+        available: stock.available,
+        incoming: stock.incoming,
+        held: stock.held,
+        delivered: delivered.delivered,
+        asOf: delivered.asOf,
+      };
     }),
+    computeCommission: overrides.computeCommission || null,
+    exportXlsx: overrides.reportExportXlsx || require('../modules/reporting/sales-export-xlsx').buildSalesReportXlsx,
+  });
+  const reportingRouter = createReportingRouter({
+    service: reportingService,
     authenticate,
+  });
+
+  // 18. Role-Based AI Assistant (read-only)
+  const chatConfig = {
+    enabled: Boolean(config?.chat?.enabled),
+    model: config?.chat?.model || 'gemini-3.5-flash-lite',
+    apiKey: config?.chat?.apiKey || '',
+    apiMode: config?.chat?.apiMode || 'auto',
+    quotaStore: config?.chat?.quotaStore || 'memory',
+    timeoutMs: config?.chat?.timeoutMs || 20000,
+    maxOutputTokens: config?.chat?.maxOutputTokens || 1024,
+    quota: {
+      perUserPerDay: config?.chat?.quota?.perUserPerDay || 20,
+      systemPerDay: config?.chat?.quota?.systemPerDay || 200,
+      perUserPerMinute: config?.chat?.quota?.perUserPerMinute || 10,
+      maxModelCallsPerTurn: config?.chat?.quota?.maxModelCallsPerTurn || 3,
+      maxToolCallsPerTurn: config?.chat?.quota?.maxToolCallsPerTurn || 3,
+    },
+  };
+  const chatQuota = overrides.chatQuota || (
+    chatConfig.quotaStore === 'postgres'
+      ? createPostgresChatQuota({
+          db,
+          perUserPerDay: chatConfig.quota.perUserPerDay,
+          systemPerDay: chatConfig.quota.systemPerDay,
+          perUserPerMinute: chatConfig.quota.perUserPerMinute,
+        })
+      : createChatQuota({
+          perUserPerDay: chatConfig.quota.perUserPerDay,
+          systemPerDay: chatConfig.quota.systemPerDay,
+          perUserPerMinute: chatConfig.quota.perUserPerMinute,
+        })
+  );
+  const chatProvider = overrides.chatProvider !== undefined
+    ? overrides.chatProvider
+    : (chatConfig.enabled && chatConfig.apiKey
+      ? createGeminiProvider({
+          apiKey: chatConfig.apiKey,
+          model: chatConfig.model,
+          apiMode: chatConfig.apiMode,
+          timeoutMs: chatConfig.timeoutMs,
+          maxOutputTokens: chatConfig.maxOutputTokens,
+        })
+      : null);
+  const chatTools = createChatTools({
+    policies,
+    services: {
+      reportingService,
+      orderService,
+      vehicleService,
+      customerService,
+      registrationService,
+      paymentService,
+      refundService,
+      financeService,
+      approvalWorkflow,
+      deletionService,
+      proposalService,
+      fordOrderService,
+      documentService,
+      handoverService,
+      dealService,
+      approvalService,
+    },
+  });
+  const chatService = createChatService({
+    config: chatConfig,
+    ctxLoader: policies.ctxLoader,
+    tools: chatTools,
+    provider: chatProvider,
+    quota: chatQuota,
+    logger: overrides.chatLogger === null ? null : (overrides.chatLogger || console),
+  });
+  const chatRouter = createChatRouter({
+    service: chatService,
+    authenticate,
+    verifyCsrf,
   });
 
   const api = express.Router();
@@ -646,8 +741,10 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   api.use(fileRouter);
   api.use(fordOrderRouter);
   api.use(procurementRouter);
+  api.use(chatRouter);
 
   api.holdService = holdService;
+  api.chatQuota = chatQuota;
   api.notificationStream = notificationStream;
   api.close = () => {
     if (notificationStream && typeof notificationStream.close === 'function') {
