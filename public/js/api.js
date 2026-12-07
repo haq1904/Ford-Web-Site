@@ -516,6 +516,7 @@
       STEP1_APPROVAL_REQUIRED: 'Đơn hàng chưa được Kế toán duyệt Bước 1; xe vẫn được giữ khóa theo thứ tự FIFO.',
       FIFO_ORDER_CHANGED: 'Thứ tự FIFO đã thay đổi; cần tải lại hàng chờ trước khi phân bổ.',
       CATALOG_DISCONTINUED: 'Cấu hình hoặc dòng xe đã ngừng kinh doanh.',
+      INCOMING_SLOTS_EXHAUSTED: 'Mẫu xe này hiện không còn xe sẵn và không còn suất xe đang về trên đơn đặt của Admin.',
       AMBIGUOUS_MATCH: 'Phát hiện mã xe hoặc màu gần giống sẵn có; vui lòng đối chiếu.',
       DISCONTINUED_BLOCKED: 'Không thể nhập xe thuộc cấu hình đã ngừng kinh doanh.',
       QUEUE_CHANGED: 'Hàng chờ hoặc cấu hình đơn vừa thay đổi, vui lòng tải lại.',
@@ -914,6 +915,13 @@
     updateVehicle: (id, body, ifMatch) =>
       authClient.requestRaw(`/api/v1/vehicles/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
     getStock: q => authClient.requestRaw(`/api/v1/stock${buildQuery(q)}`),
+    getSalesIncoming: () => authClient.requestRaw('/api/v1/sales-stock/incoming'),
+    getAdminIncomingOrders: () => authClient.requestRaw('/api/v1/ford-order-requests/incoming-summary'),
+    closeIncomingOrderItem: (itemId, reason) =>
+      authClient.requestRaw(`/api/v1/ford-order-requests/items/${encodeURIComponent(itemId)}/close`, {
+        method: 'POST',
+        body: reason ? { reason } : {},
+      }),
     getVehicleBatches: q => authClient.requestRaw(`/api/v1/vehicle-batches${buildQuery(q)}`),
 
     // Vehicle Holds (30-min) & Excel Imports

@@ -87,7 +87,8 @@ function createContextLoader(authStore) {
   return { forActor, forRequest };
 }
 
-function createPolicies({ db, authStore, overrides = {} }) {
+function createPolicies({ db, authStore, incomingSlots = null, overrides = {} }) {
+  let activeIncomingSlots = overrides.incomingSlots || incomingSlots || null;
   const ctxLoader = createContextLoader(authStore);
   const registrationWorkflow = createRegistrationWorkflowPolicy();
 
@@ -133,6 +134,9 @@ function createPolicies({ db, authStore, overrides = {} }) {
   }
 
   return {
+    _setIncomingSlots: svc => {
+      activeIncomingSlots = svc;
+    },
     ctxLoader,
 
     catalog: {
@@ -213,12 +217,9 @@ function createPolicies({ db, authStore, overrides = {} }) {
       allowTransition: overrides.allowVehicleTransition || (async (actor, row, input) => {
         const ctx = await ctxLoader.forActor(actor);
         if (!hasAnyRole(ctx, ['admin'])) return false;
-        // Allow manual vehicle creation only for confirmed, mutually consistent stock states.
+        // Allow manual vehicle creation only for confirmed, on-hand Sẵn/available vehicles.
         if (row === null && input) {
-          return (
-            (input.sourceStatus === STOCK_SOURCE.AVAILABLE && input.availabilityStatus === 'available') ||
-            (input.sourceStatus === STOCK_SOURCE.INCOMING && input.availabilityStatus === 'incoming')
-          );
+          return input.sourceStatus === STOCK_SOURCE.AVAILABLE && input.availabilityStatus === 'available';
         }
         return false;
       }),
@@ -383,7 +384,7 @@ function createPolicies({ db, authStore, overrides = {} }) {
         }
         throw forbidden();
       },
-      assertDependencies: async (client, { actor, customerId, dealId, variantId, colorId, allowDiscontinued = false }) => {
+      assertDependencies: async (client, { actor, customerId, dealId, variantId, colorId, allowDiscontinued = false, isWaitingOrder = false }) => {
         const cust = await client.query('SELECT id, created_by FROM public.customers WHERE id = $1', [customerId]);
         if (!cust.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Khong tim thay khach hang.');
         const ctx = await ctxLoader.forActor(actor);
@@ -394,9 +395,14 @@ function createPolicies({ db, authStore, overrides = {} }) {
           const deal = await client.query('SELECT id, assigned_sale_id FROM public.deals WHERE id = $1', [dealId]);
           if (!deal.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Khong tim thay giao dich.');
         }
-        const allowedStatuses = allowDiscontinued ? ['active', 'discontinued'] : ['active'];
+        const allowedStatuses = allowDiscontinued
+          ? ['active', 'discontinued']
+          : (isWaitingOrder ? ['active', 'procurement_only'] : ['active']);
         const pair = await client.query(
-          `SELECT 1 FROM public.variant_colors vc
+          `SELECT vc.catalog_status AS pair_status,
+                  vv.catalog_status AS variant_status,
+                  vm.catalog_status AS model_status
+           FROM public.variant_colors vc
            JOIN public.vehicle_variants vv ON vv.id = vc.variant_id
            JOIN public.vehicle_models vm ON vm.id = vv.model_id
            JOIN public.colors c ON c.id = vc.color_id
@@ -414,6 +420,31 @@ function createPolicies({ db, authStore, overrides = {} }) {
             allowDiscontinued ? 'Cau hinh xe khong hop le hoac chi danh cho dat nha may.' : 'Cau hinh xe da ngung nhap hoac khong con hoat dong.'
           );
         }
+        const pairRow = pair.rows[0] || {};
+        const isProcurementOnly = [pairRow.pair_status, pairRow.variant_status, pairRow.model_status].includes('procurement_only');
+        const slotService = activeIncomingSlots;
+        const slotStatus = slotService
+          ? await slotService.getSlotStatusForConfig(client, variantId, colorId)
+          : null;
+        if (isProcurementOnly && (!isWaitingOrder || !slotStatus?.hasIncomingSlot)) {
+          throw new ApiError(
+            422,
+            'VALIDATION_ERROR',
+            'Mau xe cho nhap nha may hien khong con suat dang ve tren don dat cua Admin.'
+          );
+        }
+        if (isWaitingOrder && slotStatus && !slotStatus.hasSupply) {
+          throw new ApiError(
+            409,
+            'INCOMING_SLOTS_EXHAUSTED',
+            'Mau xe nay hien khong con xe san va khong con xe dang ve tren don dat cua Admin.'
+          );
+        }
+        return {
+          isProcurementOnly,
+          hasIncomingSlot: Boolean(slotStatus?.hasIncomingSlot),
+          allowProvisionalIncomingPrice: Boolean(isProcurementOnly && slotStatus?.hasIncomingSlot),
+        };
       },
       assertOrderChange: async (client, context) => {
         const { order } = context;
@@ -763,6 +794,18 @@ function createPolicies({ db, authStore, overrides = {} }) {
       canViewWsPrice: async (actor, _row) => {
         const ctx = await ctxLoader.forActor(actor);
         return hasAnyRole(ctx, ['admin', 'manager', 'accountant']);
+      },
+      canViewIncomingSummary: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'manager']);
+      },
+      canCloseIncomingItem: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin']);
+      },
+      canViewSalesIncoming: async actor => {
+        const ctx = await ctxLoader.forActor(actor);
+        return hasAnyRole(ctx, ['admin', 'sale', 'manager']);
       },
       allowEditAfterExport: overrides.allowFordOrderEditAfterExport || (async () => false),
     },

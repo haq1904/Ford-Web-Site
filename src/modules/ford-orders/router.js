@@ -1,9 +1,18 @@
 const express = require('express');
+const { ApiError } = require('../../shared/errors');
 const { validateEmptyObjectBody } = require('./validation');
 
 const REQUIRED_SERVICE_METHODS = ['list', 'get', 'create', 'update', 'exportXlsx'];
 
-function createFordOrderRouter({ service, authenticate, verifyCsrf }) {
+function createFordOrderRouter({
+  service,
+  authenticate,
+  verifyCsrf,
+  incomingSlots = null,
+  authorizeIncomingAdmin = null,
+  authorizeIncomingClose = null,
+  authorizeSalesIncoming = null,
+}) {
   if (!service || REQUIRED_SERVICE_METHODS.some(m => typeof service[m] !== 'function')) {
     throw new TypeError('FordOrder service is required');
   }
@@ -22,6 +31,32 @@ function createFordOrderRouter({ service, authenticate, verifyCsrf }) {
     const out = await service.list(req.auth?.user, req.query);
     res.json(out);
   });
+
+  if (incomingSlots) {
+    router.get('/ford-order-requests/incoming-summary', async (req, res) => {
+      if (typeof authorizeIncomingAdmin !== 'function' || (await authorizeIncomingAdmin(req.auth?.user)) !== true) {
+        throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen.');
+      }
+      res.json({ data: await incomingSlots.listAdminIncomingSummary() });
+    });
+
+    router.post('/ford-order-requests/items/:itemId/close', verifyCsrf, async (req, res) => {
+      if (typeof authorizeIncomingClose !== 'function' || (await authorizeIncomingClose(req.auth?.user)) !== true) {
+        throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen.');
+      }
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+      const out = await incomingSlots.closeIncomingItem(req.auth?.user, req.params.itemId, { reason: body.reason ?? null });
+      res.json({ data: out });
+    });
+
+    router.get('/sales-stock/incoming', async (req, res) => {
+      if (typeof authorizeSalesIncoming !== 'function' || (await authorizeSalesIncoming(req.auth?.user)) !== true) {
+        throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen.');
+      }
+      const items = await incomingSlots.listSalesIncomingAvailability();
+      res.json({ data: items, meta: { total: items.length } });
+    });
+  }
 
   router.post('/ford-order-requests', verifyCsrf, async (req, res) => {
     const out = await service.create(req.auth?.user, req.get('Idempotency-Key'), req.body);

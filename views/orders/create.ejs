@@ -756,6 +756,11 @@
   let apiVariants = [];
   let apiColors = [];
   let apiVariantColors = [];
+  let apiSalesIncoming = [];
+  let salesIncomingLoaded = false;
+  let waitingSupplyBlocked = false;
+  let urlParamVariantId = null;
+  let urlParamColorId = null;
   let lastPricedPair = '';
   let apiStockItems = [];
   let availableVehiclesForPair = [];
@@ -1051,7 +1056,37 @@
     if (!variant) return '';
     const modelName = variant.modelName || apiModels.find(m => m.id === variant.modelId)?.name || '';
     const base = modelName ? `${modelName} - ${variant.name}` : String(variant.name || '');
-    return variant.modelCode ? `${base} (${variant.modelCode})` : base;
+    const codePart = variant.modelCode ? `${base} (${variant.modelCode})` : base;
+    return variant.catalogStatus === 'procurement_only' ? `${codePart} (Xe đang về)` : codePart;
+  }
+
+  function isIncomingPairAllowed(variantId, colorId) {
+    if (!variantId || !colorId) return false;
+    return apiSalesIncoming.some(row =>
+      row.variantId === variantId &&
+      row.colorId === colorId &&
+      (row.hasIncomingSlot === true || (urlParamVariantId === variantId && urlParamColorId === colorId))
+    );
+  }
+
+  function isIncomingVariantAllowed(variantId) {
+    if (!variantId) return false;
+    return apiSalesIncoming.some(row =>
+      row.variantId === variantId &&
+      (row.hasIncomingSlot === true || (urlParamVariantId === variantId && row.colorId === urlParamColorId))
+    );
+  }
+
+  function mergeModels(list) {
+    if (!Array.isArray(list)) return;
+    const byId = new Map(apiModels.map(m => [m.id, m]));
+    for (const item of list) {
+      if (item && item.id) {
+        const existing = byId.get(item.id) || {};
+        byId.set(item.id, { ...existing, ...item });
+      }
+    }
+    apiModels = Array.from(byId.values());
   }
 
   function mergeVariants(list) {
@@ -1264,13 +1299,14 @@
       mainWrap.appendChild(subLine);
 
       const stock = getVariantStockSummary(v.id);
+      const hasIncomingSlot = apiSalesIncoming.some(x => x.variantId === v.id && x.hasIncomingSlot);
       const badge = document.createElement('span');
       if (stock.available > 0) {
         badge.className = 'pmf-smart-badge pmf-smart-badge-ready';
         badge.textContent = `Sẵn ${stock.available} xe`;
-      } else if (stock.incoming > 0) {
+      } else if (hasIncomingSlot) {
         badge.className = 'pmf-smart-badge pmf-smart-badge-incoming';
-        badge.textContent = `Đang về ${stock.incoming}`;
+        badge.textContent = 'Còn xe đang về';
       } else {
         badge.className = 'pmf-smart-badge pmf-smart-badge-waiting';
         badge.textContent = 'Đặt chờ FIFO';
@@ -1337,7 +1373,21 @@
       const apiList = res && Array.isArray(res.data) ? res.data : [];
       mergeVariants(apiList);
 
-      let rankedList = apiList;
+      const incomingExtra = apiVariants.filter(v =>
+        v.catalogStatus === 'procurement_only' &&
+        isIncomingVariantAllowed(v.id) &&
+        !apiList.some(a => a.id === v.id)
+      );
+      let combinedList = [...apiList, ...incomingExtra];
+      if (q && incomingExtra.length > 0 && !window.pmfSmartVehicleSearch) {
+        const ql = q.toLowerCase();
+        combinedList = [
+          ...apiList,
+          ...incomingExtra.filter(v => `${v.modelName || ''} ${v.name || ''} ${v.modelCode || ''}`.toLowerCase().includes(ql))
+        ];
+      }
+
+      let rankedList = combinedList;
       let isFuzzy = false;
       const smart = window.pmfSmartVehicleSearch;
       const getVariantFields = v => ({
@@ -1350,9 +1400,17 @@
           if (reranked.items.length > 0) {
             rankedList = reranked.items;
             isFuzzy = reranked.isFuzzy;
+          } else {
+            rankedList = [];
           }
-        } else if (apiVariants.length > 0) {
-          const localRanked = smart.rankSmartVehicleMatches(apiVariants, q, getVariantFields);
+        }
+        if (rankedList.length === 0 && apiVariants.length > 0) {
+          const searchableVariants = apiVariants.filter(v =>
+            v.catalogStatus === 'active' ||
+            (v.catalogStatus === undefined && v.isActive !== false) ||
+            (v.catalogStatus === 'procurement_only' && isIncomingVariantAllowed(v.id))
+          );
+          const localRanked = smart.rankSmartVehicleMatches(searchableVariants, q, getVariantFields);
           if (localRanked.items.length > 0) {
             rankedList = localRanked.items.slice(0, 30);
             isFuzzy = localRanked.isFuzzy;
@@ -1402,7 +1460,9 @@
     try {
       const res = await window.pmfApi.getVariantColors({ variantId, pageSize: 100 });
       if (vcReqId !== variantColorsReqId) return;
-      const vcRows = (res && Array.isArray(res.data) ? res.data : []).filter(vc => vc.catalogStatus !== 'procurement_only');
+      const vcRows = (res && Array.isArray(res.data) ? res.data : []).filter(
+        vc => vc.catalogStatus !== 'procurement_only' || isIncomingPairAllowed(vc.variantId, vc.colorId)
+      );
       mergeVariantColors(vcRows);
       fetchedColorPairVariants.add(variantId);
 
@@ -1434,7 +1494,12 @@
     if (!variantId) return;
 
     const isHoldMode = creationBranch === 'HOLD';
-    const allowedPairs = apiVariantColors.filter(vc => vc.variantId === variantId && (isHoldMode ? vc.catalogStatus !== 'procurement_only' : (vc.catalogStatus === 'active' || (vc.catalogStatus === undefined && vc.isActive !== false))));
+    const allowedPairs = apiVariantColors.filter(vc =>
+      vc.variantId === variantId &&
+      (isHoldMode
+        ? vc.catalogStatus !== 'procurement_only'
+        : (vc.catalogStatus === 'active' || (vc.catalogStatus === undefined && vc.isActive !== false) || isIncomingPairAllowed(vc.variantId, vc.colorId)))
+    );
     const allowedColorIds = new Set(allowedPairs.map(vc => vc.colorId));
     let colorList = allowedColorIds.size > 0
       ? apiColors.filter(c => allowedColorIds.has(c.id))
@@ -1498,7 +1563,12 @@
     }
 
     const lockColor = creationBranch === 'HOLD' && heldVehicle ? heldVehicle.colorId : preferredColorId;
-    const hasCachedColors = apiVariantColors.some(vc => vc.variantId === variant.id && (creationBranch === 'HOLD' ? vc.catalogStatus !== 'procurement_only' : (vc.catalogStatus === 'active' || (vc.catalogStatus === undefined && vc.isActive !== false))));
+    const hasCachedColors = apiVariantColors.some(vc =>
+      vc.variantId === variant.id &&
+      (creationBranch === 'HOLD'
+        ? vc.catalogStatus !== 'procurement_only'
+        : (vc.catalogStatus === 'active' || (vc.catalogStatus === undefined && vc.isActive !== false) || isIncomingPairAllowed(vc.variantId, vc.colorId)))
+    );
     if (hasCachedColors || creationBranch === 'HOLD') {
       populateColorsForVariant(variant.id, lockColor);
       onColorSelected();
@@ -1647,17 +1717,62 @@
     if (step4Thumb) step4Thumb.innerHTML = html;
   }
 
+  function getSelectedIncomingPriceState(variantId, colorId) {
+    if (creationBranch !== 'WAITING' || !variantId || !colorId) {
+      return { isUnpricedIncoming: false, minProvisionalPrice: '50000000.00' };
+    }
+    const pair = apiVariantColors.find(p => p.variantId === variantId && p.colorId === colorId) || null;
+    const variant = apiVariants.find(v => v.id === variantId) || null;
+    const incomingRow = apiSalesIncoming.find(x => x.variantId === variantId && x.colorId === colorId) || null;
+    const approvedPrice = pair?.approvedRetailPrice ?? incomingRow?.approvedRetailPrice ?? null;
+    const isProcurement = pair?.catalogStatus === 'procurement_only' || incomingRow?.catalogStatus === 'procurement_only' || variant?.catalogStatus === 'procurement_only';
+    return {
+      isUnpricedIncoming: Boolean(isProcurement && !approvedPrice),
+      minProvisionalPrice: normalizePositiveDecimal(incomingRow?.minProvisionalPrice || '50000000', '50000000.00') || '50000000.00',
+    };
+  }
+
+  function syncWizardActionButtons() {
+    const btnNext = document.getElementById('wizard-btn-next');
+    const btnSubmit = document.getElementById('wizard-btn-submit');
+    const blocked = creationBranch === 'WAITING' && waitingSupplyBlocked;
+    if (btnNext) {
+      btnNext.disabled = currentStep === 2 ? blocked : false;
+    }
+    if (btnSubmit) {
+      btnSubmit.disabled = Boolean(creatingOrder || blocked);
+    }
+  }
+
   async function onColorSelected() {
     const selectedVariantId = document.getElementById('vehicle-model-select')?.value || '';
     const selectedColorId = document.getElementById('vehicle-color-select')?.value || '';
+    const incomingRow = apiSalesIncoming.find(x => x.variantId === selectedVariantId && x.colorId === selectedColorId) || null;
+    const variantObj = apiVariants.find(v => v.id === selectedVariantId) || null;
     const pairKey = `${selectedVariantId}:${selectedColorId}`;
     if (pairKey !== lastPricedPair) {
       lastPricedPair = pairKey;
-      const pair = apiVariantColors.find(p => p.variantId === selectedVariantId && p.colorId === selectedColorId && (creationBranch === 'HOLD' ? p.catalogStatus !== 'procurement_only' : (p.catalogStatus === 'active' || (p.catalogStatus === undefined && p.isActive !== false))));
+      const pair = apiVariantColors.find(p =>
+        p.variantId === selectedVariantId &&
+        p.colorId === selectedColorId &&
+        (creationBranch === 'HOLD'
+          ? p.catalogStatus !== 'procurement_only'
+          : (p.catalogStatus === 'active' || (p.catalogStatus === undefined && p.isActive !== false) || isIncomingPairAllowed(p.variantId, p.colorId)))
+      );
+      const approvedPrice = pair?.approvedRetailPrice ?? incomingRow?.approvedRetailPrice ?? null;
+      const isProcurement = pair?.catalogStatus === 'procurement_only' || incomingRow?.catalogStatus === 'procurement_only' || variantObj?.catalogStatus === 'procurement_only';
       const display = document.getElementById('display-list-price');
       const input = document.getElementById('order-sale-price');
-      if (display) display.textContent = pair?.approvedRetailPrice ? formatMoney(pair.approvedRetailPrice) : 'Chưa được Admin duyệt';
-      if (input) input.value = pair?.approvedRetailPrice ? formatDecimalForInput(pair.approvedRetailPrice) : '';
+      if (approvedPrice) {
+        if (display) display.textContent = formatMoney(approvedPrice);
+        if (input) input.value = formatDecimalForInput(approvedPrice);
+      } else if (creationBranch === 'WAITING' && isProcurement) {
+        if (display) display.textContent = 'Chưa duyệt giá (tối thiểu 50.000.000 VNĐ)';
+        if (input) input.value = formatDecimalForInput(incomingRow?.minProvisionalPrice || '50000000');
+      } else {
+        if (display) display.textContent = 'Chưa được Admin duyệt';
+        if (input) input.value = '';
+      }
       calculateFinancials();
     }
     updateCreateVehiclePreview();
@@ -1670,6 +1785,8 @@
     const holdBtn = document.getElementById('btn-start-hold-from-create');
 
     if (creationBranch === 'HOLD' && activeHold && heldVehicle) {
+      waitingSupplyBlocked = false;
+      syncWizardActionButtons();
       if (holdBtn) holdBtn.style.display = 'none';
       if (vinSelect) {
         vinSelect.innerHTML = '';
@@ -1698,6 +1815,11 @@
     const variantId = document.getElementById('vehicle-model-select')?.value || '';
     const colorId = document.getElementById('vehicle-color-select')?.value || '';
     const stockRow = apiStockItems.find(s => s.variantId === variantId && s.colorId === colorId) || null;
+    const availableCount = Number(stockRow?.available ?? 0);
+    const hasIncomingSlot = Boolean(incomingRow?.hasIncomingSlot);
+    const hasSupply = availableCount > 0 || hasIncomingSlot;
+    waitingSupplyBlocked = Boolean(variantId && colorId && salesIncomingLoaded && !hasSupply);
+    syncWizardActionButtons();
 
     if (vinSelect) {
       vinSelect.innerHTML = '<option value="">Đơn chờ xe — chưa gán xe cụ thể</option>';
@@ -1706,20 +1828,37 @@
     }
     if (holdBtn) holdBtn.style.display = 'none';
     if (stockBadge) {
-      stockBadge.className = 'pmf-badge badge-cho-coc';
-      stockBadge.textContent = 'Đơn chờ xe (Chưa gán xe)';
+      if (variantId && colorId && salesIncomingLoaded && !hasSupply) {
+        stockBadge.className = 'pmf-badge badge-huy';
+        stockBadge.textContent = 'Không còn xe trên đơn đặt (Hết suất đang về)';
+      } else if (hasIncomingSlot && availableCount > 0) {
+        stockBadge.className = 'pmf-badge badge-ok';
+        stockBadge.textContent = 'Có xe sẵn / Còn xe đang về';
+      } else if (hasIncomingSlot) {
+        stockBadge.className = 'pmf-badge badge-ok';
+        stockBadge.textContent = 'Còn xe đang về';
+      } else {
+        stockBadge.className = 'pmf-badge badge-cho-coc';
+        stockBadge.textContent = 'Đơn chờ xe (Chưa gán xe)';
+      }
     }
     if (box && title && desc) {
       box.style.display = 'block';
-      title.textContent = 'Đơn chờ xe — chưa gán xe cụ thể (không giữ tạm 30 phút)';
-      desc.textContent = 'Sau khi Kế toán xác nhận đặt cọc hoặc thanh toán đủ, đơn hàng sẽ được xếp vào hàng chờ phân bổ xe theo thứ tự FIFO.';
+      if (variantId && colorId && salesIncomingLoaded && !hasSupply) {
+        title.textContent = 'Không còn xe trên đơn đặt (Hết suất đang về)';
+        desc.textContent = 'Cấu hình này hiện không còn xe sẵn tại kho và không còn suất xe đang về từ đơn đặt nhà máy. Không thể tiếp tục tạo đơn chờ mới.';
+      } else {
+        title.textContent = 'Đơn chờ xe — chưa gán xe cụ thể (không giữ tạm 30 phút)';
+        desc.textContent = 'Sau khi Kế toán xác nhận đặt cọc hoặc thanh toán đủ, đơn hàng sẽ được xếp vào hàng chờ phân bổ xe theo thứ tự FIFO.';
+      }
       if (stockCountsEl) {
-        if (stockRow) {
-          const avail = stockRow.available === null ? '—' : stockRow.available;
-          const inc = stockRow.incoming === null ? '—' : stockRow.incoming;
-          stockCountsEl.textContent = `Tồn kho cấu hình này: Sẵn sàng bán: ${avail} • Đang giữ: ${stockRow.held || 0} • Đang về (OK2S): ${inc}`;
+        if (variantId && colorId) {
+          const availText = stockRow ? (stockRow.available === null ? '—' : stockRow.available) : 0;
+          const heldText = stockRow ? (stockRow.held || 0) : 0;
+          const incomingLabel = hasIncomingSlot ? 'Còn xe đang về' : 'Không còn xe đang về';
+          stockCountsEl.textContent = `Tồn kho cấu hình này: Sẵn sàng bán: ${availText} • Đang giữ: ${heldText} • Xe đang về: ${incomingLabel}`;
         } else {
-          stockCountsEl.textContent = variantId && colorId ? 'Tồn kho cấu hình này: 0 xe sẵn sàng tại kho.' : '';
+          stockCountsEl.textContent = '';
         }
       }
     }
@@ -1908,15 +2047,31 @@
           return;
         }
         setVariantFieldError('');
+        if (creationBranch === 'WAITING' && waitingSupplyBlocked) {
+          showToast('Mẫu xe này hiện không còn xe sẵn và không còn suất xe đang về trên đơn đặt nhà máy.', 'error');
+          return;
+        }
         const vinVal = document.getElementById('vehicle-vin-select')?.value || '';
         if (creationBranch !== 'HOLD' && vinVal && UUID_REGEX.test(vinVal)) {
           showToast('Bạn đã chọn một xe sẵn tại kho nhưng chưa bấm "Giữ xe này (30 phút)". Hãy bấm giữ xe trước hoặc chọn "Đơn chờ xe — chưa gán xe cụ thể".', 'error');
           return;
         }
       } else if (currentStep === 3) {
+        clearFieldErrors();
         const saleStr = normalizePositiveDecimal(document.getElementById('order-sale-price').value);
         if (!saleStr || window.pmfApi.compareMoney(saleStr, '0.00') <= 0) {
           showToast('Vui lòng nhập giá bán thỏa thuận hợp lệ (> 0).', 'error');
+          return;
+        }
+        const priceState = getSelectedIncomingPriceState(
+          document.getElementById('vehicle-model-select')?.value || '',
+          document.getElementById('vehicle-color-select')?.value || ''
+        );
+        if (priceState.isUnpricedIncoming && window.pmfApi.compareMoney(saleStr, priceState.minProvisionalPrice) < 0) {
+          const msg = 'Xe đang về chưa duyệt giá yêu cầu giá bán thỏa thuận tối thiểu 50.000.000 VNĐ.';
+          const errEl = document.getElementById('err-salePrice');
+          if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+          showToast(msg, 'error');
           return;
         }
         const depRaw = (document.getElementById('order-deposit-amount')?.value || '').trim();
@@ -1931,6 +2086,13 @@
         }
         if (depRaw) {
           const depVal = normalizePositiveDecimal(depRaw);
+          if (priceState.isUnpricedIncoming && window.pmfApi.compareMoney(depVal, '0.00') > 0 && window.pmfApi.compareMoney(depVal, priceState.minProvisionalPrice) < 0) {
+            const depMsg = 'Xe đang về chưa duyệt giá yêu cầu khoản cọc tối thiểu 50.000.000 VNĐ.';
+            const errDep = document.getElementById('err-amount');
+            if (errDep) { errDep.textContent = depMsg; errDep.style.display = 'block'; }
+            showToast(depMsg, 'error');
+            return;
+          }
           let itemsTotal = '0.00';
           for (const it of itemsRes.items || []) itemsTotal = addMoney(itemsTotal, it.lineTotal);
           const totalOrderStr = addMoney(saleStr, itemsTotal);
@@ -1969,6 +2131,7 @@
     if (btnPrev) btnPrev.style.display = (currentStep === 1) ? 'none' : 'inline-flex';
     if (btnNext) btnNext.style.display = (currentStep === 4) ? 'none' : 'inline-flex';
     if (btnSubmit) btnSubmit.style.display = (currentStep === 4) ? 'inline-flex' : 'none';
+    syncWizardActionButtons();
 
     if (currentStep === 4) {
       populateSummary();
@@ -2054,11 +2217,23 @@
       showToast('Lượt giữ xe 30 phút đã hết hạn. Không thể tạo đơn theo lượt giữ này.', 'error');
       return;
     }
+    if (creationBranch === 'WAITING' && waitingSupplyBlocked) {
+      showToast('Mẫu xe này hiện không còn xe sẵn và không còn suất xe đang về trên đơn đặt nhà máy.', 'error');
+      return;
+    }
 
     clearFieldErrors();
     const precheckSalePrice = normalizePositiveDecimal(document.getElementById('order-sale-price').value);
     if (!precheckSalePrice || window.pmfApi.compareMoney(precheckSalePrice, '0.00') <= 0) {
       showToast('Giá bán thỏa thuận phải là số dương hợp lệ.', 'error');
+      return;
+    }
+    const precheckPriceState = getSelectedIncomingPriceState(
+      document.getElementById('vehicle-model-select')?.value || '',
+      document.getElementById('vehicle-color-select')?.value || ''
+    );
+    if (precheckPriceState.isUnpricedIncoming && window.pmfApi.compareMoney(precheckSalePrice, precheckPriceState.minProvisionalPrice) < 0) {
+      showToast('Xe đang về chưa duyệt giá yêu cầu giá bán thỏa thuận tối thiểu 50.000.000 VNĐ.', 'error');
       return;
     }
     const precheckItems = collectOrderItems();
@@ -2080,6 +2255,10 @@
       const depPre = normalizePositiveDecimal(rawDepositCheck);
       if (!depPre) {
         showToast('Số tiền yêu cầu thu ban đầu không hợp lệ.', 'error');
+        return;
+      }
+      if (precheckPriceState.isUnpricedIncoming && window.pmfApi.compareMoney(depPre, '0.00') > 0 && window.pmfApi.compareMoney(depPre, precheckPriceState.minProvisionalPrice) < 0) {
+        showToast('Xe đang về chưa duyệt giá yêu cầu khoản cọc tối thiểu 50.000.000 VNĐ.', 'error');
         return;
       }
       let preItemsTotal = '0.00';
@@ -2227,6 +2406,10 @@
     }
     if (creationBranch === 'HOLD' && holdExpired) {
       showToast('Lượt giữ xe 30 phút đã hết hạn theo máy chủ.', 'error');
+      return;
+    }
+    if (creationBranch === 'WAITING' && waitingSupplyBlocked) {
+      showToast('Mẫu xe này hiện không còn xe sẵn và không còn suất xe đang về trên đơn đặt nhà máy.', 'error');
       return;
     }
 
@@ -2464,17 +2647,20 @@
     const paramMode = urlParams.get('mode');
     const paramVariantId = urlParams.get('variantId');
     const paramColorId = urlParams.get('colorId');
+    urlParamVariantId = paramVariantId;
+    urlParamColorId = paramColorId;
     const paramCustomerId = urlParams.get('customerId');
     const paramPhone = urlParams.get('phone');
     const errBanner = document.getElementById('creation-error-banner');
 
-    const [custSettled, modSettled, varSettled, colSettled, vcSettled, stockSettled] = await Promise.allSettled([
+    const [custSettled, modSettled, varSettled, colSettled, vcSettled, stockSettled, salesIncomingSettled] = await Promise.allSettled([
       loadAllPages(window.pmfApi.getCustomers),
       loadAllPages(window.pmfApi.getVehicleModels),
       loadAllPages(window.pmfApi.getVehicleVariants),
       loadAllPages(window.pmfApi.getColors, { isActive: 'true' }),
       loadAllPages(window.pmfApi.getVariantColors),
-      window.pmfApi.getStock()
+      window.pmfApi.getStock(),
+      typeof window.pmfApi.getSalesIncoming === 'function' ? window.pmfApi.getSalesIncoming() : Promise.resolve({ data: [] })
     ]);
 
     const custRes = custSettled.status === 'fulfilled' ? custSettled.value : null;
@@ -2483,6 +2669,7 @@
     const colRes = colSettled.status === 'fulfilled' ? colSettled.value : null;
     const vcRes = vcSettled.status === 'fulfilled' ? vcSettled.value : null;
     const stockRes = stockSettled.status === 'fulfilled' ? stockSettled.value : null;
+    const salesIncomingRes = salesIncomingSettled.status === 'fulfilled' ? salesIncomingSettled.value : null;
 
     if (varSettled.status === 'rejected' || colSettled.status === 'rejected') {
       const firstErr = varSettled.status === 'rejected' ? varSettled.reason : colSettled.reason;
@@ -2498,6 +2685,13 @@
     apiColors = colRes && Array.isArray(colRes.data) ? colRes.data : [];
     apiVariantColors = vcRes && Array.isArray(vcRes.data) ? vcRes.data : [];
     apiStockItems = stockRes?.data?.items || [];
+    if (salesIncomingSettled.status === 'fulfilled') {
+      apiSalesIncoming = salesIncomingRes && Array.isArray(salesIncomingRes.data) ? salesIncomingRes.data : [];
+      salesIncomingLoaded = true;
+    } else {
+      apiSalesIncoming = [];
+      salesIncomingLoaded = false;
+    }
 
     // Populate CRM customer dropdown
     const custSelect = document.getElementById('existing-customer-select');
@@ -2582,6 +2776,50 @@
       creationBranch = 'WAITING';
     }
 
+    if (creationBranch === 'WAITING' && apiSalesIncoming.length > 0) {
+      const incomingRowsToMerge = apiSalesIncoming.filter(row =>
+        row.hasIncomingSlot === true ||
+        (paramVariantId && paramColorId && row.variantId === paramVariantId && row.colorId === paramColorId)
+      );
+      if (incomingRowsToMerge.length > 0) {
+        mergeModels(incomingRowsToMerge.map(r => ({
+          id: r.modelId,
+          code: r.modelCode,
+          name: r.modelName,
+          imageUrl: r.modelImageUrl || undefined,
+          catalogStatus: r.catalogStatus,
+          isActive: true,
+        })).filter(m => m.id && !apiModels.some(existing => existing.id === m.id)));
+
+        mergeVariants(incomingRowsToMerge.map(r => ({
+          id: r.variantId,
+          modelId: r.modelId,
+          modelCode: r.modelCode,
+          modelName: r.modelName,
+          name: r.variantName,
+          imageUrl: r.variantImageUrl || undefined,
+          catalogStatus: r.catalogStatus,
+          isActive: true,
+        })).filter(v => v.id && !apiVariants.some(existing => existing.id === v.id)));
+
+        mergeColors(incomingRowsToMerge.map(r => ({
+          id: r.colorId,
+          code: r.colorCode,
+          name: r.colorName,
+          isActive: true,
+        })).filter(c => c.id && !apiColors.some(existing => existing.id === c.id)));
+
+        mergeVariantColors(incomingRowsToMerge.map(r => ({
+          variantId: r.variantId,
+          colorId: r.colorId,
+          imageUrl: r.pairImageUrl || undefined,
+          catalogStatus: r.catalogStatus,
+          approvedRetailPrice: r.approvedRetailPrice,
+          isActive: true,
+        })).filter(vc => vc.variantId && vc.colorId && !apiVariantColors.some(existing => existing.variantId === vc.variantId && existing.colorId === vc.colorId)));
+      }
+    }
+
     // Populate vehicle variant dropdown & combobox
     const modelSelect = document.getElementById('vehicle-model-select');
     const colorSelect = document.getElementById('vehicle-color-select');
@@ -2590,7 +2828,11 @@
       modelSelect.innerHTML = '<option value="">-- Chọn dòng xe / phiên bản muốn đặt --</option>';
       const waitingVariants = creationBranch === 'HOLD'
         ? apiVariants
-        : apiVariants.filter(v => (v.catalogStatus === 'active' || (v.catalogStatus === undefined && v.isActive !== false)));
+        : apiVariants.filter(v =>
+            v.catalogStatus === 'active' ||
+            (v.catalogStatus === undefined && v.isActive !== false) ||
+            (v.catalogStatus === 'procurement_only' && isIncomingVariantAllowed(v.id))
+          );
       waitingVariants.forEach(v => {
         ensureVariantOptionInSelect(v);
       });
@@ -2614,11 +2856,17 @@
         modelSelect.disabled = false;
         if (colorSelect) colorSelect.disabled = false;
         if (searchInput) searchInput.disabled = false;
-        const preferredVariant = (paramVariantId && UUID_REGEX.test(paramVariantId))
+        const hasUrlVariant = Boolean(paramVariantId && UUID_REGEX.test(paramVariantId));
+        const preferredVariant = hasUrlVariant
           ? paramVariantId
           : (modelSelect.options.length > 1 ? modelSelect.options[1].value : '');
         const preferredColor = (paramColorId && UUID_REGEX.test(paramColorId)) ? paramColorId : null;
         if (preferredVariant) {
+          if (hasUrlVariant) {
+            const matchedVar = apiVariants.find(v => v.id === preferredVariant);
+            if (matchedVar) ensureVariantOptionInSelect(matchedVar);
+            modelSelect.value = preferredVariant;
+          }
           await onModelSelected(preferredVariant, preferredColor);
           if (selectedVariantId) {
             modelSelect.value = selectedVariantId;

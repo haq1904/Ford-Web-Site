@@ -101,6 +101,8 @@ const { createFileRouter } = require('../modules/files/router');
 const { createFordOrderStore } = require('../modules/ford-orders/store');
 const { createFordOrderService } = require('../modules/ford-orders/service');
 const { createFordOrderRouter } = require('../modules/ford-orders/router');
+const { createIncomingSlotsService } = require('../modules/ford-orders/incoming-slots');
+const { lockQueues } = require('../shared/vehicle-queue-lock');
 const { createFordProcurementStore } = require('../modules/ford-procurement/store');
 const { createFordProcurementService } = require('../modules/ford-procurement/service');
 const { createFordProcurementRouter } = require('../modules/ford-procurement/router');
@@ -144,6 +146,13 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     notificationStream,
     overrides,
   });
+  const onInventoryChanged = (client, evt) => adapters.emitSync(client, evt);
+  const incomingSlots = overrides.incomingSlots || createIncomingSlotsService({
+    db,
+    recordAudit: adapters.recordAudit,
+    onInventoryChanged,
+  });
+  policies._setIncomingSlots(incomingSlots);
   let proposalServiceRef = null;
   const reconcileConfig = (client, { variantId, colorId, actor = null }) =>
     proposalServiceRef ? proposalServiceRef.reconcileForConfig(client, { variantId, colorId, actor }) : [];
@@ -169,6 +178,9 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     onAfterDecision: async (client, { actor, order, stepNo, decision }) => {
       if (decision === 'reject' || stepNo === 1) {
         await reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor });
+        if (decision === 'reject') {
+          await onInventoryChanged(client, { eventType: 'orders.rejected', resourceType: 'vehicle', resourceId: order.id, roles: ['sale', 'admin', 'manager'], actorId: actor });
+        }
       }
     },
     executeIdempotent: adapters.executeIdempotent, recordEvent: adapters.recordEvents,
@@ -196,7 +208,10 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   const deletionService = createOrderDeletionService({ store: createOrderDeletionStore(db),
     executeIdempotent: adapters.executeIdempotent, recordEvents: adapters.recordEvents,
     assertOrderVersion: policies.handovers.assertOrderVersion, releaseClaims: approvalHooks.beforeReject,
-    onOrderDeleted: (client, { actor, order }) => reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor }),
+    onOrderDeleted: async (client, { actor, order }) => {
+      await reconcileConfig(client, { variantId: order.variant_id, colorId: order.color_id, actor });
+      await onInventoryChanged(client, { eventType: 'orders.deleted', resourceType: 'vehicle', resourceId: order.id, roles: ['sale', 'admin', 'manager'], actorId: actor });
+    },
     authorize: async (actor, action, order) => {
       const roles = (await policies.ctxLoader.forActor(actor)).roleSet;
       if (action === 'listQueue') return roles.has('manager') ? 'all' : (roles.has('sale') ? 'own' : false);
@@ -207,6 +222,9 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
   const deletionRouter = createOrderDeletionRouter({ service: deletionService, authenticate, verifyCsrf });
   const procurementService = createFordProcurementService({store:createFordProcurementStore(db), executeIdempotent:adapters.executeIdempotent, recordEvents:adapters.recordEvents,
+    onRequestApproved: async (client, reqRow, actor) => {
+      await onInventoryChanged(client, { eventType: 'ford_procurement.approved', resourceType: 'vehicle', resourceId: reqRow.id, roles: ['sale', 'admin', 'manager'], actorId: actor });
+    },
     authorize:async (actor,action,row) => { const roles=(await policies.ctxLoader.forActor(actor)).roleSet; return action==='submit'?roles.has('admin'):action==='decide'?(roles.has('manager')||roles.has('accountant')):action==='decide_manager'?roles.has('manager'):action==='decide_accountant'?roles.has('accountant'):roles.has('admin')||roles.has('manager')||roles.has('accountant'); }});
   const procurementRouter = createFordProcurementRouter({service:procurementService,authenticate,verifyCsrf});
   const refundService = createRefundService({
@@ -262,8 +280,6 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     maxAvatarBytes: config.profile.avatarMaxBytes,
   });
 
-  const onInventoryChanged = (client, evt) => adapters.emitSync(client, evt);
-
   // 2. Vehicle Catalog
   const retailPricingRouter = createRetailPricingRouter({
     service: createRetailPricingService({ db, recordAudit: adapters.recordAudit, onInventoryChanged }),
@@ -287,8 +303,18 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       vehicleId: vehicle.id,
       actor: actor?.id ?? actor ?? null,
     });
+  const onVehicleIntake = async (client, vehicle, actor) => {
+    if (client && vehicle?.availability_status === 'available' && vehicle.variant_id && vehicle.color_id) {
+      await incomingSlots.consumeIncomingOnVehicleReceived(client, {
+        variantId: vehicle.variant_id,
+        colorId: vehicle.color_id,
+        count: 1,
+      });
+    }
+    return autoProposeVehicle(client, vehicle, actor);
+  };
   const dealerOrderRouter=createDealerOrderRouter({
-    service:createDealerOrderService({db,store:createDealerOrderStore(db),executeIdempotent:adapters.executeIdempotent,recordAudit:adapters.recordAudit,onVehicleCreated:autoProposeVehicle,onInventoryChanged}),
+    service:createDealerOrderService({db,store:createDealerOrderStore(db),executeIdempotent:adapters.executeIdempotent,recordAudit:adapters.recordAudit,onVehicleCreated:onVehicleIntake,onInventoryChanged}),
     authenticate,authorizeAdmin:policies.catalog.authorizeWrite,verifyCsrf,
   });
   const vehicleImportService = overrides.vehicleImportService || createVehicleImportService({
@@ -296,7 +322,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     store: createVehicleImportStore(db),
     executeIdempotent: adapters.executeIdempotent,
     recordAudit: adapters.recordAudit,
-    onVehicleCreated: autoProposeVehicle,
+    onVehicleCreated: onVehicleIntake,
     onInventoryChanged,
   });
   const vehicleStore = createVehicleStore(db, adapters.recordAudit);
@@ -306,7 +332,7 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       exportImportTemplate: overrides.vehicleImportTemplate || buildImportTemplateXlsx,
       exportStockXlsx: overrides.stockExportXlsx || require('../modules/vehicles/stock-xlsx').buildStockXlsx,
       importService: vehicleImportService,
-      onVehicleCreated: autoProposeVehicle,
+      onVehicleCreated: onVehicleIntake,
       executeIdempotent: adapters.executeIdempotent,
       onInventoryChanged,
     });
@@ -376,6 +402,10 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
   });
 
   // 8. Payments
+  const moneyToCents = val => {
+    const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(val ?? '0').trim());
+    return m ? BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0')) : 0n;
+  };
   const paymentRouter = createPaymentRouter({
     service: createPaymentService({
       store: createPaymentStore(db),
@@ -387,7 +417,38 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
       recordEvent: adapters.recordEvents,
       canViewEvidence: policies.payments.canViewEvidence,
       applyDisbursement: policies.payments.applyDisbursement,
-      onPaymentConfirmed: (client, { orderId, actor }) => reconcileOrderConfig(client, orderId, actor),
+      beforePaymentConfirm: async (tx, { orderId, paymentType, confirmedAmount }) => {
+        const ordRes = await tx.query(
+          'SELECT id, variant_id, color_id, approved_retail_price_snapshot FROM public.sales_orders WHERE id = $1',
+          [orderId]
+        );
+        const ord = ordRes.rows[0];
+        if (!ord) return;
+        await lockQueues(tx, [{ variantId: ord.variant_id, colorId: ord.color_id }]);
+        const hasClaim = await tx.query(
+          `SELECT 1 FROM public.vehicle_allocations WHERE order_id = $1 AND released_at IS NULL
+           UNION ALL
+           SELECT 1 FROM public.vehicle_holds WHERE order_id = $1 AND ended_at IS NULL
+           LIMIT 1`,
+          [orderId]
+        );
+        if (hasClaim.rowCount > 0) return;
+        if (ord.approved_retail_price_snapshot === null && paymentType === 'deposit' && moneyToCents(confirmedAmount) < 5000000000n) {
+          throw new ApiError(422, 'BUSINESS_RULE_UNMET', 'Khoan coc toi thieu cho xe dang ve chua chot gia la 50.000.000 VND.');
+        }
+        const slotStatus = await incomingSlots.getSlotStatusForConfig(tx, ord.variant_id, ord.color_id, { excludeOrderId: orderId });
+        if (!slotStatus.hasSupply) {
+          throw new ApiError(
+            409,
+            'INCOMING_SLOTS_EXHAUSTED',
+            'Mau xe nay da het suat dang ve tren don dat cua Admin, khong the xac nhan them coc cho.'
+          );
+        }
+      },
+      onPaymentConfirmed: async (client, { orderId, actor }) => {
+        await reconcileOrderConfig(client, orderId, actor);
+        await onInventoryChanged(client, { eventType: 'payments.deposit_confirmed', resourceType: 'vehicle', resourceId: orderId, roles: ['sale', 'admin', 'manager'], actorId: actor });
+      },
     }),
     authenticate,
     verifyCsrf,
@@ -523,6 +584,10 @@ function createApiRouter({ db, authStore, config, overrides = {} }) {
     }),
     authenticate,
     verifyCsrf,
+    incomingSlots,
+    authorizeIncomingAdmin: policies.fordOrders.canViewIncomingSummary,
+    authorizeIncomingClose: policies.fordOrders.canCloseIncomingItem,
+    authorizeSalesIncoming: policies.fordOrders.canViewSalesIncoming,
   });
 
   // 17. Reporting, Dashboard & Search

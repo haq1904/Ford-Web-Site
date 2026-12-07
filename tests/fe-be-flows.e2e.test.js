@@ -102,7 +102,7 @@ function createInMemoryState(passwordHash) {
         vin: 'RL0FXXPMF26000001',
         engine_number: 'ENG26000001',
         model_year: 2026,
-        source_status: 'in_stock',
+        source_status: 'Sẵn',
         availability_status: 'available',
         estimated_arrival_date: null,
         actual_arrival_date: '2026-11-20',
@@ -123,8 +123,12 @@ function createInMemoryState(passwordHash) {
     vehicle_proposals: [],
     payment_requests: [],
     payment_confirmations: [],
-    ford_order_requests: [],
-    ford_order_request_items: [],
+    ford_order_requests: [
+      { id: '90000000-0000-4000-8000-000000000001', created_at: ts, updated_at: ts, request_number: 'FORD-SEED-001', request_date: '2026-11-28', status: 'approved', created_by: IDS.admin, exported_at: null, note: null, version: 1 },
+    ],
+    ford_order_request_items: [
+      { id: '90000000-0000-4000-8000-000000000002', created_at: ts, updated_at: ts, request_id: '90000000-0000-4000-8000-000000000001', variant_id: IDS.variantId, color_id: IDS.colorId, model_code_snapshot: 'TERR-TIT-26', model_description_snapshot: 'Territory Titanium', color_code_snapshot: 'WHT', color_description_snapshot: 'Trang Kim Cuong', quantity: 1, received_quantity: 0, closed_at: null, ws_price: '900000000.00', line_total: '900000000.00' },
+    ],
     registration_cases: [],
     approval_requests: [],
     handovers: [],
@@ -165,6 +169,11 @@ function createInMemoryDbAndAuthStore(passwordHash) {
 
   async function runQuery(rawSql, params = []) {
     const sql = rawSql.replace(/\s+/g, ' ').trim();
+
+    // 0. Advisory queue lock
+    if (/SELECT pg_advisory_xact_lock/i.test(sql)) {
+      return { rows: [{ pg_advisory_xact_lock: '' }], rowCount: 1 };
+    }
 
     // 1. api_idempotency
     if (/^INSERT INTO public\.api_idempotency/i.test(sql)) {
@@ -267,9 +276,67 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 3. variant_colors & catalog
-    if (/^SELECT 1 FROM public\.variant_colors vc/i.test(sql)) {
+    if (/^SELECT 1 FROM public\.variant_colors vc/i.test(sql) || /^SELECT vc\.catalog_status AS pair_status/i.test(sql)) {
       const found = activePairExists(params[0], params[1]);
-      return { rows: found ? [{ '?column?': 1 }] : [], rowCount: found ? 1 : 0 };
+      if (!found) return { rows: [], rowCount: 0 };
+      const pairStatus = found.vc.catalog_status || (found.vc.is_active === false ? 'discontinued' : 'active');
+      const variantStatus = found.vv.catalog_status || (found.vv.is_active === false ? 'discontinued' : 'active');
+      const modelStatus = found.vm.catalog_status || (found.vm.is_active === false ? 'discontinued' : 'active');
+      const allowed = Array.isArray(params[2]) ? params[2] : ['active'];
+      if (!allowed.includes(pairStatus) || !allowed.includes(variantStatus) || !allowed.includes(modelStatus)) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [{ pair_status: pairStatus, variant_status: variantStatus, model_status: modelStatus }], rowCount: 1 };
+    }
+    if (/SELECT count\(DISTINCT v\.id\)::int AS available_count/i.test(sql)) {
+      const [variantId, colorId] = params;
+      const count = state.vehicles.filter(v =>
+        v.variant_id === variantId &&
+        v.color_id === colorId &&
+        v.source_status === 'Sẵn' &&
+        v.availability_status === 'available' &&
+        !state.vehicle_allocations.some(a => a.vehicle_id === v.id && a.released_at === null) &&
+        !state.vehicle_holds.some(h => h.vehicle_id === v.id && h.ended_at === null) &&
+        !state.vehicle_proposals.some(p => p.vehicle_id === v.id && ['pending', 'exception_pending'].includes(p.status))
+      ).length;
+      return { rows: [{ available_count: count }], rowCount: 1 };
+    }
+    if (/AS incoming_ordered FROM public\.ford_order_request_items/i.test(sql)) {
+      const [variantId, colorId] = params;
+      const total = state.ford_order_request_items
+        .filter(i => {
+          if (i.variant_id !== variantId || i.color_id !== colorId || i.closed_at) return false;
+          const req = state.ford_order_requests.find(r => r.id === i.request_id);
+          return req && req.status === 'approved';
+        })
+        .reduce((s, i) => s + Math.max(Number(i.quantity || 0) - Number(i.received_quantity || 0), 0), 0);
+      return { rows: [{ incoming_ordered: total }], rowCount: 1 };
+    }
+    if (/AS confirmed_waiting_deposits FROM public\.sales_orders o2/i.test(sql)) {
+      const [variantId, colorId, excludeOrderId] = params;
+      const count = state.sales_orders.filter(o =>
+        o.variant_id === variantId &&
+        o.color_id === colorId &&
+        (!excludeOrderId || o.id !== excludeOrderId) &&
+        !o.cancelled_at && !o.deleted_at && !o.completed_at && !o.locked_at &&
+        !['cancelled', 'closed', 'completed', 'delivered'].includes(o.status) &&
+        !state.vehicle_allocations.some(a => a.order_id === o.id && a.released_at === null) &&
+        !state.vehicle_holds.some(h => h.order_id === o.id && h.ended_at === null) &&
+        state.payment_requests.some(pr => pr.order_id === o.id && ['deposit', 'full'].includes(pr.payment_type) && pr.status === 'confirmed')
+      ).length;
+      return { rows: [{ confirmed_waiting_deposits: count }], rowCount: 1 };
+    }
+    if (/FOR UPDATE OF i/i.test(sql) && /public\.ford_order_request_items/i.test(sql)) {
+      return { rows: [], rowCount: 0 };
+    }
+    if (/SELECT id, variant_id, color_id, approved_retail_price_snapshot FROM public\.sales_orders WHERE id = \$1/i.test(sql)) {
+      const o = state.sales_orders.find(x => x.id === params[0]);
+      return { rows: o ? [{ id: o.id, variant_id: o.variant_id, color_id: o.color_id, approved_retail_price_snapshot: o.approved_retail_price_snapshot ?? null }] : [], rowCount: o ? 1 : 0 };
+    }
+    if (/FROM public\.vehicle_allocations WHERE order_id = \$1 AND released_at IS NULL UNION ALL/i.test(sql)) {
+      const hasClaim = state.vehicle_allocations.some(a => a.order_id === params[0] && a.released_at === null) ||
+        state.vehicle_holds.some(h => h.order_id === params[0] && h.ended_at === null);
+      return { rows: hasClaim ? [{ '?column?': 1 }] : [], rowCount: hasClaim ? 1 : 0 };
     }
     if (/^SELECT vc\.variant_id AS "variantId"/i.test(sql)) {
       const found = activePairExists(params[0], params[1]);

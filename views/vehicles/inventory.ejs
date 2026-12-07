@@ -820,17 +820,12 @@
           <label for="create-veh-status" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Trạng Thái Kho *</label>
           <select id="create-veh-status" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;">
             <option value="available" selected>Sẵn sàng bán</option>
-            <option value="held">Đang giữ cọc</option>
-            <option value="allocated">Đã khóa xe</option>
-            <option value="incoming">Đang về kho</option>
-            <option value="sold">Đã bàn giao</option>
           </select>
         </div>
         <div>
           <label for="create-veh-source" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Trạng Thái Nguồn *</label>
           <select id="create-veh-source" class="pmf-filter-select" style="width: 100%; font-size: 16px; min-height: 44px;">
             <option value="Sẵn" selected>Sẵn (Có sẵn tại kho)</option>
-            <option value="OK2S">OK2S (Đang vận chuyển / Đặt hãng)</option>
           </select>
         </div>
       </div>
@@ -910,6 +905,7 @@
     let loadSequence = 0;
     let catalogVariants = [];
     let catalogVariantColors = [];
+    let catalogVariantColorsLoaded = false;
     let catalogColors = [];
     let currentSelectedVin = null;
     let currentSelectedEtag = null;
@@ -1334,6 +1330,67 @@
       });
     })();
 
+    function isCatalogItemActive(item) {
+      return Boolean(item) && (item.catalogStatus != null ? item.catalogStatus === 'active' : item.isActive !== false);
+    }
+
+    function getActiveCreateColorsForVariant(variantId) {
+      if (!variantId) return [];
+      if (!catalogVariantColorsLoaded) return catalogColors.filter(c => c && c.isActive !== false);
+      const out = [];
+      const seen = new Set();
+      for (const vc of catalogVariantColors) {
+        if (!vc || vc.variantId !== variantId || !isCatalogItemActive(vc)) continue;
+        const color = catalogColors.find(x => x.id === vc.colorId);
+        if (color) {
+          if (color.isActive === false) continue;
+          if (!seen.has(color.id)) {
+            seen.add(color.id);
+            out.push(color);
+          }
+        } else if (vc.colorIsActive !== false && vc.colorId && !seen.has(vc.colorId)) {
+          seen.add(vc.colorId);
+          out.push({ id: vc.colorId, name: vc.colorName || vc.colorCode || vc.colorId, code: vc.colorCode || '' });
+        }
+      }
+      return out;
+    }
+
+    function getActiveCreateVariants() {
+      return catalogVariants.filter(vr => {
+        if (!isCatalogItemActive(vr)) return false;
+        const m = catalogModels.find(mm => mm.id === vr.modelId);
+        const modelActive = m
+          ? isCatalogItemActive(m)
+          : (vr.modelCatalogStatus != null ? vr.modelCatalogStatus === 'active' : !catalogModels.length);
+        if (!modelActive) return false;
+        return !catalogVariantColorsLoaded || getActiveCreateColorsForVariant(vr.id).length > 0;
+      });
+    }
+
+    function populateCreateColorSelect(variantId, preferredColorId = '') {
+      const createColorEl = document.getElementById('create-veh-color');
+      if (!createColorEl || !isAuthenticated) return;
+      if (!variantId) {
+        createColorEl.innerHTML = '<option value="">-- Chọn phiên bản trước --</option>';
+        createColorEl.value = '';
+        return;
+      }
+      const validColors = getActiveCreateColorsForVariant(variantId);
+      if (!validColors.length) {
+        createColorEl.innerHTML = '<option value="">-- Chưa có màu hoạt động --</option>';
+        createColorEl.value = '';
+        return;
+      }
+      createColorEl.innerHTML = '<option value="">-- Chọn màu sắc --</option>' +
+        validColors.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || c.code || c.id)}</option>`).join('');
+      if (preferredColorId && validColors.some(c => c.id === preferredColorId)) {
+        createColorEl.value = preferredColorId;
+      } else {
+        createColorEl.value = validColors[0].id;
+      }
+    }
+
     function populateCatalogControls() {
       if (modelSelect && isAuthenticated) {
         const prevModel = modelSelect.value;
@@ -1362,22 +1419,26 @@
         statusSelect.value = prevStatus;
       }
       const createVariantEl = document.getElementById('create-veh-variant');
-      if (createVariantEl && isAuthenticated && catalogVariants.length) {
-        const prev = createVariantEl.value;
-        createVariantEl.innerHTML = '<option value="">-- Chọn phiên bản --</option>' +
-          catalogVariants.map(vr => {
-            const m = catalogModels.find(mm => mm.id === vr.modelId);
-            const label = m ? `${m.name} - ${vr.name}` : vr.name;
-            return `<option value="${escapeHtml(vr.id)}">${escapeHtml(label)}</option>`;
-          }).join('');
-        if (prev) createVariantEl.value = prev;
-      }
       const createColorEl = document.getElementById('create-veh-color');
-      if (createColorEl && isAuthenticated && catalogColors.length) {
-        const prevC = createColorEl.value;
-        createColorEl.innerHTML = '<option value="">-- Chọn màu sắc --</option>' +
-          catalogColors.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
-        if (prevC) createColorEl.value = prevC;
+      const prevC = createColorEl?.value || '';
+      if (createVariantEl && isAuthenticated) {
+        const prev = createVariantEl.value;
+        const activeVariants = getActiveCreateVariants();
+        if (!activeVariants.length) {
+          createVariantEl.innerHTML = '<option value="">-- Chưa có phiên bản hoạt động --</option>';
+          createVariantEl.value = '';
+        } else {
+          createVariantEl.innerHTML = '<option value="">-- Chọn phiên bản --</option>' +
+            activeVariants.map(vr => {
+              const m = catalogModels.find(mm => mm.id === vr.modelId);
+              const label = m ? `${m.name} - ${vr.name}` : vr.name;
+              return `<option value="${escapeHtml(vr.id)}">${escapeHtml(label)}</option>`;
+            }).join('');
+          createVariantEl.value = activeVariants.some(vr => vr.id === prev) ? prev : '';
+        }
+        populateCreateColorSelect(createVariantEl.value, prevC);
+      } else if (createColorEl && isAuthenticated) {
+        populateCreateColorSelect('', prevC);
       }
     }
 
@@ -1471,7 +1532,10 @@
       if (modelsRes.status === 'fulfilled') catalogModels = modelsRes.value?.data || [];
       if (variantsRes.status === 'fulfilled') catalogVariants = variantsRes.value?.data || [];
       if (colorsRes.status === 'fulfilled') catalogColors = colorsRes.value?.data || [];
-      if (pairsRes.status === 'fulfilled') catalogVariantColors = pairsRes.value?.data || [];
+      if (pairsRes.status === 'fulfilled') {
+        catalogVariantColors = pairsRes.value?.data || [];
+        catalogVariantColorsLoaded = true;
+      }
       if (stockRes.status === 'fulfilled') {
         stockSummaryItems = Array.isArray(stockRes.value?.data?.items) ? stockRes.value.data.items : [];
       } else {
@@ -2130,6 +2194,10 @@
       createModal?.classList.add('is-open');
       createModal?.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
+    });
+
+    document.getElementById('create-veh-variant')?.addEventListener('change', ev => {
+      populateCreateColorSelect(ev.target.value);
     });
 
     function closeCreateModal() {

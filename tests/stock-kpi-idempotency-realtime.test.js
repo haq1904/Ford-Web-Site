@@ -449,10 +449,146 @@ test('vehicles.allowTransition policy allows consistent Admin manual creation an
   });
 
   assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'Sẵn', availabilityStatus: 'available' }), true);
-  assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'OK2S', availabilityStatus: 'incoming' }), true);
+  assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'OK2S', availabilityStatus: 'incoming' }), false);
   assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'Sẵn', availabilityStatus: 'incoming' }), false);
   assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'OK2S', availabilityStatus: 'available' }), false);
   assert.equal(await policies.vehicles.allowTransition({ id: adminId }, null, { sourceStatus: 'Sẵn', availabilityStatus: 'allocated' }), false);
   assert.equal(await policies.vehicles.allowTransition({ id: saleId }, null, { sourceStatus: 'Sẵn', availabilityStatus: 'available' }), false);
   assert.equal(await policies.vehicles.allowTransition({ id: adminId }, { id: 'veh-1' }, { sourceStatus: 'Sẵn', availabilityStatus: 'available' }), false);
+});
+
+test('Admin create-vehicle modal on /stock filters active variants and active variant-color pairs', { skip: !fs.existsSync(chrome), timeout: 60000 }, async () => {
+  const adminToken = 'b'.repeat(43);
+  const adminUid = '11111111-1111-4111-8111-111111111112';
+  const modelActiveId = '33333333-3333-4333-8333-333333333311';
+  const modelDiscontinuedId = '33333333-3333-4333-8333-333333333312';
+  const varAId = '44444444-4444-4444-8444-444444444411';
+  const varBId = '44444444-4444-4444-8444-444444444412';
+  const varCId = '44444444-4444-4444-8444-444444444413';
+  const varDId = '44444444-4444-4444-8444-444444444414';
+  const varEId = '44444444-4444-4444-8444-444444444415';
+  const col1Id = '55555555-5555-4555-8555-555555555511';
+  const col2Id = '55555555-5555-4555-8555-555555555512';
+  const col3Id = '55555555-5555-4555-8555-555555555513';
+  const col4Id = '55555555-5555-4555-8555-555555555514';
+
+  const tokensMap = {
+    [createHash('sha256').update(adminToken).digest('hex')]: { id: adminUid, username: 'admin', fullName: 'Admin PMF', roles: ['admin'] },
+  };
+  const server = makeAuthServer(tokensMap).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  let browser;
+
+  try {
+    browser = await chromium.launch({ executablePath: chrome, headless: true });
+    const ctx = await browser.newContext();
+    await ctx.addCookies([{ name: 'pmf_session', value: adminToken, url: base }]);
+    const page = await ctx.newPage();
+
+    await page.route('**/api/v1/**', async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/api/v1/auth/me') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: { user: { id: adminUid, fullName: 'Admin PMF' }, roles: ['admin'], permissions: [], csrfToken: 'test-csrf' } }),
+        });
+      }
+      if (url.pathname === '/api/v1/vehicle-models') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              { id: modelActiveId, code: 'RANGER', name: 'Ford Ranger', catalogStatus: 'active', isActive: true },
+              { id: modelDiscontinuedId, code: 'FIESTA', name: 'Ford Fiesta', catalogStatus: 'discontinued', isActive: false },
+            ],
+            meta: { total: 2, page: 1, totalPages: 1 },
+          }),
+        });
+      }
+      if (url.pathname === '/api/v1/vehicle-variants') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              { id: varAId, modelId: modelActiveId, modelCode: 'RNG-A', name: 'Variant A', catalogStatus: 'active', isActive: true },
+              { id: varBId, modelId: modelActiveId, modelCode: 'RNG-B', name: 'Variant B', catalogStatus: 'active', isActive: true },
+              { id: varCId, modelId: modelActiveId, modelCode: 'RNG-C', name: 'Variant C (No Color)', catalogStatus: 'active', isActive: true },
+              { id: varDId, modelId: modelActiveId, modelCode: 'RNG-D', name: 'Variant D (Procurement)', catalogStatus: 'procurement_only', isActive: false },
+              { id: varEId, modelId: modelDiscontinuedId, modelCode: 'FIE-E', name: 'Variant E (Discontinued Model)', catalogStatus: 'active', isActive: true },
+            ],
+            meta: { total: 5, page: 1, totalPages: 1 },
+          }),
+        });
+      }
+      if (url.pathname === '/api/v1/colors') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              { id: col1Id, code: 'C1', name: 'Trắng', isActive: true },
+              { id: col2Id, code: 'C2', name: 'Đỏ', isActive: true },
+              { id: col3Id, code: 'C3', name: 'Xám (Ngừng)', isActive: false },
+              { id: col4Id, code: 'C4', name: 'Xanh', isActive: true },
+            ],
+            meta: { total: 4, page: 1, totalPages: 1 },
+          }),
+        });
+      }
+      if (url.pathname === '/api/v1/variant-colors') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              { id: randomUUID(), variantId: varAId, colorId: col1Id, catalogStatus: 'active', isActive: true },
+              { id: randomUUID(), variantId: varAId, colorId: col2Id, catalogStatus: 'discontinued', isActive: false },
+              { id: randomUUID(), variantId: varAId, colorId: col3Id, catalogStatus: 'active', isActive: true },
+              { id: randomUUID(), variantId: varBId, colorId: col4Id, catalogStatus: 'active', isActive: true },
+              { id: randomUUID(), variantId: varDId, colorId: col1Id, catalogStatus: 'active', isActive: true },
+              { id: randomUUID(), variantId: varEId, colorId: col1Id, catalogStatus: 'active', isActive: true },
+            ],
+            meta: { total: 6, page: 1, totalPages: 1 },
+          }),
+        });
+      }
+      if (url.pathname === '/api/v1/stock') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: { asOf: new Date().toISOString(), summary: { available: 0, sourceReady: 0, held: 0, onHand: 0, incoming: 0, unknown: 0 }, items: [] } }),
+        });
+      }
+      if (url.pathname === '/api/v1/notifications/unread-count') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { count: 0 } }) });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, totalPages: 1 } }) });
+    });
+
+    const getSelectValues = sel => page.locator(sel).evaluate(el => Array.from(el.options).map(o => o.value));
+
+    // 1. /stock modal
+    await page.goto(`${base}/stock`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#btn-open-create-vehicle', { timeout: 10000 });
+    await page.waitForFunction(() => Boolean(document.querySelector('#kpi-overview-available')), { timeout: 10000 });
+    await page.locator('#btn-open-create-vehicle').click();
+    await page.waitForSelector('#modal-vehicle-create.is-open', { timeout: 5000 });
+
+    assert.deepEqual(await getSelectValues('#create-veh-variant'), [varAId, varBId]);
+    assert.deepEqual(await getSelectValues('#create-veh-color'), [col1Id]);
+    assert.equal(await page.locator('#create-veh-color').inputValue(), col1Id);
+
+    await page.locator('#create-veh-variant').selectOption(varBId);
+    assert.deepEqual(await getSelectValues('#create-veh-color'), [col4Id]);
+    assert.equal(await page.locator('#create-veh-color').inputValue(), col4Id);
+
+    await ctx.close();
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
 });

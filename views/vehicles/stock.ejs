@@ -6,7 +6,34 @@
 
   <main class="pmf-main-content">
     <style>
-      #sales-overview[hidden], #sales-detail[hidden] { display: none !important; }
+      #sales-overview[hidden], #sales-detail[hidden], #panel-stock-overview[hidden], #panel-stock-incoming-orders[hidden], #sales-incoming-section[hidden] { display: none !important; }
+      .pmf-workflow-tab.is-active .pmf-badge {
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.35);
+      }
+      .sales-incoming-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 0.9rem;
+      }
+      .sales-incoming-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.95rem;
+        border: 1px solid var(--pmf-gray-200);
+        border-radius: 12px;
+        background: var(--pmf-surface);
+        -webkit-tap-highlight-color: transparent;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .sales-incoming-card:hover {
+          border-color: var(--pmf-ford-blue);
+          box-shadow: var(--shadow-sm);
+        }
+      }
       .sales-model-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(235px,1fr)); gap:1rem; }
       .sales-model-tile { padding:0; overflow:hidden; border:1px solid var(--pmf-gray-200); border-radius:14px; background:var(--pmf-surface); color:var(--pmf-gray-900); text-align:left; cursor:pointer; }
       .sales-model-tile:focus-visible { outline:3px solid var(--pmf-ford-blue); outline-offset:3px; }
@@ -217,6 +244,22 @@
       <div id="stock-overview-aux" class="pmf-stock-aux-row" aria-live="polite"></div>
     </section>
 
+    <%
+      const _stockCanViewIncomingAdmin = _stockSsrAuth.authenticated && (_stockCaps.isAdmin || _stockCaps.isManager);
+    %>
+    <% if (_stockCanViewIncomingAdmin) { %>
+    <div class="pmf-workflow-tabs" id="stock-page-tabs" role="tablist" aria-label="Phân hệ tồn kho và xe đang về" style="margin-top: 1.15rem;">
+      <button type="button" role="tab" aria-selected="true" aria-controls="panel-stock-overview" class="pmf-workflow-tab is-active" id="tab-stock-overview" data-stock-tab="overview">
+        <span>Tồn Kho &amp; Bán Hàng</span>
+      </button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="panel-stock-incoming-orders" class="pmf-workflow-tab" id="tab-stock-incoming-orders" data-stock-tab="incoming-orders">
+        <span>Xe Đang Về (Đơn Đặt Nhà Máy)</span>
+        <span class="pmf-badge badge-info pmf-num-display" id="badge-incoming-orders-count" style="font-size: 0.75rem; padding: 0.1rem 0.5rem;">0</span>
+      </button>
+    </div>
+    <% } %>
+
+    <div id="panel-stock-overview" role="tabpanel" aria-labelledby="tab-stock-overview">
     <section id="sales-active-holds" class="pmf-card" style="display:none;padding:1rem 1.2rem;margin-bottom:1.25rem;" aria-labelledby="sales-holds-heading">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;">
         <h2 id="sales-holds-heading" style="font-size:1.05rem;margin:0;">Xe bạn đang giữ</h2>
@@ -252,6 +295,21 @@
         </div>
       </div>
       <div id="sales-model-grid" class="sales-model-grid" aria-live="polite">Đang tải dòng xe...</div>
+
+      <div id="sales-incoming-section" class="pmf-card" hidden style="padding: 1.2rem; margin-top: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.95rem;">
+          <div>
+            <h3 style="margin: 0; font-size: 1.12rem; font-weight: 800; color: var(--pmf-ford-blue);">Xe Đang Về Từ Nhà Máy</h3>
+            <p style="margin: 0.25rem 0 0 0; font-size: 0.85rem; color: var(--pmf-gray-600);">Danh sách cấu hình xe đang chờ về theo đơn đặt nhà máy đã duyệt. Chỉ hiển thị trạng thái còn hoặc hết suất đặt cọc chờ.</p>
+          </div>
+        </div>
+        <div id="sales-incoming-list" class="sales-incoming-grid" aria-live="polite">
+          <div class="pmf-loading-inline">
+            <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+            <span>Đang tải danh sách xe đang về...</span>
+          </div>
+        </div>
+      </div>
     </section>
     <section id="sales-detail" hidden aria-labelledby="sales-detail-title">
       <button type="button" class="btn btn-outline" id="sales-back" style="margin-bottom:1rem;min-height:44px;">&larr; Tất cả dòng xe</button>
@@ -470,6 +528,61 @@
     </div>
       </details>
     </section>
+    </div>
+
+    <% if (_stockCanViewIncomingAdmin) { %>
+    <section id="panel-stock-incoming-orders" role="tabpanel" aria-labelledby="tab-stock-incoming-orders" hidden>
+      <div class="pmf-card" style="padding: 1.25rem; margin-bottom: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.85rem; margin-bottom: 1rem;">
+          <div>
+            <h2 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: var(--pmf-ford-blue);">Theo Dõi Xe Đang Về Từ Đơn Đặt Nhà Máy</h2>
+            <p style="margin: 0.25rem 0 0 0; font-size: 0.85rem; color: var(--pmf-gray-600);">
+              Tổng hợp các dòng xe trên đơn đặt Ford đã duyệt, số xe đã về kho, số khách đã xác nhận cọc chờ và suất trống còn lại.
+            </p>
+          </div>
+          <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <select id="incoming-orders-status-filter" class="pmf-filter-select" aria-label="Lọc trạng thái suất xe đang về" style="min-height: 44px; font-size: 16px;">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="available">Còn suất</option>
+              <option value="sold_out">Đã cọc hết</option>
+              <option value="received_full">Đã về đủ</option>
+              <option value="closed">Đã đóng</option>
+            </select>
+            <button type="button" class="btn btn-outline" id="btn-refresh-incoming-orders" style="min-height: 44px;">Làm mới</button>
+          </div>
+        </div>
+
+        <div id="incoming-orders-summary-cards" class="pmf-kpi-grid" style="margin-bottom: 1.15rem;" aria-live="polite"></div>
+
+        <div class="pmf-table-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
+          <table class="pmf-table-card" id="incoming-orders-table">
+            <thead>
+              <tr>
+                <th>Mã phiếu &amp; Ngày đặt</th>
+                <th>Dòng / Phiên bản / Màu sắc</th>
+                <th style="text-align: center;">Đặt</th>
+                <th style="text-align: center;">Đã về</th>
+                <th style="text-align: center;">Đã cọc chờ</th>
+                <th style="text-align: center;">Còn trống</th>
+                <th style="text-align: center;">Trạng thái</th>
+                <th style="text-align: center;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="incoming-orders-tbody">
+              <tr>
+                <td colspan="8">
+                  <div class="pmf-loading-state">
+                    <span class="pmf-spinner pmf-spinner-sm" aria-label="Đang tải"></span>
+                    <span>Đang tải dữ liệu đơn đặt nhà máy...</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <% } %>
   </main>
 </div>
 
@@ -551,14 +664,12 @@
           <label for="create-veh-status" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Trạng Thái Kho *</label>
           <select id="create-veh-status" class="pmf-filter-select">
             <option value="available" selected>Sẵn sàng bán</option>
-            <option value="incoming">Đang về kho</option>
           </select>
         </div>
         <div>
           <label for="create-veh-source" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Trạng Thái Nguồn *</label>
           <select id="create-veh-source" class="pmf-filter-select">
             <option value="Sẵn" selected>Sẵn (Có sẵn tại kho)</option>
-            <option value="OK2S">OK2S (Đang vận chuyển / Đặt hãng)</option>
           </select>
         </div>
       </div>
@@ -972,6 +1083,7 @@
     let apiModels = [];
     let apiVariants = [];
     let apiVariantColors = [];
+    let variantColorsLoaded = false;
     let apiColors = [];
     let stockItems = [];
     let stockSummary = null;
@@ -985,6 +1097,12 @@
     let saleRequestSequence = 0;
     let readyRequestSequence = 0;
     let saleCatalogError = null;
+    let salesIncomingItems = [];
+    let salesIncomingLoaded = false;
+    let salesIncomingError = null;
+    let adminIncomingSummary = null;
+    let adminIncomingError = null;
+    let activeStockTab = 'overview';
 
     const STATIC_IMAGE_BY_CODE = [
       { re: /ranger/i, url: '/images/vehicles/ranger.jpg' },
@@ -1341,19 +1459,45 @@
           createOrderHeaderBtn.style.display = isSale ? 'inline-flex' : 'none';
         }
         stockError = null;
-        const [modelsRes, variantsRes, colorsRes, stockRes, pairsRes] = await Promise.allSettled([
+        const canViewIncomingAdmin = Boolean(isAdmin || currentCaps?.isManager);
+        const canViewSalesIncoming = Boolean(isSale || isAdmin || currentCaps?.isManager);
+        const [modelsRes, variantsRes, colorsRes, stockRes, pairsRes, salesIncomingRes, adminIncomingRes] = await Promise.allSettled([
           loadCatalogPages(window.pmfApi.getVehicleModels),
           loadCatalogPages(window.pmfApi.getVehicleVariants),
           loadCatalogPages(window.pmfApi.getColors),
           window.pmfApi.getStock(),
-          loadCatalogPages(window.pmfApi.getVariantColors)
+          loadCatalogPages(window.pmfApi.getVariantColors),
+          canViewSalesIncoming && typeof window.pmfApi.getSalesIncoming === 'function'
+            ? window.pmfApi.getSalesIncoming()
+            : Promise.resolve({ data: [] }),
+          canViewIncomingAdmin && typeof window.pmfApi.getAdminIncomingOrders === 'function'
+            ? window.pmfApi.getAdminIncomingOrders()
+            : Promise.resolve({ data: null })
         ]);
 
         saleCatalogError = modelsRes.status === 'rejected' ? modelsRes.reason : (variantsRes.status === 'rejected' ? variantsRes.reason : (colorsRes.status === 'rejected' ? colorsRes.reason : null));
         if (modelsRes.status === 'fulfilled') apiModels = modelsRes.value?.data || [];
         if (variantsRes.status === 'fulfilled') apiVariants = variantsRes.value?.data || [];
         if (colorsRes.status === 'fulfilled') apiColors = colorsRes.value?.data || [];
-        if (pairsRes.status === 'fulfilled') apiVariantColors = pairsRes.value?.data || [];
+        if (pairsRes.status === 'fulfilled') {
+          apiVariantColors = pairsRes.value?.data || [];
+          variantColorsLoaded = true;
+        }
+
+        if (salesIncomingRes.status === 'fulfilled') {
+          salesIncomingItems = Array.isArray(salesIncomingRes.value?.data) ? salesIncomingRes.value.data : [];
+          salesIncomingLoaded = true;
+          salesIncomingError = null;
+        } else {
+          salesIncomingError = salesIncomingRes.reason;
+        }
+
+        if (adminIncomingRes.status === 'fulfilled') {
+          adminIncomingSummary = adminIncomingRes.value?.data || null;
+          adminIncomingError = null;
+        } else {
+          adminIncomingError = adminIncomingRes.reason;
+        }
 
         if (stockRes.status === 'fulfilled') {
           stockItems = stockRes.value?.data?.items || [];
@@ -1371,6 +1515,8 @@
         renderStockChart();
         renderModelSelector();
         renderSalesLines();
+        renderSalesIncomingSection();
+        renderAdminIncomingOrders();
         if (selectedLineId) {
           renderSalesDetailHeader();
           renderAdminVehicleImagesCard();
@@ -1389,6 +1535,10 @@
       isAdmin = false;
       isSale = false;
       canHoldVehicle = false;
+      salesIncomingItems = [];
+      salesIncomingLoaded = false;
+      adminIncomingSummary = null;
+      renderSalesIncomingSection();
       if (createOrderHeaderBtn) createOrderHeaderBtn.style.display = 'none';
       if (window.pmfMock) {
         models = window.pmfMock.getModels() || [];
@@ -3027,13 +3177,79 @@
       const errBanner = document.getElementById('create-veh-error-banner');
       const statusBanner = document.getElementById('create-veh-status-banner');
 
-      const populateModalSelects = () => {
-        const vSel = document.getElementById('create-veh-variant');
-        const cSel = document.getElementById('create-veh-color');
-        const activeVars = apiVariants.filter(v => (v.catalogStatus || (v.isActive === false ? 'discontinued' : 'active')) === 'active');
-        if (vSel) vSel.innerHTML = activeVars.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name || v.modelCode || v.id)}</option>`).join('');
-        if (cSel) cSel.innerHTML = apiColors.filter(c => c.isActive !== false).map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || c.code || c.id)}</option>`).join('');
+      const isCatalogItemActive = item =>
+        Boolean(item) && (item.catalogStatus != null ? item.catalogStatus === 'active' : item.isActive !== false);
+
+      const getActiveCreateColorsForVariant = variantId => {
+        if (!variantId) return [];
+        if (!variantColorsLoaded) return apiColors.filter(c => c && c.isActive !== false);
+        const out = [];
+        const seen = new Set();
+        for (const vc of apiVariantColors) {
+          if (!vc || vc.variantId !== variantId || !isCatalogItemActive(vc)) continue;
+          const color = apiColors.find(x => x.id === vc.colorId);
+          if (color) {
+            if (color.isActive === false) continue;
+            if (!seen.has(color.id)) {
+              seen.add(color.id);
+              out.push(color);
+            }
+          } else if (vc.colorIsActive !== false && vc.colorId && !seen.has(vc.colorId)) {
+            seen.add(vc.colorId);
+            out.push({ id: vc.colorId, name: vc.colorName || vc.colorCode || vc.colorId, code: vc.colorCode || '' });
+          }
+        }
+        return out;
       };
+
+      const getActiveCreateVariants = () => apiVariants.filter(v => {
+        if (!isCatalogItemActive(v)) return false;
+        const pm = apiModels.find(m => m.id === v.modelId);
+        const modelActive = pm
+          ? isCatalogItemActive(pm)
+          : (v.modelCatalogStatus != null ? v.modelCatalogStatus === 'active' : !apiModels.length);
+        if (!modelActive) return false;
+        return !variantColorsLoaded || getActiveCreateColorsForVariant(v.id).length > 0;
+      });
+
+      const populateCreateColorSelect = (variantId, preferredColorId = '') => {
+        const cSel = document.getElementById('create-veh-color');
+        if (!cSel) return;
+        const prevVal = preferredColorId || cSel.value || '';
+        const validColors = getActiveCreateColorsForVariant(variantId);
+        if (!validColors.length) {
+          cSel.innerHTML = '<option value="">-- Chưa có màu hoạt động --</option>';
+          cSel.value = '';
+          return;
+        }
+        cSel.innerHTML = validColors.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || c.code || c.id)}</option>`).join('');
+        cSel.value = validColors.some(c => c.id === prevVal) ? prevVal : validColors[0].id;
+      };
+
+      const populateModalSelects = (preferredVariantId = '', preferredColorId = '') => {
+        const vSel = document.getElementById('create-veh-variant');
+        const prevVar = preferredVariantId || vSel?.value || '';
+        const activeVars = getActiveCreateVariants();
+        if (vSel) {
+          if (!activeVars.length) {
+            vSel.innerHTML = '<option value="">-- Chưa có phiên bản hoạt động --</option>';
+            vSel.value = '';
+          } else {
+            vSel.innerHTML = activeVars.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name || v.modelCode || v.id)}</option>`).join('');
+            vSel.value = activeVars.some(v => v.id === prevVar) ? prevVar : activeVars[0].id;
+          }
+        }
+        populateCreateColorSelect(vSel?.value || '', preferredColorId);
+      };
+
+      document.getElementById('create-veh-variant')?.addEventListener('change', ev => {
+        populateCreateColorSelect(ev.target.value);
+        if (!createVehicleSubmitting) {
+          createVehicleKey = null;
+          if (errBanner) errBanner.style.display = 'none';
+          setCreateStatus('');
+        }
+      });
 
       const setCreateStatus = (msg = '') => {
         if (!statusBanner) return;
@@ -3059,6 +3275,10 @@
         });
         const yearEl = document.getElementById('create-veh-year');
         if (yearEl) yearEl.value = '2026';
+        const statusEl = document.getElementById('create-veh-status');
+        if (statusEl) statusEl.value = 'available';
+        const sourceEl = document.getElementById('create-veh-source');
+        if (sourceEl) sourceEl.value = 'Sẵn';
       };
 
       const closeModal = (force = false) => {
@@ -3090,12 +3310,12 @@
       const sourceSelect = document.getElementById('create-veh-source');
       const statusSelect = document.getElementById('create-veh-status');
       sourceSelect?.addEventListener('change', () => {
-        if (!statusSelect) return;
-        statusSelect.value = sourceSelect.value === 'OK2S' ? 'incoming' : 'available';
+        if (sourceSelect.value !== 'Sẵn') sourceSelect.value = 'Sẵn';
+        if (statusSelect) statusSelect.value = 'available';
       });
       statusSelect?.addEventListener('change', () => {
-        if (!sourceSelect) return;
-        sourceSelect.value = statusSelect.value === 'incoming' ? 'OK2S' : 'Sẵn';
+        if (statusSelect.value !== 'available') statusSelect.value = 'available';
+        if (sourceSelect) sourceSelect.value = 'Sẵn';
       });
 
       btnOpen?.addEventListener('click', () => {
@@ -3132,15 +3352,7 @@
           onCreated: async created => {
             await init();
             renderAdminRetailPrices();
-            populateModalSelects();
-            if (created?.variant?.id) {
-              const vSel = document.getElementById('create-veh-variant');
-              if (vSel) vSel.value = created.variant.id;
-            }
-            if (created?.color?.id) {
-              const cSel = document.getElementById('create-veh-color');
-              if (cSel) cSel.value = created.color.id;
-            }
+            populateModalSelects(created?.variant?.id || '', created?.color?.id || '');
           },
         });
       });
@@ -3213,6 +3425,302 @@
         }
       });
     })();
+    function switchStockTab(tabName) {
+      activeStockTab = tabName === 'incoming-orders' ? 'incoming-orders' : 'overview';
+      const tabOverview = document.getElementById('tab-stock-overview');
+      const tabIncoming = document.getElementById('tab-stock-incoming-orders');
+      const panelOverview = document.getElementById('panel-stock-overview');
+      const panelIncoming = document.getElementById('panel-stock-incoming-orders');
+      const showIncoming = activeStockTab === 'incoming-orders';
+
+      if (tabOverview) {
+        tabOverview.classList.toggle('is-active', !showIncoming);
+        tabOverview.setAttribute('aria-selected', String(!showIncoming));
+      }
+      if (tabIncoming) {
+        tabIncoming.classList.toggle('is-active', showIncoming);
+        tabIncoming.setAttribute('aria-selected', String(showIncoming));
+      }
+      if (panelOverview) panelOverview.hidden = showIncoming;
+      if (panelIncoming) panelIncoming.hidden = !showIncoming;
+    }
+
+    async function loadSalesIncoming() {
+      const canView = isAuthenticated && (isSale || isAdmin || Boolean(currentCaps?.isManager));
+      if (!canView || !window.pmfApi || typeof window.pmfApi.getSalesIncoming !== 'function') {
+        salesIncomingItems = [];
+        salesIncomingLoaded = false;
+        renderSalesIncomingSection();
+        return;
+      }
+      try {
+        const res = await window.pmfApi.getSalesIncoming();
+        salesIncomingItems = Array.isArray(res?.data) ? res.data : [];
+        salesIncomingLoaded = true;
+        salesIncomingError = null;
+      } catch (err) {
+        salesIncomingError = err;
+      }
+      renderSalesIncomingSection();
+    }
+
+    function renderSalesIncomingSection() {
+      const section = document.getElementById('sales-incoming-section');
+      const listEl = document.getElementById('sales-incoming-list');
+      if (!section || !listEl) return;
+
+      const canView = isAuthenticated && (isSale || isAdmin || Boolean(currentCaps?.isManager));
+      if (!canView) {
+        section.hidden = true;
+        return;
+      }
+      section.hidden = false;
+
+      if (salesIncomingError && !salesIncomingLoaded) {
+        listEl.innerHTML = `<div style="grid-column: 1 / -1; color: var(--pmf-error); font-size: 0.9rem;">Không tải được danh sách xe đang về: ${escapeHtml(window.pmfApi?.formatApiError?.(salesIncomingError) || 'Lỗi kết nối.')}</div>`;
+        return;
+      }
+
+      if (!salesIncomingItems || salesIncomingItems.length === 0) {
+        listEl.innerHTML = `<div style="grid-column: 1 / -1; color: var(--pmf-gray-600); font-size: 0.9rem;">Hiện chưa có xe đang về từ đơn đặt nhà máy.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = salesIncomingItems.map(row => {
+        const resolvedImg = resolveCatalogImage({
+          variantColor: row.pairImageUrl ? { imageUrl: row.pairImageUrl } : null,
+          variant: row.variantImageUrl ? { imageUrl: row.variantImageUrl, code: row.variantCode, name: row.variantName } : { code: row.variantCode, name: row.variantName },
+          model: { imageUrl: row.modelImageUrl, code: row.modelCode, name: row.modelName },
+        });
+        const vehicleTitle = [row.modelName, row.variantName].filter(Boolean).join(' — ');
+        const priceText = row.approvedRetailPrice != null
+          ? window.pmfApi.formatMoney(String(row.approvedRetailPrice))
+          : 'Chưa duyệt giá (tối thiểu 50.000.000đ)';
+        const hasSlot = Boolean(row.hasIncomingSlot);
+        const statusBadge = hasSlot
+          ? '<span class="pmf-badge badge-ok">Còn xe đang về</span>'
+          : '<span class="pmf-badge badge-huy">Không còn xe đang về</span>';
+
+        let actionHtml = '';
+        if (isSale) {
+          if (hasSlot) {
+            const href = `/orders/create?mode=waiting&variantId=${encodeURIComponent(row.variantId || '')}&colorId=${encodeURIComponent(row.colorId || '')}`;
+            actionHtml = `<a href="${escapeHtml(href)}" class="btn btn-primary" style="min-height: 44px; width: 100%; display: inline-flex; align-items: center; justify-content: center;">Đặt cọc chờ</a>`;
+          } else {
+            actionHtml = `<button type="button" class="btn btn-outline" disabled style="min-height: 44px; width: 100%; opacity: 0.65; cursor: not-allowed;">Đã hết suất</button>`;
+          }
+        }
+
+        return `
+          <div class="sales-incoming-card">
+            <div style="display: flex; gap: 0.85rem; align-items: center;">
+              <div class="sales-vehicle-image" style="flex: 0 0 96px; width: 96px; height: 68px;">
+                ${renderVehicleThumbInner(resolvedImg, `${vehicleTitle}${row.colorName ? ' - ' + row.colorName : ''}`)}
+              </div>
+              <div style="min-width: 0; flex: 1;">
+                <div style="font-weight: 700; color: var(--pmf-gray-900); font-size: 0.95rem; line-height: 1.3;">${escapeHtml(vehicleTitle || 'Xe Ford')}</div>
+                <div style="font-size: 0.84rem; color: var(--pmf-gray-600); margin-top: 0.2rem;">Màu: <strong>${escapeHtml(row.colorName || '---')}</strong></div>
+                <div style="font-size: 0.84rem; color: var(--pmf-ford-blue); font-weight: 700; margin-top: 0.25rem;">${escapeHtml(priceText)}</div>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.55rem; padding-top: 0.55rem; border-top: 1px dashed var(--pmf-gray-200);">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                ${statusBadge}
+              </div>
+              ${actionHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadAdminIncomingOrders() {
+      const canView = isAuthenticated && (isAdmin || Boolean(currentCaps?.isManager));
+      if (!canView || !window.pmfApi || typeof window.pmfApi.getAdminIncomingOrders !== 'function') return;
+      try {
+        const res = await window.pmfApi.getAdminIncomingOrders();
+        adminIncomingSummary = res?.data || null;
+        adminIncomingError = null;
+      } catch (err) {
+        adminIncomingError = err;
+      }
+      renderAdminIncomingOrders();
+    }
+
+    function renderAdminIncomingOrders() {
+      const canView = isAuthenticated && (isAdmin || Boolean(currentCaps?.isManager));
+      const badgeEl = document.getElementById('badge-incoming-orders-count');
+      const cardsEl = document.getElementById('incoming-orders-summary-cards');
+      const tbody = document.getElementById('incoming-orders-tbody');
+      if (!canView || !tbody) return;
+
+      const totals = adminIncomingSummary?.totals || {
+        totalOrdered: 0,
+        totalReceived: 0,
+        totalPendingArrival: 0,
+        totalRemainingSlots: 0,
+        soldOutItemCount: 0,
+        openItemCount: 0,
+      };
+      if (badgeEl) {
+        badgeEl.textContent = String(totals.openItemCount ?? 0);
+      }
+
+      if (cardsEl) {
+        cardsEl.innerHTML = `
+          <div class="pmf-kpi-card">
+            <div class="pmf-kpi-header"><span class="pmf-kpi-title">Tổng Đặt Nhà Máy</span></div>
+            <div class="pmf-kpi-value pmf-num-display" style="color: var(--pmf-ford-blue);">${escapeHtml(String(totals.totalOrdered ?? 0))} xe</div>
+          </div>
+          <div class="pmf-kpi-card">
+            <div class="pmf-kpi-header"><span class="pmf-kpi-title">Đã Về Kho</span></div>
+            <div class="pmf-kpi-value pmf-num-display" style="color: var(--pmf-success);">${escapeHtml(String(totals.totalReceived ?? 0))} xe</div>
+          </div>
+          <div class="pmf-kpi-card">
+            <div class="pmf-kpi-header"><span class="pmf-kpi-title">Đang Chờ Về</span></div>
+            <div class="pmf-kpi-value pmf-num-display" style="color: var(--pmf-ford-blue-light);">${escapeHtml(String(totals.totalPendingArrival ?? 0))} xe</div>
+          </div>
+          <div class="pmf-kpi-card">
+            <div class="pmf-kpi-header"><span class="pmf-kpi-title">Suất Còn Trống</span></div>
+            <div class="pmf-kpi-value pmf-num-display" style="color: ${Number(totals.totalRemainingSlots || 0) > 0 ? 'var(--pmf-success)' : 'var(--pmf-gray-600)'};">${escapeHtml(String(totals.totalRemainingSlots ?? 0))} suất</div>
+          </div>
+          <div class="pmf-kpi-card">
+            <div class="pmf-kpi-header"><span class="pmf-kpi-title">Dòng Đã Cọc Hết</span></div>
+            <div class="pmf-kpi-value pmf-num-display" style="color: var(--pmf-warning);">${escapeHtml(String(totals.soldOutItemCount ?? 0))} dòng</div>
+          </div>
+        `;
+      }
+
+      if (adminIncomingError && !adminIncomingSummary) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color: var(--pmf-error);">Không tải được dữ liệu xe đang về: ${escapeHtml(window.pmfApi?.formatApiError?.(adminIncomingError) || 'Lỗi kết nối.')}</td></tr>`;
+        return;
+      }
+
+      const filterStatus = document.getElementById('incoming-orders-status-filter')?.value || 'all';
+      const allItems = Array.isArray(adminIncomingSummary?.items) ? adminIncomingSummary.items : [];
+      const filtered = filterStatus === 'all'
+        ? allItems
+        : allItems.filter(item => item.slotStatus === filterStatus);
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--pmf-gray-600); padding: 1.5rem;">Không có dòng đơn đặt nhà máy nào phù hợp bộ lọc.</td></tr>`;
+        return;
+      }
+
+      const statusMeta = {
+        available: { label: 'Còn suất', cls: 'badge-ok' },
+        sold_out: { label: 'Đã cọc hết', cls: 'badge-warning' },
+        received_full: { label: 'Đã về đủ', cls: 'badge-info' },
+        closed: { label: 'Đã đóng', cls: 'badge-huy' },
+      };
+
+      tbody.innerHTML = filtered.map(item => {
+        const meta = statusMeta[item.slotStatus] || { label: item.slotStatus || '---', cls: 'badge-info' };
+        const dateLabel = item.requestDate && window.pmfApi?.formatDateVi
+          ? window.pmfApi.formatDateVi(item.requestDate)
+          : (item.requestDate || '---');
+        const configTitle = [item.modelName, item.variantName].filter(Boolean).join(' — ') || item.variantCode || '---';
+        const procurementPill = item.catalogStatus === 'procurement_only'
+          ? '<span class="pmf-badge badge-info" style="font-size: 0.7rem; margin-top: 0.25rem;">Chưa về kho / Chờ duyệt giá</span>'
+          : '';
+        const closedNote = item.closedAt && item.closeReason
+          ? `<div style="font-size: 0.75rem; color: var(--pmf-gray-600); margin-top: 0.2rem;">Lý do: ${escapeHtml(item.closeReason)}</div>`
+          : '';
+        const canClose = isAdmin && !item.closedAt && Number(item.pendingArrivalQuantity || 0) > 0;
+        const actionHtml = canClose
+          ? `<button type="button" class="btn btn-outline btn-close-incoming-item" data-item-id="${escapeHtml(item.id)}" style="min-height: 44px; color: var(--pmf-error); border-color: var(--pmf-error-border);">Đóng suất</button>`
+          : (isAdmin ? '<span style="color: var(--pmf-gray-400); font-size: 0.82rem;">—</span>' : '<span style="color: var(--pmf-gray-500); font-size: 0.82rem;">Chỉ xem</span>');
+
+        return `
+          <tr>
+            <td data-label="Mã phiếu &amp; Ngày đặt">
+              <div style="font-weight: 700; color: var(--pmf-ford-blue);">${escapeHtml(item.requestNumber || '---')}</div>
+              <div style="font-size: 0.78rem; color: var(--pmf-gray-600);">${escapeHtml(dateLabel)}</div>
+            </td>
+            <td data-label="Dòng / Phiên bản / Màu sắc">
+              <div style="font-weight: 700;">${escapeHtml(configTitle)}</div>
+              <div style="font-size: 0.82rem; color: var(--pmf-gray-600);">Màu: <strong>${escapeHtml(item.colorName || item.colorCode || '---')}</strong></div>
+              ${procurementPill}
+            </td>
+            <td data-label="Đặt" style="text-align: center;" class="pmf-num-display"><strong>${escapeHtml(String(item.quantity ?? 0))}</strong></td>
+            <td data-label="Đã về" style="text-align: center;" class="pmf-num-display">${escapeHtml(String(item.receivedQuantity ?? 0))}</td>
+            <td data-label="Đã cọc chờ" style="text-align: center;" class="pmf-num-display">${escapeHtml(String(item.depositedWaitingCount ?? 0))}</td>
+            <td data-label="Còn trống" style="text-align: center;" class="pmf-num-display"><strong>${escapeHtml(String(item.remainingSlots ?? 0))}</strong></td>
+            <td data-label="Trạng thái" style="text-align: center;">
+              <span class="pmf-badge ${meta.cls}">${escapeHtml(meta.label)}</span>
+              ${closedNote}
+            </td>
+            <td data-label="Thao tác" style="text-align: center;">
+              ${actionHtml}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.btn-close-incoming-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openCloseIncomingItemModal(btn.dataset.itemId);
+        });
+      });
+    }
+
+    function openCloseIncomingItemModal(itemId) {
+      if (!isAdmin || !itemId) return;
+      const item = (adminIncomingSummary?.items || []).find(x => x.id === itemId);
+      const label = item
+        ? `${item.requestNumber || ''} — ${[item.modelName, item.variantName, item.colorName].filter(Boolean).join(' / ')}`
+        : 'dòng xe đang về';
+
+      const bodyHtml = `
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <p style="margin: 0; font-size: 0.9rem; color: var(--pmf-gray-800);">
+            Xác nhận đóng suất nhận cọc chờ cho <strong>${escapeHtml(label)}</strong>?
+          </p>
+          <p style="margin: 0; font-size: 0.82rem; color: var(--pmf-gray-600);">
+            Sau khi đóng, Sale sẽ không thấy suất đang về còn trống từ dòng đơn đặt này (các đơn đã cọc trước đó vẫn giữ nguyên).
+          </p>
+          <div>
+            <label for="close-incoming-item-reason" style="display: block; font-size: 0.85rem; font-weight: 600; color: var(--pmf-gray-700); margin-bottom: 0.35rem;">Lý do đóng suất (tùy chọn)</label>
+            <input type="text" id="close-incoming-item-reason" class="pmf-search-input" placeholder="VD: Hãng điều chỉnh lịch giao / Hết lô xe" style="width: 100%; font-size: 16px; min-height: 44px; padding: 0 0.85rem; box-sizing: border-box;">
+          </div>
+        </div>
+      `;
+
+      const handleConfirm = async () => {
+        const reasonInput = document.getElementById('close-incoming-item-reason');
+        const reason = reasonInput ? reasonInput.value.trim() : '';
+        await window.pmfApi.closeIncomingOrderItem(itemId, reason || undefined);
+        showToast('Đã đóng suất xe đang về thành công.', 'success');
+        await Promise.allSettled([loadAdminIncomingOrders(), loadSalesIncoming()]);
+      };
+
+      if (typeof window.pmfConfirm === 'function') {
+        window.pmfConfirm({
+          title: 'Đóng Suất Xe Đang Về',
+          bodyHtml,
+          confirmText: 'Xác nhận đóng suất',
+          variant: 'danger',
+          onConfirm: handleConfirm,
+        });
+      } else if (typeof window.pmfModal === 'function') {
+        window.pmfModal({
+          title: 'Đóng Suất Xe Đang Về',
+          bodyHtml,
+          confirmText: 'Xác nhận đóng suất',
+          variant: 'danger',
+          onConfirm: handleConfirm,
+        });
+      }
+    }
+
+    document.getElementById('tab-stock-overview')?.addEventListener('click', () => switchStockTab('overview'));
+    document.getElementById('tab-stock-incoming-orders')?.addEventListener('click', () => {
+      switchStockTab('incoming-orders');
+      if (!adminIncomingSummary) loadAdminIncomingOrders();
+    });
+    document.getElementById('incoming-orders-status-filter')?.addEventListener('change', () => renderAdminIncomingOrders());
+    document.getElementById('btn-refresh-incoming-orders')?.addEventListener('click', () => loadAdminIncomingOrders());
+
     document.getElementById('sales-filter-apply')?.addEventListener('click', () => { saleVehiclePage=1; renderSalesVehicles(); });
     for (const id of ['sales-variant-filter','sales-color-filter']) document.getElementById(id)?.addEventListener('change', () => { saleVehiclePage=1; renderSalesVehicles(); });
     for (const id of ['sales-vin-filter','sales-code-filter']) document.getElementById(id)?.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); saleVehiclePage=1; renderSalesVehicles(); } });
@@ -3222,7 +3730,7 @@
 
     if (window.pmfRealtime) {
       window.pmfRealtime.register('stock-page', {
-        topics: ['vehicles', 'pricing', 'proposals', 'holds'],
+        topics: ['vehicles', 'pricing', 'proposals', 'holds', 'orders', 'ford_orders', 'payments'],
         isDirty: () => Boolean(document.querySelector('#modal-vehicle-create.is-open, #modal-dealer-import.is-open, #modal-change-vehicle-image.is-open, #modal-catalog-config-create.is-open')),
         onConflict: () => showToast('Dữ liệu kho có cập nhật. Thông tin trong hộp thoại vẫn được giữ nguyên.', 'warning'),
         refresh: async () => {
@@ -3234,9 +3742,13 @@
           ]);
           if (modelsRes.status === 'fulfilled') apiModels = modelsRes.value?.data || apiModels;
           if (variantsRes.status === 'fulfilled') apiVariants = variantsRes.value?.data || apiVariants;
-          if (pairsRes.status === 'fulfilled') apiVariantColors = pairsRes.value?.data || apiVariantColors;
+          if (pairsRes.status === 'fulfilled') {
+            apiVariantColors = pairsRes.value?.data || apiVariantColors;
+            variantColorsLoaded = true;
+          }
           await reloadStockAndVehicles();
           renderSalesLines();
+          await Promise.allSettled([loadSalesIncoming(), loadAdminIncomingOrders()]);
           if (canHoldVehicle) await loadActiveSalesHolds();
           if (selectedLineId) {
             renderSalesDetailHeader();

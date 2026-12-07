@@ -107,10 +107,10 @@ function createWorkflowState(passwordHash) {
     auth_sessions: [],
     auth_login_limits: new Map(),
     api_idempotency: new Map(),
-    vehicle_models: [{ id: IDS.modelId, code: 'TERR', name: 'Ford Territory', is_active: true }],
-    vehicle_variants: [{ id: IDS.variantId, model_id: IDS.modelId, model_code: 'TERR-TIT-26', name: 'Territory Titanium', description: 'Territory Titanium 1.5L', ws_price: '820000000.00', approved_retail_price:'850000000.00',retail_price_approved_by:IDS.admin,retail_price_approved_at:'2026-12-01T00:00:00Z', is_active: true }],
+    vehicle_models: [{ id: IDS.modelId, code: 'TERR', name: 'Ford Territory', is_active: true, catalog_status: 'active' }],
+    vehicle_variants: [{ id: IDS.variantId, model_id: IDS.modelId, model_code: 'TERR-TIT-26', name: 'Territory Titanium', description: 'Territory Titanium 1.5L', ws_price: '820000000.00', approved_retail_price:'850000000.00',retail_price_approved_by:IDS.admin,retail_price_approved_at:'2026-12-01T00:00:00Z', is_active: true, catalog_status: 'active' }],
     colors: [{ id: IDS.colorId, code: 'WHT', name: 'Trang Kim Cuong', is_active: true }],
-    variant_colors: [{ variant_id: IDS.variantId, color_id: IDS.colorId, is_active: true }],
+    variant_colors: [{ id: randomUUID(), variant_id: IDS.variantId, color_id: IDS.colorId, is_active: true, catalog_status: 'active', approved_retail_price: '850000000.00', retail_price_approved_by: IDS.admin, retail_price_approved_at: '2026-12-01T00:00:00Z' }],
     vehicles: [
       makeVehicle(IDS.v1, 1),
       makeVehicle(IDS.v2, 2),
@@ -454,6 +454,10 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       const rows = state.vehicle_holds.filter(h => h.order_id === params[0] && h.ended_at === null).map(h => ({ ...structuredClone(h), expired: new Date(h.expires_at).getTime() <= now }));
       return { rows, rowCount: rows.length };
     }
+    if (/^SELECT 1 FROM public\.vehicle_holds WHERE order_id=\$1 AND ended_at IS NULL LIMIT 1$/i.test(sql)) {
+      const ok = state.vehicle_holds.some(h => h.order_id === params[0] && h.ended_at === null);
+      return { rows: ok ? [{}] : [], rowCount: ok ? 1 : 0 };
+    }
     if (/^SELECT 1 FROM public\.vehicle_holds WHERE order_id=\$1 LIMIT 1$/i.test(sql)) {
       const ok = state.vehicle_holds.some(h => h.order_id === params[0]);
       return { rows: ok ? [{}] : [], rowCount: ok ? 1 : 0 };
@@ -583,11 +587,98 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
 
     // 6. sales_orders, order_items, order_approval_steps
+    if (/^SELECT vc\.catalog_status AS pair_status/i.test(sql)) {
+      const vc = state.variant_colors.find(v => v.variant_id === params[0] && v.color_id === params[1]);
+      const vv = state.vehicle_variants.find(v => v.id === params[0]);
+      const vm = vv && state.vehicle_models.find(m => m.id === vv.model_id);
+      const c = state.colors.find(x => x.id === params[1] && x.is_active);
+      const allowed = new Set(params[2] || []);
+      if (!vc || !vv || !vm || !c) return { rows: [], rowCount: 0 };
+      const pairStatus = vc.catalog_status || (vc.is_active ? 'active' : 'discontinued');
+      const variantStatus = vv.catalog_status || (vv.is_active ? 'active' : 'discontinued');
+      const modelStatus = vm.catalog_status || (vm.is_active ? 'active' : 'discontinued');
+      if (!allowed.has(pairStatus) || !allowed.has(variantStatus) || !allowed.has(modelStatus)) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [{ pair_status: pairStatus, variant_status: variantStatus, model_status: modelStatus }], rowCount: 1 };
+    }
     if (/^SELECT (?:vc\.)?id,(?:vc\.)?approved_retail_price,(?:vc\.)?retail_price_approved_by,(?:vc\.)?retail_price_approved_at/i.test(sql)) {
-      const pair=state.variant_colors.find(v=>v.variant_id===params[0] && v.color_id===params[1] && v.is_active);
-      const variant=state.vehicle_variants.find(v=>v.id===params[0]);
-      const row=pair && variant ? {...variant,...pair} : null;
-      return {rows:row?[structuredClone(row)]:[],rowCount:row?1:0};
+      const pair = state.variant_colors.find(v => v.variant_id === params[0] && v.color_id === params[1]);
+      const variant = state.vehicle_variants.find(v => v.id === params[0]);
+      const model = variant && state.vehicle_models.find(m => m.id === variant.model_id);
+      const color = state.colors.find(c => c.id === params[1] && c.is_active);
+      if (!pair || !variant || !model || !color) return { rows: [], rowCount: 0 };
+      const pairStatus = pair.catalog_status || (pair.is_active ? 'active' : 'discontinued');
+      const variantStatus = variant.catalog_status || (variant.is_active ? 'active' : 'discontinued');
+      const modelStatus = model.catalog_status || (model.is_active ? 'active' : 'discontinued');
+      const allowed = new Set(['active', 'discontinued', 'procurement_only']);
+      if (!allowed.has(pairStatus) || !allowed.has(variantStatus) || !allowed.has(modelStatus)) return { rows: [], rowCount: 0 };
+      return {
+        rows: [structuredClone({
+          ...variant,
+          ...pair,
+          pair_catalog_status: pairStatus,
+          variant_catalog_status: variantStatus,
+          model_catalog_status: modelStatus,
+        })],
+        rowCount: 1,
+      };
+    }
+    if (/^SELECT count\(DISTINCT v\.id\)::int AS available_count FROM public\.vehicles v/i.test(sql)) {
+      const available_count = state.vehicles.filter(v => {
+        if (v.variant_id !== params[0] || v.color_id !== params[1]) return false;
+        if (v.source_status !== params[2] || v.availability_status !== 'available' || !v.vin || !String(v.vin).trim()) return false;
+        if (vehicleHasClaims(v.id)) return false;
+        const pair = state.variant_colors.find(vc => vc.variant_id === v.variant_id && vc.color_id === v.color_id);
+        const vv = state.vehicle_variants.find(x => x.id === v.variant_id);
+        const vm = vv && state.vehicle_models.find(m => m.id === vv.model_id);
+        const c = state.colors.find(x => x.id === v.color_id && x.is_active);
+        return Boolean(pair && vv && vm && c &&
+          ['active', 'discontinued'].includes(pair.catalog_status || (pair.is_active ? 'active' : 'discontinued')) &&
+          ['active', 'discontinued'].includes(vv.catalog_status || (vv.is_active ? 'active' : 'discontinued')) &&
+          ['active', 'discontinued'].includes(vm.catalog_status || (vm.is_active ? 'active' : 'discontinued')));
+      }).length;
+      return { rows: [{ available_count }], rowCount: 1 };
+    }
+    if (/^SELECT COALESCE\(SUM\(GREATEST\(i\.quantity - i\.received_quantity, 0\)\), 0\)::int AS incoming_ordered/i.test(sql)) {
+      let incoming_ordered = 0;
+      for (const i of state.ford_order_request_items) {
+        if (i.variant_id !== params[0] || i.color_id !== params[1] || i.closed_at != null) continue;
+        const r = state.ford_order_requests.find(req => req.id === i.request_id && req.status === 'approved');
+        if (!r) continue;
+        const pair = state.variant_colors.find(vc => vc.variant_id === i.variant_id && vc.color_id === i.color_id);
+        const vv = state.vehicle_variants.find(x => x.id === i.variant_id);
+        const vm = vv && state.vehicle_models.find(m => m.id === vv.model_id);
+        const c = state.colors.find(x => x.id === i.color_id && x.is_active);
+        if (!pair || !vv || !vm || !c) continue;
+        if (!['active', 'procurement_only'].includes(pair.catalog_status || 'active') ||
+            !['active', 'procurement_only'].includes(vv.catalog_status || 'active') ||
+            !['active', 'procurement_only'].includes(vm.catalog_status || 'active')) continue;
+        incoming_ordered += Math.max(Number(i.quantity || 0) - Number(i.received_quantity || 0), 0);
+      }
+      return { rows: [{ incoming_ordered }], rowCount: 1 };
+    }
+    if (/^SELECT count\(DISTINCT o2\.id\)::int AS confirmed_waiting_deposits FROM public\.sales_orders o2/i.test(sql)) {
+      const excludeId = sql.includes('o2.id <> $3') ? params[2] : null;
+      const count = state.sales_orders.filter(o2 => {
+        if (o2.variant_id !== params[0] || o2.color_id !== params[1]) return false;
+        if (excludeId && o2.id === excludeId) return false;
+        if (!isOrderOpen(o2)) return false;
+        if (state.order_approval_steps.some(s => s.order_id === o2.id && s.status === 'rejected')) return false;
+        if (state.vehicle_allocations.some(a => a.order_id === o2.id && a.released_at === null)) return false;
+        if (state.vehicle_holds.some(h => h.order_id === o2.id && h.ended_at === null)) return false;
+        return state.payment_requests.some(pr => {
+          if (pr.order_id !== o2.id || !['deposit', 'full'].includes(pr.payment_type) || pr.status !== 'confirmed') return false;
+          const confs = state.payment_confirmations.filter(c => c.payment_request_id === pr.id && c.decision === 'confirmed');
+          return confs.length === 1 && centsFromMoney(confs[0].confirmed_amount) === centsFromMoney(pr.amount) && centsFromMoney(pr.amount) > 0n;
+        });
+      }).length;
+      return { rows: [{ confirmed_waiting_deposits: count }], rowCount: 1 };
+    }
+    if (/^SELECT 1 FROM public\.vehicle_allocations WHERE order_id = \$1 AND released_at IS NULL UNION ALL SELECT 1 FROM public\.vehicle_holds WHERE order_id = \$1 AND ended_at IS NULL/i.test(sql)) {
+      const ok = state.vehicle_allocations.some(a => a.order_id === params[0] && a.released_at === null) ||
+        state.vehicle_holds.some(h => h.order_id === params[0] && h.ended_at === null);
+      return { rows: ok ? [{}] : [], rowCount: ok ? 1 : 0 };
     }
     if (/^INSERT INTO public\.sales_orders/i.test(sql)) {
       const ts = nextIso();
@@ -634,6 +725,10 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       const r = state.sales_orders.find(o => o.id === params[0]);
       return { rows: r ? [{ variant_id: r.variant_id, color_id: r.color_id }] : [], rowCount: r ? 1 : 0 };
     }
+    if (/^SELECT id, variant_id, color_id, approved_retail_price_snapshot FROM public\.sales_orders WHERE id = \$1$/i.test(sql)) {
+      const r = state.sales_orders.find(o => o.id === params[0]);
+      return { rows: r ? [{ id: r.id, variant_id: r.variant_id, color_id: r.color_id, approved_retail_price_snapshot: r.approved_retail_price_snapshot }] : [], rowCount: r ? 1 : 0 };
+    }
     if (/^SELECT \* FROM public\.sales_orders WHERE id\s*=\s*\$1/i.test(sql) || /^SELECT id(?:,variant_id,color_id)? FROM public\.sales_orders WHERE id=\$1(?: FOR UPDATE)?$/i.test(sql)) {
       const r = state.sales_orders.find(o => o.id === params[0]);
       return { rows: r ? [structuredClone(r)] : [], rowCount: r ? 1 : 0 };
@@ -647,10 +742,25 @@ function createInMemoryDbAndAuthStore(passwordHash) {
         .reduce((s, p) => s + centsFromMoney(p.amount), 0n);
       return { rows: [{ total_due: moneyFromCents(sum.totalDueCents), confirmed_paid: moneyFromCents(sum.confirmedPaidCents), pending_requested: moneyFromCents(pendC) }], rowCount: 1 };
     }
-    if (/^SELECT o\.\* FROM public\.sales_orders o WHERE o\.id=\$1/i.test(sql)) {
+    if (/^SELECT o\.\*(?:, _c\.legal_name.*)? FROM public\.sales_orders o/i.test(sql)) {
       const saleMatch = /o\.sale_id = \$(\d+)::uuid/.exec(sql);
       const r = state.sales_orders.find(o => o.id === params[0] && (!saleMatch || o.sale_id === params[Number(saleMatch[1]) - 1]));
-      return { rows: r ? [structuredClone(r)] : [], rowCount: r ? 1 : 0 };
+      if (!r) return { rows: [], rowCount: 0 };
+      const c = state.customers.find(x => x.id === r.customer_id);
+      const vv = state.vehicle_variants.find(x => x.id === r.variant_id);
+      const col = state.colors.find(x => x.id === r.color_id);
+      const u = state.users.find(x => x.id === r.sale_id);
+      return {
+        rows: [{
+          ...structuredClone(r),
+          customer_name: c?.legal_name ?? null,
+          customer_type: c?.customer_type ?? null,
+          variant_name: vv?.name ?? null,
+          color_name: col?.name ?? null,
+          sale_name: u?.full_name ?? null,
+        }],
+        rowCount: 1,
+      };
     }
     if (/^SELECT o\.id,o\.order_code,o\.customer_id,o\.deal_id,o\.sale_id/i.test(sql)) {
       const o = state.sales_orders.find(x => x.id === params[0]);
@@ -1217,11 +1327,13 @@ function createInMemoryDbAndAuthStore(passwordHash) {
       const h = state.handovers.find(x => x.order_id === params[0]);
       return { rows: h ? [{ id: h.id, status: h.status, handover_at: h.handover_at, note: h.note }] : [], rowCount: h ? 1 : 0 };
     }
-    if (/^SELECT h\.\* FROM public\.handovers h JOIN public\.sales_orders o ON o\.id=h\.order_id WHERE h\.(id|order_id)=\$1/i.test(sql)) {
+    if (/^SELECT h\.\*(?:, v\.vin AS vehicle_vin.*)? FROM public\.handovers h JOIN public\.sales_orders o ON o\.id=h\.order_id/i.test(sql) && /WHERE h\.(id|order_id)=\$1/i.test(sql)) {
       const byOrder = /WHERE h\.order_id=\$1/i.test(sql);
       const saleMatch = /o\.sale_id=\$2::uuid/.test(sql);
       const h = state.handovers.find(x => (byOrder ? x.order_id === params[0] : x.id === params[0]) && (!saleMatch || state.sales_orders.find(o => o.id === x.order_id)?.sale_id === params[1]));
-      return { rows: h ? [structuredClone(h)] : [], rowCount: h ? 1 : 0 };
+      if (!h) return { rows: [], rowCount: 0 };
+      const v = h.vehicle_id ? state.vehicles.find(x => x.id === h.vehicle_id) : null;
+      return { rows: [{ ...structuredClone(h), vehicle_vin: v?.vin ?? null, vehicle_internal_code: v?.internal_code ?? null }], rowCount: 1 };
     }
     if (/^INSERT INTO public\.handovers/i.test(sql)) {
       const ts = nextIso();
@@ -1283,9 +1395,83 @@ function createInMemoryDbAndAuthStore(passwordHash) {
     }
     if (/^INSERT INTO public\.ford_order_request_items/i.test(sql)) {
       const ts = nextIso();
-      const row = { id: randomUUID(), created_at: ts, updated_at: ts, request_id: params[0], variant_id: params[1], color_id: params[2], model_code_snapshot: params[3], model_description_snapshot: params[4], color_code_snapshot: params[5], color_description_snapshot: params[6], quantity: params[7], ws_price: String(params[8]), line_total: String(params[9]) };
+      const row = { id: randomUUID(), created_at: ts, updated_at: ts, request_id: params[0], variant_id: params[1], color_id: params[2], model_code_snapshot: params[3], model_description_snapshot: params[4], color_code_snapshot: params[5], color_description_snapshot: params[6], quantity: params[7], received_quantity: 0, closed_at: null, closed_by: null, close_reason: null, ws_price: String(params[8]), line_total: String(params[9]) };
       state.ford_order_request_items.push(row);
       return { rows: [structuredClone(row)], rowCount: 1 };
+    }
+    if (/^SELECT i\.id, i\.quantity, i\.received_quantity FROM public\.ford_order_request_items i/i.test(sql)) {
+      const rows = state.ford_order_request_items
+        .filter(i => {
+          if (i.variant_id !== params[0] || i.color_id !== params[1] || i.closed_at !== null) return false;
+          if (Number(i.received_quantity || 0) >= Number(i.quantity || 0)) return false;
+          const r = state.ford_order_requests.find(req => req.id === i.request_id);
+          return Boolean(r && r.status === 'approved');
+        })
+        .map(i => ({ i, r: state.ford_order_requests.find(req => req.id === i.request_id) }))
+        .sort((a, b) => a.r.request_date.localeCompare(b.r.request_date) || a.r.created_at.localeCompare(b.r.created_at) || a.i.created_at.localeCompare(b.i.created_at) || a.i.id.localeCompare(b.i.id))
+        .map(({ i }) => ({ id: i.id, quantity: i.quantity, received_quantity: i.received_quantity || 0 }));
+      return { rows, rowCount: rows.length };
+    }
+    if (/^UPDATE public\.ford_order_request_items SET received_quantity = received_quantity \+ \$2 WHERE id = \$1$/i.test(sql)) {
+      const item = state.ford_order_request_items.find(i => i.id === params[0]);
+      if (!item) return { rows: [], rowCount: 0 };
+      item.received_quantity = Number(item.received_quantity || 0) + Number(params[1]);
+      item.updated_at = nextIso();
+      return { rows: [structuredClone(item)], rowCount: 1 };
+    }
+    if (/FROM public\.ford_order_request_items i JOIN public\.ford_order_requests r ON r\.id = i\.request_id LEFT JOIN public\.vehicle_variants vv/i.test(sql)) {
+      const rows = state.ford_order_request_items
+        .filter(i => state.ford_order_requests.some(r => r.id === i.request_id && r.status === 'approved'))
+        .map(i => {
+          const r = state.ford_order_requests.find(req => req.id === i.request_id);
+          const vv = state.vehicle_variants.find(v => v.id === i.variant_id);
+          const vm = vv && state.vehicle_models.find(m => m.id === vv.model_id);
+          const c = state.colors.find(col => col.id === i.color_id);
+          const vc = state.variant_colors.find(p => p.variant_id === i.variant_id && p.color_id === i.color_id);
+          return {
+            ...structuredClone(i),
+            request_number: r.request_number,
+            request_date: r.request_date,
+            request_created_at: r.created_at,
+            request_note: r.note,
+            model_id: vm?.id ?? null,
+            model_code: vm?.code ?? null,
+            model_name: vm?.name ?? null,
+            model_catalog_status: vm?.catalog_status ?? 'active',
+            variant_code: vv?.model_code ?? null,
+            variant_name: vv?.name ?? null,
+            variant_catalog_status: vv?.catalog_status ?? 'active',
+            color_code: c?.code ?? null,
+            color_name: c?.name ?? null,
+            color_is_active: c?.is_active ?? true,
+            pair_catalog_status: vc?.catalog_status ?? 'active',
+            approved_retail_price: vc?.approved_retail_price ?? null,
+          };
+        })
+        .sort((a, b) => a.request_date.localeCompare(b.request_date) || a.request_created_at.localeCompare(b.request_created_at) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+      return { rows, rowCount: rows.length };
+    }
+    if (/^SELECT o2\.variant_id, o2\.color_id, count\(DISTINCT o2\.id\)::int AS confirmed_waiting_deposits FROM public\.sales_orders o2/i.test(sql)) {
+      const byPair = new Map();
+      for (const o2 of state.sales_orders) {
+        if (!isOrderOpen(o2)) continue;
+        if (state.order_approval_steps.some(s => s.order_id === o2.id && s.status === 'rejected')) continue;
+        if (state.vehicle_allocations.some(a => a.order_id === o2.id && a.released_at === null)) continue;
+        if (state.vehicle_holds.some(h => h.order_id === o2.id && h.ended_at === null)) continue;
+        const hasDep = state.payment_requests.some(pr => {
+          if (pr.order_id !== o2.id || !['deposit', 'full'].includes(pr.payment_type) || pr.status !== 'confirmed') return false;
+          const confs = state.payment_confirmations.filter(c => c.payment_request_id === pr.id && c.decision === 'confirmed');
+          return confs.length === 1 && centsFromMoney(confs[0].confirmed_amount) === centsFromMoney(pr.amount) && centsFromMoney(pr.amount) > 0n;
+        });
+        if (!hasDep) continue;
+        const key = `${o2.variant_id}:${o2.color_id}`;
+        byPair.set(key, (byPair.get(key) || 0) + 1);
+      }
+      const rows = [...byPair.entries()].map(([k, confirmed_waiting_deposits]) => {
+        const [variant_id, color_id] = k.split(':');
+        return { variant_id, color_id, confirmed_waiting_deposits };
+      });
+      return { rows, rowCount: rows.length };
     }
     if (/FROM public\.ford_order_requests WHERE id\s*=\s*\$1/i.test(sql)) {
       const r = state.ford_order_requests.find(x => x.id === params[0]);
@@ -2022,21 +2208,7 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
         vObj.source_status = 'OK2S';
       }
     }
-    const wOrd = await actors.sale.pmfApi.createOrder({
-      customerId: custInd, purchaseType: 'cash', variantId: IDS.variantId, colorId: IDS.colorId, salePrice: '890000000.00',
-    });
-    assert.equal(wOrd.status, 201);
-    const wId = wOrd.data.id;
-    await generateAndSignContract(actors.sale, wId, wOrd.etag, 'individual_cash', 'w1.pdf');
-    const wDep = await actors.sale.pmfApi.createPaymentRequest(wId, {
-      paymentType: 'deposit', amount: '50000000.00', paymentDate: '2026-12-01', method: 'transfer',
-    });
-    await actors.ketoan.pmfApi.confirmPaymentRequest(wDep.data.id, { confirmedAmount: '50000000.00' }, wDep.etag);
-    const wSub = await actors.sale.pmfApi.submitOrderForApproval(wId, wOrd.etag);
-    const wS1 = await actors.ketoan.pmfApi.decideOrderApprovalStep(wId, 1, 'approve', {}, wSub.etag);
-    assert.equal(wS1.status, 200);
-
-    // Admin creates Ford order request, submits with SHA-256 ETag, Manager approves
+    // Admin creates Ford order request, submits with SHA-256 ETag, Manager & Accountant approve before waiting order
     const fordCreate = await actors.admin.pmfApi.createFordOrderRequest({
       requestDate: '2026-12-01',
       shipTo: 'Phu My Ford Q7',
@@ -2053,6 +2225,20 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
     const accountingApprove = await actors.ketoan.pmfApi.decideFordOrderRequest(fordCreate.data.id, 'approve', {}, fordApprove.etag);
     assert.equal(accountingApprove.data.status, 'approved');
 
+    const wOrd = await actors.sale.pmfApi.createOrder({
+      customerId: custInd, purchaseType: 'cash', variantId: IDS.variantId, colorId: IDS.colorId, salePrice: '890000000.00',
+    });
+    assert.equal(wOrd.status, 201);
+    const wId = wOrd.data.id;
+    await generateAndSignContract(actors.sale, wId, wOrd.etag, 'individual_cash', 'w1.pdf');
+    const wDep = await actors.sale.pmfApi.createPaymentRequest(wId, {
+      paymentType: 'deposit', amount: '50000000.00', paymentDate: '2026-12-01', method: 'transfer',
+    });
+    await actors.ketoan.pmfApi.confirmPaymentRequest(wDep.data.id, { confirmedAmount: '50000000.00' }, wDep.etag);
+    const wSub = await actors.sale.pmfApi.submitOrderForApproval(wId, wOrd.etag);
+    const wS1 = await actors.ketoan.pmfApi.decideOrderApprovalStep(wId, 1, 'approve', {}, wSub.etag);
+    assert.equal(wS1.status, 200);
+
     // Bad XLSX via previewVehicleImportFile -> canCommit: false, commit blocked 422
     const badXlsxBuf = buildXlsxFromRows([
       TEMPLATE_HEADERS,
@@ -2065,7 +2251,7 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
     assert.equal(badPrev.data.canCommit, false);
     await expectApiError(actors.admin.pmfApi.commitVehicleImport(badPrev.data.importId, {}), 422);
 
-    // Valid XLSX via previewVehicleImportFile -> canCommit: true -> commitVehicleImport with createIntentKey
+    // Valid XLSX via previewVehicleImportFile -> canCommit: true -> commitVehicleImport consumes incoming slot
     const goodXlsxBuf = buildXlsxFromRows([
       TEMPLATE_HEADERS,
       ['PMF-IMP-001', 'RL0IMP0000000001', 'ENGIMP01', 'TERR-TIT-26', '', 'WHT', '', 'Sẵn', 2026, '2026-12-01', 'Kho Q7', 'Valid row'],
@@ -2079,6 +2265,13 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
     const goodCommit = await actors.admin.pmfApi.commitVehicleImport(goodPrev.data.importId, {}, importIntentKey);
     assert.equal(goodCommit.status, 200);
     assert.equal(goodCommit.data.createdCount, 1);
+
+    const incomingSummary = await actors.admin.pmfApi.getAdminIncomingOrders();
+    assert.equal(incomingSummary.status, 200);
+    const consumedItem = incomingSummary.data.items.find(x => x.requestId === fordCreate.data.id);
+    assert.ok(consumedItem);
+    assert.equal(consumedItem.receivedQuantity, 1);
+    assert.equal(consumedItem.remainingSlots, 0);
 
     // Auto-generated FIFO proposal -> Admin approves (approves step 2) -> Manager approves step 3
     const props = await actors.admin.pmfApi.getVehicleProposals({ status: 'pending' });
@@ -2100,6 +2293,17 @@ test('FE Main Flows E2E: Real pmfApi (VM) -> HTTP -> createApp + createApiRouter
   // E2E-04: Out-of-Order FIFO Exception
   // =========================================================================
   await t.test('E2E-04: Out-of-order exception proposal reject/approve & explicit admin allocation', async () => {
+    const fordF4 = await actors.admin.pmfApi.createFordOrderRequest({
+      requestDate: '2026-12-01',
+      shipTo: 'Phu My Ford Q7',
+      items: [{ variantId: IDS.variantId, colorId: IDS.colorId, quantity: 2, wsPrice: '820000000.00' }],
+    });
+    assert.equal(fordF4.status, 201);
+    const fordF4Sub = await actors.admin.pmfApi.submitFordOrderRequest(fordF4.data.id, fordF4.etag);
+    const fordF4Mgr = await actors.quanly.pmfApi.decideFordOrderRequest(fordF4.data.id, 'approve', {}, fordF4Sub.etag);
+    const fordF4Acc = await actors.ketoan.pmfApi.decideFordOrderRequest(fordF4.data.id, 'approve', {}, fordF4Mgr.etag);
+    assert.equal(fordF4Acc.data.status, 'approved');
+
     async function mkWaiting(name) {
       const o = await actors.sale.pmfApi.createOrder({
         customerId: custInd, purchaseType: 'cash', variantId: IDS.variantId, colorId: IDS.colorId, salePrice: '895000000.00', note: name,

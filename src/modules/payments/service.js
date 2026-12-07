@@ -29,7 +29,7 @@ function dto(row,showEvidence){const out={id:row.id,createdAt:isoDateTime(row.cr
 function confirmation(row){return {id:row.id,createdAt:isoDateTime(row.created_at),paymentRequestId:row.payment_request_id,decision:row.decision,confirmedAmount:row.confirmed_amount,actorId:row.actor_id,reason:row.reason,evidenceNote:row.evidence_note,decidedAt:isoDateTime(row.decided_at)};}
 function adjustmentDto(row){return workflowAdjustmentDto({...row,created_at:isoDateTime(row.created_at),updated_at:isoDateTime(row.updated_at),decided_at:isoDateTime(row.decided_at),settled_at:isoDateTime(row.settled_at)});}
 /** idempotency.run(context, callback) must invoke callback(tx) and persist its result atomically in that same tx. */
-function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempotency,recordAudit,recordEvent,canViewEvidence,applyDisbursement,enableRefundWorkflow=false,onPaymentConfirmed}){
+function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempotency,recordAudit,recordEvent,canViewEvidence,applyDisbursement,enableRefundWorkflow=false,beforePaymentConfirm,onPaymentConfirmed}){
  if(!store||[authorize,authorizeOrder,verifyFile,recordAudit,recordEvent,canViewEvidence].some(x=>typeof x!=='function')||typeof idempotency?.run!=='function')throw new Error('Payments require authorization, reference, audit, event and atomic idempotency dependencies');
  async function scope(actor,action){id(actor,'actor');const s=await authorize(actor,action);if(!['own','all'].includes(s))throw new ApiError(403,'FORBIDDEN','Khong du quyen.');return s;}
  async function evidence(actor,row){return await canViewEvidence(actor,row)===true;}
@@ -95,6 +95,9 @@ function createPaymentService({store,authorize,authorizeOrder,verifyFile,idempot
     }
     if(decision==='confirm'&&row.payment_type==='bank_disbursement'){
       if(typeof applyDisbursement!=='function'||await applyDisbursement(tx,actor,row)!==true)throw new ApiError(422,'BUSINESS_RULE_UNCONFIGURED','Chua cau hinh quy trinh giai ngan.');
+    }
+    if(decision==='confirm'&&['deposit','full'].includes(row.payment_type)&&typeof beforePaymentConfirm==='function'){
+      await beforePaymentConfirm(tx,{orderId:row.order_id,paymentType:row.payment_type,confirmedAmount:clean.confirmedAmount,actor});
     }
     let result;
     try{
