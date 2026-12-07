@@ -37,7 +37,15 @@ function createFordOrderRouter({
       if (typeof authorizeIncomingAdmin !== 'function' || (await authorizeIncomingAdmin(req.auth?.user)) !== true) {
         throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen.');
       }
-      res.json({ data: await incomingSlots.listAdminIncomingSummary() });
+      res.json({
+        data: await incomingSlots.listAdminIncomingSummary({
+          modelId: req.query.modelId,
+          periodType: req.query.periodType,
+          year: req.query.year,
+          month: req.query.month,
+          quarter: req.query.quarter,
+        }),
+      });
     });
 
     router.post('/ford-order-requests/items/:itemId/close', verifyCsrf, async (req, res) => {
@@ -53,7 +61,9 @@ function createFordOrderRouter({
       if (typeof authorizeSalesIncoming !== 'function' || (await authorizeSalesIncoming(req.auth?.user)) !== true) {
         throw new ApiError(403, 'FORBIDDEN', 'Khong du quyen.');
       }
-      const items = await incomingSlots.listSalesIncomingAvailability();
+      const items = await incomingSlots.listSalesIncomingAvailability({
+        modelId: req.query.modelId,
+      });
       res.json({ data: items, meta: { total: items.length } });
     });
   }

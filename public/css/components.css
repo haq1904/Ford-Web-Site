@@ -955,6 +955,11 @@ table.pmf-table-card {
   width: 100%;
 }
 
+.pmf-kpi-grid--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1rem;
+}
+
 .pmf-kpi-card {
   background: var(--pmf-surface);
   border: 1px solid var(--pmf-gray-200);
@@ -1039,9 +1044,18 @@ table.pmf-table-card {
   color: var(--pmf-gray-500);
 }
 
+@media (max-width: 1279px) {
+  .pmf-kpi-grid--5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1024px) {
   .pmf-kpi-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .pmf-kpi-grid--5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1049,6 +1063,9 @@ table.pmf-table-card {
   .pmf-kpi-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 0.75rem;
+  }
+  .pmf-kpi-grid--5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .pmf-kpi-card {
     padding: 1rem;
@@ -1060,6 +1077,9 @@ table.pmf-table-card {
 
 @media (max-width: 420px) {
   .pmf-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .pmf-kpi-grid--5 {
     grid-template-columns: 1fr;
   }
 }

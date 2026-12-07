@@ -21,6 +21,110 @@ function normalizeReason(reason) {
   return reason.trim();
 }
 
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+function parsePositiveInt(val, field, min, max) {
+  if (val === undefined || val === null || String(val).trim() === '') return null;
+  let num;
+  if (typeof val === 'number') {
+    if (!Number.isInteger(val)) {
+      throw invalid(field, `${field} phai la so nguyen hop le.`);
+    }
+    num = val;
+  } else if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      throw invalid(field, `${field} phai la so nguyen hop le.`);
+    }
+    num = Number(trimmed);
+  } else {
+    throw invalid(field, `${field} phai la so nguyen hop le.`);
+  }
+  if (!Number.isInteger(num) || num < min || num > max) {
+    throw invalid(field, `${field} phai nam trong khoang ${min}..${max}.`);
+  }
+  return num;
+}
+
+function parseIncomingSummaryFilters(filters = {}) {
+  const raw = filters && typeof filters === 'object' ? filters : {};
+  const rawModelId = raw.modelId;
+  const modelId =
+    rawModelId === undefined || rawModelId === null || String(rawModelId).trim() === ''
+      ? null
+      : checkUuid(String(rawModelId).trim(), 'modelId');
+
+  const rawPeriodType = raw.periodType;
+  let periodType =
+    rawPeriodType === undefined || rawPeriodType === null || String(rawPeriodType).trim() === ''
+      ? 'all'
+      : String(rawPeriodType).trim().toLowerCase();
+
+  if (!['all', 'month', 'quarter', 'year'].includes(periodType)) {
+    throw invalid('periodType', 'Bo loc thoi gian khong hop le (chi chap nhan all, month, quarter, year).');
+  }
+
+  let year = parsePositiveInt(raw.year, 'year', 2000, 2100);
+  let month = parsePositiveInt(raw.month, 'month', 1, 12);
+  let quarter = parsePositiveInt(raw.quarter, 'quarter', 1, 4);
+
+  if (periodType === 'all') {
+    if (month !== null) periodType = 'month';
+    else if (quarter !== null) periodType = 'quarter';
+    else if (year !== null) periodType = 'year';
+  }
+
+  let startDate = null;
+  let endDate = null;
+
+  if (periodType === 'month') {
+    if (year === null) {
+      throw invalid('year', 'Vui long chon nam hop le khi loc theo thang.');
+    }
+    if (month === null) {
+      throw invalid('month', 'Vui long chon thang hop le (1-12).');
+    }
+    quarter = null;
+    startDate = `${year}-${pad2(month)}-01`;
+    endDate = month === 12 ? `${year + 1}-01-01` : `${year}-${pad2(month + 1)}-01`;
+  } else if (periodType === 'quarter') {
+    if (year === null) {
+      throw invalid('year', 'Vui long chon nam hop le khi loc theo quy.');
+    }
+    if (quarter === null) {
+      throw invalid('quarter', 'Vui long chon quy hop le (1-4).');
+    }
+    month = null;
+    const startMonth = (quarter - 1) * 3 + 1;
+    startDate = `${year}-${pad2(startMonth)}-01`;
+    endDate = quarter === 4 ? `${year + 1}-01-01` : `${year}-${pad2(startMonth + 3)}-01`;
+  } else if (periodType === 'year') {
+    if (year === null) {
+      throw invalid('year', 'Vui long chon nam hop le khi loc theo nam.');
+    }
+    month = null;
+    quarter = null;
+    startDate = `${year}-01-01`;
+    endDate = `${year + 1}-01-01`;
+  } else {
+    year = null;
+    month = null;
+    quarter = null;
+  }
+
+  return {
+    modelId,
+    periodType,
+    year,
+    month,
+    quarter,
+    startDate,
+    endDate,
+  };
+}
+
 function isoTimestamp(value) {
   if (value === null || value === undefined) return null;
   return value instanceof Date ? value.toISOString() : String(value);
@@ -273,7 +377,9 @@ function createIncomingSlotsService({ db, recordAudit = null, onInventoryChanged
     });
   }
 
-  async function listAdminIncomingSummary() {
+  async function listAdminIncomingSummary(filters = {}) {
+    const parsed = parseIncomingSummaryFilters(filters);
+
     const itemsRes = await db.query(
       `SELECT
          i.id,
@@ -329,10 +435,14 @@ function createIncomingSlotsService({ db, recordAudit = null, onInventoryChanged
     }
 
     const remainingDepositsByPair = new Map(waitingByPair);
-    const configMap = new Map();
     const rawItems = [];
+    const yearSet = new Set([new Date().getFullYear()]);
 
     for (const row of itemsRes.rows) {
+      const requestDateIso = isoDate(row.request_date);
+      if (requestDateIso && /^\d{4}/.test(requestDateIso)) {
+        yearSet.add(Number(requestDateIso.slice(0, 4)));
+      }
       const key = `${row.variant_id}:${row.color_id}`;
       const orderedQty = Number(row.quantity || 0);
       const receivedQty = Number(row.received_quantity || 0);
@@ -362,7 +472,7 @@ function createIncomingSlotsService({ db, recordAudit = null, onInventoryChanged
         id: row.id,
         requestId: row.request_id,
         requestNumber: row.request_number,
-        requestDate: isoDate(row.request_date),
+        requestDate: requestDateIso,
         requestNote: row.request_note ?? null,
         modelId: row.model_id ?? null,
         modelCode: row.model_code ?? null,
@@ -386,37 +496,52 @@ function createIncomingSlotsService({ db, recordAudit = null, onInventoryChanged
         closeReason: row.close_reason ?? null,
       };
       rawItems.push(itemDto);
+    }
 
+    const availableYears = [...yearSet].sort((a, b) => b - a);
+    const filteredRawItems = rawItems.filter(item => {
+      if (parsed.modelId && String(item.modelId || '').toLowerCase() !== parsed.modelId.toLowerCase()) return false;
+      if (parsed.startDate && parsed.endDate) {
+        if (!item.requestDate || item.requestDate < parsed.startDate || item.requestDate >= parsed.endDate) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const configMap = new Map();
+    for (const item of filteredRawItems) {
+      const key = `${item.variantId}:${item.colorId}`;
       if (!configMap.has(key)) {
         configMap.set(key, {
-          variantId: row.variant_id,
-          colorId: row.color_id,
-          modelId: row.model_id ?? null,
-          modelName: row.model_name ?? null,
-          variantName: itemDto.variantName,
-          variantCode: itemDto.variantCode,
-          colorName: itemDto.colorName,
-          colorCode: itemDto.colorCode,
-          catalogStatus: itemDto.catalogStatus,
+          variantId: item.variantId,
+          colorId: item.colorId,
+          modelId: item.modelId ?? null,
+          modelName: item.modelName ?? null,
+          variantName: item.variantName,
+          variantCode: item.variantCode,
+          colorName: item.colorName,
+          colorCode: item.colorCode,
+          catalogStatus: item.catalogStatus,
           totalOrdered: 0,
           totalReceived: 0,
           pendingArrival: 0,
-          confirmedWaitingDeposits: waitingByPair.get(key) || 0,
+          confirmedWaitingDeposits: 0,
           remainingSlots: 0,
           hasIncomingSlot: false,
         });
       }
       const cfg = configMap.get(key);
-      cfg.totalOrdered += orderedQty;
-      cfg.totalReceived += receivedQty;
-      cfg.pendingArrival += pendingArrival;
+      cfg.totalOrdered += item.quantity;
+      cfg.totalReceived += item.receivedQuantity;
+      cfg.pendingArrival += item.pendingArrivalQuantity;
+      cfg.confirmedWaitingDeposits += item.depositedWaitingCount;
+      cfg.remainingSlots += item.remainingSlots;
     }
 
     const configs = [];
     for (const cfg of configMap.values()) {
-      const net = cfg.pendingArrival - cfg.confirmedWaitingDeposits;
-      cfg.remainingSlots = Math.max(net, 0);
-      cfg.hasIncomingSlot = net > 0;
+      cfg.hasIncomingSlot = cfg.remainingSlots > 0;
       cfg.slotStatus = cfg.pendingArrival <= 0
         ? 'received_full'
         : (cfg.hasIncomingSlot ? 'available' : 'sold_out');
@@ -424,7 +549,7 @@ function createIncomingSlotsService({ db, recordAudit = null, onInventoryChanged
     }
 
     // Most recent requests first for Admin UI display
-    const items = [...rawItems].reverse();
+    const items = [...filteredRawItems].reverse();
     const totals = {
       itemCount: items.length,
       openItemCount: items.filter(x => !x.closedAt && x.pendingArrivalQuantity > 0).length,
@@ -433,15 +558,40 @@ function createIncomingSlotsService({ db, recordAudit = null, onInventoryChanged
       totalOrdered: items.reduce((s, x) => s + x.quantity, 0),
       totalReceived: items.reduce((s, x) => s + x.receivedQuantity, 0),
       totalPendingArrival: items.reduce((s, x) => s + x.pendingArrivalQuantity, 0),
-      totalRemainingSlots: configs.reduce((s, c) => s + c.remainingSlots, 0),
+      totalRemainingSlots: items.reduce((s, x) => s + x.remainingSlots, 0),
     };
 
-    return { asOf: new Date().toISOString(), totals, configs, items };
+    return {
+      asOf: new Date().toISOString(),
+      filters: {
+        modelId: parsed.modelId,
+        periodType: parsed.periodType,
+        year: parsed.year,
+        month: parsed.month,
+        quarter: parsed.quarter,
+      },
+      availableYears,
+      totals,
+      configs,
+      items,
+    };
   }
 
-  async function listSalesIncomingAvailability() {
-    const supplyRes = await db.query(
-      `SELECT
+  async function listSalesIncomingAvailability(filters = {}) {
+    const rawModelId = filters && typeof filters === 'object' ? filters.modelId : undefined;
+    const modelId =
+      rawModelId === undefined || rawModelId === null || String(rawModelId).trim() === ''
+        ? null
+        : checkUuid(String(rawModelId).trim(), 'modelId');
+
+    const supplyParams = [];
+    let modelFilterClause = '';
+    if (modelId) {
+      supplyParams.push(modelId);
+      modelFilterClause = `\n         AND vm.id = $1`;
+    }
+
+    const supplySql = `SELECT
          i.variant_id,
          i.color_id,
          vm.id AS model_id,
@@ -467,7 +617,7 @@ function createIncomingSlotsService({ db, recordAudit = null, onInventoryChanged
        JOIN public.vehicle_models vm ON vm.id = vv.model_id
        JOIN public.colors c ON c.id = vc.color_id
        WHERE r.status = 'approved'
-         AND ${activeCatalogSql('vc', 'vv', 'vm', 'c')}
+         AND ${activeCatalogSql('vc', 'vv', 'vm', 'c')}${modelFilterClause}
        GROUP BY
          i.variant_id, i.color_id,
          vm.id, vm.code, vm.name, vm.image_url, vm.catalog_status,
@@ -475,8 +625,11 @@ function createIncomingSlotsService({ db, recordAudit = null, onInventoryChanged
          c.code, c.name,
          vc.image_url, vc.catalog_status, vc.approved_retail_price
        HAVING BOOL_OR(i.closed_at IS NULL AND i.received_quantity < i.quantity)
-       ORDER BY vm.name ASC, vv.name ASC, c.name ASC`
-    );
+       ORDER BY vm.name ASC, vv.name ASC, c.name ASC`;
+
+    const supplyRes = supplyParams.length > 0
+      ? await db.query(supplySql, supplyParams)
+      : await db.query(supplySql);
 
     const waitingRes = await db.query(
       `SELECT o2.variant_id, o2.color_id, count(DISTINCT o2.id)::int AS confirmed_waiting_deposits

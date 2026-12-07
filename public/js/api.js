@@ -526,6 +526,11 @@
       INVALID_TRANSITION: 'Trạng thái hiện tại không cho phép chuyển đổi này.',
       VALIDATION_ERROR: 'Dữ liệu đầu vào không hợp lệ.',
       TOO_MANY_REQUESTS: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
+      CHAT_UNAVAILABLE: 'Trợ lý AI hiện chưa sẵn sàng hoặc chưa được kích hoạt.',
+      CHAT_QUOTA_EXCEEDED: 'Bạn hoặc hệ thống đã hết hạn mức hỏi trợ lý AI.',
+      PROVIDER_RATE_LIMITED: 'Dịch vụ AI đang quá tải giới hạn gọi. Vui lòng thử lại sau ít phút.',
+      PROVIDER_TIMEOUT: 'Trợ lý AI phản hồi quá thời gian cho phép. Vui lòng thử lại.',
+      CHAT_PROVIDER_ERROR: 'Không thể kết nối hoặc xử lý phản hồi từ dịch vụ AI.',
       SERVICE_UNAVAILABLE: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại.',
       NETWORK_ERROR: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng.',
     };
@@ -915,8 +920,8 @@
     updateVehicle: (id, body, ifMatch) =>
       authClient.requestRaw(`/api/v1/vehicles/${encodeURIComponent(id)}`, { method: 'PATCH', body, ifMatch }),
     getStock: q => authClient.requestRaw(`/api/v1/stock${buildQuery(q)}`),
-    getSalesIncoming: () => authClient.requestRaw('/api/v1/sales-stock/incoming'),
-    getAdminIncomingOrders: () => authClient.requestRaw('/api/v1/ford-order-requests/incoming-summary'),
+    getSalesIncoming: q => authClient.requestRaw(`/api/v1/sales-stock/incoming${buildQuery(q)}`),
+    getAdminIncomingOrders: q => authClient.requestRaw(`/api/v1/ford-order-requests/incoming-summary${buildQuery(q)}`),
     closeIncomingOrderItem: (itemId, reason) =>
       authClient.requestRaw(`/api/v1/ford-order-requests/items/${encodeURIComponent(itemId)}/close`, {
         method: 'POST',

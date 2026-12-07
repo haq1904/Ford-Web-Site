@@ -433,11 +433,13 @@ function createSlotsInMemoryHarness(passwordHash = 'hash') {
     }
     if (/^SELECT i\.variant_id, i\.color_id, vm\.id AS model_id/i.test(sql)) {
       const groups = new Map();
+      const filterModelId = sql.includes('AND vm.id = $1') ? params[0] : null;
       for (const i of state.ford_order_request_items) {
         const r = state.ford_order_requests.find(req => req.id === i.request_id && req.status === 'approved');
         if (!r) continue;
         const p = pairInfo(i.variant_id, i.color_id);
         if (!p || !p.c.is_active || !['active', 'procurement_only'].includes(p.vc.catalog_status) || !['active', 'procurement_only'].includes(p.vv.catalog_status) || !['active', 'procurement_only'].includes(p.vm.catalog_status)) continue;
+        if (filterModelId && p.vm.id !== filterModelId) continue;
         const key = `${i.variant_id}:${i.color_id}`;
         if (!groups.has(key)) {
           groups.set(key, {
@@ -930,6 +932,77 @@ test('closeIncomingItem sets closed metadata, prevents double close (409), recor
   assert.equal(syncEvents.length, 1);
 });
 
+test('listAdminIncomingSummary filters by month, quarter, year, and modelId preserving FIFO deposit allocation and listSalesIncomingAvailability filters by modelId', async () => {
+  const h = createSlotsInMemoryHarness();
+  const state = h.getState();
+  const svc = createIncomingSlotsService({ db: h.db });
+
+  const otherModelId = randomUUID();
+  const otherVarId = randomUUID();
+  state.vehicle_models.push({ id: otherModelId, code: 'EVR', name: 'Ford Everest', image_url: null, is_active: true, catalog_status: 'active' });
+  state.vehicle_variants.push({ id: otherVarId, model_id: otherModelId, model_code: 'EVR-TIT', name: 'Everest Titanium', description: 'Everest Titanium', ws_price: '1200000000.00', approved_retail_price: '1300000000.00', image_url: null, is_active: true, catalog_status: 'active' });
+  state.variant_colors.push({ id: randomUUID(), variant_id: otherVarId, color_id: h.IDS.colorId, image_url: null, is_active: true, catalog_status: 'active', approved_retail_price: '1300000000.00', retail_price_approved_by: h.IDS.admin, retail_price_approved_at: '2026-01-01T00:00:00.000Z' });
+
+  const rQ3 = randomUUID();
+  const rQ4 = randomUUID();
+  const r2025 = randomUUID();
+  state.ford_order_requests.push(
+    { id: rQ3, request_number: 'FORD-Q3', request_date: '2026-08-10', status: 'approved', created_at: '2026-08-10T00:00:00Z', note: null },
+    { id: rQ4, request_number: 'FORD-Q4', request_date: '2026-10-15', status: 'approved', created_at: '2026-10-15T00:00:00Z', note: null },
+    { id: r2025, request_number: 'FORD-2025', request_date: '2025-11-05', status: 'approved', created_at: '2025-11-05T00:00:00Z', note: null }
+  );
+  state.ford_order_request_items.push(
+    { id: randomUUID(), request_id: rQ3, variant_id: h.IDS.variantActiveId, color_id: h.IDS.colorId, quantity: 2, received_quantity: 0, closed_at: null, closed_by: null, close_reason: null, created_at: '2026-08-10T01:00:00Z', updated_at: '2026-08-10T01:00:00Z' },
+    { id: randomUUID(), request_id: rQ4, variant_id: h.IDS.variantActiveId, color_id: h.IDS.colorId, quantity: 3, received_quantity: 0, closed_at: null, closed_by: null, close_reason: null, created_at: '2026-10-15T01:00:00Z', updated_at: '2026-10-15T01:00:00Z' },
+    { id: randomUUID(), request_id: rQ4, variant_id: otherVarId, color_id: h.IDS.colorId, quantity: 1, received_quantity: 0, closed_at: null, closed_by: null, close_reason: null, created_at: '2026-10-15T02:00:00Z', updated_at: '2026-10-15T02:00:00Z' },
+    { id: randomUUID(), request_id: r2025, variant_id: h.IDS.variantProcId, color_id: h.IDS.colorId, quantity: 1, received_quantity: 0, closed_at: null, closed_by: null, close_reason: null, created_at: '2025-11-05T01:00:00Z', updated_at: '2025-11-05T01:00:00Z' }
+  );
+
+  // 1 confirmed waiting deposit on variantActiveId -> consumes FIFO slot from rQ3 (Aug) first
+  const oId = randomUUID();
+  const pId = randomUUID();
+  state.sales_orders.push({ id: oId, variant_id: h.IDS.variantActiveId, color_id: h.IDS.colorId, status: 'new', cancelled_at: null, deleted_at: null, completed_at: null, locked_at: null });
+  state.payment_requests.push({ id: pId, order_id: oId, payment_type: 'deposit', amount: '50000000.00', status: 'confirmed' });
+  state.payment_confirmations.push({ id: randomUUID(), payment_request_id: pId, decision: 'confirmed', confirmed_amount: '50000000.00' });
+
+  const augOnly = await svc.listAdminIncomingSummary({ periodType: 'month', year: 2026, month: 8 });
+  assert.equal(augOnly.items.length, 1);
+  assert.equal(augOnly.items[0].requestNumber, 'FORD-Q3');
+  assert.equal(augOnly.items[0].depositedWaitingCount, 1);
+  assert.equal(augOnly.items[0].remainingSlots, 1);
+  assert.equal(augOnly.totals.totalPendingArrival, 2);
+  assert.equal(augOnly.totals.totalRemainingSlots, 1);
+  assert.ok(augOnly.availableYears.includes(2025));
+  assert.ok(augOnly.availableYears.includes(2026));
+
+  const q4All = await svc.listAdminIncomingSummary({ periodType: 'quarter', year: 2026, quarter: 4 });
+  assert.equal(q4All.items.length, 2);
+  assert.equal(q4All.totals.totalPendingArrival, 4);
+  assert.equal(q4All.totals.totalRemainingSlots, 4);
+
+  const q4Everest = await svc.listAdminIncomingSummary({ periodType: 'quarter', year: 2026, quarter: 4, modelId: otherModelId });
+  assert.equal(q4Everest.items.length, 1);
+  assert.equal(q4Everest.items[0].modelId, otherModelId);
+  assert.equal(q4Everest.totals.totalRemainingSlots, 1);
+
+  const year2025 = await svc.listAdminIncomingSummary({ periodType: 'year', year: 2025 });
+  assert.equal(year2025.items.length, 1);
+  assert.equal(year2025.items[0].requestNumber, 'FORD-2025');
+
+  const saleEverest = await svc.listSalesIncomingAvailability({ modelId: otherModelId });
+  assert.equal(saleEverest.length, 1);
+  assert.equal(saleEverest[0].modelId, otherModelId);
+  assert.equal(saleEverest[0].hasIncomingSlot, true);
+  assert.equal(Object.hasOwn(saleEverest[0], 'quantity'), false);
+
+  await assert.rejects(svc.listAdminIncomingSummary({ periodType: 'week', year: 2026 }), err => err.status === 422 && err.code === 'VALIDATION_ERROR');
+  await assert.rejects(svc.listAdminIncomingSummary({ periodType: 'month', year: 2026, month: 13 }), err => err.status === 422 && err.code === 'VALIDATION_ERROR');
+  await assert.rejects(svc.listAdminIncomingSummary({ periodType: 'quarter', year: 2026, quarter: 5 }), err => err.status === 422 && err.code === 'VALIDATION_ERROR');
+  await assert.rejects(svc.listAdminIncomingSummary({ periodType: 'month', month: 8 }), err => err.status === 422 && err.code === 'VALIDATION_ERROR');
+  await assert.rejects(svc.listAdminIncomingSummary({ modelId: 'not-a-uuid' }), err => err.status === 422 && err.code === 'VALIDATION_ERROR');
+  await assert.rejects(svc.listSalesIncomingAvailability({ modelId: 'not-a-uuid' }), err => err.status === 422 && err.code === 'VALIDATION_ERROR');
+});
+
 // =========================================================================
 // 2. HTTP API & Security tests (via createApp / createApiRouter)
 // =========================================================================
@@ -1014,10 +1087,23 @@ test('HTTP API & Security: RBAC, sales incoming privacy, manual OK2S block, proc
     assert.equal((await call('ketoan', 'GET', '/api/v1/sales-stock/incoming')).status, 403);
     assert.equal((await call('dangky', 'GET', '/api/v1/sales-stock/incoming')).status, 403);
 
-    // 3. GET /api/v1/ford-order-requests/incoming-summary RBAC
+    // 3. GET /api/v1/ford-order-requests/incoming-summary RBAC & period/modelId filters
     const admSum = await call('admin', 'GET', '/api/v1/ford-order-requests/incoming-summary');
     assert.equal(admSum.status, 200);
     assert.equal(admSum.body.data.totals.totalRemainingSlots, 2);
+    assert.ok(Array.isArray(admSum.body.data.availableYears) && admSum.body.data.availableYears.includes(2026));
+    const admDec = await call('admin', 'GET', `/api/v1/ford-order-requests/incoming-summary?periodType=month&year=2026&month=12&modelId=${h.IDS.modelId}`);
+    assert.equal(admDec.status, 200);
+    assert.equal(admDec.body.data.items.length, 2);
+    assert.equal(admDec.body.data.filters.month, 12);
+    const admQ1 = await call('admin', 'GET', '/api/v1/ford-order-requests/incoming-summary?periodType=quarter&year=2026&quarter=1');
+    assert.equal(admQ1.status, 200);
+    assert.equal(admQ1.body.data.items.length, 0);
+    assert.equal((await call('admin', 'GET', '/api/v1/ford-order-requests/incoming-summary?periodType=bad')).status, 422);
+    const saleIncModel = await call('sale', 'GET', `/api/v1/sales-stock/incoming?modelId=${h.IDS.modelId}`);
+    assert.equal(saleIncModel.status, 200);
+    assert.equal(saleIncModel.body.data.length, 2);
+    assert.equal((await call('sale', 'GET', '/api/v1/sales-stock/incoming?modelId=invalid')).status, 422);
     assert.equal((await call('quanly', 'GET', '/api/v1/ford-order-requests/incoming-summary')).status, 200);
     assert.equal((await call('sale', 'GET', '/api/v1/ford-order-requests/incoming-summary')).status, 403);
     assert.equal((await call('ketoan', 'GET', '/api/v1/ford-order-requests/incoming-summary')).status, 403);
@@ -1320,16 +1406,19 @@ test('PostgreSQL transactional integration: incoming Ford order slots, waiting o
 // 4. Playwright Browser UI Tests
 // =========================================================================
 
-test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waiting order procurement_only/exhausted UI', { skip: !fs.existsSync(chrome), timeout: 60000 }, async () => {
+test('Playwright UI: Admin 5th KPI panel, prominent model badges, lazy line tabs (Sale & Admin), month/quarter filters, and waiting order UI', { skip: !fs.existsSync(chrome), timeout: 60000 }, async () => {
   const adminToken = 'c'.repeat(43);
   const saleToken = 'd'.repeat(43);
   const adminUid = '11111111-1111-4111-8111-111111111201';
   const saleUid = '22222222-2222-4222-8222-222222222202';
   const modelId = '33333333-3333-4333-8333-333333333201';
+  const explorerModelId = '33333333-3333-4333-8333-333333333202';
   const varProcId = '44444444-4444-4444-8444-444444444201';
   const varExhId = '44444444-4444-4444-8444-444444444202';
+  const varExpId = '44444444-4444-4444-8444-444444444203';
   const colorId = '55555555-5555-4555-8555-555555555201';
   const incomingItemId = '66666666-6666-4666-8666-666666666201';
+  const incomingItemQ1Id = '66666666-6666-4666-8666-666666666202';
 
   const tokensMap = {
     [createHash('sha256').update(adminToken).digest('hex')]: { id: adminUid, username: 'admin', fullName: 'Admin UI', roles: ['admin'] },
@@ -1342,39 +1431,63 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
 
   const uiState = {
     closedRequests: [],
-    adminSummary: {
-      asOf: '2026-12-07T00:00:00.000Z',
-      totals: { itemCount: 1, openItemCount: 1, availableSlotItemCount: 1, soldOutItemCount: 0, totalOrdered: 3, totalReceived: 1, totalPendingArrival: 2, totalRemainingSlots: 1 },
-      configs: [],
-      items: [
-        {
-          id: incomingItemId,
-          requestId: randomUUID(),
-          requestNumber: 'FORD-20261207-001',
-          requestDate: '2026-12-07',
-          modelId,
-          modelCode: 'TERR',
-          modelName: 'Ford Territory',
-          variantId: varProcId,
-          variantCode: 'TERR-PROC',
-          variantName: 'Territory Sport (Procurement)',
-          colorId,
-          colorCode: 'WHT',
-          colorName: 'Trắng',
-          catalogStatus: 'procurement_only',
-          approvedRetailPrice: null,
-          quantity: 3,
-          receivedQuantity: 1,
-          pendingArrivalQuantity: 2,
-          depositedWaitingCount: 1,
-          remainingSlots: 1,
-          slotStatus: 'available',
-          closedAt: null,
-          closedBy: null,
-          closeReason: null,
-        },
-      ],
-    },
+    adminIncomingQueries: [],
+    salesIncomingQueries: [],
+    salesVehiclesQueries: [],
+    allAdminItems: [
+      {
+        id: incomingItemId,
+        requestId: randomUUID(),
+        requestNumber: 'FORD-20261207-001',
+        requestDate: '2026-12-07',
+        modelId,
+        modelCode: 'TERR',
+        modelName: 'Ford Territory',
+        variantId: varProcId,
+        variantCode: 'TERR-PROC',
+        variantName: 'Territory Sport (Procurement)',
+        colorId,
+        colorCode: 'WHT',
+        colorName: 'Trắng',
+        catalogStatus: 'procurement_only',
+        approvedRetailPrice: null,
+        quantity: 3,
+        receivedQuantity: 1,
+        pendingArrivalQuantity: 2,
+        depositedWaitingCount: 1,
+        remainingSlots: 1,
+        slotStatus: 'available',
+        closedAt: null,
+        closedBy: null,
+        closeReason: null,
+      },
+      {
+        id: incomingItemQ1Id,
+        requestId: randomUUID(),
+        requestNumber: 'FORD-20260215-002',
+        requestDate: '2026-02-15',
+        modelId,
+        modelCode: 'TERR',
+        modelName: 'Ford Territory',
+        variantId: varExhId,
+        variantCode: 'TERR-EXH',
+        variantName: 'Territory Trend (Exhausted)',
+        colorId,
+        colorCode: 'WHT',
+        colorName: 'Trắng',
+        catalogStatus: 'active',
+        approvedRetailPrice: '820000000.00',
+        quantity: 2,
+        receivedQuantity: 1,
+        pendingArrivalQuantity: 1,
+        depositedWaitingCount: 1,
+        remainingSlots: 0,
+        slotStatus: 'sold_out',
+        closedAt: null,
+        closedBy: null,
+        closeReason: null,
+      },
+    ],
     salesIncoming: [
       {
         modelId,
@@ -1417,6 +1530,49 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
     ],
   };
 
+  function buildFilteredAdminSummary(url) {
+    const qModelId = url.searchParams.get('modelId') || null;
+    const periodType = url.searchParams.get('periodType') || 'all';
+    const year = Number(url.searchParams.get('year') || 0) || null;
+    const month = Number(url.searchParams.get('month') || 0) || null;
+    const quarter = Number(url.searchParams.get('quarter') || 0) || null;
+    uiState.adminIncomingQueries.push({ modelId: qModelId, periodType, year, month, quarter });
+
+    const filtered = uiState.allAdminItems.filter(it => {
+      if (qModelId && it.modelId !== qModelId) return false;
+      if (periodType === 'month' && year && month) {
+        const prefix = `${year}-${String(month).padStart(2, '0')}`;
+        if (!it.requestDate.startsWith(prefix)) return false;
+      } else if (periodType === 'quarter' && year && quarter) {
+        const y = Number(it.requestDate.slice(0, 4));
+        const m = Number(it.requestDate.slice(5, 7));
+        const q = Math.floor((m - 1) / 3) + 1;
+        if (y !== year || q !== quarter) return false;
+      } else if (periodType === 'year' && year) {
+        if (!it.requestDate.startsWith(String(year))) return false;
+      }
+      return true;
+    });
+
+    return {
+      asOf: '2026-12-07T00:00:00.000Z',
+      filters: { modelId: qModelId, periodType, year, month, quarter },
+      availableYears: [2026, 2025],
+      totals: {
+        itemCount: filtered.length,
+        openItemCount: filtered.filter(x => !x.closedAt && x.pendingArrivalQuantity > 0).length,
+        availableSlotItemCount: filtered.filter(x => x.slotStatus === 'available').length,
+        soldOutItemCount: filtered.filter(x => x.slotStatus === 'sold_out').length,
+        totalOrdered: filtered.reduce((s, x) => s + x.quantity, 0),
+        totalReceived: filtered.reduce((s, x) => s + x.receivedQuantity, 0),
+        totalPendingArrival: filtered.reduce((s, x) => s + x.pendingArrivalQuantity, 0),
+        totalRemainingSlots: filtered.reduce((s, x) => s + x.remainingSlots, 0),
+      },
+      configs: [],
+      items: filtered,
+    };
+  }
+
   try {
     browser = await chromium.launch({ executablePath: chrome, headless: true });
 
@@ -1432,7 +1588,13 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
           return route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({ data: [{ id: modelId, code: 'TERR', name: 'Ford Territory', catalogStatus: 'active', isActive: true }], meta: { total: 1, page: 1, totalPages: 1 } }),
+            body: JSON.stringify({
+              data: [
+                { id: modelId, code: 'TERR', name: 'Ford Territory', catalogStatus: 'active', isActive: true },
+                { id: explorerModelId, code: 'EXP', name: 'Ford Explorer', catalogStatus: 'active', isActive: true },
+              ],
+              meta: { total: 2, page: 1, totalPages: 1 },
+            }),
           });
         }
         if (url.pathname === '/api/v1/vehicle-variants') {
@@ -1443,8 +1605,9 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
               data: [
                 { id: varProcId, modelId, modelCode: 'TERR-PROC', modelName: 'Ford Territory', name: 'Territory Sport (Procurement)', catalogStatus: 'procurement_only', isActive: false },
                 { id: varExhId, modelId, modelCode: 'TERR-EXH', modelName: 'Ford Territory', name: 'Territory Trend (Exhausted)', catalogStatus: 'active', approvedRetailPrice: '820000000.00', isActive: true },
+                { id: varExpId, modelId: explorerModelId, modelCode: 'EXP-LTD', modelName: 'Ford Explorer', name: 'Explorer Limited', catalogStatus: 'active', approvedRetailPrice: '2099000000.00', isActive: true },
               ],
-              meta: { total: 2, page: 1, totalPages: 1 },
+              meta: { total: 3, page: 1, totalPages: 1 },
             }),
           });
         }
@@ -1459,8 +1622,9 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
               data: [
                 { id: randomUUID(), variantId: varProcId, colorId, catalogStatus: 'procurement_only', approvedRetailPrice: null, isActive: true },
                 { id: randomUUID(), variantId: varExhId, colorId, catalogStatus: 'active', approvedRetailPrice: '820000000.00', isActive: true },
+                { id: randomUUID(), variantId: varExpId, colorId, catalogStatus: 'active', approvedRetailPrice: '2099000000.00', isActive: true },
               ],
-              meta: { total: 2, page: 1, totalPages: 1 },
+              meta: { total: 3, page: 1, totalPages: 1 },
             }),
           });
         }
@@ -1468,24 +1632,31 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
           return route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({ data: { asOf: '2026-12-07T00:00:00Z', summary: { available: 0, sourceReady: 0, held: 0, onHand: 0, incoming: 2, unknown: 0 }, items: [] } }),
+            body: JSON.stringify({ data: { asOf: '2026-12-07T00:00:00Z', summary: { available: 0, sourceReady: 0, held: 0, onHand: 0, incoming: 3, unknown: 0 }, items: [] } }),
           });
         }
+        if (url.pathname === '/api/v1/sales-stock/vehicles') {
+          uiState.salesVehiclesQueries.push(url.searchParams.get('modelId') || '');
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, totalPages: 1 } }) });
+        }
         if (url.pathname === '/api/v1/ford-order-requests/incoming-summary') {
-          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: uiState.adminSummary }) });
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: buildFilteredAdminSummary(url) }) });
         }
         if (url.pathname === `/api/v1/ford-order-requests/items/${incomingItemId}/close` && req.method() === 'POST') {
           const payload = req.postDataJSON() || {};
           uiState.closedRequests.push(payload);
-          uiState.adminSummary.items[0].closedAt = '2026-12-07T01:00:00.000Z';
-          uiState.adminSummary.items[0].closeReason = payload.reason || null;
-          uiState.adminSummary.items[0].slotStatus = 'closed';
-          uiState.adminSummary.items[0].remainingSlots = 0;
-          uiState.adminSummary.items[0].pendingArrivalQuantity = 0;
-          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: uiState.adminSummary.items[0] }) });
+          uiState.allAdminItems[0].closedAt = '2026-12-07T01:00:00.000Z';
+          uiState.allAdminItems[0].closeReason = payload.reason || null;
+          uiState.allAdminItems[0].slotStatus = 'closed';
+          uiState.allAdminItems[0].remainingSlots = 0;
+          uiState.allAdminItems[0].pendingArrivalQuantity = 0;
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: uiState.allAdminItems[0] }) });
         }
         if (url.pathname === '/api/v1/sales-stock/incoming') {
-          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: uiState.salesIncoming, meta: { total: uiState.salesIncoming.length } }) });
+          const qModel = url.searchParams.get('modelId') || '';
+          uiState.salesIncomingQueries.push(qModel);
+          const rows = qModel ? uiState.salesIncoming.filter(x => x.modelId === qModel) : uiState.salesIncoming;
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: rows, meta: { total: rows.length } }) });
         }
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, totalPages: 1 } }) });
       });
@@ -1499,6 +1670,95 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
     await adminPage.goto(`${base}/stock`, { waitUntil: 'domcontentloaded' });
     await adminPage.waitForSelector('#btn-open-create-vehicle', { timeout: 10000 });
 
+    // 5th KPI panel for Admin + pmf-kpi-grid--5 + no OK2S aux pill
+    assert.equal(await adminPage.locator('#kpi-card-overview-incoming').count(), 1);
+    assert.equal(await adminPage.locator('#stock-overview-kpi-grid.pmf-kpi-grid--5').count(), 1);
+    await adminPage.waitForFunction(() => document.getElementById('kpi-overview-incoming')?.textContent?.includes('3 Xe'), null, { timeout: 10000 });
+    const adminIncomingOverviewBeforeFilter = await adminPage.locator('#kpi-card-overview-incoming').innerText();
+    assert.match(adminIncomingOverviewBeforeFilter, /3 Xe/);
+    assert.match(adminIncomingOverviewBeforeFilter, /1 suất còn trống/);
+    assert.equal((await adminPage.locator('#stock-overview-aux').innerText()).includes('OK2S'), false);
+
+    // Prominent model card badge ONLY on Ford Territory, NOT on Ford Explorer; stock chart lives in outer #sales-overview & #stock-page-tabs is visible
+    assert.equal(await adminPage.locator('#stock-page-tabs').isVisible(), true);
+    assert.equal(await adminPage.locator('#sales-overview #stock-structure-chart-card #chart-stock-by-model').isVisible(), true);
+    assert.equal(await adminPage.locator('#sales-detail #chart-stock-by-model').count(), 0);
+    await adminPage.waitForSelector(`.sales-model-tile[data-line-id="${modelId}"] .sales-model-incoming-pill`, { timeout: 10000 });
+    assert.match(await adminPage.locator(`.sales-model-tile[data-line-id="${modelId}"] .sales-model-incoming-pill`).innerText(), /Đang về:\s*3 xe/);
+    assert.equal(await adminPage.locator(`.sales-model-tile[data-line-id="${explorerModelId}"] .sales-model-incoming-pill`).count(), 0);
+
+    // Clicking Territory opens #sales-detail on #tab-line-vehicles, hides outer #stock-page-tabs, and LAZILY does NOT call incoming-summary?modelId=... yet
+    uiState.adminIncomingQueries.length = 0;
+    uiState.salesVehiclesQueries.length = 0;
+    await adminPage.locator(`.sales-model-tile[data-line-id="${modelId}"]`).click();
+    await adminPage.waitForSelector('#sales-detail:not([hidden])', { timeout: 5000 });
+    assert.equal(await adminPage.locator('#stock-page-tabs').isHidden(), true, 'Outer tabs must be hidden inside model detail');
+    assert.equal(await adminPage.locator('#panel-line-vehicles').isVisible(), true);
+    assert.equal(await adminPage.locator('#panel-line-incoming').isHidden(), true);
+    assert.equal(uiState.adminIncomingQueries.some(q => q.modelId === modelId), false, 'Admin line incoming tab must be strictly lazy-loaded');
+
+    // Switch to #tab-line-incoming -> NO period filter, NO Tiến độ lô, shows variant/color filters + 3 individual active incoming vehicles for Territory
+    await adminPage.locator('#tab-line-incoming').click();
+    await adminPage.waitForSelector('#panel-line-incoming:not([hidden])', { timeout: 5000 });
+    assert.equal(await adminPage.locator('#panel-line-vehicles').isHidden(), true);
+    assert.equal(await adminPage.locator('#line-incoming-period-type').count(), 0, 'Line incoming tab must not show month/quarter order filter');
+    assert.equal(await adminPage.locator('#line-incoming-variant-filter').isVisible(), true);
+    assert.equal(await adminPage.locator('#line-incoming-color-filter').isVisible(), true);
+    await adminPage.waitForFunction(() => document.getElementById('line-incoming-content')?.innerText?.includes('Xe đang về #2/2'), null, { timeout: 5000 });
+    assert.equal(uiState.adminIncomingQueries.some(q => q.modelId === modelId), true);
+    assert.equal(await adminPage.locator('#line-incoming-content tbody tr').count(), 3);
+    const adminLineText = await adminPage.locator('#line-incoming-content').innerText();
+    assert.equal(/Tiến độ lô/i.test(adminLineText), false, 'Tiến độ lô column must be removed');
+    assert.match(adminLineText, /Xe đang về #1\/2/);
+    assert.match(adminLineText, /Xe đang về #2\/2/);
+    assert.match(adminLineText, /Xe đang về #1\/1/);
+    assert.match(adminLineText, /Đã có cọc chờ/);
+    assert.match(adminLineText, /Còn suất trống/);
+
+    // Filter inside Admin line incoming by variant -> narrows to 2 Territory Sport units
+    await adminPage.locator('#line-incoming-variant-filter').selectOption(varProcId);
+    await adminPage.waitForFunction(() => document.querySelectorAll('#line-incoming-content tbody tr').length === 2, null, { timeout: 5000 });
+    await adminPage.locator('#line-incoming-variant-filter').selectOption('');
+    await adminPage.waitForFunction(() => document.querySelectorAll('#line-incoming-content tbody tr').length === 3, null, { timeout: 5000 });
+
+    // Switch back to #tab-line-vehicles -> hides incoming and fetches vehicle list; silent realtime refresh keeps position without flashing loading row
+    uiState.salesVehiclesQueries.length = 0;
+    await adminPage.locator('#tab-line-vehicles').click();
+    await adminPage.waitForSelector('#panel-line-vehicles:not([hidden])', { timeout: 5000 });
+    assert.equal(await adminPage.locator('#panel-line-incoming').isHidden(), true);
+    assert.equal(uiState.salesVehiclesQueries.includes(modelId), true);
+
+    await adminPage.setViewportSize({ width: 1280, height: 480 });
+    const yBeforeSync = await adminPage.evaluate(() => {
+      window.scrollTo(0, 220);
+      return window.scrollY;
+    });
+    assert.ok(yBeforeSync > 100, 'Page must be scrolled down before silent sync check');
+    const silentVehiclesPromise = adminPage.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/sales-stock/vehicles' && r.request().method() === 'GET');
+    await adminPage.evaluate(() => {
+      window.__sawLoadingFlash = false;
+      const tb = document.getElementById('sales-vehicle-body');
+      const obs = new MutationObserver(() => {
+        if (tb && tb.innerText.includes('Đang tải danh sách xe')) window.__sawLoadingFlash = true;
+      });
+      if (tb) obs.observe(tb, { childList: true, subtree: true });
+      window.__pmfSyncObs = obs;
+      window.pmfRealtime.dispatch({ id: 'quiet-sync-1', eventType: 'vehicles.updated', resourceType: 'vehicle' });
+    });
+    await silentVehiclesPromise;
+    await adminPage.waitForTimeout(80);
+    const syncState = await adminPage.evaluate(() => {
+      window.__pmfSyncObs?.disconnect();
+      return { sawFlash: Boolean(window.__sawLoadingFlash), y: window.scrollY };
+    });
+    assert.equal(syncState.sawFlash, false, 'Background refresh must be silent and not collapse table with loading flash');
+    assert.ok(Math.abs(syncState.y - yBeforeSync) <= 5, 'Silent background refresh must preserve scrollY without jumping');
+
+    await adminPage.locator('#sales-back').click();
+    assert.equal(await adminPage.locator('#stock-page-tabs').isVisible(), true, 'Outer tabs must reappear on overview');
+    await adminPage.waitForFunction(() => window.scrollY <= 5, null, { timeout: 5000 });
+
+    // OK2S / incoming removed from Create Vehicle modal
     await adminPage.locator('#btn-open-create-vehicle').click();
     await adminPage.waitForSelector('#modal-vehicle-create.is-open', { timeout: 5000 });
     const sourceValues = await adminPage.locator('#create-veh-source').evaluate(el => Array.from(el.options).map(o => o.value));
@@ -1507,16 +1767,30 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
     assert.equal(statusValues.includes('incoming'), false, '#create-veh-status must NOT include incoming');
     await adminPage.locator('#btn-close-create-vehicle').click();
 
+    // Scroll down then switch to Admin top-level incoming tab -> smoothly scrolls back to top
+    await adminPage.evaluate(() => window.scrollTo(0, 320));
     await adminPage.locator('#tab-stock-incoming-orders').click();
     await adminPage.waitForSelector('#panel-stock-incoming-orders:not([hidden])', { timeout: 5000 });
+    await adminPage.waitForFunction(() => window.scrollY <= 5, null, { timeout: 5000 });
     await adminPage.waitForSelector('#incoming-orders-tbody .btn-close-incoming-item', { timeout: 5000 });
-    const rowHtml = await adminPage.locator('#incoming-orders-tbody').innerHTML();
-    assert.match(rowHtml, /FORD-20261207-001/);
-    assert.match(rowHtml, /data-label="Đặt"[^>]*><strong>3<\/strong>/);
-    assert.match(rowHtml, /data-label="Đã về"[^>]*>1</);
-    assert.match(rowHtml, /data-label="Đã cọc chờ"[^>]*>1</);
-    assert.match(rowHtml, /data-label="Còn trống"[^>]*><strong>1<\/strong>/);
 
+    await adminPage.locator('#incoming-orders-period-type').selectOption('month');
+    await adminPage.waitForSelector('#incoming-orders-month:not([hidden])', { timeout: 5000 });
+    await adminPage.locator('#incoming-orders-year').selectOption('2026');
+    await adminPage.locator('#incoming-orders-month').selectOption('12');
+    await adminPage.waitForFunction(() => {
+      const txt = document.getElementById('incoming-orders-tbody')?.innerText || '';
+      return txt.includes('FORD-20261207-001') && !txt.includes('FORD-20260215-002');
+    }, null, { timeout: 5000 });
+    assert.equal(await adminPage.locator('#kpi-card-overview-incoming').innerText(), adminIncomingOverviewBeforeFilter, 'Period filtering must NOT change global overview incoming KPI card');
+
+    await adminPage.locator('#incoming-orders-period-type').selectOption('quarter');
+    await adminPage.waitForSelector('#incoming-orders-quarter:not([hidden])', { timeout: 5000 });
+    await adminPage.locator('#incoming-orders-quarter').selectOption('1');
+    await adminPage.waitForFunction(() => document.getElementById('incoming-orders-tbody')?.innerText?.includes('FORD-20260215-002'), null, { timeout: 5000 });
+
+    await adminPage.locator('#incoming-orders-period-type').selectOption('all');
+    await adminPage.waitForSelector('#incoming-orders-tbody .btn-close-incoming-item', { timeout: 5000 });
     await adminPage.locator('.btn-close-incoming-item').first().click();
     await adminPage.waitForSelector('#close-incoming-item-reason', { timeout: 5000 });
     await adminPage.locator('#close-incoming-item-reason').fill('Hết suất từ hãng');
@@ -1524,20 +1798,66 @@ test('Playwright UI: Admin incoming tab/close, Sale incoming privacy, and waitin
     await adminPage.waitForFunction(() => document.querySelector('#incoming-orders-tbody')?.innerText?.includes('Đã đóng'), null, { timeout: 5000 });
     assert.equal(uiState.closedRequests.length, 1);
     assert.equal(uiState.closedRequests[0].reason, 'Hết suất từ hãng');
+
+    for (const vw of [375, 1280]) {
+      await adminPage.setViewportSize({ width: vw, height: 812 });
+      const overflowOk = await adminPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2);
+      assert.equal(overflowOk, true, `No horizontal overflow at ${vw}px`);
+    }
     await adminCtx.close();
 
     // 2. Sale /stock checks
+    uiState.salesIncomingQueries.length = 0;
+    uiState.salesVehiclesQueries.length = 0;
     const saleCtx = await browser.newContext();
     await saleCtx.addCookies([{ name: 'pmf_session', value: saleToken, url: base }]);
     const salePage = await saleCtx.newPage();
     await installRoute(salePage, 'sale');
     await salePage.goto(`${base}/stock`, { waitUntil: 'domcontentloaded' });
-    await salePage.waitForSelector('#sales-incoming-section:not([hidden])', { timeout: 10000 });
-    await salePage.waitForFunction(() => document.querySelector('#sales-incoming-list')?.innerText?.includes('Còn xe đang về'), null, { timeout: 5000 });
-    const saleIncText = await salePage.locator('#sales-incoming-section').innerText();
+
+    // Overview incoming KPI card, bottom section & stock structure chart MUST NOT be visible for Sale
+    assert.equal(await salePage.locator('#sales-incoming-section').count(), 0);
+    assert.equal(await salePage.locator('#kpi-card-overview-incoming').count(), 0, 'Sale must NOT see overview incoming KPI card');
+    assert.equal(await salePage.locator('#stock-overview-kpi-grid.pmf-kpi-grid--5').count(), 0);
+    assert.equal(await salePage.locator('#stock-structure-chart-card').isHidden(), true, 'Sale must NOT see numeric stock structure chart');
+
+    // Prominent badge on Ford Territory ONLY (ZERO numbers)
+    await salePage.waitForSelector(`.sales-model-tile[data-line-id="${modelId}"] .sales-model-incoming-pill`, { timeout: 10000 });
+    const salePillText = await salePage.locator(`.sales-model-tile[data-line-id="${modelId}"] .sales-model-incoming-pill`).innerText();
+    assert.match(salePillText, /Có xe đang về/);
+    assert.equal(/\d/.test(salePillText), false, 'Sale model pill must NOT leak counts');
+    assert.equal(await salePage.locator(`.sales-model-tile[data-line-id="${explorerModelId}"] .sales-model-incoming-pill`).count(), 0);
+
+    // Click Territory -> opens #tab-line-vehicles, does NOT call /sales-stock/incoming?modelId=... yet
+    uiState.salesIncomingQueries.length = 0;
+    await salePage.locator(`.sales-model-tile[data-line-id="${modelId}"]`).click();
+    await salePage.waitForSelector('#sales-detail:not([hidden])', { timeout: 5000 });
+    assert.equal(await salePage.locator('#panel-line-vehicles').isVisible(), true);
+    assert.equal(uiState.salesIncomingQueries.includes(modelId), false, 'Sale line incoming tab must be strictly lazy-loaded');
+
+    // Click #tab-line-incoming -> fetches /sales-stock/incoming?modelId=..., lists incoming colors by variant, filter works, and NEVER leaks numbers/secrets
+    await salePage.locator('#tab-line-incoming').click();
+    await salePage.waitForSelector('#panel-line-incoming:not([hidden])', { timeout: 5000 });
+    await salePage.waitForFunction(() => document.getElementById('line-incoming-content')?.innerText?.includes('Còn xe đang về'), null, { timeout: 5000 });
+    assert.equal(uiState.salesIncomingQueries.includes(modelId), true);
+    assert.equal(await salePage.locator('#line-incoming-period-type').count(), 0);
+    assert.equal(await salePage.locator('#line-incoming-variant-filter').isVisible(), true);
+    const saleIncText = await salePage.locator('#line-incoming-content').innerText();
+    assert.match(saleIncText, /Territory Sport \(Procurement\)/);
+    assert.match(saleIncText, /Trắng/);
     assert.match(saleIncText, /Còn xe đang về/);
     assert.match(saleIncText, /Không còn xe đang về/);
-    assert.equal(/FORD-20261207-001|800\.000\.000|wsPrice|remainingSlots|receivedQuantity/i.test(saleIncText), false);
+    assert.match(saleIncText, /Đặt cọc chờ/);
+    assert.equal(/Ford Explorer|FORD-20261207-001|800\.000\.000|wsPrice|remainingSlots|receivedQuantity/i.test(saleIncText), false);
+    await salePage.locator('#line-incoming-variant-filter').selectOption(varProcId);
+    await salePage.waitForFunction(() => !document.getElementById('line-incoming-content')?.innerText?.includes('Territory Trend'), null, { timeout: 5000 });
+
+    // Switch back to #tab-line-vehicles -> fetches vehicle list again
+    uiState.salesVehiclesQueries.length = 0;
+    await salePage.locator('#tab-line-vehicles').click();
+    await salePage.waitForSelector('#panel-line-vehicles:not([hidden])', { timeout: 5000 });
+    assert.equal(await salePage.locator('#panel-line-incoming').isHidden(), true);
+    assert.equal(uiState.salesVehiclesQueries.includes(modelId), true);
 
     // 3a. Sale /orders/create?mode=waiting for available procurement_only item (min 50M validation)
     await salePage.goto(`${base}/orders/create?mode=waiting&variantId=${varProcId}&colorId=${colorId}`, { waitUntil: 'domcontentloaded' });

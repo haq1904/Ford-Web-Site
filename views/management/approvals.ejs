@@ -2186,6 +2186,7 @@
           if (window.location.hash !== '#' + nextTab) {
             window.history.replaceState(null, '', '#' + nextTab);
           }
+          window.pmfScrollToTop?.();
           loadActiveTab(true);
         });
       });

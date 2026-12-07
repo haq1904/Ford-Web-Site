@@ -22,6 +22,34 @@
   let sseConnected = false;
   let pollingTimer = null;
   let activeSession = false;
+  let userInteractionEpoch = 0;
+
+  function markUserNavigation() {
+    userInteractionEpoch += 1;
+  }
+
+  function scrollToTopSmooth() {
+    markUserNavigation();
+    if (typeof window === 'undefined') return;
+    const reduced = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior = reduced ? 'auto' : 'smooth';
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior });
+    } catch (_err) {
+      window.scrollTo(0, 0);
+    }
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      const main = document.querySelector('main.pmf-main-content');
+      if (main && main.scrollTop > 0) {
+        if (typeof main.scrollTo === 'function') {
+          try { main.scrollTo({ top: 0, left: 0, behavior }); } catch (_e) { main.scrollTop = 0; }
+        } else {
+          main.scrollTop = 0;
+        }
+      }
+    }
+  }
 
   function topicFromEventType(eventType) {
     const t = String(eventType || '').toLowerCase();
@@ -89,6 +117,7 @@
     }
 
     return {
+      interactionEpoch: userInteractionEpoch,
       scrollY: win.scrollY,
       scrollX: win.scrollX,
       anchor: findScrollAnchor(),
@@ -99,6 +128,7 @@
 
   function restoreSnapshot(snap) {
     if (!snap || typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (snap.interactionEpoch !== userInteractionEpoch) return;
     if (snap.anchor && snap.anchor.el && snap.anchor.el.isConnected) {
       const nextTop = snap.anchor.el.getBoundingClientRect().top;
       const delta = nextTop - snap.anchor.top;
@@ -296,6 +326,14 @@
   }
 
   if (typeof window !== 'undefined') {
+    window.addEventListener('wheel', markUserNavigation, { passive: true });
+    window.addEventListener('touchmove', markUserNavigation, { passive: true });
+    window.addEventListener('pointerdown', markUserNavigation, { passive: true });
+    window.addEventListener('keydown', e => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e?.key)) {
+        markUserNavigation();
+      }
+    }, { passive: true });
     window.addEventListener('pmf:session-expired', () => setSessionActive(false));
     window.addEventListener('pmf:session-cleared', () => setSessionActive(false));
     window.addEventListener('pagehide', () => stopFallbackPolling());
@@ -316,6 +354,8 @@
     setSessionActive,
     setSseConnected,
     topicFromEventType,
+    scrollToTopSmooth,
+    markUserNavigation,
     _zoneCount: () => zones.size,
   };
 
@@ -324,5 +364,6 @@
   }
   if (root) {
     root.pmfRealtime = api;
+    root.pmfScrollToTop = scrollToTopSmooth;
   }
 })(typeof window !== 'undefined' ? window : globalThis);

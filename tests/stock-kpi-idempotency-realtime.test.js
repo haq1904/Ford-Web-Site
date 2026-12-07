@@ -239,6 +239,25 @@ test('K01-K08, F01-F11, RT01-RT09, V01-V02 Browser E2E: default showrooms, 4 KPI
       if (url.pathname === '/api/v1/variant-colors') {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: randomUUID(), variantId, colorId, isActive: true, approvedRetailPrice: '979000000.00' }], meta: { total: 1, page: 1, totalPages: 1 } }) });
       }
+      if (url.pathname === '/api/v1/ford-order-requests/incoming-summary') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: {
+              asOf: new Date().toISOString(),
+              filters: { modelId: null, periodType: 'all', year: null, month: null, quarter: null },
+              availableYears: [2026],
+              totals: { itemCount: 0, openItemCount: 1, availableSlotItemCount: 1, soldOutItemCount: 0, totalOrdered: 1, totalReceived: 0, totalPendingArrival: 1, totalRemainingSlots: 1 },
+              configs: [],
+              items: [],
+            },
+          }),
+        });
+      }
+      if (url.pathname === '/api/v1/sales-stock/incoming') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0 } }) });
+      }
       if (url.pathname === '/api/v1/stock') {
         if (dealerState.shouldFailStockRefreshOnce) {
           dealerState.shouldFailStockRefreshOnce = false;
@@ -336,7 +355,8 @@ test('K01-K08, F01-F11, RT01-RT09, V01-V02 Browser E2E: default showrooms, 4 KPI
     assert.match(await adminPage.locator('#kpi-overview-source-ready').innerText(), /3 Xe/);
     assert.match(await adminPage.locator('#kpi-overview-held').innerText(), /2 Xe/);
     assert.match(await adminPage.locator('#kpi-overview-onhand').innerText(), /3 Xe/);
-    assert.match(await adminPage.locator('#stock-overview-aux').innerText(), /Đang về \(OK2S\):\s*1 xe/);
+    await adminPage.waitForFunction(() => document.getElementById('kpi-overview-incoming')?.textContent?.includes('1 Xe'), { timeout: 10000 });
+    assert.equal((await adminPage.locator('#stock-overview-aux').innerText()).includes('OK2S'), false);
 
     // Check Add Vehicle modal bounding-box non-overlap & zero horizontal overflow at 320, 375, 768, 1280px
     await adminPage.locator('#btn-open-create-vehicle').click();
@@ -555,6 +575,25 @@ test('Admin create-vehicle modal on /stock filters active variants and active va
             meta: { total: 6, page: 1, totalPages: 1 },
           }),
         });
+      }
+      if (url.pathname === '/api/v1/ford-order-requests/incoming-summary') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: {
+              asOf: new Date().toISOString(),
+              filters: { modelId: null, periodType: 'all', year: null, month: null, quarter: null },
+              availableYears: [2026],
+              totals: { itemCount: 0, openItemCount: 1, availableSlotItemCount: 1, soldOutItemCount: 0, totalOrdered: 1, totalReceived: 0, totalPendingArrival: 1, totalRemainingSlots: 1 },
+              configs: [],
+              items: [],
+            },
+          }),
+        });
+      }
+      if (url.pathname === '/api/v1/sales-stock/incoming') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0 } }) });
       }
       if (url.pathname === '/api/v1/stock') {
         return route.fulfill({
