@@ -958,3 +958,207 @@ test('createPostgresChatQuota enforces transactional limits, release, provider c
   assert.equal(nextDayStatus.systemDayUsed, 0);
   void r2;
 });
+
+test('token optimization: compact schemas, date-only cacheable prompt, clean tool outputs, final-turn trimming, and RBAC-safe quick-prompt prefetch', async () => {
+  const { userRoles, policies } = createRoleHarness();
+  userRoles.set(ADMIN_ID, ['admin']);
+
+  const noisyServices = {
+    orderService: {
+      async list() {
+        return {
+          data: [{
+            id: ORDER_A,
+            orderCode: 'SO-OPT-01',
+            status: 'deposited',
+            purchaseType: 'cash',
+            customerName: 'Anh Minh',
+            variantName: null,
+            colorName: '',
+            salePrice: '0',
+            createdAt: '2026-12-08T00:00:00Z',
+            updatedAt: '2026-12-08T01:00:00Z',
+            createdBy: 'internal-uid',
+          }],
+          meta: { total: 1, page: 1, pageSize: 5, totalPages: 1 },
+        };
+      },
+    },
+    vehicleService: {
+      async stock(actor) {
+        if (await policies.vehicles.canViewStock(actor, {}) !== true) throw new Error('Forbidden');
+        return {
+          asOf: '2026-12-08T00:00:00Z',
+          summary: { available: 12, incoming: 4, held: 0 },
+          items: [
+            { modelId: '11111111-1111-4111-8111-111111111111', variantId: '22222222-2222-4222-8222-222222222222', colorId: '33333333-3333-4333-8333-333333333333', available: 12, incoming: 4, held: 0 },
+          ],
+        };
+      },
+    },
+    reportingService: {
+      async operationsReport(actor) {
+        if (await policies.reporting.canViewOperationsReport(actor) !== true) {
+          throw Object.assign(new Error('Forbidden'), { status: 403, code: 'FORBIDDEN' });
+        }
+        return { stockByStatus: [], ordersByStatus: [] };
+      },
+    },
+  };
+
+  const tools = createChatTools({ policies, services: noisyServices });
+  assert.equal(tools.listMetadata().length, 25);
+
+  const mgrCtx = await policies.ctxLoader.forActor({ id: MANAGER_ID });
+  const sysPrompt = buildSystemInstruction(mgrCtx);
+  assert.equal(/\d{2}:\d{2}:\d{2}/.test(sysPrompt), false, 'System prompt must not embed seconds');
+  assert.match(sysPrompt, /\d{4}-\d{2}-\d{2}/);
+  assert.match(sysPrompt, /KHÔNG GHI NGUỒN THAM KHẢO/);
+  assert.ok(sysPrompt.length < 1100, `Expected sysPrompt < 1100 chars, got ${sysPrompt.length}`);
+
+  const mgrDeclJson = JSON.stringify(tools.getDeclarationsForActor(mgrCtx));
+  assert.ok(mgrDeclJson.length < 5000, `Expected manager declarations < 5000 chars, got ${mgrDeclJson.length}`);
+
+  // Clean tool outputs: get_vehicle_stock hides UUID items array while keeping 0 values & summary
+  const adminCtx = await policies.ctxLoader.forActor({ id: ADMIN_ID });
+  const stockRes = await tools.execute({ toolName: 'get_vehicle_stock', args: {}, actor: { id: ADMIN_ID }, actorCtx: adminCtx });
+  assert.equal(stockRes.ok, true);
+  assert.equal(stockRes.data.summary.available, 12);
+  assert.equal(stockRes.data.summary.held, 0);
+  assert.equal(Object.hasOwn(stockRes.data, 'items'), false);
+  assert.equal(stockRes.data.itemCount, 1);
+
+  // search_business_guides hides internal references from LLM data while keeping sources
+  const saleCtx = await policies.ctxLoader.forActor({ id: SALE_A });
+  const guideRes = await tools.execute({
+    toolName: 'search_business_guides',
+    args: { query: 'giữ xe 30 phút' },
+    actor: { id: SALE_A },
+    actorCtx: saleCtx,
+  });
+  assert.equal(guideRes.ok, true);
+  assert.ok(guideRes.data.guides.length > 0 && guideRes.data.guides.length <= 3);
+  assert.equal(Object.hasOwn(guideRes.data.guides[0], 'reference'), false);
+  assert.ok(guideRes.sources.length > 0 && Boolean(guideRes.sources[0].reference));
+
+  // Noisy/null/empty fields are stripped, while meaningful fields and meta.total remain
+  const orderRes = await tools.execute({ toolName: 'list_orders', args: {}, actor: { id: SALE_A }, actorCtx: saleCtx });
+  assert.equal(orderRes.ok, true);
+  assert.equal(orderRes.data.data[0].orderCode, 'SO-OPT-01');
+  assert.equal(Object.hasOwn(orderRes.data.data[0], 'variantName'), false);
+  assert.equal(Object.hasOwn(orderRes.data.data[0], 'colorName'), false);
+  assert.equal(Object.hasOwn(orderRes.data.data[0], 'updatedAt'), false);
+  assert.equal(Object.hasOwn(orderRes.data.data[0], 'createdBy'), false);
+  assert.deepEqual(orderRes.data.meta, { total: 1 });
+
+  // Preserves false & empty array []
+  const opRes = await tools.execute({ toolName: 'get_operations_report', args: {}, actor: { id: MANAGER_ID }, actorCtx: mgrCtx });
+  assert.equal(opRes.ok, true);
+  assert.deepEqual(opRes.data.stockByStatus, []);
+
+  // Final-turn schema trimming + 4-turn historical context cap
+  const callsSeen = [];
+  let round = 0;
+  const service = createChatService({
+    config: { enabled: true, model: 'gemini-3.5-flash-lite', quota: { maxModelCallsPerTurn: 2, maxToolCallsPerTurn: 3 } },
+    ctxLoader: policies.ctxLoader,
+    tools,
+    quota: createChatQuota({ perUserPerDay: 20, systemPerDay: 50, perUserPerMinute: 20 }),
+    provider: {
+      model: 'gemini-3.5-flash-lite',
+      async generate(payload) {
+        callsSeen.push({ ...payload, contents: payload.contents.slice() });
+        round += 1;
+        if (round === 1) {
+          return {
+            text: '',
+            functionCalls: [{ name: 'list_orders', args: { pageSize: 5 } }],
+            usage: { promptTokens: 40, candidateTokens: 10, totalTokens: 50 },
+          };
+        }
+        return {
+          text: 'Có 1 đơn SO-OPT-01.',
+          functionCalls: [],
+          usage: { promptTokens: 30, candidateTokens: 10, totalTokens: 40 },
+        };
+      },
+    },
+    logger: null,
+  });
+
+  const sixTurns = [
+    { role: 'user', content: 'Turn 1' },
+    { role: 'assistant', content: 'Resp 1' },
+    { role: 'user', content: 'Turn 2' },
+    { role: 'assistant', content: 'Resp 2' },
+    { role: 'user', content: 'Turn 3' },
+    { role: 'assistant', content: 'Resp 3' },
+  ];
+  const finalTurnRes = await service.reply({
+    actor: { id: SALE_A },
+    message: 'Kiểm tra đơn gần nhất',
+    context: sixTurns,
+  });
+  assert.equal(finalTurnRes.meta.modelCalls, 2);
+  assert.equal(callsSeen[0].contents.length, 5, 'Should send last 4 historical messages + 1 current message');
+  assert.equal(callsSeen[0].contents[0].parts[0].text, 'Turn 2');
+  assert.deepEqual(callsSeen[1].functionDeclarations.map(d => d.name), ['list_orders']);
+  assert.equal(callsSeen[1].toolCallingMode, 'NONE');
+
+  // Quick-prompt pre-fetch runs 1 model call with 0 schemas for authorized prompt
+  const prefetchCalls = [];
+  const prefetchService = createChatService({
+    config: { enabled: true, model: 'gemini-3.5-flash-lite', quota: { maxModelCallsPerTurn: 3, maxToolCallsPerTurn: 3 } },
+    ctxLoader: policies.ctxLoader,
+    tools,
+    quota: createChatQuota({ perUserPerDay: 20, systemPerDay: 50, perUserPerMinute: 20 }),
+    provider: {
+      model: 'gemini-3.5-flash-lite',
+      async generate(payload) {
+        prefetchCalls.push(payload);
+        return {
+          text: 'Hiện có 12 xe sẵn bán và 4 xe đang về.',
+          functionCalls: [],
+          usage: { promptTokens: 25, candidateTokens: 12, totalTokens: 37 },
+        };
+      },
+    },
+    logger: null,
+  });
+
+  const adminPrefetch = await prefetchService.reply({
+    actor: { id: ADMIN_ID },
+    message: 'Tồn kho xe hiện tại',
+  });
+  assert.equal(adminPrefetch.meta.modelCalls, 1);
+  assert.equal(adminPrefetch.meta.toolCalls, 1);
+  assert.equal(prefetchCalls[0].functionDeclarations.length, 0);
+  assert.match(prefetchCalls[0].contents[0].parts[0].text, /\[DỮ LIỆU HỆ THỐNG ĐÃ TRA CỨU\]/);
+
+  // Unauthorized quick prompt ('Báo cáo vận hành' for Sale) MUST NOT pre-fetch get_operations_report
+  const unauthCalls = [];
+  const saleService = createChatService({
+    config: { enabled: true, model: 'gemini-3.5-flash-lite', quota: { maxModelCallsPerTurn: 3, maxToolCallsPerTurn: 3 } },
+    ctxLoader: policies.ctxLoader,
+    tools,
+    quota: createChatQuota({ perUserPerDay: 20, systemPerDay: 50, perUserPerMinute: 20 }),
+    provider: {
+      model: 'gemini-3.5-flash-lite',
+      async generate(payload) {
+        unauthCalls.push(payload);
+        return {
+          text: 'Bạn không có quyền xem báo cáo vận hành toàn đại lý.',
+          functionCalls: [],
+          usage: { promptTokens: 20, candidateTokens: 10, totalTokens: 30 },
+        };
+      },
+    },
+    logger: null,
+  });
+  const saleDenied = await saleService.reply({
+    actor: { id: SALE_A },
+    message: 'Báo cáo vận hành',
+  });
+  assert.equal(saleDenied.meta.toolCalls, 0);
+  assert.equal(unauthCalls[0].contents[0].parts[0].text, 'Báo cáo vận hành');
+});

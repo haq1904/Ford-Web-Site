@@ -85,7 +85,7 @@ function createGeminiProvider({
     mode: endpoint.mode,
     endpointUrl: endpoint.url,
 
-    async generate({ systemInstruction, contents, functionDeclarations = [] }) {
+    async generate({ systemInstruction, contents, functionDeclarations = [], toolCallingMode = null }) {
       const payload = {
         systemInstruction: { parts: [{ text: String(systemInstruction || '') }] },
         contents,
@@ -96,6 +96,13 @@ function createGeminiProvider({
       };
       if (Array.isArray(functionDeclarations) && functionDeclarations.length > 0) {
         payload.tools = [{ functionDeclarations }];
+        if (typeof toolCallingMode === 'string' && toolCallingMode.trim()) {
+          payload.toolConfig = {
+            functionCallingConfig: {
+              mode: toolCallingMode.trim(),
+            },
+          };
+        }
       }
 
       let response;

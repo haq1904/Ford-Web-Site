@@ -6,7 +6,18 @@ const { isPlainObject } = require('./validation');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const MAX_TOOL_RESULT_CHARS = 8000;
+const MAX_TOOL_RESULT_CHARS = 4000;
+const NOISY_TOOL_KEYS = new Set([
+  'updatedAt',
+  'updatedBy',
+  'createdBy',
+  'deletedAt',
+  'version',
+  'storagePath',
+  'fileHash',
+  'checksum',
+  'mimeType',
+]);
 
 function makeSyntheticReq(actor) {
   return { auth: { user: actor } };
@@ -66,9 +77,43 @@ function rejectUnknownArgs(args, allowedKeys) {
   return args;
 }
 
+function compactToolPayload(value) {
+  if (value === null || value === undefined || value === '') return undefined;
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) {
+    return value.map(item => compactToolPayload(item)).filter(item => item !== undefined);
+  }
+  if (typeof value === 'object') {
+    const out = {};
+    for (const [key, val] of Object.entries(value)) {
+      if (NOISY_TOOL_KEYS.has(key)) continue;
+      if (
+        key === 'meta' &&
+        val &&
+        typeof val === 'object' &&
+        !Array.isArray(val) &&
+        Object.hasOwn(val, 'total') &&
+        val.total !== undefined &&
+        val.total !== null
+      ) {
+        out.meta = { total: val.total };
+        continue;
+      }
+      const compacted = compactToolPayload(val);
+      if (compacted !== undefined) {
+        out[key] = compacted;
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
 function truncateToolData(data) {
-  const serialized = JSON.stringify(data);
-  if (serialized.length <= MAX_TOOL_RESULT_CHARS) return data;
+  const cleaned = compactToolPayload(data);
+  const safeData = cleaned === undefined ? null : cleaned;
+  const serialized = JSON.stringify(safeData);
+  if (serialized.length <= MAX_TOOL_RESULT_CHARS) return safeData;
   return {
     truncated: true,
     note: 'Kết quả quá dài nên đã được rút gọn bớt. Hãy lọc cụ thể hơn nếu cần.',
@@ -111,15 +156,11 @@ function createChatTools({ policies, services }) {
   const definitions = [
     {
       name: 'search_business_guides',
-      description:
-        'Tìm kiếm tài liệu hướng dẫn quy trình nghiệp vụ đã được xác minh và lọc đúng theo quyền của người dùng hiện tại.',
+      description: 'Workflow guides.',
       parameters: {
         type: 'object',
         properties: {
-          query: {
-            type: 'string',
-            description: 'Từ khóa hoặc câu hỏi ngắn bằng tiếng Việt về quy trình (ví dụ: giữ xe 30 phút, hoàn tiền, duyệt đơn, vay ngân hàng, đăng ký biển số, thống kê cá nhân).',
-          },
+          query: { type: 'string' },
         },
         required: ['query'],
       },
@@ -128,12 +169,12 @@ function createChatTools({ policies, services }) {
       async run({ args, actorCtx }) {
         const query = optionalString(args.query, 'query', 200);
         if (!query) throw invalid('query', 'Cần từ khóa tra cứu hướng dẫn.');
-        const guides = searchKnowledge(actorCtx.roleSet, query, { limit: 4 });
+        const guides = searchKnowledge(actorCtx.roleSet, query, { limit: 3 });
         return {
           data: {
             found: guides.length > 0,
             count: guides.length,
-            guides,
+            guides: guides.map(g => ({ title: g.title, content: g.content })),
           },
           sources: guides.map(g => ({ title: g.title, reference: g.reference })),
         };
@@ -141,13 +182,12 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_dashboard_summary',
-      description:
-        'Lấy số liệu tổng quan bàn làm việc (tồn kho, đơn theo trạng thái, phiếu thu chờ duyệt, hồ sơ đăng ký quá hạn, công việc của tôi) đúng theo quyền tài khoản.',
+      description: 'Dashboard.',
       parameters: {
         type: 'object',
         properties: {
-          from: { type: 'string', description: 'Ngày bắt đầu YYYY-MM-DD (tùy chọn).' },
-          to: { type: 'string', description: 'Ngày kết thúc YYYY-MM-DD (tùy chọn).' },
+          from: { type: 'string' },
+          to: { type: 'string' },
         },
       },
       isAllowed: actorCtx => actorCtx.roleSet.size > 0,
@@ -167,17 +207,13 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'search_records',
-      description:
-        'Tìm kiếm nhanh đơn hàng, khách hàng, xe hoặc dòng xe theo từ khóa trong phạm vi quyền được phép.',
+      description: 'Search.',
       parameters: {
         type: 'object',
         properties: {
-          q: { type: 'string', description: 'Từ khóa tìm kiếm (mã đơn, tên khách, VIN, mã xe...).' },
-          types: {
-            type: 'string',
-            description: 'Danh sách loại phân cách dấu phẩy trong: order,customer,vehicle,model (tùy chọn).',
-          },
-          pageSize: { type: 'integer', description: 'Số kết quả tối đa (1..10, mặc định 5).' },
+          q: { type: 'string' },
+          types: { type: 'string', description: 'order,customer,vehicle,model' },
+          pageSize: { type: 'integer' },
         },
         required: ['q'],
       },
@@ -202,15 +238,14 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_personal_sales_stats',
-      description:
-        'Xem thống kê cá nhân của chính tài khoản Sale đang đăng nhập theo tháng hoặc quý (ordersCreated, listedOrderAmount, netReceipts, handoversDelivered).',
+      description: 'Own Sale monthly/quarterly stats.',
       parameters: {
         type: 'object',
         properties: {
-          period: { type: 'string', description: 'month hoặc quarter (mặc định month).' },
-          year: { type: 'integer', description: 'Năm (2000..2100), bắt buộc nếu truyền month/quarter.' },
-          month: { type: 'integer', description: 'Tháng (1..12) khi period=month.' },
-          quarter: { type: 'integer', description: 'Quý (1..4) khi period=quarter.' },
+          period: { type: 'string', description: 'month|quarter' },
+          year: { type: 'integer' },
+          month: { type: 'integer' },
+          quarter: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => actorCtx.roleSet.has('sale'),
@@ -230,13 +265,12 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_sales_report',
-      description:
-        'Xem báo cáo tổng giá bán xe đã giao theo kỳ (giờ Asia/Ho_Chi_Minh). Khả dụng với Manager, Admin hoặc Sale (Sale chỉ xem chính mình).',
+      description: 'Delivered sales.',
       parameters: {
         type: 'object',
         properties: {
-          from: { type: 'string', description: 'Ngày bắt đầu YYYY-MM-DD (tùy chọn).' },
-          to: { type: 'string', description: 'Ngày kết thúc YYYY-MM-DD (tùy chọn).' },
+          from: { type: 'string' },
+          to: { type: 'string' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['manager', 'admin', 'sale']),
@@ -256,13 +290,12 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_operations_report',
-      description:
-        'Xem báo cáo vận hành toàn đại lý (tồn kho theo trạng thái, đơn hàng theo trạng thái, phiếu thu chờ duyệt, hồ sơ đăng ký quá hạn). Chỉ dành cho Manager.',
+      description: 'Ops report.',
       parameters: {
         type: 'object',
         properties: {
-          from: { type: 'string', description: 'Ngày bắt đầu YYYY-MM-DD (tùy chọn).' },
-          to: { type: 'string', description: 'Ngày kết thúc YYYY-MM-DD (tùy chọn).' },
+          from: { type: 'string' },
+          to: { type: 'string' },
         },
       },
       isAllowed: actorCtx => actorCtx.roleSet.has('manager'),
@@ -282,17 +315,16 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_orders',
-      description:
-        'Tra cứu danh sách đơn hàng theo từ khóa, trạng thái, hình thức mua (cash/bank_loan) hoặc khoảng ngày trong phạm vi quyền.',
+      description: 'List orders.',
       parameters: {
         type: 'object',
         properties: {
-          q: { type: 'string', description: 'Từ khóa mã đơn hoặc tên khách (tùy chọn).' },
-          status: { type: 'string', description: 'Trạng thái đơn (tùy chọn).' },
-          purchaseType: { type: 'string', description: 'cash hoặc bank_loan (tùy chọn).' },
-          from: { type: 'string', description: 'Ngày tạo từ YYYY-MM-DD (tùy chọn).' },
-          to: { type: 'string', description: 'Ngày tạo đến YYYY-MM-DD (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          q: { type: 'string' },
+          status: { type: 'string' },
+          purchaseType: { type: 'string', description: 'cash|bank_loan' },
+          from: { type: 'string' },
+          to: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => actorCtx.roleSet.size > 0,
@@ -336,12 +368,11 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_order_summary',
-      description:
-        'Xem chi tiết tổng hợp một đơn hàng (thông tin đơn, phân bổ xe, công nợ/thanh toán, hồ sơ vay, hợp đồng, đăng ký, bàn giao, tiến độ duyệt) theo đúng quyền từng phần.',
+      description: 'Order summary.',
       parameters: {
         type: 'object',
         properties: {
-          orderId: { type: 'string', description: 'UUID của đơn hàng cần xem.' },
+          orderId: { type: 'string' },
         },
         required: ['orderId'],
       },
@@ -362,12 +393,11 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_order_payment_summary',
-      description:
-        'Xem bảng đối soát công nợ của một đơn hàng (tổng tiền đơn, đã thực thu xác nhận, tiền chờ duyệt, số tiền có thể yêu cầu thu tiếp). Chỉ dành cho Manager, Kế toán hoặc Sale phụ trách đơn.',
+      description: 'Order payments.',
       parameters: {
         type: 'object',
         properties: {
-          orderId: { type: 'string', description: 'UUID của đơn hàng cần xem công nợ.' },
+          orderId: { type: 'string' },
         },
         required: ['orderId'],
       },
@@ -385,7 +415,7 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_vehicle_stock',
-      description: 'Xem tổng hợp số lượng xe sẵn bán, đang giữ, đang về theo quyền hiện tại.',
+      description: 'Stock.',
       parameters: {
         type: 'object',
         properties: {},
@@ -395,20 +425,24 @@ function createChatTools({ policies, services }) {
       async run({ actor }) {
         const stock = await requireService(vehicleService, 'vehicles').stock(actor, {});
         return {
-          data: stock,
+          data: {
+            asOf: stock?.asOf ?? null,
+            summary: stock?.summary ?? stock,
+            ...(Array.isArray(stock?.items) ? { itemCount: stock.items.length } : {}),
+          },
           sources: [{ title: 'Tổng hợp tồn kho xe', reference: 'GET /api/v1/vehicles/stock' }],
         };
       },
     },
     {
       name: 'list_vehicles',
-      description: 'Tra cứu danh sách xe cụ thể (mã nội bộ, VIN, trạng thái sẵn bán/đang giữ/đang về) trong phạm vi quyền.',
+      description: 'List vehicles.',
       parameters: {
         type: 'object',
         properties: {
-          q: { type: 'string', description: 'Từ khóa tìm kiếm mã nội bộ hoặc VIN (tùy chọn).' },
-          availabilityStatus: { type: 'string', description: 'available, held, incoming, sold (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số xe tối đa (1..10, mặc định 5).' },
+          q: { type: 'string' },
+          availabilityStatus: { type: 'string', description: 'available|held|incoming|sold' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => actorCtx.roleSet.size > 0,
@@ -442,15 +476,14 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_customers',
-      description:
-        'Tra cứu danh sách khách hàng trong phạm vi quyền. Luôn ẩn CCCD/MST khi gửi dữ liệu cho AI.',
+      description: 'Customers.',
       parameters: {
         type: 'object',
         properties: {
-          q: { type: 'string', description: 'Tên khách hàng hoặc từ khóa tìm kiếm (tùy chọn).' },
-          customerType: { type: 'string', description: 'individual hoặc company (tùy chọn).' },
-          careStatus: { type: 'string', description: 'Trạng thái chăm sóc (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số khách tối đa (1..10, mặc định 5).' },
+          q: { type: 'string' },
+          customerType: { type: 'string', description: 'individual|company' },
+          careStatus: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['sale', 'manager', 'accountant', 'admin', 'registration']),
@@ -486,16 +519,15 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_deals',
-      description:
-        'Tra cứu danh sách giao dịch / chăm sóc khách hàng (deals) trong phạm vi quyền (Manager, Admin xem toàn bộ; Sale xem của mình).',
+      description: 'Deals.',
       parameters: {
         type: 'object',
         properties: {
-          q: { type: 'string', description: 'Từ khóa tìm kiếm ngắn (tùy chọn, tối đa 30 ký tự).' },
-          status: { type: 'string', description: 'Trạng thái deal (tùy chọn).' },
-          from: { type: 'string', description: 'Từ ngày YYYY-MM-DD (tùy chọn).' },
-          to: { type: 'string', description: 'Đến ngày YYYY-MM-DD (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          q: { type: 'string' },
+          status: { type: 'string' },
+          from: { type: 'string' },
+          to: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['manager', 'admin', 'sale']),
@@ -532,14 +564,13 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_registration_cases',
-      description:
-        'Tra cứu danh sách hồ sơ đăng ký biển số trong phạm vi quyền (Manager, Registration, hoặc Sale phụ trách đơn; Admin bị chặn theo policy).',
+      description: 'Registrations.',
       parameters: {
         type: 'object',
         properties: {
-          q: { type: 'string', description: 'Từ khóa biển số, mã đơn, tên khách (tùy chọn).' },
-          status: { type: 'string', description: 'Trạng thái hồ sơ đăng ký (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số hồ sơ tối đa (1..10, mặc định 5).' },
+          q: { type: 'string' },
+          status: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx =>
@@ -576,15 +607,14 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_payment_requests',
-      description:
-        'Tra cứu danh sách yêu cầu thu tiền / đặt cọc theo trạng thái (pending/confirmed/rejected), loại thanh toán hoặc đơn hàng. Chỉ dành cho Kế toán, Manager hoặc Sale (Sale chỉ xem đơn mình).',
+      description: 'Payments.',
       parameters: {
         type: 'object',
         properties: {
-          status: { type: 'string', description: 'pending, confirmed hoặc rejected (tùy chọn).' },
-          paymentType: { type: 'string', description: 'deposit, full, installment, customer_equity, bank_disbursement (tùy chọn).' },
-          orderId: { type: 'string', description: 'UUID đơn hàng cần lọc (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          status: { type: 'string', description: 'pending|confirmed|rejected' },
+          paymentType: { type: 'string', description: 'deposit|full|installment|customer_equity|bank_disbursement' },
+          orderId: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['accountant', 'manager', 'sale']),
@@ -620,14 +650,13 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_refund_requests',
-      description:
-        'Tra cứu hàng chờ yêu cầu hoàn tiền (pending/approved/rejected/completed). Manager và Kế toán xem toàn bộ; Sale chỉ xem của mình.',
+      description: 'Refunds.',
       parameters: {
         type: 'object',
         properties: {
-          status: { type: 'string', description: 'pending, approved, rejected hoặc completed (tùy chọn).' },
-          q: { type: 'string', description: 'Từ khóa mã đơn hoặc tên Sale (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          status: { type: 'string', description: 'pending|approved|rejected|completed' },
+          q: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['manager', 'accountant', 'sale']),
@@ -664,12 +693,11 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_order_loan',
-      description:
-        'Xem thông tin hồ sơ vay ngân hàng của một đơn hàng (ngân hàng, trạng thái, ngày thông báo cho vay, số tiền dự kiến vay). Chỉ dành cho Kế toán, Manager hoặc Sale phụ trách.',
+      description: 'Order loan.',
       parameters: {
         type: 'object',
         properties: {
-          orderId: { type: 'string', description: 'UUID của đơn hàng.' },
+          orderId: { type: 'string' },
         },
         required: ['orderId'],
       },
@@ -697,14 +725,13 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_invoice_requests',
-      description:
-        'Tra cứu danh sách yêu cầu xuất hóa đơn GTGT. Chỉ dành cho Kế toán, Manager hoặc Sale (Sale chỉ xem đơn mình).',
+      description: 'Invoices.',
       parameters: {
         type: 'object',
         properties: {
-          orderId: { type: 'string', description: 'UUID đơn hàng cần lọc (tùy chọn).' },
-          status: { type: 'string', description: 'Trạng thái yêu cầu hóa đơn (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          orderId: { type: 'string' },
+          status: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['accountant', 'manager', 'sale']),
@@ -728,14 +755,13 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_order_approval_queue',
-      description:
-        'Tra cứu hàng chờ duyệt đơn hàng 3 bước (step 1: Kế toán, step 2: Admin, step 3: Giám đốc). Không khả dụng cho Sale/Đăng ký.',
+      description: 'Approvals (1Acc,2Adm,3Mgr).',
       parameters: {
         type: 'object',
         properties: {
-          step: { type: 'string', description: 'Bước duyệt: 1, 2 hoặc 3 (tùy chọn).' },
-          q: { type: 'string', description: 'Từ khóa mã đơn hoặc tên khách (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          step: { type: 'string', description: '1|2|3' },
+          q: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['accountant', 'admin', 'manager']),
@@ -764,14 +790,13 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_order_deletions',
-      description:
-        'Tra cứu hàng chờ yêu cầu xóa mềm đơn hàng (Manager xem toàn bộ, Sale xem yêu cầu của mình).',
+      description: 'Deletions.',
       parameters: {
         type: 'object',
         properties: {
-          status: { type: 'string', description: 'pending, approved hoặc rejected (tùy chọn).' },
-          q: { type: 'string', description: 'Từ khóa mã đơn hoặc tên Sale (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          status: { type: 'string', description: 'pending|approved|rejected' },
+          q: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['manager', 'sale']),
@@ -795,14 +820,13 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_vehicle_proposals',
-      description:
-        'Tra cứu danh sách đề xuất phân bổ xe theo thứ tự FIFO và ngoại lệ (chỉ dành cho Admin và Manager).',
+      description: 'Proposals.',
       parameters: {
         type: 'object',
         properties: {
-          status: { type: 'string', description: 'pending, exception_pending, approved, rejected hoặc cancelled (tùy chọn).' },
-          q: { type: 'string', description: 'Từ khóa mã đơn, mã xe hoặc VIN (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          status: { type: 'string', description: 'pending|exception_pending|approved|rejected|cancelled' },
+          q: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['admin', 'manager']),
@@ -826,16 +850,15 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_ford_orders',
-      description:
-        'Tra cứu danh sách phiếu đề nghị đặt xe từ Ford (Admin, Manager, Kế toán). Ẩn chi tiết tài khoản ngân hàng khi gửi cho AI.',
+      description: 'List Ford orders.',
       parameters: {
         type: 'object',
         properties: {
-          status: { type: 'string', description: 'Trạng thái phiếu đặt xe (tùy chọn).' },
-          q: { type: 'string', description: 'Từ khóa số phiếu hoặc ghi chú (tùy chọn).' },
-          from: { type: 'string', description: 'Từ ngày YYYY-MM-DD (tùy chọn).' },
-          to: { type: 'string', description: 'Đến ngày YYYY-MM-DD (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          status: { type: 'string' },
+          q: { type: 'string' },
+          from: { type: 'string' },
+          to: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => hasAnyRole(actorCtx, ['admin', 'manager', 'accountant']),
@@ -871,12 +894,11 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_order_documents',
-      description:
-        'Xem danh sách chứng từ / hợp đồng gắn với một đơn hàng (Manager, Kế toán, Admin xem toàn bộ; Sale xem đơn mình).',
+      description: 'Order docs.',
       parameters: {
         type: 'object',
         properties: {
-          orderId: { type: 'string', description: 'UUID của đơn hàng.' },
+          orderId: { type: 'string' },
         },
         required: ['orderId'],
       },
@@ -894,12 +916,11 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'get_order_handover',
-      description:
-        'Xem trạng thái bàn giao và mức độ sẵn sàng bàn giao của một đơn hàng (Manager, Admin xem toàn bộ; Sale xem đơn mình).',
+      description: 'Handover.',
       parameters: {
         type: 'object',
         properties: {
-          orderId: { type: 'string', description: 'UUID của đơn hàng.' },
+          orderId: { type: 'string' },
         },
         required: ['orderId'],
       },
@@ -932,15 +953,14 @@ function createChatTools({ policies, services }) {
     },
     {
       name: 'list_exception_approvals',
-      description:
-        'Tra cứu danh sách yêu cầu duyệt ngoại lệ (Manager xem toàn bộ; Sale, Admin, Kế toán, Đăng ký xem yêu cầu liên quan trong phạm vi mình).',
+      description: 'Exceptions.',
       parameters: {
         type: 'object',
         properties: {
-          status: { type: 'string', description: 'pending, approved hoặc rejected (tùy chọn).' },
-          requestType: { type: 'string', description: 'Loại yêu cầu ngoại lệ (tùy chọn).' },
-          orderId: { type: 'string', description: 'UUID đơn hàng cần lọc (tùy chọn).' },
-          pageSize: { type: 'integer', description: 'Số dòng tối đa (1..10, mặc định 5).' },
+          status: { type: 'string', description: 'pending|approved|rejected' },
+          requestType: { type: 'string' },
+          orderId: { type: 'string' },
+          pageSize: { type: 'integer' },
         },
       },
       isAllowed: actorCtx => actorCtx.roleSet.size > 0,

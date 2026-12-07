@@ -3,7 +3,7 @@
 
   const STORAGE_KEY = 'pmf_chat_session_v1';
   const MAX_STORED_MESSAGES = 16;
-  const MAX_CONTEXT_SENT = 8;
+  const MAX_CONTEXT_SENT = 4;
 
   const ROLE_LABELS = {
     sale: 'Bán hàng',
